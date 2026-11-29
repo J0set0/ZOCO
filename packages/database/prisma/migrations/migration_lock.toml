@@ -1,0 +1,2 @@
+# No editar a mano. Indica el tipo de base de datos de las migraciones.
+provider = "postgresql"

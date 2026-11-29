@@ -1,0 +1,23 @@
+{
+  "name": "@zoco/database",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "@prisma/client": "^7.10.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "prisma": "7.10.1",
+    "typescript": "^7.0.2"
+  },
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "compilar": "tsc -p tsconfig.json",
+    "migrar": "prisma migrate deploy",
+    "probar": "tsc -p tsconfig.json && node pruebas/preparar.mjs && node --test pruebas/*.test.mjs"
+  }
+}

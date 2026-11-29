@@ -1,0 +1,15 @@
+{
+  "name": "zoco",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ZOCO: plataforma privada multi-tienda de comercio electrónico con agentes de IA",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "arrancar": "bash scripts/arrancar.sh",
+    "servicios": "docker compose up -d",
+    "migrar": "pnpm --filter @zoco/database migrar",
+    "compilar": "pnpm -r compilar",
+    "probar": "pnpm -r probar"
+  }
+}
