@@ -9,7 +9,7 @@ from playwright.async_api import async_playwright
 ARCHIVO = pathlib.Path(sys.argv[1]).resolve().as_uri()
 SALIDA = pathlib.Path(sys.argv[2]); SALIDA.mkdir(parents=True, exist_ok=True)
 ANCHOS = [(360, 740), (390, 844), (768, 1024), (1440, 900)]
-PANTALLAS = ["mando", "tiendas", "plantillas", "ia"]
+PANTALLAS = ["inicio", "tiendas", "crear", "productos", "pedidos", "clientes", "marketing", "automatizaciones", "analisis", "plantillas", "apps", "configuracion", "editor"]
 
 MEDIR = r"""() => {
   const fallos = [];
@@ -31,7 +31,7 @@ MEDIR = r"""() => {
     if (e.scrollWidth > e.clientWidth + 1 && s.textOverflow !== 'ellipsis' && s.overflowX !== 'auto' && s.display !== 'inline' && !e.closest('.chips')) fallos.push('Texto cortado sin puntos suspensivos: ' + quien(e));
   }
   // Tamaño de lo que se toca
-  const tocables = [...document.querySelectorAll('button, a[href], input, select, textarea')].filter(visible);
+  const tocables = [...document.querySelectorAll('button, a[href], input, select, textarea')].filter((e) => visible(e) && !e.classList.contains('oculto'));
   for (const e of tocables) {
     const r = e.getBoundingClientRect();
     if (r.height < 43.5 || r.width < 43.5) fallos.push('Menos de 44 px (' + Math.round(r.width) + '×' + Math.round(r.height) + '): ' + quien(e));
@@ -52,12 +52,12 @@ MEDIR = r"""() => {
   // Contraste de los textos
   const lum = (c) => { const v = c.map((x) => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
   const rgba = (t) => { const m = t.match(/[\d.]+/g); return m ? m.map(Number) : null; };
-  const fondoDe = (e) => { let base = [14, 15, 18]; const pila = []; for (let x = e; x; x = x.parentElement) { const c = rgba(getComputedStyle(x).backgroundColor); if (c && (c[3] === undefined || c[3] > 0)) { pila.push(c); if (c[3] === undefined || c[3] === 1) break; } } let col = pila.length && (pila[pila.length - 1][3] === undefined || pila[pila.length - 1][3] === 1) ? pila.pop().slice(0, 3) : rgba(getComputedStyle(document.body).backgroundColor).slice(0, 3); while (pila.length) { const c = pila.pop(); const a = c[3]; col = col.map((v, i) => v * (1 - a) + c[i] * a); } return col; };
+  const fondoDe = (e) => { const pila = []; for (let x = e; x; x = x.parentElement) { if (getComputedStyle(x).backgroundImage !== 'none') return null; const c = rgba(getComputedStyle(x).backgroundColor); if (c && (c[3] === undefined || c[3] > 0)) { pila.push(c); if (c[3] === undefined || c[3] === 1) break; } } let col = pila.length && (pila[pila.length - 1][3] === undefined || pila[pila.length - 1][3] === 1) ? pila.pop().slice(0, 3) : rgba(getComputedStyle(document.body).backgroundColor).slice(0, 3); while (pila.length) { const c = pila.pop(); const a = c[3]; col = col.map((v, i) => v * (1 - a) + c[i] * a); } return col; };
   const vistos = new Set();
   for (const e of document.querySelectorAll('body *')) {
     if (!visible(e) || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
     const s = getComputedStyle(e); const c = rgba(s.color); if (!c) continue;
-    const f = fondoDe(e); const l1 = lum(c.slice(0, 3)), l2 = lum(f); const razon = (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05);
+    const f = fondoDe(e); if (!f) continue; /* fondo con degradado: se revisa a ojo */ const l1 = lum(c.slice(0, 3)), l2 = lum(f); const razon = (Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05);
     const grande = parseFloat(s.fontSize) >= 18.5 || (parseFloat(s.fontSize) >= 14 && parseInt(s.fontWeight) >= 700);
     const clave = s.color + '|' + f.map(Math.round).join(',');
     if (razon < (grande ? 3 : 4.5) && !vistos.has(clave) && !e.disabled && !e.closest('[disabled]')) { vistos.add(clave); fallos.push('Contraste bajo (' + razon.toFixed(2) + '): ' + quien(e)); }
@@ -89,23 +89,37 @@ async def main():
             for nombre in PANTALLAS:
                 pasos.append((nombre, f"location.hash='{nombre}'", None))
             pasos += [
-                ("tiendas-vacia", "location.hash='tiendas'", "document.querySelector('#busca-tiendas').value='zzz';document.querySelector('#busca-tiendas').dispatchEvent(new Event('input',{bubbles:true}))"),
-                ("plantillas-favoritas-vacia", "location.hash='plantillas'", "document.querySelector('[data-accion=f-pl][data-valor=favoritas]').click()"),
-                ("hoja-nueva-tienda", "location.hash='tiendas'", "document.querySelector('#b-crear').click();document.querySelector('.opcion[data-accion=nueva-tienda]').click();document.querySelector('#f-tienda button[type=submit]').click()"),
-                ("hoja-tienda-nombre-largo", "location.hash='tiendas'", "document.querySelector('[data-accion=ver-tienda][data-valor=mimbre]').click()"),
-                ("hoja-plantilla", "location.hash='plantillas'", "document.querySelector('[data-accion=ver-pl]').click()"),
-                ("hoja-importar", "location.hash='plantillas'", "document.querySelector('#b-crear').click();document.querySelector('.opcion[data-accion=importar]').click()"),
-                ("hoja-aspecto", "location.hash='mando'", "document.querySelector('[data-accion=aspecto]').click()"),
-                ("ia-en-pausa", "location.hash='ia'", "document.querySelector('[data-accion=parar]').click();document.querySelector('[data-accion=confirmar-parar]').click()"),
-                ("mando-claro", "location.hash='mando'", "document.documentElement.dataset.tema='claro'"),
-                ("ia-claro", "location.hash='ia'", "document.documentElement.dataset.tema='claro'"),
+                ("tiendas-vacia", "location.hash='tiendas'", "var b=Q('#busca-tiendas');b.value='zzz';b.dispatchEvent(new Event('input',{bubbles:true}))"),
+                ("crear-paso2", "location.hash='crear'", "Q('[data-accion=paso-sig]').click()"),
+                ("crear-paso2-errores", "location.hash='crear'", "Q('[data-accion=paso-sig]').click();Q('[data-accion=paso-sig]').click()"),
+                ("crear-paso3-digital", "location.hash='crear'", "Q('[data-accion=paso-sig]').click();Q('#n-nombre').value='Papelería Azahar · Láminas, agendas y plantillas para imprimir en casa';Q('[data-accion=tipo][data-valor=digital]').click();Q('[data-accion=paso-sig]').click()"),
+                ("crear-paso4-fin", "location.hash='crear'", "Q('[data-accion=paso-sig]').click();Q('#n-nombre').value='Bici Sur';Q('[data-accion=tipo][data-valor=fisico]').click();Q('[data-accion=paso-sig]').click();Q('[data-accion=paso-sig]').click()", 4600),
+                ("plantillas-importar", "location.hash='plantillas'", "Q('[data-accion=vista-pl][data-valor=importar]').click()"),
+                ("hoja-tienda-nombre-largo", "location.hash='tiendas'", "Q('[data-accion=ver-tienda][data-valor=mimbre]').click()"),
+                ("hoja-producto-fisico", "location.hash='productos'", "Q('[data-accion=ver-producto][data-valor=p1]').click()"),
+                ("hoja-producto-digital", "location.hash='productos'", "Q('[data-accion=ver-producto][data-valor=p3]').click()"),
+                ("hoja-nuevo-producto-digital", "location.hash='productos'", "Q('#b-crear').click();Q('.opcion[data-accion=nuevo-producto]').click();Q('[data-accion=tipo-prod][data-valor=digital]').click();Q('#f-prod button[type=submit]').click()"),
+                ("hoja-pedido", "location.hash='pedidos'", "Q('[data-accion=ver-pedido]').click()"),
+                ("hoja-plantilla", "location.hash='plantillas'", "Q('[data-accion=ver-pl]').click()"),
+                ("hoja-informe", "location.hash='plantillas'", "Q('[data-accion=vista-pl][data-valor=importar]').click();Q('[data-accion=informe-ejemplo]').click()"),
+                ("hoja-ideas", "location.hash='inicio'", "Q('[data-accion=ver-ideas]').click()"),
+                ("hoja-campana", "location.hash='marketing'", "Q('#b-crear').click();Q('.opcion[data-accion=nueva-campana]').click();Q('#f-camp button[type=submit]').click()"),
+                ("hoja-avisos", "location.hash='inicio'", "Q('[data-accion=avisos]').click()"),
+                ("hoja-mas", "location.hash='inicio'", "Q('#b-menu').click()"),
+                ("config-en-pausa", "location.hash='configuracion'", "Q('[data-accion=parar]').click();Q('[data-accion=confirmar-parar]').click()"),
+                ("editor-movil", "location.hash='editor'", "Q('[data-accion=vista-ed][data-valor=\"1\"]').click()"),
+                ("inicio-oscuro", "location.hash='inicio'", "document.documentElement.dataset.tema='oscuro'"),
+                ("productos-oscuro", "location.hash='productos'", "document.documentElement.dataset.tema='oscuro'"),
+                ("crear-oscuro", "location.hash='crear'", "document.documentElement.dataset.tema='oscuro';Q('[data-accion=paso-sig]').click()"),
             ]
-            for nombre, ir, despues in pasos:
+            for paso in pasos:
+                nombre, ir, despues = paso[0], paso[1], paso[2]
+                espera = paso[3] if len(paso) > 3 else 220
                 await pag.goto(ARCHIVO); await pag.evaluate("try{localStorage.clear()}catch(e){}"); await pag.goto(ARCHIVO)
                 await pag.wait_for_timeout(350)
                 await pag.evaluate(ir); await pag.wait_for_timeout(120)
                 if despues:
-                    await pag.evaluate(despues); await pag.wait_for_timeout(200)
+                    await pag.evaluate("window.Q=function(s){return document.querySelector(s)};" + despues); await pag.wait_for_timeout(espera)
                 fallos = await pag.evaluate(MEDIR)
                 await pag.screenshot(path=str(SALIDA / f"{ancho}-{nombre}.png"), full_page=not nombre.startswith("hoja"))
                 total += 1

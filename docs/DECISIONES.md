@@ -15,6 +15,9 @@ Cada decisión importante se anota aquí con su motivo.
 | 9 | 29 nov 2026 | Nombres técnicos (tablas, campos) en inglés; todo lo que ve una persona, en español | El documento fija los nombres de las tablas; la interfaz y la documentación son en español |
 | 10 | 29 nov 2026 | Tipografía del sistema en el panel de la fase 0 | Las tipografías propias se añaden servidas desde el programa cuando se elija el aspecto |
 | 11 | 29 nov 2026 | Prueba de copia y restauración adelantada a la fase 1 | No trabajar meses sin haber probado que una copia se recupera |
+| 12 | 29 nov 2026 | El aspecto del panel sigue la imagen de referencia enviada: lateral oscuro, fondo claro y acento violeta. Sin portada de venta | Decisión de quien dirige el proyecto; sustituye a la dirección «grafito con acento azul» del documento inicial |
+| 13 | 29 nov 2026 | Cada tienda tiene un tipo de producto: físicos, dropshipping, digitales, o físicos y digitales. Cada producto es «se envía» o «se descarga» | La plataforma debe servir igual para producto físico y digital; el tipo decide envíos, existencias, entrega por descarga, pago y plantilla |
+| 14 | 29 nov 2026 | El asistente de creación pregunta el tipo de producto y prepara la tienda según la respuesta | Petición expresa: que cada tienda nazca adaptada a lo que vende |
 
 ## Versiones instaladas
 

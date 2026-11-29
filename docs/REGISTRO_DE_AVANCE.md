@@ -1,5 +1,19 @@
 # Registro de avance
 
+## Entrega 0.3 · 29 nov 2026
+
+**Qué cambia:** la maqueta se rehace con el aspecto de la imagen de referencia que envió quien dirige el proyecto (menú lateral oscuro, fondo claro, tarjetas blancas y acento violeta), sin la portada de venta. La anterior se conserva en `docs/maqueta/maqueta-0.2-anterior.html`.
+
+**Pantallas (13):** Inicio, Tiendas, Crear tienda, Productos, Pedidos, Clientes, Marketing IA, Automatizaciones, Análisis, Plantillas, Apps, Configuración y Editor de tienda.
+
+**Producto físico y digital:** cada tienda tiene un tipo de producto (físicos, dropshipping, digitales, o físicos y digitales). El asistente de creación pregunta el tipo y adapta la configuración, la plantilla recomendada y los pasos que prepara la IA. Productos, pedidos, automatizaciones, plantillas y análisis distinguen lo que se envía de lo que se descarga.
+
+**Control de diseño:** 140 vistas medidas (35 estados en 360, 390, 768 y 1440 px), sin fallos en la última pasada. Capturas revisadas a ojo: 5. El medidor no sabe calcular el contraste sobre fondos con degradado (el logotipo y la portada del editor): eso se miró a ojo.
+
+**Lo que no se ha hecho:** revisión por un revisor independiente, prueba en un móvil real y prueba con el teclado abierto. La creación de la tienda con IA es una simulación.
+
+**Siguiente:** con el visto bueno, pasar estas piezas al panel real y añadir el tipo de producto al esquema de datos (fase 1).
+
 ## Entrega 0.2 · 29 nov 2026
 
 **Qué hay:** maqueta navegable del centro de mando en `docs/maqueta/index.html`, con cuatro pantallas (Centro de mando, Tiendas, Plantillas y Agentes de IA), tema oscuro y claro, y tres colores de acento para elegir. Todos los datos son de ejemplo.
