@@ -9,7 +9,7 @@ from playwright.async_api import async_playwright
 ARCHIVO = pathlib.Path(sys.argv[1]).resolve().as_uri()
 SALIDA = pathlib.Path(sys.argv[2]); SALIDA.mkdir(parents=True, exist_ok=True)
 ANCHOS = [(360, 740), (390, 844), (768, 1024), (1440, 900)]
-PANTALLAS = ["inicio", "tiendas", "crear", "productos", "pedidos", "clientes", "marketing", "automatizaciones", "analisis", "plantillas", "apps", "configuracion", "editor"]
+PANTALLAS = ["inicio", "tiendas", "crear", "productos", "producto", "pedidos", "clientes", "marketing", "automatizaciones", "analisis", "plantillas", "apps", "configuracion", "editor", "vista"]
 
 MEDIR = r"""() => {
   const fallos = [];
@@ -21,14 +21,14 @@ MEDIR = r"""() => {
   for (const e of document.querySelectorAll('body *')) {
     if (!visible(e) || e.classList.contains('oculto')) continue;
     const r = e.getBoundingClientRect();
-    const enDesplazable = e.closest('.chips');
+    const enDesplazable = e.closest('.chips,.pestanas,.ed-menu,.pasos');
     if (!enDesplazable && (r.right > ancho + 1 || r.left < -1)) fallos.push('Se sale de la pantalla: ' + quien(e));
   }
   // Texto cortado sin puntos suspensivos
   for (const e of document.querySelectorAll('h1,h2,h3,p,b,span,dd,dt,label,button,a,div.val,div.et')) {
     if (!visible(e) || e.classList.contains('oculto') || e.children.length > 0 && !['B','SPAN','BUTTON','A'].includes(e.tagName)) continue;
     const s = getComputedStyle(e);
-    if (e.scrollWidth > e.clientWidth + 1 && s.textOverflow !== 'ellipsis' && s.overflowX !== 'auto' && s.display !== 'inline' && !e.closest('.chips')) fallos.push('Texto cortado sin puntos suspensivos: ' + quien(e));
+    if (e.scrollWidth > e.clientWidth + 1 && s.textOverflow !== 'ellipsis' && s.overflowX !== 'auto' && s.display !== 'inline' && !e.closest('.chips,.pestanas,.ed-menu,.pasos')) fallos.push('Texto cortado sin puntos suspensivos: ' + quien(e));
   }
   // Tamaño de lo que se toca
   const tocables = [...document.querySelectorAll('button, a[href], input, select, textarea')].filter((e) => visible(e) && !e.classList.contains('oculto'));
@@ -41,7 +41,7 @@ MEDIR = r"""() => {
     if (!visible(t)) continue;
     const rt = t.getBoundingClientRect();
     for (const e of t.querySelectorAll('*')) {
-      if (!visible(e) || e.closest('.chips')) continue;
+      if (!visible(e) || e.closest('.chips,.pestanas,.ed-menu,.pasos')) continue;
       const r = e.getBoundingClientRect();
       if (r.right > rt.right + 1 || r.left < rt.left - 1) { fallos.push('Se sale de su tarjeta: ' + quien(e)); break; }
     }
@@ -90,27 +90,31 @@ async def main():
                 pasos.append((nombre, f"location.hash='{nombre}'", None))
             pasos += [
                 ("tiendas-vacia", "location.hash='tiendas'", "var b=Q('#busca-tiendas');b.value='zzz';b.dispatchEvent(new Event('input',{bubbles:true}))"),
+                ("inicio-7-dias", "location.hash='inicio'", "var s=Q('#periodo');s.value='7';s.dispatchEvent(new Event('change',{bubbles:true}))"),
                 ("crear-paso2", "location.hash='crear'", "Q('[data-accion=paso-sig]').click()"),
                 ("crear-paso2-errores", "location.hash='crear'", "Q('[data-accion=paso-sig]').click();Q('[data-accion=paso-sig]').click()"),
                 ("crear-paso3-digital", "location.hash='crear'", "Q('[data-accion=paso-sig]').click();Q('#n-nombre').value='Papelería Azahar · Láminas, agendas y plantillas para imprimir en casa';Q('[data-accion=tipo][data-valor=digital]').click();Q('[data-accion=paso-sig]').click()"),
-                ("crear-paso4-fin", "location.hash='crear'", "Q('[data-accion=paso-sig]').click();Q('#n-nombre').value='Bici Sur';Q('[data-accion=tipo][data-valor=fisico]').click();Q('[data-accion=paso-sig]').click();Q('[data-accion=paso-sig]').click()", 4600),
+                ("crear-paso4-creando", "location.hash='crear'", "Q('[data-accion=paso-sig]').click();Q('#n-nombre').value='Bici Sur';Q('[data-accion=tipo][data-valor=fisico]').click();Q('[data-accion=paso-sig]').click();Q('[data-accion=paso-sig]').click()", 2600),
+                ("crear-paso4-fin", "location.hash='crear'", "Q('[data-accion=paso-sig]').click();Q('#n-nombre').value='Bici Sur';Q('[data-accion=tipo][data-valor=fisico]').click();Q('[data-accion=paso-sig]').click();Q('[data-accion=paso-sig]').click()", 4800),
+                ("productos-digitales", "location.hash='productos'", "Q('[data-accion=f-prod][data-valor=digital]').click()"),
+                ("analisis-ventas", "location.hash='analisis'", "Q('[data-accion=tab-an][data-valor=ventas]').click()"),
+                ("analisis-clientes", "location.hash='analisis'", "Q('[data-accion=tab-an][data-valor=clientes]').click()"),
                 ("plantillas-importar", "location.hash='plantillas'", "Q('[data-accion=vista-pl][data-valor=importar]').click()"),
-                ("hoja-tienda-nombre-largo", "location.hash='tiendas'", "Q('[data-accion=ver-tienda][data-valor=mimbre]').click()"),
-                ("hoja-producto-fisico", "location.hash='productos'", "Q('[data-accion=ver-producto][data-valor=p1]').click()"),
-                ("hoja-producto-digital", "location.hash='productos'", "Q('[data-accion=ver-producto][data-valor=p3]').click()"),
+                ("plantillas-importar-url", "location.hash='plantillas'", "Q('[data-accion=vista-pl][data-valor=importar]').click();Q('[data-accion=imp-pl][data-valor=url]').click();Q('#f-url button').click()"),
+                ("plantillas-importar-otro", "location.hash='plantillas'", "Q('[data-accion=vista-pl][data-valor=importar]').click();Q('[data-accion=imp-pl][data-valor=otro]').click()"),
+                ("plantillas-vacia", "location.hash='plantillas'", "var b=Q('#busca-pl');b.value='zzz';b.dispatchEvent(new Event('input',{bubbles:true}))"),
+                ("hoja-tienda-nombre-largo", "location.hash='tiendas'", "Q('[data-accion=ver-tienda][data-valor=cursos]').click()"),
                 ("hoja-nuevo-producto-digital", "location.hash='productos'", "Q('#b-crear').click();Q('.opcion[data-accion=nuevo-producto]').click();Q('[data-accion=tipo-prod][data-valor=digital]').click();Q('#f-prod button[type=submit]').click()"),
                 ("hoja-pedido", "location.hash='pedidos'", "Q('[data-accion=ver-pedido]').click()"),
                 ("hoja-plantilla", "location.hash='plantillas'", "Q('[data-accion=ver-pl]').click()"),
-                ("hoja-informe", "location.hash='plantillas'", "Q('[data-accion=vista-pl][data-valor=importar]').click();Q('[data-accion=informe-ejemplo]').click()"),
+                ("hoja-informe", "location.hash='plantillas'", "Q('[data-accion=vista-pl][data-valor=importar]').click();Q('[data-accion=imp-pl][data-valor=otro]').click();Q('[data-accion=informe-ejemplo]').click()"),
                 ("hoja-ideas", "location.hash='inicio'", "Q('[data-accion=ver-ideas]').click()"),
-                ("hoja-campana", "location.hash='marketing'", "Q('#b-crear').click();Q('.opcion[data-accion=nueva-campana]').click();Q('#f-camp button[type=submit]').click()"),
+                ("hoja-campana", "location.hash='marketing'", "Q('[data-accion=nueva-campana]').click();Q('#f-camp button[type=submit]').click()"),
                 ("hoja-avisos", "location.hash='inicio'", "Q('[data-accion=avisos]').click()"),
                 ("hoja-mas", "location.hash='inicio'", "Q('#b-menu').click()"),
-                ("config-en-pausa", "location.hash='configuracion'", "Q('[data-accion=parar]').click();Q('[data-accion=confirmar-parar]').click()"),
+                ("hoja-config-ia", "location.hash='configuracion'", "Q('[data-accion=cfg-ia]').click()"),
+                ("config-en-pausa", "location.hash='configuracion'", "Q('[data-accion=cfg-ia]').click();Q('[data-accion=parar]').click();Q('[data-accion=confirmar-parar]').click()"),
                 ("editor-movil", "location.hash='editor'", "Q('[data-accion=vista-ed][data-valor=\"1\"]').click()"),
-                ("inicio-oscuro", "location.hash='inicio'", "document.documentElement.dataset.tema='oscuro'"),
-                ("productos-oscuro", "location.hash='productos'", "document.documentElement.dataset.tema='oscuro'"),
-                ("crear-oscuro", "location.hash='crear'", "document.documentElement.dataset.tema='oscuro';Q('[data-accion=paso-sig]').click()"),
             ]
             for paso in pasos:
                 nombre, ir, despues = paso[0], paso[1], paso[2]

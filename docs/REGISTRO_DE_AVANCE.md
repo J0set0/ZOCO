@@ -1,5 +1,19 @@
 # Registro de avance
 
+## Entrega 0.4 · 30 nov 2026
+
+**Qué cambia:** la maqueta se rehace como réplica de la imagen de referencia. Los colores se han medido sobre la propia imagen (lateral #18182A, fondo #F6F6FC, violeta #5A48EA a #735BF2, series violeta, azul, verde y rosa) y cada pantalla sigue la disposición de la suya: panel principal, asistente de configuración, creación con IA, tiendas, biblioteca e importador de plantillas, análisis de producto, editor, automatizaciones, analítica, pedidos, marketing, apps, configuración y vista de tienda en móvil. Sin portada de venta.
+
+**Lo que se añade a la referencia:** el tipo de producto de cada tienda (físicos, dropshipping, digitales o los dos) en el paso «Tu negocio» del asistente, las pantallas de Productos y Clientes (están en el menú de la referencia, pero no dibujadas) y la versión para móvil del panel.
+
+**Diferencias con la referencia, a propósito:** el nombre es ZOCO y no «AI Commerce OS»; las cifras van en euros; no se usan las fotos, la foto de perfil ni los logotipos de otras marcas (van dibujos propios e iniciales); los verdes son un punto más oscuros para que el texto se lea bien.
+
+**A decidir:** la referencia enseña importación desde WooCommerce y PrestaShop, que no estaban en el plan (solo Shopify, HTML, React y Next.js). Están dibujadas; falta decidir si entran.
+
+**Control de diseño:** 164 vistas medidas (41 estados en 360, 390, 768 y 1440 px), sin fallos en la última pasada. Comparadas a ojo con la referencia: 14 capturas.
+
+**Lo que no se ha hecho:** revisión por un revisor independiente y prueba en un móvil real.
+
 ## Entrega 0.3 · 29 nov 2026
 
 **Qué cambia:** la maqueta se rehace con el aspecto de la imagen de referencia que envió quien dirige el proyecto (menú lateral oscuro, fondo claro, tarjetas blancas y acento violeta), sin la portada de venta. La anterior se conserva en `docs/maqueta/maqueta-0.2-anterior.html`.
