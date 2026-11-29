@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="es" data-tema="oscuro" data-acento="azul">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZOCO Centro de mando</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* ZOCO · Maqueta del centro de mando. Grafito con paneles carbón y un acento sobrio.
+   Móvil primero: barra inferior en móvil, menú lateral fijo en ordenador. */
+:root{
+  --fondo:#0E0F12; --superficie:#17191E; --superficie-2:#1F2229; --linea:rgba(255,255,255,.09); --linea-2:rgba(255,255,255,.18);
+  --texto:#F2F3F5; --claro:#C3C7CF; --apagado:#949AA6; --acento:#6C98FF; --sobre-acento:#0B1020; --acento-suave:rgba(108,152,255,.14);
+  --bien:#5BD6A0; --aviso:#F2B866; --error:#FF9A90; --info:#6FA8FF;
+  --titulos:Sora,Inter,system-ui,sans-serif; --letra:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --e1:4px; --e2:8px; --e3:12px; --e4:16px; --e5:24px; --e6:32px; --e7:48px;
+  --t-mini:12.5px; --t-base:15px; --t-medio:17px; --t-titulo:22px; --t-grande:28px;
+  --radio:14px; --radio-ctrl:12px; --toque:44px; --barra:64px;
+  color-scheme:dark;
+}
+:root[data-tema="claro"]{
+  --fondo:#F3F4F7; --superficie:#FFFFFF; --superficie-2:#ECEEF3; --linea:rgba(15,20,30,.11); --linea-2:rgba(15,20,30,.22);
+  --texto:#12151B; --claro:#3A4150; --apagado:#5E6778; --acento:#1F4FCC; --sobre-acento:#FFFFFF; --acento-suave:rgba(31,79,204,.09);
+  --bien:#0B6B4A; --aviso:#7A4D00; --error:#B02A22; --info:#1F4FCC; color-scheme:light;
+}
+:root[data-acento="verde"]{--acento:#5ED0A2; --sobre-acento:#06231A; --acento-suave:rgba(94,208,162,.14)}
+:root[data-acento="ambar"]{--acento:#F0B45C; --sobre-acento:#2A1A00; --acento-suave:rgba(240,180,92,.14)}
+:root[data-tema="claro"][data-acento="verde"]{--acento:#0F7A55; --sobre-acento:#FFFFFF; --acento-suave:rgba(15,122,85,.10)}
+:root[data-tema="claro"][data-acento="ambar"]{--acento:#8A5700; --sobre-acento:#FFFFFF; --acento-suave:rgba(138,87,0,.10)}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:400 var(--t-base)/1.5 var(--letra);color:var(--texto);background:var(--fondo);overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}
+h1{font:700 var(--t-titulo)/1.2 var(--titulos);letter-spacing:-.01em}
+h2{font:600 var(--t-medio)/1.3 var(--titulos)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acento);outline-offset:2px;border-radius:8px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.apagado{color:var(--apagado)} .mini{font-size:var(--t-mini)}
+svg.ico{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ── Armazón ── */
+.armazon{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr)}
+.lateral{display:none}
+.cuerpo{min-width:0;padding:var(--e4) var(--e4) calc(var(--barra) + var(--e6) + env(safe-area-inset-bottom,0px))}
+.cabecera{display:flex;align-items:center;justify-content:space-between;gap:var(--e3);min-height:var(--toque);margin-bottom:var(--e4)}
+.cabecera .tit{min-width:0}
+.cabecera .acc{display:flex;gap:var(--e2);flex:0 0 auto}
+.marca{font:700 15px/1 var(--titulos);letter-spacing:.16em;display:flex;align-items:center;gap:var(--e2)}
+.marca i{width:22px;height:22px;border-radius:6px;background:var(--acento);display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:5px}
+.marca i b{background:var(--sobre-acento);border-radius:1px}
+.inferior{position:fixed;left:0;right:0;bottom:0;z-index:30;height:calc(var(--barra) + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);
+  background:var(--superficie);border-top:1px solid var(--linea);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center}
+.inferior a,.inferior button{height:var(--barra);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:var(--apagado);font-size:11.5px;font-weight:500;background:none;border:0;cursor:pointer}
+.inferior a[aria-current=page]{color:var(--acento)}
+.inferior .mas span{width:48px;height:48px;border-radius:50%;background:var(--acento);color:var(--sobre-acento);display:grid;place-items:center}
+.inferior .mas svg{width:24px;height:24px;flex-basis:24px}
+@media(min-width:900px){
+  .armazon{grid-template-columns:232px minmax(0,1fr)}
+  .lateral{display:flex;flex-direction:column;gap:var(--e1);position:sticky;top:0;height:100vh;padding:var(--e5) var(--e3);background:var(--superficie);border-right:1px solid var(--linea)}
+  .lateral .marca{padding:0 var(--e3) var(--e5)}
+  .lateral a{display:flex;align-items:center;gap:var(--e3);min-height:var(--toque);padding:0 var(--e3);border-radius:var(--radio-ctrl);color:var(--claro);text-decoration:none;font-weight:500}
+  .lateral a:hover{background:var(--superficie-2)}
+  .lateral a[aria-current=page]{background:var(--acento-suave);color:var(--acento)}
+  .lateral .pie{margin-top:auto;padding:var(--e3);font-size:var(--t-mini);color:var(--apagado)}
+  .inferior{display:none}
+  .cuerpo{padding:var(--e6) var(--e6) var(--e7);max-width:1240px}
+  .solo-movil{display:none!important}
+}
+@media(max-width:899px){.solo-ordenador{display:none!important}}
+
+/* ── Piezas ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--e2);min-height:var(--toque);padding:0 var(--e4);border-radius:var(--radio-ctrl);border:1px solid var(--linea-2);background:transparent;color:var(--texto);font-weight:600;cursor:pointer;white-space:nowrap;text-decoration:none}
+.btn:hover{background:var(--superficie-2)}
+.btn.principal{background:var(--acento);border-color:var(--acento);color:var(--sobre-acento)}
+.btn.principal:hover{filter:brightness(1.07)}
+.btn.icono{width:var(--toque);padding:0}
+.btn.suave{background:var(--acento-suave);border-color:transparent;color:var(--acento)}
+.btn.suave:hover{background:var(--acento-suave);filter:brightness(1.15)}
+.btn.mini{font-size:13.5px;padding:0 var(--e3)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.discreto{background:none;border:0;padding:0 var(--e1);min-height:var(--toque);color:var(--error);text-decoration:underline;cursor:pointer;font-size:14px}
+.tarjeta{background:var(--superficie);border:1px solid var(--linea);border-radius:var(--radio);padding:var(--e4);min-width:0}
+.tarjeta>header{display:flex;align-items:center;justify-content:space-between;gap:var(--e3);flex-wrap:wrap;margin-bottom:var(--e3)}
+.pildora{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;background:var(--superficie-2);font-size:12.5px;font-weight:600;white-space:nowrap;flex:0 0 auto}
+.pildora::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pildora.bien{color:var(--bien)} .pildora.aviso{color:var(--aviso)} .pildora.error{color:var(--error)} .pildora.info{color:var(--info)} .pildora.neutra{color:var(--apagado)}
+.rejilla{display:grid;gap:var(--e3)}
+.cifras{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:900px){.cifras{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.cifra{padding:var(--e3) var(--e4)}
+.cifra .et{font-size:var(--t-mini);color:var(--apagado);font-weight:500}
+.cifra .val{font:700 21px/1.25 var(--titulos);margin-top:2px}
+.cifra .var{font-size:12px;margin-top:2px}
+.cifra .var.sube{color:var(--bien)} .cifra .var.baja{color:var(--error)} .cifra .var.igual{color:var(--apagado)}
+.cifra.ancha{grid-column:1/-1}
+@media(min-width:900px){.cifra.ancha{grid-column:auto}}
+.dos{grid-template-columns:minmax(0,1fr);align-items:start}
+@media(min-width:1000px){.dos{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+.lista{list-style:none;margin:0;padding:0}
+.fila{display:flex;align-items:center;gap:var(--e3);padding:var(--e3) 0;border-top:1px solid var(--linea);min-height:60px}
+.lista>.fila:first-child{border-top:0}
+.fila .txt{min-width:0;flex:1}
+.fila .txt b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila .txt span{display:block;font-size:var(--t-mini);color:var(--apagado);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila .der{flex:0 0 auto;text-align:right}
+.fila.larga .txt b,.fila.larga .txt span{white-space:normal;overflow:visible}
+.fila.apilada{flex-direction:column;align-items:flex-start;gap:6px}
+.fila.apilada .txt{flex:0 0 auto;width:100%}
+@media(min-width:1000px){.fila.apilada{flex-direction:row;align-items:center;gap:var(--e3)}.fila.apilada .txt{flex:1;width:auto}}
+button.fila{width:100%;background:none;border:0;border-top:1px solid var(--linea);text-align:left;cursor:pointer;border-radius:0}
+button.fila:hover{background:var(--superficie-2)}
+.chips{display:flex;gap:var(--e2);overflow-x:auto;scrollbar-width:none;margin:0 calc(var(--e4)*-1);padding:2px var(--e4)}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;min-height:var(--toque);padding:0 var(--e4);border-radius:999px;border:1px solid var(--linea-2);background:transparent;font-weight:500;font-size:14px;cursor:pointer;color:var(--claro);white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--acento-suave);border-color:var(--acento);color:var(--acento)}
+@media(min-width:900px){.chips{margin:0;padding:2px 0;flex-wrap:wrap}}
+.campo{display:grid;gap:6px;margin-bottom:var(--e4)}
+.campo label{font-size:14px;font-weight:600}
+.campo input,.campo select,.campo textarea,.buscador input{width:100%;min-height:var(--toque);padding:10px var(--e3);border-radius:var(--radio-ctrl);border:1px solid var(--linea-2);background:var(--fondo);font-size:16px}
+.campo textarea{min-height:96px;resize:vertical}
+.campo .err{color:var(--error);font-size:13px;min-height:0}
+.buscador{position:relative}
+.buscador svg{position:absolute;left:12px;top:12px;color:var(--apagado)}
+.buscador input{padding-left:40px}
+.vacio{text-align:center;padding:var(--e6) var(--e4);color:var(--apagado)}
+.vacio b{display:block;color:var(--texto);font:600 var(--t-medio)/1.3 var(--titulos);margin-bottom:var(--e1)}
+.vacio .btn{margin-top:var(--e4)}
+.ejemplo{display:flex;align-items:center;gap:var(--e2);font-size:var(--t-mini);color:var(--apagado);border:1px dashed var(--linea-2);border-radius:999px;padding:4px 12px;width:max-content;max-width:100%;margin-bottom:var(--e4)}
+.propuesta{border-top:1px solid var(--linea);padding:var(--e3) 0}
+.propuesta:first-of-type{border-top:0;padding-top:0}
+.propuesta p{margin:4px 0 2px;font-weight:500}
+.propuesta .acc{display:flex;gap:var(--e2);margin-top:var(--e3);flex-wrap:wrap}
+.segmentos{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--e1);background:var(--superficie-2);padding:var(--e1);border-radius:var(--radio-ctrl)}
+.segmentos button{min-height:var(--toque);border:0;border-radius:9px;background:transparent;font-weight:600;cursor:pointer;color:var(--claro)}
+.segmentos button[aria-pressed=true]{background:var(--acento);color:var(--sobre-acento)}
+.aviso-banda{display:flex;align-items:center;justify-content:space-between;gap:var(--e3);flex-wrap:wrap;background:var(--superficie-2);border:1px solid var(--aviso);border-radius:var(--radio);padding:var(--e3) var(--e4);margin-bottom:var(--e4)}
+.pl-rejilla{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:700px){.pl-rejilla{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1100px){.pl-rejilla{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.pl{padding:0;overflow:hidden;text-align:left;cursor:pointer;color:inherit;width:100%}
+.pl:hover{border-color:var(--linea-2)}
+.pl .mini-web{aspect-ratio:4/3;display:grid;grid-template-rows:14px 1fr 1fr;gap:6px;padding:10px}
+.pl .mini-web i{border-radius:4px;display:block}
+.pl .datos{padding:var(--e3);border-top:1px solid var(--linea);display:grid;gap:6px}
+.pl .datos b{font-weight:600;line-height:1.3}
+.pl{display:flex;flex-direction:column}
+.pl .datos{flex:1;align-content:start}
+.grafico{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--e2);align-items:end;height:150px;margin-top:var(--e3)}
+.grafico div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%}
+.grafico i{display:block;width:100%;max-width:44px;border-radius:6px 6px 2px 2px;background:var(--acento);opacity:.85}
+.grafico div:last-child i{opacity:1}
+.grafico span{font-size:11.5px;color:var(--apagado)}
+.dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--e2) var(--e4);margin:0 0 var(--e4)}
+.dl dt{color:var(--apagado);font-size:14px} .dl dd{margin:0;text-align:right;font-weight:500}
+
+/* ── Hoja emergente y aviso breve ── */
+.velo{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:none;align-items:flex-end;justify-content:center}
+.velo.ver{display:flex}
+.hoja{background:var(--superficie);border:1px solid var(--linea);width:100%;max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:var(--e5) var(--e4) calc(var(--e5) + env(safe-area-inset-bottom,0px))}
+.hoja h2{font-size:19px;margin-bottom:var(--e1)}
+.hoja .sub{color:var(--apagado);margin-bottom:var(--e4)}
+.hoja .pie{display:flex;gap:var(--e2);justify-content:flex-end;flex-wrap:wrap;margin-top:var(--e4)}
+.hoja .pie .btn{flex:1 1 140px}
+@media(min-width:900px){.velo{align-items:center}.hoja{max-width:520px;border-radius:20px;padding:var(--e5)}.hoja .pie .btn{flex:0 0 auto}}
+.breve{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--barra) + var(--e4) + env(safe-area-inset-bottom,0px));z-index:60;background:var(--texto);color:var(--fondo);padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;max-width:calc(100vw - 32px);display:none;text-align:center}
+.breve.ver{display:block}
+@media(min-width:900px){.breve{bottom:var(--e5)}}
+.opciones{display:grid;gap:var(--e2)}
+.opcion{display:flex;align-items:center;gap:var(--e3);min-height:56px;padding:var(--e2) var(--e3);border-radius:var(--radio-ctrl);border:1px solid var(--linea-2);background:transparent;cursor:pointer;text-align:left;width:100%}
+.opcion:hover{background:var(--superficie-2)}
+.opcion span{display:block;font-size:var(--t-mini);color:var(--apagado)}
+.opcion .tx{min-width:0;flex:1}
+.muestras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--e2)}
+.muestra{min-height:var(--toque);border-radius:var(--radio-ctrl);border:1px solid var(--linea-2);background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:var(--e2);font-weight:600}
+.muestra i{width:14px;height:14px;border-radius:50%}
+.muestra[aria-pressed=true]{border-color:var(--acento);background:var(--acento-suave)}
+[hidden]{display:none!important}
+.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){.btn,.chip,.lateral a{transition:background .12s,border-color .12s}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-mando" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="12" width="8" height="9" rx="2"/><rect x="3" y="16" width="8" height="5" rx="2"/></symbol>
+  <symbol id="i-tienda" viewBox="0 0 24 24"><path d="M4 9l1.500-5h13L20 9"/><path d="M4 9v10a1 1 0 001 1h14a1 1 0 001-1V9"/><path d="M4 9a2.700 2.700 0 005.300 0 2.700 2.700 0 005.400 0A2.700 2.700 0 0020 9"/><path d="M9.500 20v-5h5v5"/></symbol>
+  <symbol id="i-plantilla" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></symbol>
+  <symbol id="i-ia" viewBox="0 0 24 24"><path d="M12 3l1.800 4.700L18.500 9.500l-4.700 1.800L12 16l-1.800-4.700L5.500 9.500l4.700-1.800z"/><path d="M18.500 15.500l.800 2 2 .800-2 .800-.800 2-.800-2-2-.800 2-.800z"/></symbol>
+  <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-aspecto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M4.900 4.900l1.800 1.800M17.300 17.300l1.800 1.800M4.900 19.100l1.800-1.800M17.300 6.700l1.800-1.800"/></symbol>
+  <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.500-3.500"/></symbol>
+  <symbol id="i-subir" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol>
+  <symbol id="i-enviar" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7z"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+</defs></svg>
+
+<div class="armazon">
+  <aside class="lateral" aria-label="Menú principal">
+    <div class="marca"><i><b></b><b></b><b></b><b></b></i>ZOCO</div>
+    <a href="#mando" data-ir="mando"><svg class="ico"><use href="#i-mando"/></svg>Centro de mando</a>
+    <a href="#tiendas" data-ir="tiendas"><svg class="ico"><use href="#i-tienda"/></svg>Tiendas</a>
+    <a href="#plantillas" data-ir="plantillas"><svg class="ico"><use href="#i-plantilla"/></svg>Plantillas</a>
+    <a href="#ia" data-ir="ia"><svg class="ico"><use href="#i-ia"/></svg>Agentes de IA</a>
+    <div class="pie">Maqueta · versión 0.2<br>Datos de ejemplo</div>
+  </aside>
+
+  <main class="cuerpo" id="cuerpo"></main>
+
+  <nav class="inferior" aria-label="Menú principal">
+    <a href="#mando" data-ir="mando"><svg class="ico"><use href="#i-mando"/></svg>Mando</a>
+    <a href="#tiendas" data-ir="tiendas"><svg class="ico"><use href="#i-tienda"/></svg>Tiendas</a>
+    <button class="mas" id="b-crear" aria-label="Crear"><span><svg class="ico"><use href="#i-mas"/></svg></span></button>
+    <a href="#plantillas" data-ir="plantillas"><svg class="ico"><use href="#i-plantilla"/></svg>Plantillas</a>
+    <a href="#ia" data-ir="ia"><svg class="ico"><use href="#i-ia"/></svg>Agentes</a>
+  </nav>
+</div>
+
+<div class="velo" id="velo"><div class="hoja" id="hoja" role="dialog" aria-modal="true" aria-labelledby="hoja-tit"></div></div>
+<div class="breve" id="breve" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+/* ───────── Datos de ejemplo ───────── */
+var tiendas=[
+ {id:"cuadra",nombre:"Cuadra",dominio:"cuadra.es",estado:"publicada",tipo:"Productos digitales",ventas:1842.30,pedidos:184,visitas:5935,margen:.92,plantilla:"producto-digital",nivel:2},
+ {id:"norte",nombre:"Norte Outdoor",dominio:"norteoutdoor.es",estado:"publicada",tipo:"Acampada y montaña",ventas:6215.80,pedidos:97,visitas:5389,margen:.28,plantilla:"montana",nivel:2},
+ {id:"olmo",nombre:"Casa Olmo",dominio:"casaolmo.es",estado:"publicada",tipo:"Hogar y textil",ventas:3127.45,pedidos:61,visitas:2773,margen:.35,plantilla:"editorial-lino",nivel:1},
+ {id:"mimbre",nombre:"Mimbre y Lino · Decoración artesanal para el hogar y el jardín",dominio:"",estado:"borrador",tipo:"Decoración",ventas:0,pedidos:0,visitas:0,margen:0,plantilla:"base-clara",nivel:2},
+ {id:"lua",nombre:"Lúa Mascotas",dominio:"luamascotas.es",estado:"archivada",tipo:"Mascotas",ventas:0,pedidos:0,visitas:0,margen:0,plantilla:"catalogo-compacto",nivel:0}
+];
+var diario=[1420.10,1388.45,1502.30,1611.75,1498.20,1835.60,1929.15], dias=["23","24","25","26","27","28","29"];
+var anterior={ventas:10412.90,pedidos:318,margen:.398,conversion:.0229,ticket:32.74};
+var propuestas=[
+ {id:"p1",agente:"Agente de precios",tienda:"norte",texto:"Bajar «Hornillo plegable Tramontana» de 34,90\u00a0€ a 31,90\u00a0€",motivo:"Dos competidores lo venden por debajo de 32\u00a0€. El margen quedaría en el 24\u00a0%."},
+ {id:"p2",agente:"Agente de conversión",tienda:"olmo",texto:"Probar una ficha nueva del «Juego de sábanas de lino lavado»",motivo:"La ficha actual convierte un 1,1\u00a0% con 640\u00a0visitas en 7\u00a0días. Prueba A/B al 50\u00a0% durante 14\u00a0días."},
+ {id:"p3",agente:"Agente de redacción",tienda:"cuadra",texto:"Publicar 6\u00a0descripciones de producto reescritas",motivo:"Las actuales no dicen en qué programas se abre cada plantilla."}
+];
+var alertas=[
+ {t:"Quedan 4\u00a0unidades de «Saco de dormir Cierzo −5\u00a0°C»",d:"Norte Outdoor · se agota en unos 3\u00a0días",c:"aviso",e:"Existencias"},
+ {t:"El certificado de casaolmo.es caduca en 12\u00a0días",d:"Casa Olmo · se renueva solo el 8 dic 2026",c:"info",e:"Dominio"},
+ {t:"Mimbre y Lino no tiene dominio",d:"La tienda no se puede publicar sin dirección",c:"neutra",e:"Pendiente"}
+];
+var plantillas=[
+ {id:"base-clara",nombre:"Base clara",origen:"propia",ver:"1.0.0",lic:"Uso interno",col:["#F7F7F5","#16181D","#2F6BFF"],desc:"Plantilla general con inicio, producto, colección y páginas legales."},
+ {id:"editorial-lino",nombre:"Editorial Lino",origen:"importada",ver:"1.2.0",lic:"Licencia de una tienda",col:["#EFE9DF","#3B342B","#9A6B3F"],desc:"Tema de Shopify convertido. Estilo de revista para hogar y textil."},
+ {id:"escaparate",nombre:"Escaparate nocturno",origen:"ia",ver:"0.9.0",lic:"Uso interno",col:["#111318","#F2F3F5","#6C98FF"],desc:"Generada por IA para tiendas de tecnología y accesorios."},
+ {id:"catalogo-compacto",nombre:"Catálogo compacto",origen:"propia",ver:"1.1.0",lic:"Uso interno",col:["#FFFFFF","#1B1D22","#0F7A55"],desc:"Muchas referencias en poco espacio. Pensada para catálogos grandes."},
+ {id:"producto-digital",nombre:"Página única de producto digital",origen:"propia",ver:"1.0.0",lic:"Uso interno",col:["#F3F6F1","#10302F","#FFD23F"],desc:"Página de venta larga para un solo producto digital."},
+ {id:"montana",nombre:"Montaña",origen:"importada",ver:"2.0.1",lic:"Licencia de varias tiendas",col:["#E9EEE6","#22301F","#D9662B"],desc:"Importada desde un ZIP en HTML. Fotos a pantalla completa."},
+ {id:"mercado",nombre:"Mercado",origen:"ia",ver:"1.0.0",lic:"Uso interno",col:["#FFF7EA","#2A1A00","#C2410C"],desc:"Generada por IA para alimentación y producto local."},
+ {id:"oficio",nombre:"Oficio mínimo",origen:"propia",ver:"0.3.0",lic:"Uso interno",col:["#F1F1EF","#111111","#6B7280"],desc:"Borrador. Una columna, tipografía grande, sin adornos."}
+];
+var actividad=[
+ {a:"Agente de investigación",t:"norte",q:"Informe de demanda de hornillos de gas para invierno",h:"Hoy, 09:12",e:"Hecho",c:"bien"},
+ {a:"Agente de SEO",t:"cuadra",q:"Auditoría de las 14\u00a0fichas de producto",h:"Hoy, 08:40",e:"En curso",c:"info"},
+ {a:"Agente de precios",t:"norte",q:"Revisión de precios frente a 6\u00a0competidores",h:"Hoy, 07:55",e:"Espera tu visto bueno",c:"aviso"},
+ {a:"Agente de existencias",t:"norte",q:"Previsión de rotura de 3\u00a0referencias",h:"Ayer, 21:30",e:"Hecho",c:"bien"},
+ {a:"Agente de marketing",t:"olmo",q:"Campaña de correo de rebajas de enero",h:"Ayer, 18:05",e:"Bloqueado por límite",c:"error"},
+ {a:"Agente de redacción",t:"cuadra",q:"Reescritura de 6\u00a0descripciones",h:"Ayer, 16:20",e:"Espera tu visto bueno",c:"aviso"}
+];
+var estado={filtroMando:"todas",filtroTiendas:"todas",buscaTiendas:"",filtroPl:"todas",pausa:false};
+
+/* ───────── Utilidades ───────── */
+var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+var fEur=new Intl.NumberFormat("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:"always"});
+var fEnt=new Intl.NumberFormat("es-ES",{maximumFractionDigits:0,useGrouping:"always"});
+function eur(n){return fEur.format(n)+" €"}
+function pct(n,d){return new Intl.NumberFormat("es-ES",{minimumFractionDigits:d==null?1:d,maximumFractionDigits:d==null?1:d}).format(n*100)+" %"}
+function ico(n){return '<svg class="ico" aria-hidden="true"><use href="#i-'+n+'"/></svg>'}
+function tienda(id){return tiendas.filter(function(t){return t.id===id})[0]}
+var EST={publicada:["Publicada","bien"],borrador:["Borrador","aviso"],archivada:["Archivada","neutra"]};
+var ORI={propia:["Propia","info"],importada:["Importada","aviso"],ia:["Hecha con IA","bien"]};
+function pild(tx,c){return '<span class="pildora '+c+'">'+esc(tx)+'</span>'}
+function variacion(ahora,antes,inverso){
+  if(!antes) return '<div class="var igual">Sin datos anteriores</div>';
+  var d=(ahora-antes)/antes, cl=Math.abs(d)<.005?"igual":(d>0)!==!!inverso?"sube":"baja";
+  var tx=cl==="igual"?"Igual que la semana anterior":(d>0?"Sube ":"Baja ")+pct(Math.abs(d))+" frente a la anterior";
+  return '<div class="var '+cl+'">'+tx+'</div>';
+}
+var temporizador;
+function breve(t){var b=$("#breve");b.textContent=t;b.classList.add("ver");clearTimeout(temporizador);temporizador=setTimeout(function(){b.classList.remove("ver")},2600)}
+
+/* ───────── Hoja emergente ───────── */
+var velo=$("#velo"), hoja=$("#hoja"), anteriorFoco=null;
+function abrir(html){anteriorFoco=document.activeElement;hoja.innerHTML=html;velo.classList.add("ver");document.body.style.overflow="hidden";var f=$("input,select,textarea,button",hoja);if(f)f.focus()}
+function cerrar(){velo.classList.remove("ver");document.body.style.overflow="";if(anteriorFoco&&anteriorFoco.focus)anteriorFoco.focus()}
+velo.addEventListener("click",function(e){if(e.target===velo||e.target.closest("[data-cerrar]"))cerrar()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&velo.classList.contains("ver"))cerrar()});
+
+/* ───────── Pantallas ───────── */
+function cab(titulo,sub,acciones){
+  return '<div class="cabecera"><div class="tit"><div class="marca solo-movil" style="margin-bottom:6px"><i><b></b><b></b><b></b><b></b></i>ZOCO</div><h1>'+titulo+'</h1>'+(sub?'<p class="apagado mini">'+sub+'</p>':'')+'</div><div class="acc">'+(acciones||'')+
+    '<button class="btn icono" data-accion="aspecto" aria-label="Cambiar aspecto">'+ico("aspecto")+'</button></div></div>'+
+    '<div class="ejemplo">Maqueta con datos de ejemplo</div>';
+}
+function chips(lista,activo,accion){
+  return '<div class="chips" role="group">'+lista.map(function(c){return '<button class="chip" data-accion="'+accion+'" data-valor="'+c[0]+'" aria-pressed="'+(c[0]===activo)+'">'+esc(c[1])+'</button>'}).join("")+'</div>';
+}
+
+function pMando(){
+  var activas=tiendas.filter(function(t){return t.estado==="publicada"});
+  var sel=estado.filtroMando==="todas"?activas:activas.filter(function(t){return t.id===estado.filtroMando});
+  var v=0,p=0,vis=0,m=0; sel.forEach(function(t){v+=t.ventas;p+=t.pedidos;vis+=t.visitas;m+=t.ventas*t.margen});
+  var total=0; activas.forEach(function(t){total+=t.ventas}); var cuota=total?v/total:0, todo=estado.filtroMando==="todas";
+  var serie=diario.map(function(x){return x*cuota}), max=Math.max.apply(null,serie)||1;
+  var h=cab("Centro de mando","Últimos 7 días · del 23 al 29 nov 2026");
+  h+=chips([["todas","Todas las tiendas"]].concat(activas.map(function(t){return [t.id,t.nombre]})),estado.filtroMando,"f-mando");
+  h+='<div class="rejilla cifras" style="margin-top:var(--e4)">'+
+    '<div class="tarjeta cifra ancha"><div class="et">Ventas netas</div><div class="val num">'+eur(v)+'</div>'+(todo?variacion(v,anterior.ventas):'<div class="var igual">'+pct(cuota,0)+' del total</div>')+'</div>'+
+    '<div class="tarjeta cifra"><div class="et">Pedidos</div><div class="val num">'+fEnt.format(p)+'</div>'+(todo?variacion(p,anterior.pedidos):'<div class="var igual">7 días</div>')+'</div>'+
+    '<div class="tarjeta cifra"><div class="et">Margen bruto</div><div class="val num">'+pct(v?m/v:0)+'</div>'+(todo?variacion(m/v,anterior.margen):'<div class="var igual">'+eur(m)+'</div>')+'</div>'+
+    '<div class="tarjeta cifra"><div class="et">Conversión</div><div class="val num">'+pct(vis?p/vis:0,2)+'</div>'+(todo?variacion(p/vis,anterior.conversion):'<div class="var igual">'+fEnt.format(vis)+' visitas</div>')+'</div>'+
+    '<div class="tarjeta cifra"><div class="et">Pedido medio</div><div class="val num">'+eur(p?v/p:0)+'</div>'+(todo?variacion(v/p,anterior.ticket):'<div class="var igual">por pedido</div>')+'</div></div>';
+  h+='<div class="rejilla dos" style="margin-top:var(--e3)"><div class="rejilla" style="align-content:start">';
+  h+='<section class="tarjeta"><header><h2>Ventas por día</h2><span class="num apagado mini">Total '+eur(v)+'</span></header><div class="grafico" role="img" aria-label="Ventas diarias de los últimos siete días">'+
+    serie.map(function(x,i){return '<div title="'+dias[i]+' nov: '+eur(x)+'"><i style="height:'+Math.max(4,Math.round(x/max*100))+'%"></i><span>'+dias[i]+'</span></div>'}).join("")+'</div>'+
+    '<p class="mini apagado" style="margin-top:var(--e2)">Mejor día: '+dias[serie.indexOf(max)]+' nov, con '+eur(max)+'.</p></section>';
+  h+='<section class="tarjeta"><header><h2>Rendimiento por tienda</h2><a class="btn mini" href="#tiendas">Ver tiendas</a></header><ul class="lista">'+
+    activas.slice().sort(function(a,b){return b.ventas-a.ventas}).map(function(t){return '<li class="fila larga"><div class="txt"><b>'+esc(t.nombre)+'</b><span>'+fEnt.format(t.pedidos)+' pedidos · conversión '+pct(t.pedidos/t.visitas,1)+' · margen '+pct(t.margen,0)+'</span></div><div class="der num"><b>'+eur(t.ventas)+'</b></div></li>'}).join("")+'</ul></section>';
+  h+='</div><div class="rejilla" style="align-content:start">';
+  h+='<section class="tarjeta"><header><h2>Esperan tu visto bueno</h2>'+pild(propuestas.length+(propuestas.length===1?" propuesta":" propuestas"),propuestas.length?"aviso":"neutra")+'</header>'+
+    (propuestas.length?propuestas.map(function(x){return '<div class="propuesta"><span class="mini apagado">'+esc(x.agente)+' · '+esc(tienda(x.tienda).nombre)+'</span><p>'+esc(x.texto)+'</p><span class="mini apagado">'+esc(x.motivo)+'</span><div class="acc"><button class="btn mini suave" data-accion="aprobar" data-valor="'+x.id+'">'+ico("ok")+'Aprobar</button><button class="btn mini" data-accion="rechazar" data-valor="'+x.id+'">Rechazar</button></div></div>'}).join(""):
+    '<div class="vacio"><b>Todo al día</b>Cuando un agente quiera cambiar algo, te lo pedirá aquí antes de hacerlo.</div>')+'</section>';
+  h+='<section class="tarjeta"><header><h2>Avisos</h2></header><ul class="lista">'+alertas.map(function(a){return '<li class="fila larga"><div class="txt"><b>'+esc(a.t)+'</b><span>'+esc(a.d)+'</span></div>'+pild(a.e,a.c)+'</li>'}).join("")+'</ul></section>';
+  h+='</div></div>';
+  return h;
+}
+
+function pTiendas(){
+  var q=estado.buscaTiendas.trim().toLowerCase();
+  var l=tiendas.filter(function(t){return (estado.filtroTiendas==="todas"||t.estado===estado.filtroTiendas)&&(!q||(t.nombre+" "+t.dominio+" "+t.tipo).toLowerCase().indexOf(q)>-1)});
+  var h=cab("Tiendas",tiendas.length+" tiendas en total",'<button class="btn principal solo-ordenador" data-accion="nueva-tienda">'+ico("mas")+'Nueva tienda</button>');
+  h+='<div class="buscador" style="margin-bottom:var(--e3)">'+ico("buscar")+'<label for="busca-tiendas" class="oculto">Buscar tienda</label><input id="busca-tiendas" type="search" placeholder="Buscar por nombre o dominio" value="'+esc(estado.buscaTiendas)+'" autocomplete="off"></div>';
+  h+=chips([["todas","Todas"],["publicada","Publicadas"],["borrador","Borradores"],["archivada","Archivadas"]],estado.filtroTiendas,"f-tiendas");
+  h+='<section class="tarjeta" style="margin-top:var(--e3);padding-top:var(--e1);padding-bottom:var(--e1)" id="lista-tiendas">'+listaTiendas(l,q)+'</section>';
+  return h;
+}
+function listaTiendas(l,q){
+  if(!l.length) return '<div class="vacio"><b>'+(q?"Ninguna tienda coincide":"No hay tiendas aquí")+'</b>'+(q?"Prueba con otro nombre o quita el filtro.":"Las tiendas con este estado aparecerán en esta lista.")+'<br><button class="btn principal" data-accion="nueva-tienda">'+ico("mas")+'Nueva tienda</button></div>';
+  return '<div class="lista">'+l.map(function(t){return '<button class="fila" data-accion="ver-tienda" data-valor="'+t.id+'"><div class="txt"><b>'+esc(t.nombre)+'</b><span>'+esc(t.dominio||"Sin dominio")+' · '+esc(t.tipo)+'</span></div><div class="der">'+pild(EST[t.estado][0],EST[t.estado][1])+'<div class="num mini apagado" style="margin-top:4px">'+(t.estado==="publicada"?eur(t.ventas):"Sin ventas")+'</div></div></button>'}).join("")+'</div>';
+}
+
+function miniWeb(c){return '<div class="mini-web" style="background:'+c[0]+'"><i style="background:'+c[1]+';opacity:.85;width:38%"></i><i style="background:'+c[1]+';opacity:.14"></i><i style="background:'+c[2]+';width:46%;justify-self:start;align-self:start;height:42%"></i></div>'}
+function usos(id){return tiendas.filter(function(t){return t.plantilla===id}).length}
+function pPlantillas(){
+  var f=estado.filtroPl, l=plantillas.filter(function(p){return f==="todas"||(f==="favoritas"?p.fav:p.origen===f)});
+  var h=cab("Plantillas",plantillas.length+" plantillas en la biblioteca",'<button class="btn principal solo-ordenador" data-accion="importar">'+ico("subir")+'Importar plantilla</button>');
+  h+=chips([["todas","Todas"],["propia","Propias"],["importada","Importadas"],["ia","Hechas con IA"],["favoritas","Favoritas"]],f,"f-pl");
+  if(!l.length) return h+'<section class="tarjeta" style="margin-top:var(--e3)"><div class="vacio"><b>Aún no tienes favoritas</b>Abre una plantilla y márcala como favorita para tenerla a mano.<br><button class="btn" data-accion="f-pl" data-valor="todas">Ver todas las plantillas</button></div></section>';
+  h+='<div class="rejilla pl-rejilla" style="margin-top:var(--e3)">'+l.map(function(p){var n=usos(p.id);return '<button class="tarjeta pl" data-accion="ver-pl" data-valor="'+p.id+'">'+miniWeb(p.col)+'<div class="datos"><b>'+esc(p.nombre)+'</b><div>'+pild(ORI[p.origen][0],ORI[p.origen][1])+'</div><span class="mini apagado">'+(n?(n===1?"En 1 tienda":"En "+n+" tiendas"):"Sin asignar")+' · v'+p.ver+'</span></div></button>'}).join("")+'</div>';
+  return h;
+}
+
+var NIV=["Solo leer y analizar","Recomendar","Preparar cambios y pedir permiso","Ejecutar acciones autorizadas","Ejecutar flujos completos dentro de límites"];
+function pIa(){
+  var act=tiendas.filter(function(t){return t.estado!=="archivada"});
+  var h=cab("Agentes de IA","16 agentes · "+(estado.pausa?"en pausa":"en marcha"));
+  if(estado.pausa) h+='<div class="aviso-banda"><div><b>Todos los agentes están en pausa</b><div class="mini apagado">No se ejecuta ninguna acción hasta que los reanudes.</div></div><button class="btn mini" data-accion="reanudar">Reanudar agentes</button></div>';
+  h+='<div class="rejilla dos"><div class="rejilla" style="align-content:start">';
+  h+='<section class="tarjeta"><header><h2>Dar una orden</h2></header><form id="f-orden" novalidate>'+
+    '<div class="campo"><label for="o-tienda">Tienda</label><select id="o-tienda">'+act.map(function(t){return '<option value="'+t.id+'">'+esc(t.nombre)+'</option>'}).join("")+'</select></div>'+
+    '<div class="campo"><label for="o-texto">Qué quieres que hagan</label><textarea id="o-texto" placeholder="Por ejemplo: investiga qué sacos de dormir se venden más en invierno y propón tres para añadir al catálogo"></textarea><div class="err" id="o-err" role="alert"></div></div>'+
+    '<button class="btn principal" type="submit"'+(estado.pausa?" disabled":"")+'>'+ico("enviar")+'Enviar orden</button></form></section>';
+  h+='<section class="tarjeta"><header><h2>Actividad reciente</h2></header><ul class="lista">'+actividad.map(function(a){return '<li class="fila larga apilada"><div class="txt"><b>'+esc(a.q)+'</b><span>'+esc(a.a)+' · '+esc(tienda(a.t).nombre)+' · '+esc(a.h)+'</span></div>'+pild(a.e,a.c)+'</li>'}).join("")+'</ul></section>';
+  h+='</div><div class="rejilla" style="align-content:start">';
+  h+='<section class="tarjeta"><header><h2>Cuánta libertad tienen</h2></header><p class="mini apagado" style="margin-bottom:var(--e3)">De L0 (solo mirar) a L4 (actuar solos dentro de tus límites).</p>'+
+    act.map(function(t){return '<div style="margin-bottom:var(--e4)"><div style="display:flex;justify-content:space-between;gap:var(--e3);margin-bottom:6px"><b style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(t.nombre)+'</b></div><div class="segmentos" role="group" aria-label="Nivel de autonomía de '+esc(t.nombre)+'">'+[0,1,2,3,4].map(function(n){return '<button data-accion="nivel" data-valor="'+t.id+":"+n+'" aria-pressed="'+(t.nivel===n)+'">L'+n+'</button>'}).join("")+'</div><div class="mini apagado" style="margin-top:6px">'+NIV[t.nivel]+'</div></div>'}).join("")+'</section>';
+  h+='<section class="tarjeta"><header><h2>Límites</h2></header><dl class="dl"><dt>Gasto máximo en IA</dt><dd class="num">60,00 € al mes</dd><dt>Gastado este mes</dt><dd class="num">21,37 €</dd><dt>Cambio máximo de precio</dt><dd class="num">10 % por producto</dd><dt>Envíos de correo</dt><dd>Siempre con permiso</dd></dl>'+
+    (estado.pausa?'':'<button class="discreto" data-accion="parar">Parar todos los agentes</button>')+'</section>';
+  h+='</div></div>';
+  return h;
+}
+
+/* ───────── Hojas ───────── */
+function hNuevaTienda(){
+  abrir('<h2 id="hoja-tit">Nueva tienda</h2><p class="sub">Se crea como borrador. Podrás cambiarlo todo después.</p><form id="f-tienda" novalidate>'+
+   '<div class="campo"><label for="t-nombre">Nombre de la tienda</label><input id="t-nombre" autocomplete="off" maxlength="80"><div class="err" id="t-err" role="alert"></div></div>'+
+   '<div class="campo"><label for="t-tipo">Qué vende</label><input id="t-tipo" autocomplete="off" maxlength="60" placeholder="Por ejemplo: cosmética natural"></div>'+
+   '<div class="campo"><label for="t-pl">Plantilla de partida</label><select id="t-pl">'+plantillas.map(function(p){return '<option value="'+p.id+'">'+esc(p.nombre)+'</option>'}).join("")+'</select></div>'+
+   '<div class="pie"><button type="button" class="btn" data-cerrar>Cancelar</button><button class="btn principal" type="submit">Crear tienda</button></div></form>');
+}
+function hTienda(id){
+  var t=tienda(id), pl=plantillas.filter(function(p){return p.id===t.plantilla})[0];
+  abrir('<h2 id="hoja-tit">'+esc(t.nombre)+'</h2><p class="sub">'+esc(t.tipo)+'</p><dl class="dl"><dt>Estado</dt><dd>'+pild(EST[t.estado][0],EST[t.estado][1])+'</dd><dt>Dominio</dt><dd>'+esc(t.dominio||"Sin dominio")+'</dd><dt>Plantilla</dt><dd>'+esc(pl?pl.nombre:"Ninguna")+'</dd><dt>Idioma y moneda</dt><dd>Español · EUR</dd>'+
+   (t.estado==="publicada"?'<dt>Ventas en 7 días</dt><dd class="num">'+eur(t.ventas)+'</dd><dt>Pedidos en 7 días</dt><dd class="num">'+fEnt.format(t.pedidos)+'</dd>':'')+'</dl>'+
+   (t.estado==="borrador"&&!t.dominio?'<p class="mini apagado" style="margin-bottom:var(--e3)">Para publicarla hace falta darle un dominio.</p>':'')+
+   '<div class="pie"><button class="btn" data-cerrar>Cerrar</button>'+
+   (t.estado==="publicada"?'<button class="btn" data-accion="estado-tienda" data-valor="'+t.id+':archivada">Archivar</button>':
+    t.estado==="archivada"?'<button class="btn principal" data-accion="estado-tienda" data-valor="'+t.id+':borrador">Recuperar como borrador</button>':
+    '<button class="btn principal" data-accion="estado-tienda" data-valor="'+t.id+':publicada"'+(t.dominio?"":" disabled")+'>Publicar</button>')+'</div>');
+}
+function hPlantilla(id){
+  var p=plantillas.filter(function(x){return x.id===id})[0], n=usos(id), libres=tiendas.filter(function(t){return t.plantilla!==id&&t.estado!=="archivada"});
+  abrir('<h2 id="hoja-tit">'+esc(p.nombre)+'</h2><p class="sub">'+esc(p.desc)+'</p><dl class="dl"><dt>Origen</dt><dd>'+pild(ORI[p.origen][0],ORI[p.origen][1])+'</dd><dt>Versión</dt><dd class="num">'+p.ver+'</dd><dt>Licencia</dt><dd>'+esc(p.lic)+'</dd><dt>Asignada a</dt><dd>'+(n?(n===1?"1 tienda":n+" tiendas"):"Ninguna tienda")+'</dd></dl>'+
+   (libres.length?'<div class="campo"><label for="pl-tienda">Asignar a una tienda</label><select id="pl-tienda">'+libres.map(function(t){return '<option value="'+t.id+'">'+esc(t.nombre)+'</option>'}).join("")+'</select></div>':'<p class="mini apagado">Ya está en todas tus tiendas activas.</p>')+
+   '<div class="pie"><button class="btn" data-cerrar>Cerrar</button><button class="btn" data-accion="fav" data-valor="'+p.id+'">'+(p.fav?"Quitar de favoritas":"Marcar favorita")+'</button>'+(libres.length?'<button class="btn principal" data-accion="asignar" data-valor="'+p.id+'">Asignar</button>':'')+'</div>');
+}
+function hImportar(){
+  abrir('<h2 id="hoja-tit">Importar plantilla</h2><p class="sub">Así será el informe que verás al subir un archivo. Este es un ejemplo.</p>'+
+   '<dl class="dl"><dt>Archivo</dt><dd>tema-lino.zip · 4,2 MB</dd><dt>Formato detectado</dt><dd>Tema de Shopify</dd><dt>Páginas</dt><dd class="num">7</dd><dt>Componentes</dt><dd class="num">31</dd><dt>Archivos</dt><dd class="num">58</dd><dt>Seguridad</dt><dd>'+pild("Sin riesgos","bien")+'</dd><dt>Compatibilidad</dt><dd>'+pild("84 %","aviso")+'</dd></dl>'+
+   '<ul class="lista"><li class="fila"><div class="txt"><b>Carrusel de la portada</b><span>No se convierte solo: habrá que rehacerlo a mano o con IA</span></div>'+pild("A revisar","aviso")+'</li><li class="fila"><div class="txt"><b>2 scripts de terceros</b><span>Se han quitado: una plantilla no lleva código</span></div>'+pild("Quitado","neutra")+'</li></ul>'+
+   '<div class="pie"><button class="btn" data-cerrar>Cancelar</button><button class="btn principal" data-accion="guardar-importada">Guardar en la biblioteca</button></div>');
+}
+function hCrear(){
+  abrir('<h2 id="hoja-tit">Crear</h2><p class="sub">¿Qué quieres hacer?</p><div class="opciones">'+
+   '<button class="opcion" data-accion="nueva-tienda">'+ico("tienda")+'<div class="tx"><b>Nueva tienda</b><span>Desde una plantilla de tu biblioteca</span></div>'+ico("flecha")+'</button>'+
+   '<button class="opcion" data-accion="importar">'+ico("subir")+'<div class="tx"><b>Importar plantilla</b><span>ZIP, HTML, React o tema de Shopify</span></div>'+ico("flecha")+'</button>'+
+   '<button class="opcion" data-accion="ir-ia">'+ico("ia")+'<div class="tx"><b>Dar una orden a la IA</b><span>Investigar, redactar o proponer mejoras</span></div>'+ico("flecha")+'</button></div>'+
+   '<div class="pie"><button class="btn" data-cerrar>Cancelar</button></div>');
+}
+function hAspecto(){
+  var r=document.documentElement, tema=r.dataset.tema, ac=r.dataset.acento;
+  abrir('<h2 id="hoja-tit">Aspecto</h2><p class="sub">Elige cómo quieres ver el panel.</p>'+
+   '<p style="font-weight:600;margin-bottom:var(--e2)">Tema</p><div class="muestras" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:var(--e4)">'+
+   '<button class="muestra" data-accion="tema" data-valor="oscuro" aria-pressed="'+(tema==="oscuro")+'">Oscuro</button><button class="muestra" data-accion="tema" data-valor="claro" aria-pressed="'+(tema==="claro")+'">Claro</button></div>'+
+   '<p style="font-weight:600;margin-bottom:var(--e2)">Color de acento</p><div class="muestras">'+
+   [["azul","Azul","#6C98FF"],["verde","Verde","#5ED0A2"],["ambar","Ámbar","#F0B45C"]].map(function(c){return '<button class="muestra" data-accion="acento" data-valor="'+c[0]+'" aria-pressed="'+(ac===c[0])+'"><i style="background:'+c[2]+'"></i>'+c[1]+'</button>'}).join("")+'</div>'+
+   '<div class="pie"><button class="btn principal" data-cerrar>Listo</button></div>');
+}
+function hParar(){
+  abrir('<h2 id="hoja-tit">¿Parar todos los agentes?</h2><p class="sub">Se detienen las 2 tareas en curso y no se ejecuta nada más hasta que los reanudes. Las propuestas pendientes se conservan.</p><div class="pie"><button class="btn" data-cerrar>Cancelar</button><button class="btn principal" data-accion="confirmar-parar">Sí, parar todo</button></div>');
+}
+
+/* ───────── Navegación y acciones ───────── */
+var PANT={mando:pMando,tiendas:pTiendas,plantillas:pPlantillas,ia:pIa};
+function actual(){var h=location.hash.replace("#","");return PANT[h]?h:"mando"}
+function pintar(){
+  var a=actual(); $("#cuerpo").innerHTML=PANT[a]();
+  $$("[data-ir]").forEach(function(e){if(e.dataset.ir===a)e.setAttribute("aria-current","page");else e.removeAttribute("aria-current")});
+}
+window.addEventListener("hashchange",function(){pintar();window.scrollTo(0,0)});
+
+document.addEventListener("click",function(e){
+  if(e.target.closest("#b-crear")){hCrear();return}
+  var b=e.target.closest("[data-accion]"); if(!b||b.disabled) return;
+  var a=b.dataset.accion, v=b.dataset.valor, x;
+  if(a==="f-mando"){estado.filtroMando=v;pintar()}
+  else if(a==="f-tiendas"){estado.filtroTiendas=v;pintar()}
+  else if(a==="f-pl"){estado.filtroPl=v;pintar()}
+  else if(a==="aspecto")hAspecto();
+  else if(a==="tema"||a==="acento"){document.documentElement.dataset[a]=v;try{localStorage.setItem("zoco-"+a,v)}catch(_){}hAspecto()}
+  else if(a==="nueva-tienda")hNuevaTienda();
+  else if(a==="importar")hImportar();
+  else if(a==="ir-ia"){cerrar();location.hash="ia"}
+  else if(a==="ver-tienda")hTienda(v);
+  else if(a==="ver-pl")hPlantilla(v);
+  else if(a==="aprobar"||a==="rechazar"){
+    x=propuestas.filter(function(p){return p.id===v})[0]; propuestas=propuestas.filter(function(p){return p.id!==v});
+    actividad.unshift({a:x.agente,t:x.tienda,q:x.texto,h:"Ahora",e:a==="aprobar"?"Aprobado":"Rechazado",c:a==="aprobar"?"bien":"neutra"});
+    pintar(); breve(a==="aprobar"?"Propuesta aprobada":"Propuesta rechazada");
+  }
+  else if(a==="estado-tienda"){x=v.split(":");tienda(x[0]).estado=x[1];if(x[1]!=="publicada"&&estado.filtroMando===x[0])estado.filtroMando="todas";cerrar();pintar();breve({publicada:"Tienda publicada",archivada:"Tienda archivada",borrador:"Tienda recuperada como borrador"}[x[1]])}
+  else if(a==="fav"){x=plantillas.filter(function(p){return p.id===v})[0];x.fav=!x.fav;cerrar();pintar();breve(x.fav?"Añadida a favoritas":"Quitada de favoritas")}
+  else if(a==="asignar"){x=tienda($("#pl-tienda").value);x.plantilla=v;cerrar();pintar();breve("Plantilla asignada a "+(x.nombre.length>24?x.nombre.slice(0,24)+"…":x.nombre))}
+  else if(a==="guardar-importada"){
+    if(!plantillas.some(function(p){return p.id==="lino-importada"}))plantillas.unshift({id:"lino-importada",nombre:"Tema Lino",origen:"importada",ver:"1.0.0",lic:"Pendiente de indicar",col:["#F2EEE7","#2E2A24","#7A5C3E"],desc:"Importada desde tema-lino.zip. Queda un carrusel por revisar."});
+    estado.filtroPl="importada";cerrar();location.hash="plantillas";pintar();breve("Plantilla guardada en la biblioteca");
+  }
+  else if(a==="nivel"){x=v.split(":");tienda(x[0]).nivel=+x[1];pintar();breve("Nivel L"+x[1]+" guardado")}
+  else if(a==="parar")hParar();
+  else if(a==="confirmar-parar"){estado.pausa=true;cerrar();pintar();breve("Agentes en pausa")}
+  else if(a==="reanudar"){estado.pausa=false;pintar();breve("Agentes en marcha")}
+});
+document.addEventListener("input",function(e){
+  if(e.target.id==="busca-tiendas"){
+    estado.buscaTiendas=e.target.value; var q=estado.buscaTiendas.trim().toLowerCase();
+    var l=tiendas.filter(function(t){return (estado.filtroTiendas==="todas"||t.estado===estado.filtroTiendas)&&(!q||(t.nombre+" "+t.dominio+" "+t.tipo).toLowerCase().indexOf(q)>-1)});
+    $("#lista-tiendas").innerHTML=listaTiendas(l,q); /* solo se repinta la lista: el buscador no pierde el foco */
+  }
+});
+document.addEventListener("submit",function(e){
+  e.preventDefault();
+  if(e.target.id==="f-tienda"){
+    var n=$("#t-nombre").value.trim();
+    if(!n){$("#t-err").textContent="Escribe un nombre para la tienda.";$("#t-nombre").focus();return}
+    if(tiendas.some(function(t){return t.nombre.toLowerCase()===n.toLowerCase()})){$("#t-err").textContent="Ya tienes una tienda con ese nombre.";$("#t-nombre").focus();return}
+    tiendas.unshift({id:"t"+Date.now(),nombre:n,dominio:"",estado:"borrador",tipo:$("#t-tipo").value.trim()||"Sin indicar",ventas:0,pedidos:0,visitas:0,margen:0,plantilla:$("#t-pl").value,nivel:2});
+    estado.filtroTiendas="todas";estado.buscaTiendas="";cerrar();if(actual()!=="tiendas")location.hash="tiendas";pintar();breve("Tienda creada como borrador");
+  }
+  if(e.target.id==="f-orden"){
+    var tx=$("#o-texto").value.trim();
+    if(tx.length<8){$("#o-err").textContent="Cuenta en una frase qué quieres que hagan.";$("#o-texto").focus();return}
+    actividad.unshift({a:"Agente director",t:$("#o-tienda").value,q:tx.length>90?tx.slice(0,90)+"…":tx,h:"Ahora",e:"En cola",c:"info"});
+    pintar();breve("Orden enviada al agente director");
+  }
+});
+
+try{["tema","acento"].forEach(function(k){var v=localStorage.getItem("zoco-"+k);if(v)document.documentElement.dataset[k]=v})}catch(_){}
+pintar();
+})();
+</script>
+</body>
+</html>

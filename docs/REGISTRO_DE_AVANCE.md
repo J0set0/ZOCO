@@ -1,5 +1,17 @@
 # Registro de avance
 
+## Entrega 0.2 · 29 nov 2026
+
+**Qué hay:** maqueta navegable del centro de mando en `docs/maqueta/index.html`, con cuatro pantallas (Centro de mando, Tiendas, Plantillas y Agentes de IA), tema oscuro y claro, y tres colores de acento para elegir. Todos los datos son de ejemplo.
+
+**Qué se puede hacer en ella:** filtrar por tienda, aprobar o rechazar propuestas de los agentes, crear una tienda, publicarla o archivarla, buscar, ver una plantilla, asignarla a una tienda, marcarla como favorita, ver un informe de importación de ejemplo, dar una orden a la IA, cambiar el nivel de autonomía de cada tienda y parar o reanudar todos los agentes.
+
+**Control de diseño:** 56 vistas medidas (14 estados en 360, 390, 768 y 1440 px) con `scripts/control-diseno.py`, sin fallos en la última pasada: desbordes, textos cortados, tamaño de lo que se toca, contraste, barra inferior y menú lateral. Capturas revisadas a ojo: 7.
+
+**Lo que no se ha hecho:** la segunda revisión por un revisor independiente; se ha hecho una revisión propia de las capturas. No se ha probado en un móvil real ni con el teclado abierto.
+
+**Siguiente:** elegir el aspecto y pasar las piezas de la maqueta al panel (entrega 0.3).
+
 ## Entrega 0.1 · 29 nov 2026
 
 **Qué funciona**

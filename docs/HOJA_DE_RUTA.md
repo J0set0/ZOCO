@@ -17,6 +17,6 @@
 | Entrega | Contenido | Estado |
 | --- | --- | --- |
 | 0.1 | Esqueleto, primer esquema con separación entre organizaciones, formato de plantillas, servicios y documentación | Hecha |
-| 0.2 | Maqueta navegable del centro de mando para elegir el aspecto | En curso |
+| 0.2 | Maqueta navegable del centro de mando para elegir el aspecto | Hecha, pendiente de tu elección |
 | 0.3 | Sistema de diseño (piezas comunes) en el panel, con el aspecto elegido | Pendiente |
 | 0.4 | Diseño completo de la base de datos de las fases 1 a 3 y de la API | Pendiente |
