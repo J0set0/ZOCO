@@ -1,0 +1,84 @@
+# ZOCO · Servicios de los que depende la plataforma (entorno de desarrollo).
+# Todos escuchan solo en este ordenador (127.0.0.1): no quedan abiertos a internet.
+name: zoco
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-zoco}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zoco}
+      POSTGRES_DB: ${POSTGRES_DB:-zoco}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["datos_postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-zoco} -d ${POSTGRES_DB:-zoco}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["datos_redis:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  opensearch:
+    image: opensearchproject/opensearch:2
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      # Solo en desarrollo y solo en 127.0.0.1. En producción se activa la seguridad (fase 8).
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+    ports: ["127.0.0.1:9200:9200"]
+    volumes: ["datos_opensearch:/usr/share/opensearch/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: zoco
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-zoco}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-zoco}
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    ports: ["127.0.0.1:8123:8123"]
+    volumes: ["datos_clickhouse:/var/lib/clickhouse"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8123/ping || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  archivos:
+    image: minio/minio
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-zoco}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-zoco-clave-de-archivos}
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: ["datos_archivos:/data"]
+
+volumes:
+  datos_postgres:
+  datos_redis:
+  datos_opensearch:
+  datos_clickhouse:
+  datos_archivos:

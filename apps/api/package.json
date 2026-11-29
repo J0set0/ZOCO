@@ -7,6 +7,7 @@
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
     "@nestjs/swagger": "^12.1.3",
+    "@zoco/database": "workspace:*",
     "ioredis": "^6.1.0",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
@@ -17,5 +18,11 @@
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "typescript": "^7.0.2"
+  },
+  "type": "module",
+  "scripts": {
+    "compilar": "tsc -p tsconfig.json",
+    "iniciar": "node dist/main.js",
+    "probar": "tsc -p tsconfig.json && node --test pruebas/*.test.mjs"
   }
 }

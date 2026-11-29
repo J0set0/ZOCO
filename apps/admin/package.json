@@ -15,5 +15,11 @@
     "postcss": "^8.5.34",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
+  },
+  "scripts": {
+    "desarrollo": "next dev -p 3000",
+    "compilar": "next build",
+    "iniciar": "next start -p 3000",
+    "probar": "node pruebas/panel.test.mjs"
   }
 }

@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+/* ZOCO · Variables de diseño. Tema oscuro (grafito) por defecto; el claro se activa con data-tema="claro". */
+:root {
+  --fondo: #0e0f12;
+  --superficie: #17191e;
+  --superficie-2: #1e2127;
+  --linea: rgba(255, 255, 255, 0.09);
+  --texto: #f2f3f5;
+  --claro: #c3c7cf;
+  --apagado: #8a909c;
+  --acento: #5b8cff;
+  --sobre-acento: #0b1020;
+  --bien: #5bd6a0;
+  --aviso: #f2b866;
+  --error: #ff9a90;
+  --radio: 14px;
+  color-scheme: dark;
+}
+:root[data-tema="claro"] {
+  --fondo: #f5f6f8;
+  --superficie: #ffffff;
+  --superficie-2: #eef0f4;
+  --linea: rgba(15, 20, 30, 0.12);
+  --texto: #12151b;
+  --claro: #3a4150;
+  --apagado: #667085;
+  --acento: #2f6bff;
+  --sobre-acento: #ffffff;
+  --bien: #12805a;
+  --aviso: #9a6200;
+  --error: #c0362c;
+  color-scheme: light;
+}
+body {
+  margin: 0;
+  background: var(--fondo);
+  color: var(--texto);
+  font: 400 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow-wrap: anywhere;
+}

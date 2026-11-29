@@ -9,5 +9,12 @@
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "compilar": "tsc -p tsconfig.json && node scripts/exportar-esquema.mjs",
+    "probar": "vitest run"
   }
 }

@@ -1,0 +1,95 @@
+{
+  "format": "zoco.plantilla",
+  "formatVersion": "1.0",
+  "metadata": {
+    "id": "base-clara",
+    "name": "Base clara",
+    "description": "Plantilla mínima de ejemplo: inicio, producto, colección y aviso legal.",
+    "author": "ZOCO",
+    "license": "Uso interno",
+    "version": "1.0.0",
+    "category": "general",
+    "tags": ["ejemplo", "minima"],
+    "origin": "native"
+  },
+  "compatibility": { "minZoco": "0.1.0" },
+  "designTokens": {
+    "colors": { "fondo": "#F7F7F5", "superficie": "#FFFFFF", "texto": "#16181D", "acento": "#2F6BFF" },
+    "fonts": { "headings": "Sora", "body": "Inter" },
+    "radius": { "tarjeta": 14, "boton": 12 },
+    "spacing": { "seccion": 64 }
+  },
+  "theme": { "anchoMaximo": 1120 },
+  "assets": [
+    { "id": "portada", "kind": "image", "path": "assets/portada.webp", "alt": "Foto de portada de la tienda", "license": "Propia" }
+  ],
+  "navigation": {
+    "main": [
+      { "label": "Inicio", "to": "/" },
+      { "label": "Catálogo", "to": "/coleccion/:slug" }
+    ],
+    "footer": [{ "label": "Aviso legal", "to": "/aviso-legal" }]
+  },
+  "pages": [
+    {
+      "id": "inicio",
+      "type": "home",
+      "path": "/",
+      "title": "Inicio",
+      "seo": { "title": "Tienda de ejemplo", "description": "Página de inicio de la plantilla base." },
+      "sections": [
+        {
+          "id": "portada",
+          "type": "hero",
+          "props": { "titular": "Bienvenido a la tienda", "imagen": "asset:portada", "boton": { "texto": "Ver catálogo", "to": "/coleccion/:slug" } },
+          "responsive": { "mobile": { "alineacion": "centro" } },
+          "components": []
+        },
+        {
+          "id": "destacados",
+          "type": "rejilla-productos",
+          "props": { "titulo": "Lo más vendido", "columnas": 4 },
+          "binding": { "source": "collection", "mode": "fixed", "ref": "mas-vendidos" },
+          "responsive": { "mobile": { "columnas": 2 } },
+          "components": []
+        }
+      ]
+    },
+    {
+      "id": "producto",
+      "type": "product",
+      "path": "/producto/:slug",
+      "title": "Producto",
+      "sections": [
+        {
+          "id": "ficha",
+          "type": "ficha-producto",
+          "props": {},
+          "binding": { "source": "product", "mode": "page" },
+          "components": [
+            { "id": "galeria", "type": "galeria", "props": { "formato": "4:5" } },
+            { "id": "precio", "type": "precio", "props": { "mostrarAhorro": true } },
+            { "id": "comprar", "type": "boton-compra", "props": { "texto": "Añadir al carrito" } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "coleccion",
+      "type": "collection",
+      "path": "/coleccion/:slug",
+      "title": "Colección",
+      "sections": [
+        { "id": "lista", "type": "rejilla-productos", "props": { "columnas": 4 }, "binding": { "source": "collection", "mode": "page" }, "components": [] }
+      ]
+    },
+    {
+      "id": "aviso-legal",
+      "type": "legal",
+      "path": "/aviso-legal",
+      "title": "Aviso legal",
+      "seo": { "noindex": true },
+      "sections": [{ "id": "texto", "type": "texto-largo", "props": { "contenido": "Aquí van los datos del titular." }, "components": [] }]
+    }
+  ]
+}

@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { crearConexion, conOrganizacion } from "../dist/index.js";
 
-const admin = new URL(process.env.ZOCO_PRUEBAS_ADMIN_URL ?? "postgresql://postgres@localhost:5433/postgres");
+const admin = new URL(process.env.ZOCO_PRUEBAS_ADMIN_URL ?? "postgresql://zoco:zoco@localhost:5432/postgres");
 admin.pathname = "/zoco_prueba";
-const app = new URL(admin); app.username = "zoco_app"; app.password = "";
+const app = new URL(admin); app.username = "zoco_app"; app.password = "zoco_app_pruebas";
 
 const raiz = new pg.Client({ connectionString: admin.toString() });
 const conexion = crearConexion(app.toString(), 4);

@@ -9,5 +9,11 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
+  },
+  "type": "module",
+  "scripts": {
+    "compilar": "tsc -p tsconfig.json",
+    "iniciar": "node dist/main.js",
+    "probar": "tsc -p tsconfig.json && node --test pruebas/*.test.mjs"
   }
 }
