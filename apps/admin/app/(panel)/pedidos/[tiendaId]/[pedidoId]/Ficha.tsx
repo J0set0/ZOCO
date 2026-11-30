@@ -12,7 +12,7 @@ import { aPorcentaje, nombreDePais } from "../../../../../componentes/tiendas";
 import { useAccion } from "../../../../../componentes/usarAccion";
 
 export interface FormaDePago { id: string; provider: string; displayName: string; isEnabled: boolean; isTestMode: boolean }
-type Abierta = "cobrar" | "confirmar" | "salida" | "cancelar" | null;
+type Abierta = "cobrar" | "confirmar" | "devolver" | "salida" | "cancelar" | null;
 
 function Direccion({ d }: { d: DireccionDePedido }) {
   const lineas = d.name === "Datos borrados" ? ["Señas borradas a petición del cliente", `${d.postalCode} ${d.city}`, [d.region, nombreDePais(d.country)].filter(Boolean).join(", ")]
@@ -29,10 +29,12 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
   const general = problema ? textoDe(problema) : "", raiz = `/stores/${tiendaId}`, importe = aEuros(p.total, p.currency);
   const cancelado = p.status === "cancelled", sinCobrar = p.paymentStatus === "unpaid" || p.paymentStatus === "failed";
   const haSalido = p.fulfillmentStatus === "fulfilled", seEnvia = p.items.some((l) => l.delivery === "shipped");
+  const devuelto = p.paymentStatus === "refunded", cobrado = p.payments?.find((g) => g.status === "captured" && g.refunds.length === 0) ?? null;
   const aLaEspera = p.payments?.find((g) => g.status === "pending") ?? null;
   const misma = p.shippingAddress && p.billingAddress && JSON.stringify(p.shippingAddress) === JSON.stringify(p.billingAddress);
 
   const cobrar = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void hacer(() => pedir("POST", `${raiz}/orders/${p.id}/payments`, { paymentMethodId: String(new FormData(e.currentTarget).get("paymentMethodId") ?? "") }, { "idempotency-key": clave }), "Cobro apuntado", cerrar); };
+  const devolver = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); if (cobrado) void hacer(() => pedir("POST", `${raiz}/payments/${cobrado.id}/refunds`, { reason: String(new FormData(e.currentTarget).get("reason") ?? "").trim() || null }, { "idempotency-key": clave }), "Devolución apuntada", cerrar); };
   function darSalida(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget), o = (campo: string) => String(f.get(campo) ?? "").trim() || null;
@@ -69,7 +71,8 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
               <ul className="lista plana" style={{ marginBottom: "var(--e3)" }}>
                 {p.payments.map((g) => (
                   <Fila key={g.id} plana larga titulo={<>{g.methodName} · <span className="num">{aEuros(g.amount, g.currency)}</span></>}
-                    detalle={<>{g.capturedAt ? `Cobrado el ${aFechaYHora(g.capturedAt)}` : `Apuntado el ${aFechaYHora(g.createdAt)}`}<span className="extra"><Pildora tono={ESTADOS_DE_COBRO[g.status].tono}>{ESTADOS_DE_COBRO[g.status].nombre}</Pildora></span></>} />
+                    detalle={<>{[g.capturedAt ? `Cobrado el ${aFechaYHora(g.capturedAt)}` : `Apuntado el ${aFechaYHora(g.createdAt)}`, ...g.refunds.map((x) => `devuelto el ${aFechaYHora(x.createdAt)}${x.reason ? `: «${x.reason}»` : ""}`)].join(" · ")}
+                      <span className="extra">{g.refunds.length > 0 ? <Pildora>Dinero devuelto</Pildora> : <Pildora tono={ESTADOS_DE_COBRO[g.status].tono}>{ESTADOS_DE_COBRO[g.status].nombre}</Pildora>}</span></>} />
                 ))}
               </ul>
             )}
@@ -83,6 +86,7 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
               formas.length === 0 ? <Alerta tono="aviso">Esta tienda no tiene ninguna forma de pago activa. Actívala en Tiendas, apartado Pagos.</Alerta>
                 : <button type="button" className="btn principal" onClick={() => abrir("cobrar")}><Icono n="euro" />{`Cobrar ${importe}`}</button>
             ) : null}
+            {cobra && !cancelado && !haSalido && cobrado ? <button type="button" className="discreto" onClick={() => abrir("devolver")}>Devolver el dinero</button> : null}
           </Tarjeta>
 
           {cancelado ? null : (
@@ -97,8 +101,9 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
                 </ul>
               ) : (
                 <>
-                  <p className="apagado" style={{ marginBottom: "var(--e3)" }}>{seEnvia ? "Todavía no ha salido. Cuando lo entregues en mano o se lo lleve el transportista, dale salida: sus unidades dejarán de estar apartadas y saldrán del almacén." : "Todavía no se ha entregado."}</p>
-                  {puedo ? <button type="button" className={sinCobrar ? "btn" : "btn principal"} onClick={() => abrir("salida")}><Icono n="camion" />{seEnvia ? "Dar salida al pedido" : "Dar por entregado"}</button> : null}
+                  {devuelto ? null : <p className="apagado" style={{ marginBottom: "var(--e3)" }}>{seEnvia ? "Todavía no ha salido. Cuando lo entregues en mano o se lo lleve el transportista, dale salida: sus unidades dejarán de estar apartadas y saldrán del almacén." : "Todavía no se ha entregado."}</p>}
+                  {devuelto ? <p className="apagado">Se ha devuelto el dinero: este pedido ya no sale.</p> : null}
+                  {puedo && !devuelto ? <button type="button" className={sinCobrar ? "btn" : "btn principal"} onClick={() => abrir("salida")}><Icono n="camion" />{seEnvia ? "Dar salida al pedido" : "Dar por entregado"}</button> : null}
                 </>
               )}
             </Tarjeta>
@@ -129,8 +134,8 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
           {puedo && !cancelado ? (
             <Tarjeta titulo="Cancelar">
               {haSalido ? <p className="apagado">Este pedido ya ha salido. Deshacerlo es una devolución, y eso todavía no se puede hacer desde ZOCO.</p>
-                : sinCobrar ? <><p className="apagado" style={{ marginBottom: "var(--e2)" }}>Si el pedido no sigue adelante, cancélalo: el género apartado vuelve a estar disponible.</p><button type="button" className="discreto" onClick={() => abrir("cancelar")}>Cancelar el pedido</button></>
-                : <p className="apagado">Este pedido está cobrado. Para cancelarlo hay que devolver antes el dinero, y eso todavía no se puede hacer desde ZOCO.</p>}
+                : sinCobrar || devuelto ? <><p className="apagado" style={{ marginBottom: "var(--e2)" }}>{devuelto ? "Has devuelto el dinero. Cancela el pedido para que su género vuelva a estar disponible." : "Si el pedido no sigue adelante, cancélalo: el género apartado vuelve a estar disponible."}</p><button type="button" className="discreto" onClick={() => abrir("cancelar")}>Cancelar el pedido</button></>
+                : <p className="apagado">Este pedido está cobrado. Para cancelarlo, devuelve antes el dinero desde el apartado «Cobro».</p>}
             </Tarjeta>
           ) : null}
         </div>
@@ -157,6 +162,19 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
           <button type="button" className="btn" onClick={cerrar}>Todavía no</button>
           <button type="button" className="btn principal" disabled={ocupado} onClick={() => aLaEspera && void hacer(() => pedir("POST", `${raiz}/payments/${aLaEspera.id}/capture`, undefined, { "idempotency-key": clave }), "Pedido cobrado", cerrar)}>{ocupado ? "Guardando…" : "Sí, ha llegado"}</button>
         </div>
+      </Hoja>
+
+      <Hoja abierta={hoja === "devolver"} alCerrar={cerrar} titulo="¿Has devuelto el dinero?" sub={`Quedará apuntado que has devuelto ${importe} del pedido ${p.name}. ZOCO no mueve el dinero: con una transferencia lo devuelves tú desde tu banco, y con el pago de prueba no hay nada que devolver.`}>
+        {hoja === "devolver" ? (
+          <form onSubmit={devolver} noValidate>
+            {general ? <Alerta>{general}</Alerta> : null}
+            <Campo id="reason" etiqueta="Motivo (opcional)" maxLength={300} autoComplete="off" error={errorDe(problema, "reason")} placeholder="Por ejemplo: lo ha pedido el cliente" />
+            <div className="pie">
+              <button type="button" className="btn" onClick={cerrar}>Todavía no</button>
+              <button type="submit" className="btn principal" disabled={ocupado}>{ocupado ? "Guardando…" : "Sí, lo he devuelto"}</button>
+            </div>
+          </form>
+        ) : null}
       </Hoja>
 
       <Hoja abierta={hoja === "salida"} alCerrar={cerrar} titulo={seEnvia ? "Dar salida al pedido" : "Dar por entregado"} sub={seEnvia ? `Las unidades del pedido ${p.name} saldrán del almacén. Esto no se puede deshacer desde aquí.` : `El pedido ${p.name} quedará entregado. Esto no se puede deshacer desde aquí.`}>

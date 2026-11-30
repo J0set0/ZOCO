@@ -458,7 +458,7 @@ try {
     assert.doesNotMatch(esperando, /Cobrar 119,80/, "con un cobro a la espera no se ofrece empezar otro");
     assert.equal((await jose.post(`${T}/payments/${JSON.parse(cobro.html).id}/capture`)).status, 200);
     const cobrada = pantalla((await jose.get(ficha)).html);
-    for (const t of ["Confirmado", "Cobrado", "Pedido confirmado", "«Cobrado: Transferencia bancaria»", "Este pedido está cobrado. Para cancelarlo hay que devolver antes el dinero"]) assert.ok(cobrada.includes(t), "falta «" + t + "» con el pedido cobrado");
+    for (const t of ["Confirmado", "Cobrado", "Pedido confirmado", "«Cobrado: Transferencia bancaria»", "Este pedido está cobrado. Para cancelarlo, devuelve antes el dinero", "Devolver el dinero"]) assert.ok(cobrada.includes(t), "falta «" + t + "» con el pedido cobrado");
     assert.doesNotMatch(cobrada, /Cobrar 119,80|Cancelar el pedido|Confirmar que ha llegado/, "un pedido cobrado no ofrece ni cobrar ni cancelar");
     for (const t of ["Entrega", "Todavía no ha salido", "Dar salida al pedido"]) assert.ok(cobrada.includes(t), "falta «" + t + "» antes de dar salida");
     assert.equal((await jose.post(`${T}/orders/${pedido.id}/shipments`, { carrier: "Correos", trackingNumber: "PK123456", trackingUrl: "https://www.correos.es/seguimiento" })).status, 201);

@@ -2,14 +2,20 @@
 
 Plataforma privada para crear, alojar y llevar varias tiendas online desde un solo panel, con agentes de IA.
 
-**Estado:** fase 0 (cimientos). Versión 0.1.0.
+**Estado:** fase 1 (comercio básico) en curso. Versión 0.4.0, sin cerrar. El detalle de cada entrega, con lo probado y lo que falta, está en `docs/REGISTRO_DE_AVANCE.md`.
 
 ## Qué hay ya
 
-- Esqueleto del proyecto: API, panel, trabajador de tareas en segundo plano, base de datos y formato de plantillas.
-- Primer esquema de la base de datos con separación entre organizaciones comprobada.
-- Formato propio de plantillas, versión 1, con validador.
-- Los cinco servicios definidos para arrancar con una orden.
+- **Entrada y organización**: instalación inicial, contraseñas, doble paso, sesiones, personas, invitaciones, roles, claves de la API y registro de actividad.
+- **Tiendas**: asistente de creación según lo que vende cada una (físico, digital, mixto, dropshipping), idiomas, monedas, impuestos, formas de pago y envíos.
+- **Catálogo**: productos, variantes, precios con historial, categorías y características.
+- **Existencias y compras**: almacenes, recuentos, traspasos, movimientos, avisos, proveedores y pedidos de compra que dan entrada al género.
+- **Clientes**: fichas, direcciones, grupos, permisos con historial, copia de sus datos y borrado a petición.
+- **Pedidos (primera parte)**: apuntarlos a mano, apartar género, cobrar con el pago de prueba o confirmando una transferencia, darles salida, devolver el dinero y cancelar.
+
+## Qué no hay todavía
+
+- La tienda pública que ven los clientes (fase 2), el cobro con tarjeta, las facturas, las fotos de producto, los archivos de descarga, los agentes de IA y la importación desde otras plataformas. El orden previsto está en `docs/HOJA_DE_RUTA.md`.
 
 ## Arrancar en tu ordenador
 

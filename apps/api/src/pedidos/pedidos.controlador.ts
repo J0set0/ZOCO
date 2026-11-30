@@ -20,6 +20,7 @@ const DePedidos = Pagina.extend({ status: z.enum(["open", "pending", "confirmed"
 const Cancelar = z.object({ reason: textoLibre(300).optional() });
 const Enviar = z.object({ carrier: textoLibre(80).optional(), trackingNumber: textoLibre(80).optional(),
   trackingUrl: z.string().trim().max(500, "Esa dirección es demasiado larga").refine((u) => /^https?:\/\/[^\s]+\.[^\s]+$/i.test(u), "Escribe una dirección completa, que empiece por https://").nullable().optional() });
+const Devolver = z.object({ reason: textoLibre(300).optional(), amount: z.unknown().optional() }).refine((d) => d.amount === undefined || d.amount === null, { path: ["amount"], message: "Por ahora solo se puede devolver el cobro entero: no indiques importe" });
 const Cobrar = z.object({ paymentMethodId: z.uuid("Elige una forma de pago") });
 const id = (valor: string) => leer(Identificador, valor);
 /** Los cobros de un pedido solo los ve quien tiene permiso para ver pagos: a los demás no se les mandan. */
@@ -79,6 +80,13 @@ export class PedidosControlador {
   confirmar(@Llama() q: Quien, @Param("storeId") t: string, @Param("paymentId") g: string, @Headers("idempotency-key") clave?: string) {
     const tienda = id(t), pago = id(g);
     return this.idempotencia.unaVez(q, "pago.confirmar:" + pago, clave, {}, () => this.pedidos.confirmar(q, tienda, pago));
+  }
+
+  @Post("payments/:paymentId/refunds") @Permiso("pagos.reembolsar")
+  @ApiOperation({ summary: "Reembolsar un cobro, entero o en parte" })
+  devolver(@Llama() q: Quien, @Param("storeId") t: string, @Param("paymentId") g: string, @Body() cuerpo: unknown, @Headers("idempotency-key") clave?: string) {
+    const datos = leer(Devolver, cuerpo ?? {}), tienda = id(t), pago = id(g);
+    return this.idempotencia.unaVez(q, "pago.devolver:" + pago, clave, datos, () => this.pedidos.devolver(q, tienda, pago, datos.reason ?? null, clave));
   }
 
   @Get("customers/:customerId/orders") @Permiso("pedidos.ver")

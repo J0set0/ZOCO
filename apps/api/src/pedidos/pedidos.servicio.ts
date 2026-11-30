@@ -17,7 +17,8 @@ export interface DatosDePedido {
 }
 const PEDIDO = { id: true, number: true, email: true, status: true, paymentStatus: true, fulfillmentStatus: true, currency: true, pricesIncludeTax: true, subtotal: true, discountTotal: true, shippingTotal: true, taxTotal: true, total: true,
   customerId: true, customerNote: true, source: true, placedAt: true, paidAt: true, cancelledAt: true, cancelReason: true, customer: { select: { firstName: true, lastName: true, anonymizedAt: true } } } as const;
-const PAGO = { id: true, provider: true, status: true, amount: true, currency: true, capturedAt: true, createdAt: true, paymentMethod: { select: { displayName: true } } } as const;
+const PAGO = { id: true, provider: true, status: true, amount: true, currency: true, capturedAt: true, createdAt: true, paymentMethod: { select: { displayName: true } },
+  refunds: { where: { status: "succeeded" }, orderBy: { createdAt: "asc" }, select: { amount: true, reason: true, createdAt: true } } } as const;
 const ENVIO = { id: true, carrier: true, trackingNumber: true, trackingUrl: true, status: true, shippedAt: true, warehouse: { select: { name: true } } } as const;
 const ABIERTOS = ["pending", "confirmed", "processing"] as const;
 const centimos = (importe: string | Decimal): number => Math.round(Number(typeof importe === "string" ? importe : importe.toFixed(2)) * 100);
@@ -33,8 +34,8 @@ export class PedidosServicio {
     const nombre = customer && !customer.anonymizedAt ? [customer.firstName, customer.lastName].filter(Boolean).join(" ") : "";
     return { ...p, number: Number(number), name: "#" + String(number), customerName: nombre || null, subtotal: subtotal.toFixed(2), discountTotal: discountTotal.toFixed(2), shippingTotal: shippingTotal.toFixed(2), taxTotal: taxTotal.toFixed(2), total: total.toFixed(2) };
   }
-  private verPago<G extends { amount: Decimal; provider: string; paymentMethod: { displayName: string } | null }>({ paymentMethod, amount, ...g }: G) {
-    return { ...g, amount: amount.toFixed(2), methodName: paymentMethod?.displayName ?? PROVEEDORES[g.provider]?.nombre ?? g.provider };
+  private verPago<G extends { amount: Decimal; provider: string; paymentMethod: { displayName: string } | null; refunds: { amount: Decimal; reason: string | null; createdAt: Date }[] }>({ paymentMethod, amount, refunds, ...g }: G) {
+    return { ...g, amount: amount.toFixed(2), methodName: paymentMethod?.displayName ?? PROVEEDORES[g.provider]?.nombre ?? g.provider, refunds: refunds.map((d) => ({ ...d, amount: d.amount.toFixed(2) })) };
   }
 
   private async entero(tx: Tx, tiendaId: string, id: string) {
@@ -164,7 +165,7 @@ export class PedidosServicio {
       if (!antes) throw noEncontrado("Ese pedido");
       if (antes.status === "cancelled") return this.entero(tx, tiendaId, id);
       if (antes.fulfillmentStatus !== "unfulfilled") throw choca("Ese pedido ya ha salido", "Lo que ya se ha entregado se gestiona como una devolución.");
-      if (antes.paymentStatus !== "unpaid" && antes.paymentStatus !== "failed") throw choca("Ese pedido está cobrado", "Devuelve antes el dinero al cliente.");
+      if (antes.paymentStatus !== "unpaid" && antes.paymentStatus !== "failed" && antes.paymentStatus !== "refunded") throw choca("Ese pedido está cobrado", "Devuelve antes el dinero al cliente.");
       await this.soltar(tx, id);
       await tx.payment.updateMany({ where: { orderId: id, status: "pending" }, data: { status: "cancelled", updatedAt: new Date() } });
       await tx.order.update({ where: { id }, data: { status: "cancelled", cancelledAt: new Date(), cancelReason: motivo, updatedAt: new Date() } });
@@ -188,6 +189,7 @@ export class PedidosServicio {
       if (!p) throw noEncontrado("Ese pedido");
       if (p.status === "cancelled") throw choca("Ese pedido está cancelado");
       if (p.fulfillmentStatus !== "unfulfilled") throw choca("Ese pedido ya ha salido");
+      if (p.paymentStatus === "refunded") throw choca("A ese pedido se le ha devuelto el dinero", "Cancélalo para que su género vuelva a estar disponible.");
       const base = { organizationId: quien.organizacionId!, storeId: tiendaId }, ahora = new Date(), nombre = "#" + String(p.number);
       const lineas = await tx.orderItem.findMany({ where: { orderId: id }, select: { id: true, quantity: true } });
       const apartado = await tx.stockReservation.findMany({ where: { orderId: id, status: "active" }, select: { id: true, warehouseId: true, variantId: true, quantity: true } });
@@ -259,6 +261,31 @@ export class PedidosServicio {
       const { orderId: _pedido, ...hecho } = await tx.payment.update({ where: { id: pagoId }, data: { status: "captured", authorizedAt: ahora, capturedAt: ahora, updatedAt: ahora }, select: { ...PAGO, orderId: true } });
       await this.darPorCobrado(tx, quien, tiendaId, pedido!, g.paymentMethod?.displayName ?? g.provider);
       return this.verPago(hecho);
+    });
+  }
+
+  /**
+   * Apunta que se ha devuelto al cliente el dinero de un cobro, entero. Con el pago de prueba no se mueve nada; con transferencia
+   * o contra reembolso, el dinero lo devuelve quien lleva la tienda y aquí queda constancia. Solo antes de que el pedido salga:
+   * después es una devolución de género, que va por otro camino.
+   */
+  async devolver(quien: Quien, tiendaId: string, pagoId: string, motivo: string | null, clave: string | undefined) {
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      await this.tiendas.abrir(tx, quien, tiendaId, true);
+      await tx.$queryRaw`SELECT id FROM payments WHERE id = ${pagoId}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
+      const g = await tx.payment.findFirst({ where: { id: pagoId, storeId: tiendaId }, select: { id: true, status: true, amount: true, currency: true, provider: true, orderId: true, paymentMethod: { select: { displayName: true } }, refunds: { where: { status: "succeeded" }, select: { id: true } } } });
+      if (!g) throw noEncontrado("Ese cobro");
+      if (g.refunds.length === 0) {
+        if (g.status !== "captured") throw choca("Ese cobro no llegó a cobrarse", "No hay dinero que devolver.");
+        const pedido = await tx.order.findFirst({ where: { id: g.orderId }, select: { status: true, fulfillmentStatus: true, number: true } });
+        if (pedido!.fulfillmentStatus !== "unfulfilled") throw choca("Ese pedido ya ha salido", "Devolver el dinero de algo ya entregado es una devolución de género.");
+        await tx.refund.create({ data: { organizationId: quien.organizacionId!, storeId: tiendaId, paymentId: g.id, orderId: g.orderId, createdById: quien.usuarioId, amount: g.amount, currency: g.currency, reason: motivo, status: "succeeded", idempotencyKey: clave ? `${pagoId}:${clave}` : randomUUID() } });
+        await tx.order.update({ where: { id: g.orderId }, data: { paymentStatus: "refunded", updatedAt: new Date() } });
+        await this.apuntar(tx, quien, tiendaId, g.orderId, pedido!.status, "refunded", motivo);
+        await anotar(tx, quien, "pedido.devolver", "pedido", g.orderId, { numero: Number(pedido!.number), forma: g.paymentMethod?.displayName ?? g.provider }, tiendaId);
+        await anunciar(tx, quien, "order.refunded", "order", g.orderId, { number: Number(pedido!.number) }, tiendaId);
+      }
+      return this.verPago((await tx.payment.findFirst({ where: { id: pagoId }, select: PAGO }))!);
     });
   }
 }

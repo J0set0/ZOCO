@@ -207,6 +207,38 @@ test("dar salida a un pedido saca su género del almacén como venta; cobrado y 
   assert.ok((await a.nav.get("/audit-logs?limit=5&action=pedido.enviar")).datos.data.length === 2);
 });
 
+test("devolver el dinero de un pedido que aún no ha salido permite cancelarlo; lo ya entregado no se devuelve por aquí", async () => {
+  const p = await crear(a.nav, d.T + "/orders", { email: "arrepentido@ejemplo.es", items: [{ variantId: d.guantes, quantity: 2, unitPrice: "19.95" }] });
+  const espera = (await crear(a.nav, `${d.T}/orders/${p.id}/payments`, { paymentMethodId: d.transferencia })).id;
+  let r = await a.nav.post(`${d.T}/payments/${espera}/refunds`, {});
+  assert.deepEqual([r.status, r.datos.title], [409, "Ese cobro no llegó a cobrarse"]);
+  await a.nav.post(`${d.T}/payments/${espera}/capture`);
+  r = await a.nav.post(`${d.T}/payments/${espera}/refunds`, { amount: "10.00" });
+  assert.deepEqual([r.status, r.datos.errors[0].field], [422, "amount"], "las devoluciones parciales aún no existen, y se dice");
+  const clave = { cabeceras: { "idempotency-key": "devolver-el-1005" } };
+  r = await a.nav.post(`${d.T}/payments/${espera}/refunds`, { reason: "Lo ha pedido el cliente" }, clave);
+  assert.equal(r.status, 201, r.texto);
+  assert.deepEqual([r.datos.status, r.datos.refunds.map((x) => [x.amount, x.reason])], ["captured", [["39.90", "Lo ha pedido el cliente"]]]);
+  assert.equal((await a.nav.post(`${d.T}/payments/${espera}/refunds`, { reason: "Lo ha pedido el cliente" }, clave)).datos.refunds.length, 1);
+  assert.equal((await a.nav.post(`${d.T}/payments/${espera}/refunds`, {})).datos.refunds.length, 1, "devolver dos veces no devuelve dos veces");
+  let pedido = (await a.nav.get(`${d.T}/orders/${p.id}`)).datos;
+  assert.deepEqual([pedido.status, pedido.paymentStatus, pedido.payments[0].refunds.length, pedido.items[0].reserved.length], ["confirmed", "refunded", 1, 1], "con el dinero devuelto, el género sigue apartado hasta que se cancela");
+  for (const [ruta, cuerpo, titulo] of [[`${d.T}/orders/${p.id}/shipments`, {}, "A ese pedido se le ha devuelto el dinero"], [`${d.T}/orders/${p.id}/payments`, { paymentMethodId: d.prueba }, "Ese pedido ya está cobrado"]]) {
+    r = await a.nav.post(ruta, cuerpo);
+    assert.deepEqual([r.status, r.datos.title], [409, titulo], ruta);
+  }
+  const antes = await hay(d.guantes);
+  r = await a.nav.post(`${d.T}/orders/${p.id}/cancel`, { reason: "Lo ha pedido el cliente" });
+  assert.deepEqual([r.status, r.datos.status, r.datos.paymentStatus], [200, "cancelled", "refunded"]);
+  assert.deepEqual(await hay(d.guantes), [antes[0], antes[1] - 2, antes[2] + 2]);
+  assert.deepEqual((await a.nav.get(`${d.T}/orders/${p.id}/history`)).datos.data.map((x) => x.toStatus), ["pending", "confirmed", "refunded", "cancelled"]);
+  const entregado = (await a.nav.get(`${d.T}/orders/${d.dos}`)).datos.payments[0].id;
+  r = await a.nav.post(`${d.T}/payments/${entregado}/refunds`, {});
+  assert.deepEqual([r.status, r.datos.title], [409, "Ese pedido ya ha salido"]);
+  assert.equal((await b.nav.post(`${d.T}/payments/${espera}/refunds`, {})).status, 404);
+  assert.ok((await a.nav.get("/audit-logs?limit=5&action=pedido.devolver")).datos.data.length === 1);
+});
+
 test("los pedidos de un cliente salen en la copia de sus datos y, si pide que se borren, se quedan sin su correo ni sus señas", async () => {
   let r = await a.nav.get(`${d.T}/customers/${d.lucia}/export`);
   assert.equal(r.status, 200, r.texto);
