@@ -207,6 +207,7 @@ model Membership {
   @@index([roleId])
   @@index([storeId])
 
+  @@unique([organizationId, userId])
   @@index([organizationId])
   @@index([userId])
   @@map("memberships")

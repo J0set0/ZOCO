@@ -9,7 +9,7 @@ import {
 } from "../nucleo/criptografia.js";
 import { choca, noEncontrado, noValido, Problema, sinPermiso, sinServicio } from "../nucleo/errores.js";
 import { Bd, Correo, Limites, Memoria, TOPES } from "../nucleo/servicios.js";
-import type { Quien } from "../nucleo/acceso.js";
+import type { Persona as Quien } from "../nucleo/acceso.js";
 
 export interface Origen { ip: string; navegador: string | null }
 interface Persona { id: string; email: string; name: string; password_hash: string; is_active: boolean; mfa_secret: string | null; mfa_enabled_at: Date | null }
@@ -51,7 +51,7 @@ export class AccesoServicio {
   }
 
   /** Abre una sesión y devuelve su clave (lo único que viaja en la cookie; en la base de datos solo queda su huella). */
-  private async abrirSesion(usuarioId: string, origen: Origen): Promise<{ clave: string; sesionId: string }> {
+  async abrirSesion(usuarioId: string, origen: Origen, organizacionId?: string): Promise<{ clave: string; sesionId: string }> {
     const clave = claveAlAzar();
     const ip = isIP(origen.ip) ? origen.ip : null;
     const filas = await this.bd.cliente.$queryRaw<{ id: string }[]>`
@@ -59,7 +59,7 @@ export class AccesoServicio {
     const sesionId = filas[0]!.id;
     // Entra directamente en su organización (la primera, si tiene varias; se puede cambiar después).
     await this.bd.con({ userId: usuarioId }, async (tx) => {
-      const primera = await tx.membership.findFirst({ where: { userId: usuarioId }, orderBy: { createdAt: "asc" }, select: { organizationId: true } });
+      const primera = await tx.membership.findFirst({ where: { userId: usuarioId, ...(organizacionId ? { organizationId: organizacionId } : {}) }, orderBy: { createdAt: "asc" }, select: { organizationId: true } });
       if (primera) await tx.session.update({ where: { id: sesionId }, data: { activeOrganizationId: primera.organizationId } });
     });
     return { clave, sesionId };

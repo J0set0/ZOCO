@@ -30,7 +30,7 @@ test("ninguna función de acceso la puede usar cualquiera: solo la aplicación",
          OR NOT p.prosecdef OR pg_get_userbyid(p.proowner) <> 'zoco_acceso')`);
   assert.deepEqual(r.rows, []);
   const cuantas = await raiz.query("SELECT count(*)::int AS n FROM pg_proc WHERE proname LIKE 'acceso\\_%'");
-  assert.equal(cuantas.rows[0].n, 16);
+  assert.equal(cuantas.rows[0].n, 18);
 });
 
 test("cambiar la contraseña cierra las demás sesiones y deja abierta la actual", async () => {
@@ -132,4 +132,30 @@ test("la aplicación no puede cambiar los permisos de los roles de sistema, solo
   const ajena = (sql, p) => conOrganizacion(conexion, { organizationId: otra }, (c) => c.query(sql, p));
   assert.equal((await ajena("SELECT 1 FROM role_permissions WHERE role_id = $1", [propio])).rowCount, 0);
   await assert.rejects(ajena("INSERT INTO role_permissions (role_id, permission_id) VALUES ($1,$2)", [propio, permiso]), { code: "42501" });
+});
+
+test("una invitación y una clave de la API se reconocen por su huella, solo mientras siguen vivas", async () => {
+  const org = (await raiz.query("INSERT INTO organizations (name, slug) VALUES ('Invita S. L.','invita-sl') RETURNING id")).rows[0].id;
+  const rol = (await raiz.query("SELECT id FROM roles WHERE key='lector' AND organization_id IS NULL")).rows[0].id;
+  const enOrg = (sql, p) => conOrganizacion(conexion, { organizationId: org }, (c) => c.query(sql, p));
+  await enOrg("INSERT INTO invitations (organization_id, email, role_id, token_hash, expires_at) VALUES ($1,'SARA@ejemplo.es',$2,'huella-invitacion', now() + interval '7 days')", [org, rol]);
+  const inv = (await sin("SELECT * FROM acceso_invitacion('huella-invitacion')")).rows[0];
+  assert.equal(inv.organization_name, "Invita S. L.");
+  assert.equal(inv.role_name, "Solo lectura");
+  assert.equal(inv.user_id, d.sara, "debe decir que ese correo ya tiene cuenta, escriba como se escriba");
+  assert.equal((await sin("SELECT * FROM acceso_invitacion('otra-huella')")).rowCount, 0);
+  // No puede haber dos invitaciones vivas para el mismo correo, ni la misma persona dos veces en la organización.
+  await assert.rejects(enOrg("INSERT INTO invitations (organization_id, email, role_id, token_hash, expires_at) VALUES ($1,'sara@ejemplo.es',$2,'huella-2', now() + interval '7 days')", [org, rol]), { code: "23505" });
+  await enOrg("INSERT INTO memberships (organization_id, user_id, role_id) VALUES ($1,$2,$3)", [org, d.sara, rol]);
+  await assert.rejects(enOrg("INSERT INTO memberships (organization_id, user_id, role_id) VALUES ($1,$2,$3)", [org, d.sara, rol]), { code: "23505" });
+
+  await enOrg("INSERT INTO api_keys (organization_id, name, key_prefix, key_hash, scopes) VALUES ($1,'Almacén','zoco_abcd','huella-clave','{productos.ver,pedidos.ver}')", [org]);
+  const clave = (await sin("SELECT * FROM acceso_clave_de_api('huella-clave')")).rows[0];
+  assert.equal(clave.organization_id, org);
+  assert.deepEqual(clave.scopes, ["productos.ver", "pedidos.ver"]);
+  assert.ok((await raiz.query("SELECT last_used_at FROM api_keys WHERE key_hash='huella-clave'")).rows[0].last_used_at, "debe apuntar cuándo se usó");
+  await enOrg("UPDATE api_keys SET revoked_at = now() WHERE key_hash = 'huella-clave'");
+  assert.equal((await sin("SELECT * FROM acceso_clave_de_api('huella-clave')")).rowCount, 0, "una clave anulada no vale");
+  await enOrg("INSERT INTO api_keys (organization_id, name, key_prefix, key_hash, scopes, expires_at) VALUES ($1,'Caducada','zoco_efgh','huella-caducada','{}', now() - interval '1 day')", [org]);
+  assert.equal((await sin("SELECT * FROM acceso_clave_de_api('huella-caducada')")).rowCount, 0, "una clave caducada no vale");
 });

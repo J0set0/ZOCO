@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req, Res 
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
 import { CONFIGURACION, type Configuracion } from "../configuracion.js";
-import { COOKIE_DE_SELLO, COOKIE_DE_SESION, ConSesion, direccionDe, Publico, Yo, type Peticion, type Quien } from "../nucleo/acceso.js";
+import { COOKIE_DE_SELLO, COOKIE_DE_SESION, ConSesion, direccionDe, Publico, Yo, type Peticion, type Persona as Quien } from "../nucleo/acceso.js";
 import { selloDeSesion } from "../nucleo/criptografia.js";
 import { TOPES } from "../nucleo/servicios.js";
 import { claveNueva, correo, leer, textoCorto, z } from "../nucleo/validar.js";

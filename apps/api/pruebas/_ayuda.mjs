@@ -62,3 +62,27 @@ export class Navegador {
   put(ruta, cuerpo = {}, o) { return this.pedir("PUT", ruta, cuerpo, o); }
   borrar(ruta, o) { return this.pedir("DELETE", ruta, undefined, o); }
 }
+
+// ───────────── Datos de partida para las pruebas que no pasan por la instalación ─────────────
+let serie = 0;
+/** Crea una organización con su propietario (directamente en la base de datos) y devuelve un navegador ya dentro. */
+export async function organizacionConPropietario(e, nombre = "Organización de prueba") {
+  const { cifrarClave } = await import("../dist/nucleo/criptografia.js");
+  const n = ++serie + "-" + Date.now().toString(36);
+  const correo = `propietario-${n}@ejemplo.es`, clave = "una frase larga para entrar";
+  const org = (await e.raiz.query("INSERT INTO organizations (name, slug) VALUES ($1,$2) RETURNING id", [nombre, "org-" + n])).rows[0].id;
+  const usuario = (await e.raiz.query("INSERT INTO users (email, name, password_hash, email_verified_at) VALUES ($1,$2,$3, now()) RETURNING id", [correo, "Propietaria " + serie, await cifrarClave(clave)])).rows[0].id;
+  const rol = (await e.raiz.query("SELECT id FROM roles WHERE key='propietario' AND organization_id IS NULL")).rows[0].id;
+  await e.raiz.query("INSERT INTO memberships (organization_id, user_id, role_id) VALUES ($1,$2,$3)", [org, usuario, rol]);
+  return { org, usuario, correo, clave, nav: await entrarComo(e, correo, clave) };
+}
+
+export async function entrarComo(e, correo, clave) {
+  await e.olvidarTopes();
+  const nav = new Navegador(e.base);
+  const r = await nav.post("/auth/login", { email: correo, password: clave });
+  if (r.status !== 200) throw new Error("No se pudo entrar como " + correo + ": " + r.texto);
+  return nav;
+}
+
+export const rolDeSistema = async (e, clave) => (await e.raiz.query("SELECT id FROM roles WHERE key=$1 AND organization_id IS NULL", [clave])).rows[0].id;

@@ -6,14 +6,16 @@ import { CONFIGURACION, leerConfiguracion } from "./configuracion.js";
 import { Guardian } from "./nucleo/acceso.js";
 import { FiltroDeErrores } from "./nucleo/errores.js";
 import { Bd, Correo, Limites, Memoria } from "./nucleo/servicios.js";
+import { OrganizacionControlador } from "./organizacion/organizacion.controlador.js";
+import { OrganizacionServicio } from "./organizacion/organizacion.servicio.js";
 import { SaludControlador } from "./salud/salud.controlador.js";
 import { SaludServicio } from "./salud/salud.servicio.js";
 
 @Module({
-  controllers: [SaludControlador, AccesoControlador],
+  controllers: [SaludControlador, AccesoControlador, OrganizacionControlador],
   providers: [
     { provide: CONFIGURACION, useFactory: () => leerConfiguracion() },
-    Bd, Memoria, Limites, Correo, SaludServicio, AccesoServicio,
+    Bd, Memoria, Limites, Correo, SaludServicio, AccesoServicio, OrganizacionServicio,
     { provide: APP_GUARD, useClass: Guardian },
     { provide: APP_FILTER, useClass: FiltroDeErrores },
   ],
