@@ -54,15 +54,15 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
         ) : (
           <>
             <table className="tabla solo-ordenador">
-              <thead><tr><th>Cliente</th><th>Teléfono</th><th>Acepta correos</th><th className="c">Pedidos</th><th>Alta</th><th className="c">Acciones</th></tr></thead>
+              <thead><tr><th>Cliente</th><th>Teléfono</th><th className="sec">Acepta correos</th><th className="c">Pedidos</th><th className="sec">Alta</th><th className="c">Acciones</th></tr></thead>
               <tbody>
                 {clientes.map((c) => (
                   <tr key={c.id}>
                     <td><div className="nom"><span className="ic-l"><Icono n="persona" /></span><div style={{ minWidth: 0 }}><b>{c.name}</b><span>{c.email}</span></div></div></td>
                     <td className="num">{c.phone ?? "—"}</td>
-                    <td><Pildora tono={c.marketingEmail ? "bien" : ""}>{c.marketingEmail ? "Sí" : "No"}</Pildora></td>
+                    <td className="sec"><Pildora tono={c.marketingEmail ? "bien" : ""}>{c.marketingEmail ? "Sí" : "No"}</Pildora></td>
                     <td className="c num">{c.orders}</td>
-                    <td className="num">{aFecha(c.createdAt)}</td>
+                    <td className="num sec">{aFecha(c.createdAt)}</td>
                     <td className="c"><Link prefetch={false} className="btn mini" href={`/clientes/${t.id}/${c.id}`} aria-label={`Abrir ${c.name}`}>Abrir</Link></td>
                   </tr>
                 ))}

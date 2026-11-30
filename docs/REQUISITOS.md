@@ -47,7 +47,7 @@ Son los 26 puntos del documento. La columna «Estado» se actualiza al cerrar ca
 | 4 | Dominios separados | 2 | Pendiente |
 | 5 | Gestión de productos | 1 | Hecho y probado (entrega 1.5): crear, cambiar, poner a la venta, duplicar, archivar y borrar, con categorías y buscador. Faltan las fotos y los archivos de descarga (entrega 1.5b) |
 | 6 | Gestión de variantes | 1 | Hecho y probado (entrega 1.5): variantes con talla, color u otras características, referencia, peso y precio con historial |
-| 7 | Existencias | 1 | Hecho y probado (entrega 1.6): por variante y almacén, con ajustes, traspasos, movimientos que no se borran y aviso de pocas unidades. Falta que los pedidos aparten y descuenten género (entrega 1.8) y las compras a proveedor (1.6b) |
+| 7 | Existencias | 1 | Hecho y probado (entrega 1.6): por variante y almacén, con ajustes, traspasos, movimientos que no se borran y aviso de pocas unidades. Las compras a proveedor dan entrada al género (entrega 1.6b). Falta que los pedidos aparten y descuenten género (entrega 1.8) |
 | 8 | Publicar una tienda | 2 | Pendiente |
 | 9 | Pago de prueba que funciona | 1 y 2 | Pendiente |
 | 10 | Gestión de pedidos | 1 | Pendiente |

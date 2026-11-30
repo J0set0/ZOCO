@@ -47,15 +47,15 @@ export function ListaDeTiendas({ tiendas, puedoCrear }: { tiendas: Tienda[]; pue
             ) : (
               <>
                 <table className="tabla solo-ordenador">
-                  <thead><tr><th>Tienda</th><th>Tipo de producto</th><th>Estado</th><th>País</th><th>Creada</th><th className="c">Acciones</th></tr></thead>
+                  <thead><tr><th>Tienda</th><th>Tipo de producto</th><th>Estado</th><th className="sec">País</th><th className="sec">Creada</th><th className="c">Acciones</th></tr></thead>
                   <tbody>
                     {vistas.map((t) => (
                       <tr key={t.id}>
                         <td><div className="nom"><span className="ic-l"><Icono n={TIPOS[t.kind].icono} /></span><div style={{ minWidth: 0 }}><b>{t.name}</b><span>{t.slug}</span></div></div></td>
                         <td><Pildora tono={TIPOS[t.kind].tono}>{TIPOS[t.kind].nombre}</Pildora></td>
                         <td><Pildora tono={ESTADOS[t.status].tono} punto>{ESTADOS[t.status].nombre}</Pildora></td>
-                        <td className="num">{nombreDePais(t.country)}</td>
-                        <td className="num">{aFecha(t.createdAt)}</td>
+                        <td className="num sec">{nombreDePais(t.country)}</td>
+                        <td className="num sec">{aFecha(t.createdAt)}</td>
                         <td className="c"><Link prefetch={false} className="btn mini" href={`/tiendas/${t.id}`} aria-label={`Abrir ${t.name}`}>Abrir</Link></td>
                       </tr>
                     ))}

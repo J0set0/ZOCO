@@ -1,5 +1,46 @@
 # Registro de avance
 
+## Entrega 1.6b · 30 nov 2026 · Las compras a proveedor
+
+**Qué funciona**
+
+- **Proveedores**: alta con nombre, correo, teléfono, país, días que tarda en servir, si envía él directamente al cliente y notas. Se cambian y se borran; uno con un pedido a medias no se puede borrar, y borrado sigue saliendo con su nombre en sus pedidos antiguos.
+- **Pedidos de compra**: se preparan en borrador eligiendo proveedor, almacén de llegada, fecha prevista y la lista de productos con unidades y coste de cada una. Cada pedido lleva su número (OC-000001, OC-000002…) y su total. El borrador se puede cambiar o borrar.
+- **Enviado y recibido**: cuando se lo mandas al proveedor lo das por enviado, y a partir de ahí apuntas lo que va llegando, entero o por partes. Lo que apuntas entra en ese momento en el almacén y queda en «Últimas entradas y salidas» como compra, con el número del pedido. Nunca deja apuntar más de lo pedido, y si la petición se repite por un fallo de conexión no entra dos veces.
+- **Cancelar**: un pedido enviado se puede cancelar; lo que ya había llegado se queda en el almacén. Uno recibido entero ya no se cancela.
+- **Pantallas**: apartado «Compras» dentro de Productos, con los pedidos por llegar, todos los pedidos y los proveedores; formulario del pedido con buscador de productos; ficha del pedido con lo pedido, lo recibido y lo que falta de cada línea.
+- **Permisos**: quien solo puede leer ve los pedidos y los proveedores sin botones. Las compras son de toda la organización: quien tiene acceso a una sola tienda no las lleva, y se le dice. Otra organización no ve nada.
+
+**Pruebas:** 216 de 216 superadas (17 de plantillas, 64 de base de datos, 109 de API, 2 del trabajador y 24 del panel). De las compras: 5 en la API y 1 en el panel.
+
+**Recorrido con navegador de verdad:** 668 comprobaciones y 843 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada. En cada ancho da de alta a un proveedor, prepara un pedido equivocándose a propósito, lo cambia, lo da por enviado, intenta recibir de más, recibe una parte, comprueba que esas unidades están en el almacén, recibe el resto, borra un borrador, cancela un pedido a medias y borra al proveedor. Capturas miradas a ojo una a una: once, en móvil, tableta y ordenador.
+
+**Fallos encontrados por el camino y corregidos**
+
+- **En pantallas medianas (entre 1.000 y 1.300 píxeles de ancho, un portátil pequeño) las tablas de Tiendas y de Clientes estrujaban el nombre**: bajaba letra a letra en una columna de dos dedos de ancho. Venía de entregas anteriores y se me había pasado porque miré las capturas del móvil y del ordenador grande. Ahora, en ese ancho, la tabla guarda las dos columnas menos importantes y el nombre tiene sitio. Afectaba a las tres tablas del panel y está arreglado en la pieza.
+- La ficha del pedido de compra salía en el móvil con las etiquetas letra a letra, por el mismo motivo. Arreglado antes de darla por buena.
+- **El control de diseño no veía ese tipo de fallo** (nada desbordaba ni se cortaba). Se le ha añadido una medida nueva, «texto estrujado en una columna demasiado estrecha», que fue la que encontró lo de las tablas.
+- **El aviso de error de un campo seguía en rojo después de corregirlo**, hasta volver a pulsar Guardar. Ahora se quita en cuanto escribes. Arreglado en la pieza del campo, así que vale para todas las pantallas.
+- **El recorrido podía pasar sobre una versión vieja del panel** si no se compilaba antes. Tres pasadas de esta entrega no valieron por eso (se repitieron). Ahora el propio recorrido compila cuando el código es más nuevo que lo compilado.
+
+**Lo que no se ha podido probar**
+
+- Un móvil real, el teclado del móvil abierto y un revisor independiente del diseño.
+- El selector de fecha del formulario lo pinta el navegador: en el navegador de pruebas sale con el formato americano (12/15/2026). En un móvil o un ordenador en español sale como 15/12/2026, pero eso no lo he visto con mis ojos.
+
+**Límites conocidos**
+
+- **Qué proveedor sirve cada producto y a qué coste** está hecho y probado por dentro (en la API), pero todavía no tiene pantalla: por ahora el coste se escribe en cada pedido. Llegará con la reposición automática.
+- Un pedido de compra no se manda solo al proveedor por correo: lo mandas tú y lo das por enviado.
+- El formulario propone los productos de la tienda elegida. Un mismo pedido con productos de dos tiendas que comparten almacén se puede hacer por la API, no desde la pantalla.
+- El coste de las compras todavía no actualiza el coste del producto ni el margen: irá con la analítica (fase 3).
+
+**Aprobado por delegación:** las decisiones 73 a 80 de `DECISIONES.md`.
+
+**Para ti:** nada todavía.
+
+**Siguiente:** entrega 1.8, pedidos, pagos de prueba y facturas. Sigue apuntada la 1.5b (fotos y archivos de descarga).
+
 ## Entrega 1.7 · 30 nov 2026 · Los clientes
 
 **Qué funciona**

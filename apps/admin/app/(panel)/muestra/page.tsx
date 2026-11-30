@@ -75,6 +75,11 @@ export default function Muestra() {
             <Fila larga titulo="Gestión de inventario inteligente" detalle="Alertas y reposición automática" derecha={<Interruptor nombre="Gestión de inventario inteligente" />} />
             <Fila titulo="Íñigo Fernández de la Vega y Sánchez-Montero" detalle="Un nombre muy largo se corta con puntos suspensivos" derecha={<b className="num">1.284,50 €</b>} />
           </ul>
+          <dl className="dl" style={{ marginTop: "var(--e4)" }}>
+            <dt>Proveedor</dt><dd>Textiles Manchegos de Valdepeñas, Sociedad Limitada</dd>
+            <dt>Enviado al proveedor el</dt><dd>30 nov 2026</dd>
+            <dt>Total</dt><dd className="num">123.456,78 €</dd>
+          </dl>
         </Tarjeta>
 
         <Tarjeta titulo="Pestañas, campo y estado vacío">

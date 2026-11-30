@@ -34,6 +34,12 @@ MEDIR = r"""() => {
     const s = getComputedStyle(e);
     if (e.scrollWidth > e.clientWidth + 1 && s.textOverflow !== 'ellipsis' && s.overflowX !== 'auto' && s.display !== 'inline' && !e.closest('.chips,.pestanas,.ed-menu,.pasos')) fallos.push('Texto cortado sin puntos suspensivos: ' + quien(e));
   }
+  // Texto estrujado: una columna tan estrecha que el texto baja letra a letra
+  for (const e of document.querySelectorAll('h1,h2,h3,p,b,span,dd,dt,label,td,th')) {
+    if (!visible(e) || e.classList.contains('oculto') || e.children.length > 0) continue;
+    const texto = (e.innerText || '').trim(), s = getComputedStyle(e), r = e.getBoundingClientRect(), letra = parseFloat(s.fontSize) || 16;
+    if (texto.length >= 6 && r.width < letra * 2.5 && r.height > letra * 4) fallos.push('Texto estrujado en una columna demasiado estrecha: ' + quien(e));
+  }
   // Tamaño de lo que se toca
   // Una casilla se toca por su etiqueta: es la etiqueta la que debe medir 44 px, no el cuadradito.
   const tocables = [...document.querySelectorAll('button, a[href], input, select, textarea, label.casilla')].filter((e) => visible(e) && !e.classList.contains('oculto') && !(e.matches('input[type=checkbox], input[type=radio]') && e.closest('label.casilla')));

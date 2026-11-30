@@ -149,15 +149,18 @@ button.fila:hover,a.fila:hover{border-color:var(--linea-2);background:#FBFAFF}
 .interruptor::after{content:"";position:absolute;left:7px;top:12px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
 .interruptor[aria-checked=true]::before{background:#6C4EEA}
 .interruptor[aria-checked=true]::after{transform:translateX(22px)}
-.dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--e2) var(--e4);margin:0 0 var(--e4)}
-.dl dt{color:var(--apagado);font-size:14px} .dl dd{margin:0;text-align:right;font-weight:500}
+.dl{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:0 0 var(--e4)}
+.dl dt{color:var(--apagado);font-size:14px} .dl dd{margin:0 0 var(--e2);font-weight:500}
+@media(min-width:620px){.dl{grid-template-columns:max-content minmax(0,1fr);gap:var(--e2) var(--e4)}.dl dd{margin:0;text-align:right}}
 .tabla{width:100%;border-collapse:separate;border-spacing:0 8px;margin-top:-8px}
 .tabla th{white-space:nowrap;font-size:13.5px;font-weight:500;color:var(--claro);text-align:left;padding:12px var(--e4);background:var(--superficie-2)}
 .tabla th:first-child{border-radius:12px 0 0 12px}.tabla th:last-child{border-radius:0 12px 12px 0}
 .tabla td{padding:12px var(--e4);vertical-align:middle;background:var(--superficie);border-top:1px solid var(--linea);border-bottom:1px solid var(--linea)}
 .tabla td:first-child{border-left:1px solid var(--linea);border-radius:14px 0 0 14px}.tabla td:last-child{border-right:1px solid var(--linea);border-radius:0 14px 14px 0}
 .tabla .d{text-align:right}.tabla .c{text-align:center}
-.tabla .nom{display:flex;align-items:center;gap:var(--e3);min-width:0}
+.tabla .nom{display:flex;align-items:center;gap:var(--e3);min-width:230px}
+/* Entre 1000 y 1300 px la tabla no tiene sitio para todo: se guardan las columnas secundarias para que el nombre no baje letra a letra. */
+@media(max-width:1299px){.tabla .sec{display:none}.tabla th,.tabla td{padding-left:var(--e3);padding-right:var(--e3)}}
 .tabla .nom b{display:block;font-weight:700} .tabla .nom span{font-size:13.5px;color:var(--apagado)}
 .acciones{display:flex;gap:var(--e3);flex-wrap:wrap}
 .acciones .btn{flex:1 1 auto}

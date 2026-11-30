@@ -34,7 +34,7 @@
 | 1.5 | Catálogo: productos, variantes, precios, categorías y características | Hecha |
 | 1.5b | Archivos: fotos de producto y archivos que se descargan al comprar | Pendiente |
 | 1.6 | Existencias: almacenes, ajustes, traspasos, movimientos y aviso de pocas unidades | Hecha |
-| 1.6b | Compras: proveedores y pedidos de compra que dan entrada al género | Pendiente |
+| 1.6b | Compras: proveedores y pedidos de compra que dan entrada al género | Hecha |
 | 1.7 | Clientes: datos, direcciones, grupos, permisos, llevarse sus datos y derecho al olvido | Hecha |
 | 1.8 | Pedidos, pagos de prueba y facturas | Pendiente |
 | 1.9 | Importar y exportar datos por CSV | Pendiente |

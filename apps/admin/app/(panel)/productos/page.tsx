@@ -61,15 +61,15 @@ export default async function Productos({ searchParams }: { searchParams: Promis
         ) : (
           <>
             <table className="tabla solo-ordenador">
-              <thead><tr><th>Producto</th><th>Estado</th><th>Entrega</th><th className="d">Precio</th><th className="c">Variantes</th><th className="c">Acciones</th></tr></thead>
+              <thead><tr><th>Producto</th><th>Estado</th><th className="sec">Entrega</th><th className="d">Precio</th><th className="c sec">Variantes</th><th className="c">Acciones</th></tr></thead>
               <tbody>
                 {productos.map((p) => (
                   <tr key={p.id}>
                     <td><div className="nom"><span className="ic-l"><Icono n={ENTREGAS[p.delivery].icono} /></span><div style={{ minWidth: 0 }}><b>{p.title}</b><span>{p.sku ?? "Sin referencia"}</span></div></div></td>
                     <td><Pildora tono={ESTADOS_DE_PRODUCTO[p.status].tono} punto>{ESTADOS_DE_PRODUCTO[p.status].nombre}</Pildora></td>
-                    <td className="num">{ENTREGAS[p.delivery].nombre}</td>
+                    <td className="num sec">{ENTREGAS[p.delivery].nombre}</td>
                     <td className="d num"><b>{precio(p)}</b></td>
-                    <td className="c num">{p.variants}</td>
+                    <td className="c num sec">{p.variants}</td>
                     <td className="c"><Link prefetch={false} className="btn mini" href={`/productos/${t.id}/${p.id}`} aria-label={`Abrir ${p.title}`}>Abrir</Link></td>
                   </tr>
                 ))}

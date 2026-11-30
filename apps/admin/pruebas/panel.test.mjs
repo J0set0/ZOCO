@@ -379,6 +379,59 @@ try {
     assert.doesNotMatch(deMarta, /<button type="button"/, "Marta ve botones para cambiar existencias");
   });
 
+  await prueba("las compras: proveedores, pedidos por llegar, su ficha y lo que entra en el almacén al recibir", async () => {
+    const C = "/productos/compras", nada = "00000000-0000-4000-8000-000000000000";
+    const vacia = pantalla((await jose.get(`${C}?tienda=${d.tienda}`)).html);
+    for (const t of ["Pedidos de compra", "No hay nada por llegar", "Proveedores (0)", "Aún no hay proveedores", "Da de alta abajo a tu primer proveedor", "Añadir proveedor"]) assert.ok(vacia.includes(t), "falta «" + t + "» en compras");
+    assert.match(vacia, /<a [^>]*aria-current="page"[^>]*>Compras<\/a>/, "el apartado Compras no sale marcado");
+    assert.doesNotMatch(vacia, /Nuevo pedido de compra/, "sin proveedores no se ofrece pedir");
+    assert.equal((await jose.get(`${C}/nuevo?tienda=${d.tienda}`)).destino, `${C}?tienda=${d.tienda}`, "sin proveedores, el formulario devuelve a la lista, que dice qué falta");
+    const proveedor = JSON.parse((await jose.post("/api/v1/suppliers", { name: "Textiles Manchegos, S. L.", email: "pedidos@textilesmanchegos.es", country: "ES", leadTimeDays: 10 })).html);
+    const almacen = JSON.parse((await jose.get("/api/v1/warehouses")).html).data[0];
+    const M = JSON.parse((await jose.get(`/api/v1/stores/${d.tienda}/inventory`)).html).data.find((x) => x.sku === "MAI-M");
+    const creada = await jose.post("/api/v1/purchase-orders", { supplierId: proveedor.id, warehouseId: almacen.id, expectedAt: "2026-12-15", items: [{ variantId: M.id, quantity: 30, unitCost: "24.50" }] });
+    assert.equal(creada.status, 201, creada.html);
+    const compra = JSON.parse(creada.html), ficha = `${C}/${compra.id}?tienda=${d.tienda}`;
+    const lista = pantalla((await jose.get(`${C}?tienda=${d.tienda}`)).html);
+    for (const t of ["OC-000001 · Textiles Manchegos, S. L.", "1 línea · 735,00\u00a0€ · llega a Almacén principal · previsto para el 15 dic 2026", "Borrador", "Nuevo pedido de compra", `href="${ficha}"`, "Proveedores (1)", "pedidos@textilesmanchegos.es · España · tarda 10 días"])
+      assert.ok(lista.includes(t), "falta «" + t + "» en la lista de compras");
+    const borrador = await jose.get(ficha);
+    for (const t of ["<h1>Pedido de compra OC-000001</h1>", "<title>Pedido de compra OC-000001 · ZOCO</title>", "A Textiles Manchegos, S. L.", "Es un borrador", "Maillot Sierra Nevada · M", "Ref. MAI-M · 30 × 24,50\u00a0€", "0 de 30", "Dar por enviado", "Borrar el borrador", `href="${C}/${compra.id}/cambiar?tienda=${d.tienda}"`])
+      assert.ok(borrador.html.includes(t), "falta «" + t + "» en el borrador");
+    const formulario = pantalla((await jose.get(`${C}/nuevo?tienda=${d.tienda}`)).html);
+    for (const t of ["A quién y adónde", "Qué pides (0)", "Maillot Sierra Nevada · M (MAI-M)", "Añadir a la lista", "Guardar el borrador", "Fecha prevista de llegada"]) assert.ok(formulario.includes(t), "falta «" + t + "» en el formulario");
+    const cambio = pantalla((await jose.get(`${C}/${compra.id}/cambiar?tienda=${d.tienda}`)).html);
+    for (const t of ["Qué pides (1)", "30 × 24,50\u00a0€", "Total del pedido", "Guardar los cambios", 'value="2026-12-15"']) assert.ok(cambio.includes(t), "falta «" + t + "» al cambiar el borrador");
+    assert.equal((await jose.post(`/api/v1/purchase-orders/${compra.id}/send`)).status, 200);
+    assert.equal((await jose.post(`/api/v1/purchase-orders/${compra.id}/receive`, { items: [{ itemId: compra.items[0].id, quantity: 25 }] })).status, 200);
+    const parte = pantalla((await jose.get(ficha)).html);
+    for (const t of ["25 recibidas", "Faltan 5", "25 de 30", "Apuntar lo recibido", "Cancelar el pedido", "Enviado al proveedor el"]) assert.ok(parte.includes(t), "falta «" + t + "» con el pedido a medias");
+    assert.doesNotMatch(parte, /Dar por enviado|Borrar el borrador|Es un borrador/);
+    assert.equal((await jose.get(`${C}/${compra.id}/cambiar?tienda=${d.tienda}`)).destino, ficha, "un pedido enviado ya no se cambia: se vuelve a su ficha");
+    const existencias = pantalla((await jose.get("/productos/existencias?tienda=" + d.tienda)).html);
+    for (const t of ["37 unidades", "+25", "Compra a proveedor", "OC-000001"]) assert.ok(existencias.includes(t), "falta «" + t + "» en existencias tras recibir");
+    assert.equal((await jose.get(`${C}/${nada}`)).status, 404);
+    assert.equal((await jose.get(`${C}/no-es-un-pedido`)).status, 404);
+    // Marta solo lee: ve los pedidos y los proveedores, sin nada que tocar.
+    const deMarta = pantalla((await marta.get(`${C}?tienda=${d.tienda}`)).html);
+    assert.match(deMarta, /OC-000001 · Textiles Manchegos/);
+    assert.match(deMarta, /Recibido en parte/);
+    assert.doesNotMatch(deMarta, /<button type="button"|Nuevo pedido de compra/, "Marta ve botones para comprar");
+    assert.doesNotMatch(pantalla((await marta.get(ficha)).html), /<button/, "Marta ve botones en la ficha del pedido");
+    for (const ruta of [`${C}/nuevo?tienda=${d.tienda}`, `${C}/${compra.id}/cambiar?tienda=${d.tienda}`]) assert.match((await marta.get(ruta)).html, /No tienes permiso para ver esto/, ruta);
+    // Quien lleva una sola tienda no lleva las compras, que son de toda la organización.
+    const administrador = JSON.parse((await jose.get("/api/v1/roles")).html).data.find((r) => r.name === "Administrador");
+    const invitada = await jose.post("/api/v1/invitations", { email: "lucia@ejemplo.es", roleId: administrador.id, storeId: d.tienda });
+    assert.equal(invitada.status, 201, invitada.html);
+    const lucia = new Navegador();
+    assert.equal((await lucia.post(`/api/v1/auth/invitations/${new URL(JSON.parse(invitada.html).link).searchParams.get("clave")}/accept`, { name: "Lucía Campos", password: "otra frase larga para Lucía" })).status, 200);
+    const deLucia = pantalla((await lucia.get(`${C}?tienda=${d.tienda}`)).html);
+    assert.match(deLucia, /Las compras las lleva la organización/);
+    assert.doesNotMatch(deLucia, /OC-000001|Textiles Manchegos/);
+    assert.equal((await lucia.get(ficha)).status, 404);
+    assert.equal((await lucia.get(`${C}/nuevo?tienda=${d.tienda}`)).destino, `${C}?tienda=${d.tienda}`);
+  });
+
   await prueba("los clientes: lista, ficha con direcciones y permisos, grupos, y lo que queda al borrar sus datos", async () => {
     const T = "/api/v1/stores/" + d.tienda;
     const vacia = await jose.get("/clientes?tienda=" + d.tienda);

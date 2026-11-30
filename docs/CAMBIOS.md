@@ -2,6 +2,8 @@
 
 ## 0.4.0 · en curso (fase 1)
 
+- Compras: proveedores y pedidos de compra en borrador, enviados, recibidos por partes o cancelados; lo recibido entra en el almacén.
+- El aviso de error de un campo se quita al corregirlo. Las tablas se leen bien en portátiles pequeños.
 - Clientes: lista con buscador y filtro por grupo, alta, ficha con datos, permisos con historial, direcciones y grupos, descarga de todos sus datos y borrado de sus datos personales.
 - Existencias: almacenes, recuento y ajustes, traspasos entre almacenes, registro de entradas y salidas y aviso de que quedan pocas unidades.
 - Catálogo: lista de productos con buscador, alta de producto, ficha con variantes y precios (con historial), categorías en árbol y características (talla, color…).

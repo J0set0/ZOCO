@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ZOCO · Arranca la API y el panel sobre una base de datos recién creada y hace el recorrido completo con un navegador.
 # Uso: bash scripts/recorrido-panel.sh [carpeta_de_capturas]
-# Necesita PostgreSQL y Redis (ZOCO_PRUEBAS_ADMIN_URL y ZOCO_PRUEBAS_REDIS_URL), el proyecto compilado y Playwright para Python.
+# Necesita PostgreSQL y Redis (ZOCO_PRUEBAS_ADMIN_URL y ZOCO_PRUEBAS_REDIS_URL) y Playwright para Python. Si el código es más nuevo que lo compilado, compila antes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 CAPTURAS="${1:-/tmp/zoco-recorrido}"
@@ -10,6 +10,10 @@ REDIS_BASE="${ZOCO_PRUEBAS_REDIS_URL:-redis://localhost:6379}"
 export ZOCO_PRUEBAS_REDIS_URL="${REDIS_BASE%/}/5"
 export ZOCO_CODIGO_INSTALACION="codigo-del-recorrido"
 export ZOCO_BANDEJA_DE_PRUEBAS="$(mktemp -d)/correos.jsonl"
+
+# Si el código ha cambiado después de la última compilación, se compila antes: recorrer una versión vieja no prueba nada.
+if [ ! -f apps/api/dist/main.js ] || [ -n "$(find apps/api/src -type f -newer apps/api/dist/main.js -print -quit)" ]; then pnpm --filter ./apps/api compilar >/dev/null; fi
+if [ ! -f apps/admin/.next/BUILD_ID ] || [ -n "$(find apps/admin/app apps/admin/componentes -type f -newer apps/admin/.next/BUILD_ID -print -quit)" ]; then pnpm --filter ./apps/admin compilar >/dev/null; fi
 
 ZOCO_PRUEBAS_BD=zoco_recorrido node apps/api/pruebas/preparar.mjs
 redis-cli -u "$ZOCO_PRUEBAS_REDIS_URL" flushdb >/dev/null
