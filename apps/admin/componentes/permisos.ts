@@ -18,6 +18,10 @@ const ACCIONES: Record<string, string> = {
   "tienda.configurar": "Cambió la configuración de una tienda",
   "impuesto.crear": "Añadió un impuesto", "impuesto.cambiar": "Cambió un impuesto", "impuesto.borrar": "Borró un impuesto",
   "forma_de_pago.crear": "Añadió una forma de pago", "forma_de_pago.cambiar": "Cambió una forma de pago", "forma_de_pago.borrar": "Quitó una forma de pago",
+  "producto.crear": "Creó un producto", "producto.cambiar": "Cambió un producto", "producto.archivar": "Archivó un producto", "producto.borrar": "Borró un producto", "producto.duplicar": "Duplicó un producto",
+  "variante.crear": "Añadió una variante", "variante.cambiar": "Cambió una variante", "variante.borrar": "Borró una variante", "precio.cambiar": "Cambió un precio",
+  "categoria.crear": "Creó una categoría", "categoria.cambiar": "Cambió una categoría", "categoria.borrar": "Borró una categoría",
+  "caracteristica.crear": "Creó una característica", "caracteristica.cambiar": "Cambió una característica", "caracteristica.borrar": "Borró una característica",
   "envio.crear": "Añadió un envío", "envio.cambiar": "Cambió un envío", "envio.borrar": "Borró un envío",
 };
 /** Una acción del registro contada como una frase. Si no se conoce, se enseña tal cual: mejor eso que esconderla. */
@@ -25,5 +29,5 @@ export const aFrase = (accion: string): string => ACCIONES[accion] ?? accion;
 
 export const GRUPOS_DE_ACCIONES: { valor: string; nombre: string }[] = [
   { valor: "", nombre: "Toda la actividad" }, { valor: "persona.", nombre: "Personas" }, { valor: "invitacion.", nombre: "Invitaciones" },
-  { valor: "rol.", nombre: "Roles" }, { valor: "clave_api.", nombre: "Claves de la API" }, { valor: "organizacion.", nombre: "Organización" }, { valor: "tienda.", nombre: "Tiendas" }, { valor: "impuesto.", nombre: "Impuestos" }, { valor: "forma_de_pago.", nombre: "Pagos" }, { valor: "envio.", nombre: "Envíos" },
+  { valor: "rol.", nombre: "Roles" }, { valor: "clave_api.", nombre: "Claves de la API" }, { valor: "organizacion.", nombre: "Organización" }, { valor: "tienda.", nombre: "Tiendas" }, { valor: "producto.", nombre: "Productos" }, { valor: "precio.", nombre: "Precios" }, { valor: "impuesto.", nombre: "Impuestos" }, { valor: "forma_de_pago.", nombre: "Pagos" }, { valor: "envio.", nombre: "Envíos" },
 ];

@@ -45,8 +45,8 @@ Son los 26 puntos del documento. La columna «Estado» se actualiza al cerrar ca
 | 2 | Crear una organización | 1 | Hecho y probado (entrega 1.3): la primera se crea al instalar; desde Configuración se cambia su nombre, se crean más y se pasa de una a otra |
 | 3 | Varias tiendas independientes | 1 | Hecho y probado (entrega 1.4): cada tienda con su tipo de producto, idiomas, monedas, impuestos, formas de pago y envíos. Faltan su catálogo, sus clientes y sus pedidos (entregas 1.5 a 1.8) |
 | 4 | Dominios separados | 2 | Pendiente |
-| 5 | Gestión de productos | 1 | Pendiente |
-| 6 | Gestión de variantes | 1 | Pendiente |
+| 5 | Gestión de productos | 1 | Hecho y probado (entrega 1.5): crear, cambiar, poner a la venta, duplicar, archivar y borrar, con categorías y buscador. Faltan las fotos y los archivos de descarga (entrega 1.5b) |
+| 6 | Gestión de variantes | 1 | Hecho y probado (entrega 1.5): variantes con talla, color u otras características, referencia, peso y precio con historial |
 | 7 | Existencias | 1 | Pendiente |
 | 8 | Publicar una tienda | 2 | Pendiente |
 | 9 | Pago de prueba que funciona | 1 y 2 | Pendiente |

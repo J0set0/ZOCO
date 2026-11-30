@@ -1,5 +1,44 @@
 # Registro de avance
 
+## Entrega 1.5 · 30 nov 2026 · El catálogo
+
+**Qué funciona**
+
+- **Productos** de cada tienda: lista con buscador por nombre o referencia, pestaña de archivados y precio «desde–hasta». Si hay varias tiendas, arriba se elige de cuál.
+- **Alta de producto** en una pantalla: nombre, descripción, marca, categorías, precio, precio anterior tachado, lo que te cuesta, impuesto, referencia, código de barras y peso. En una tienda digital no pregunta el peso; en una de «físicos y digitales» pregunta si se envía o se descarga.
+- **Ficha del producto**: cambiar sus datos, ponerlo a la venta o pasarlo a borrador, duplicarlo, archivarlo, recuperarlo y borrarlo. No se deja poner a la venta sin precio.
+- **Variantes**: cada una con su nombre, su talla, color u otra característica, su referencia, su peso y su precio. Una es la principal. No se admiten dos con la misma combinación ni dos con la misma referencia.
+- **Precios con historial**: cada cambio queda guardado con su fecha y se ve al abrir el precio. Admite precio en cada moneda de la tienda.
+- **Categorías** en árbol (una dentro de otra) y **características** (talla, color, formato) con sus valores en orden.
+- **Permisos**: quien solo puede leer ve el catálogo sin ningún botón para cambiarlo; nada de una tienda sirve en otra; otra organización no ve nada.
+- Todo queda en el registro de actividad, que ahora filtra también por productos y precios.
+
+**Pruebas:** 192 de 192 superadas (17 de plantillas, 64 de base de datos, 88 de API, 2 del trabajador y 21 del panel). Del catálogo: 12 en la API y 1 en el panel.
+
+**Recorrido con navegador de verdad:** 413 comprobaciones y 608 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada. En cada ancho crea características y categorías, da de alta un producto físico con errores a propósito y luego bien, lo pone a la venta, le añade variantes, intenta repetir una referencia y una combinación, cambia precios, mira el historial, duplica, archiva, borra y busca; y da de alta un producto digital. Capturas miradas a ojo: unas veinte.
+
+**Fallos encontrados por el camino y corregidos**
+
+- En el alta de producto, el aviso de error de un campo seguía en rojo después de corregirlo. Ahora se quita al escribir.
+- En el móvil, el nombre largo de una categoría hija perdía la sangría en la segunda línea.
+
+**Lo que no se ha podido probar**
+
+- Un móvil real, el teclado del móvil abierto y un revisor independiente del diseño: las capturas las he repasado yo en frío.
+
+**Límites conocidos**
+
+- **Faltan las fotos de los productos y los archivos de descarga**: van en la entrega 1.5b, porque necesitan el almacén de archivos. Hasta entonces un producto digital se puede dar de alta y poner precio, pero no tiene todavía el archivo que se entrega.
+- Las existencias de cada variante llegan en la entrega 1.6.
+- Productos relacionados, textos para buscadores (SEO) de producto y categoría, y packs: la base de datos y la API los contemplan; sus pantallas llegan con la tienda pública (fase 2).
+- El buscador de productos busca por nombre y referencia tal cual; la búsqueda con tolerancia a erratas llega con OpenSearch (fase 2).
+
+**Aprobado por delegación:** las decisiones 52 a 58 de `DECISIONES.md`.
+
+**Para ti:** nada todavía.
+
+**Siguiente:** entrega 1.5b, las fotos de producto y los archivos de descarga.
+
 ## Entrega 1.4 · 30 nov 2026 · Las tiendas
 
 **Qué funciona**

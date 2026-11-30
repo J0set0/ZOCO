@@ -119,7 +119,7 @@ try {
   });
 
   await prueba("cada sección del menú abre con su título y su estado vacío", async () => {
-    const secciones = { productos: "Productos", pedidos: "Pedidos", clientes: "Clientes", marketing: "Marketing IA", automatizaciones: "Automatizaciones IA", analisis: "Analítica IA", plantillas: "Plantillas", apps: "Apps e integraciones" };
+    const secciones = { pedidos: "Pedidos", clientes: "Clientes", marketing: "Marketing IA", automatizaciones: "Automatizaciones IA", analisis: "Analítica IA", plantillas: "Plantillas", apps: "Apps e integraciones" };
     for (const [ruta, titulo] of Object.entries(secciones)) {
       const r = await jose.get("/" + ruta);
       assert.equal(r.status, 200, ruta);
@@ -327,6 +327,38 @@ try {
     assert.doesNotMatch(suya.html, /Guardar los datos|>Archivar<|>Duplicar</);
     for (const apartado of ["/impuestos", "/pagos", "/envios"]) assert.doesNotMatch(pantalla((await marta.get(`/tiendas/${d.tienda}${apartado}`)).html), /<button/, "Marta ve botones en " + apartado);
     assert.equal((await marta.pedir("PATCH", "/api/v1/stores/" + d.tienda, { name: "Truco" })).status, 403);
+  });
+
+  await prueba("el catálogo: lista de productos, ficha con variantes y precios, categorías y características", async () => {
+    const T = "/api/v1/stores/" + d.tienda;
+    const vacia = await jose.get("/productos?tienda=" + d.tienda);
+    for (const t of ["<h1>Productos</h1>", "<title>Productos · ZOCO</title>", "Aún no hay productos", "Crear producto", 'id="tienda"', "Categorías", "Características"]) assert.ok(vacia.html.includes(t), "falta «" + t + "»");
+    const talla = JSON.parse((await jose.post(T + "/attributes", { name: "Talla", values: ["M", "L"] })).html);
+    const ropa = JSON.parse((await jose.post(T + "/categories", { name: "Ropa de ciclismo" })).html).id;
+    const creado = await jose.post(T + "/products", { title: "Maillot Sierra Nevada", categoryIds: [ropa], variant: { title: "M", sku: "MAI-M", weightGrams: 180, attributeValueIds: [talla.values[0].id], price: { amount: "59.90", compareAtAmount: "79.90" } } });
+    assert.equal(creado.status, 201, creado.html);
+    const id = JSON.parse(creado.html).id;
+    assert.equal((await jose.post(`${T}/products/${id}/variants`, { title: "L", sku: "MAI-L", attributeValueIds: [talla.values[1].id], price: { amount: "64.50" } })).status, 201);
+    const lista = pantalla((await jose.get("/productos?tienda=" + d.tienda)).html);
+    for (const t of ["Maillot Sierra Nevada", "MAI-M", "Borrador", "Se envía", "59,90\u00a0€ – 64,50\u00a0€", `href="/productos/${d.tienda}/${id}"`]) assert.ok(lista.includes(t), "falta «" + t + "» en la lista");
+    assert.match(pantalla((await jose.get(`/productos?tienda=${d.tienda}&q=mai-l`)).html), /Maillot Sierra Nevada/);
+    assert.match(pantalla((await jose.get(`/productos?tienda=${d.tienda}&q=nada-de-esto`)).html), /Ningún producto coincide/);
+    assert.match(pantalla((await jose.get(`/productos?tienda=${d.tienda}&estado=archivados`)).html), /No hay productos archivados/);
+    const ficha = await jose.get(`/productos/${d.tienda}/${id}`);
+    assert.equal(ficha.status, 200);
+    for (const t of ["<h1>Maillot Sierra Nevada</h1>", "<title>Maillot Sierra Nevada · ZOCO</title>", 'value="maillot-sierra-nevada"', "Variantes y precios (2)", "Ref. MAI-M", "180 g", "Talla: M", "Principal", "79,90\u00a0€", "Poner a la venta", "Borrar el producto", "Ropa de ciclismo"])
+      assert.ok(ficha.html.includes(t), "falta «" + t + "» en la ficha");
+    assert.match(pantalla((await jose.get("/productos/categorias?tienda=" + d.tienda)).html), /Categorías \(1\)[\s\S]*Ropa de ciclismo[\s\S]*1 producto/);
+    assert.match(pantalla((await jose.get("/productos/caracteristicas?tienda=" + d.tienda)).html), /Características \(1\)[\s\S]*Talla/);
+    assert.match((await jose.get("/productos/nuevo?tienda=" + d.tienda)).html, /Qué vendes/);
+    for (const mala of [`/productos/${d.tienda}/00000000-0000-4000-8000-000000000000`, `/productos/${d.tienda}/no-es-un-producto`, "/productos/" + d.tienda]) assert.equal((await jose.get(mala)).status, 404, mala);
+    // Marta solo puede leer: ve el catálogo, pero sin botones para cambiarlo.
+    const deMarta = pantalla((await marta.get(`/productos/${d.tienda}/${id}`)).html);
+    assert.match(deMarta, /Variantes y precios \(2\)/);
+    assert.doesNotMatch(deMarta, /<button/, "Marta ve botones en la ficha");
+    assert.doesNotMatch(pantalla((await marta.get("/productos?tienda=" + d.tienda)).html), /Crear producto/);
+    assert.match((await marta.get("/productos/nuevo?tienda=" + d.tienda)).html, /No tienes permiso para ver esto/);
+    for (const apartado of ["categorias", "caracteristicas"]) assert.doesNotMatch(pantalla((await marta.get(`/productos/${apartado}?tienda=${d.tienda}`)).html), /<button/, "Marta ve botones en " + apartado);
   });
 
   await prueba("al salir, el panel vuelve a pedir la entrada", async () => {

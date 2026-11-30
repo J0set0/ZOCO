@@ -55,6 +55,13 @@ Cada decisión importante se anota aquí con su motivo.
 | 49 | 30 nov 2026 | En el asistente de crear tienda no aparece el paso «Activar IA» de la maqueta hasta que la IA funcione (fase 5). Los cuatro pasos reales son: tu negocio, país y moneda, envíos o entrega, y resumen | Decisión 27: no se dibuja nada que no haga algo |
 | 50 | 30 nov 2026 | El panel pregunta cada dato a la API una sola vez por pantalla y no adelanta la carga de los enlaces del menú. El tope de peticiones por persona sube de 300 a 600 por minuto | Al recorrer el panel deprisa, el tope cortaba la sesión y la pantalla decía «No tienes permiso» |
 | 51 | 30 nov 2026 | Todos los paquetes del proyecto llevan el mismo número de versión, y la API lo lee de su propio paquete | La portada enseñaba 0.1.0 cuando el proyecto iba por otra |
+| 52 | 30 nov 2026 | Un producto nace en borrador con una variante («Única»). No se puede poner a la venta si alguna variante no tiene precio en la moneda principal de la tienda | Sin precio no se podría cobrar |
+| 53 | 30 nov 2026 | Los precios no se pisan: cada cambio se guarda como una fila nueva con su fecha, y el vigente es el último. Guardar el mismo precio no añade nada | Queda el historial para informes y para saber qué precio había en cada pedido |
+| 54 | 30 nov 2026 | Lo que se envía y lo que se descarga tiene que cuadrar con el tipo de la tienda. Para vender de los dos hay que pasar la tienda a «Físicos y digitales». Un producto que se descarga no lleva peso ni existencias | Así la tienda no ofrece envíos de algo que no se envía |
+| 55 | 30 nov 2026 | Borrar un producto lo retira del catálogo y suelta su dirección y sus referencias, pero la fila se conserva para los pedidos que ya lo tengan. Archivar solo lo esconde y tiene vuelta atrás desde el panel | Un pedido antiguo no puede quedarse sin su producto |
+| 56 | 30 nov 2026 | Las características (talla, color, formato) son de la tienda y se reutilizan en todos sus productos. Una variante lleva un valor de cada una como mucho, y en un producto no hay dos variantes con la misma combinación | Evita variantes repetidas y permitirá filtrar por talla o color en la tienda |
+| 57 | 30 nov 2026 | En el menú, «Productos» trabaja sobre una tienda cada vez: la primera en uso o la que se elija arriba. Los productos no se comparten entre tiendas | Cada tienda es independiente; compartir catálogo se estudiará si hace falta |
+| 58 | 30 nov 2026 | La entrega 1.5 se parte en dos: el catálogo (hecho) y los archivos, 1.5b (fotos y descargas), que necesitan el almacén de archivos | Entregar lo que ya está probado sin esperar a lo que falta |
 
 ## Decisiones pendientes de quien dirige
 

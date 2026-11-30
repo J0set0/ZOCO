@@ -1,0 +1,15 @@
+import type { Tienda } from "../../../componentes/tiendas";
+import { leerDatos, leerSesion } from "../../servidor";
+
+export interface Elegida { tiendas: Tienda[]; tienda: Tienda | null; ver: boolean; puedo: boolean }
+
+/** La tienda sobre la que se trabaja en el catálogo: la de la dirección (?tienda=…) o, si no viene, la primera en uso. */
+export async function tiendaElegida(pedida?: string): Promise<Elegida | null> {
+  const s = await leerSesion();
+  if (s.estado !== "dentro") return null;
+  const ver = s.sesion.permissions.includes("productos.ver") && s.sesion.permissions.includes("tiendas.ver");
+  if (!ver) return { tiendas: [], tienda: null, ver: false, puedo: false };
+  const tiendas = (await leerDatos<{ data: Tienda[] }>("/stores?limit=100"))?.data ?? [];
+  const tienda = tiendas.find((t) => t.id === pedida) ?? tiendas[0] ?? null;
+  return { tiendas, tienda, ver, puedo: s.sesion.permissions.includes("productos.gestionar") };
+}

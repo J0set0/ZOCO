@@ -31,7 +31,8 @@
 | 1.2 | Entrada al programa: contraseñas, sesiones, doble paso, límite de intentos y pantallas de entrada | Hecha |
 | 1.3 | Organización: personas, invitaciones, roles, claves de la API y registro de actividad | Hecha |
 | 1.4 | Tiendas: crear, cambiar, duplicar, archivar y configurar (impuestos, pagos, envíos) | Hecha |
-| 1.5 | Catálogo: productos, variantes, precios, categorías y archivos | Pendiente |
+| 1.5 | Catálogo: productos, variantes, precios, categorías y características | Hecha |
+| 1.5b | Archivos: fotos de producto y archivos que se descargan al comprar | Pendiente |
 | 1.6 | Existencias y compras | Pendiente |
 | 1.7 | Clientes | Pendiente |
 | 1.8 | Pedidos, pagos de prueba y facturas | Pendiente |

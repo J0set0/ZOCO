@@ -2,6 +2,7 @@
 
 ## 0.4.0 · en curso (fase 1)
 
+- Catálogo: lista de productos con buscador, alta de producto, ficha con variantes y precios (con historial), categorías en árbol y características (talla, color…).
 - Tiendas: asistente de creación en cuatro pasos adaptado a lo que vende cada tienda; lista con buscador y archivadas; datos, idiomas y monedas, contacto, impuestos, formas de pago y envíos de cada tienda; duplicar, archivar y recuperar.
 - La portada enseña las tiendas que hay y cuántas están publicadas.
 - El panel hace menos peticiones a la API por pantalla.
