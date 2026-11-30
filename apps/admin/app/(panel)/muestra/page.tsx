@@ -6,6 +6,13 @@ import { Cabecera, Cifra, Fila, Pildora, Tarjeta, Vacio } from "../../../compone
 
 export const metadata: Metadata = { title: "Página de muestra" };
 
+// Filas de ejemplo para la tabla, con un nombre largo y un importe de seis cifras a propósito.
+const MUESTRA = [
+  { nombre: "Bici Sur · Recambios y accesorios para ciclistas de carretera y montaña", direccion: "bici-sur-recambios-y-accesorios", publicada: true, ventas: "123.456,78 €" },
+  { nombre: "Plantillas Cuadra", direccion: "plantillas-cuadra", publicada: false, ventas: "0,00 €" },
+  { nombre: "Tienda Tech", direccion: "tienda-tech", publicada: true, ventas: "1.284,50 €" },
+];
+
 // Serie de ejemplo repetible: no usa el azar, para que la página salga igual siempre.
 const curva = (ini: number, fin: number, semilla: number) =>
   Array.from({ length: 30 }, (_, i) => {
@@ -103,6 +110,29 @@ export default function Muestra() {
               },
             ]}
           />
+        </Tarjeta>
+      </div>
+
+      <div style={{ marginTop: "var(--e4)" }}>
+        <Tarjeta titulo="Tabla en ordenador, lista en móvil">
+          <table className="tabla solo-ordenador">
+            <thead><tr><th>Tienda</th><th>Estado</th><th className="sec">País</th><th className="sec">Creada</th><th className="d">Ventas</th><th className="c">Acciones</th></tr></thead>
+            <tbody>
+              {MUESTRA.map((t) => (
+                <tr key={t.direccion}>
+                  <td><div className="nom"><span className="ic-l"><Icono n="tienda" /></span><div style={{ minWidth: 0 }}><b>{t.nombre}</b><span>{t.direccion}</span></div></div></td>
+                  <td><Pildora tono={t.publicada ? "bien" : ""} punto>{t.publicada ? "Publicada" : "Borrador"}</Pildora></td>
+                  <td className="num sec">España</td>
+                  <td className="num sec">30 nov 2026</td>
+                  <td className="d num"><b>{t.ventas}</b></td>
+                  <td className="c"><button type="button" className="btn mini" aria-label={`Abrir ${t.nombre}`}>Abrir</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <ul className="lista solo-movil">
+            {MUESTRA.map((t) => <Fila key={t.direccion} larga titulo={t.nombre} detalle={`${t.ventas} · España`} derecha={<Pildora tono={t.publicada ? "bien" : ""} punto>{t.publicada ? "Publicada" : "Borrador"}</Pildora>} />)}
+          </ul>
         </Tarjeta>
       </div>
     </>
