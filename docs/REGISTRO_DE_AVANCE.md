@@ -14,10 +14,11 @@
 
 **Pruebas:** 210 de 210 superadas (17 de plantillas, 64 de base de datos, 104 de API, 2 del trabajador y 23 del panel). De los clientes: 7 en la API y 1 en el panel.
 
-**Recorrido con navegador de verdad:** 513 comprobaciones y 718 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada. En cada ancho da de alta a un cliente, se equivoca a propósito con el correo y el código postal, cambia sus permisos, le añade dirección y grupo, descarga su archivo de datos (lo abre y comprueba lo que trae) y borra sus datos. Capturas miradas a ojo: dos montajes, en móvil y en ordenador.
+**Recorrido con navegador de verdad:** 523 comprobaciones y 718 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada. En cada ancho da de alta a un cliente, se equivoca a propósito con el correo y el código postal, cambia sus permisos, le añade dirección y grupo, descarga su archivo de datos (lo abre y comprueba lo que trae) y borra sus datos. Capturas miradas a ojo: dos montajes, en móvil y en ordenador.
 
 **Fallos encontrados por el camino y corregidos**
 
+- **El cursor saltaba de campo al escribir en una hoja emergente.** Si la pantalla se repintaba mientras escribías (al cargar el historial de precios, o al quitarse un aviso de error), el cursor volvía al primer campo y lo tecleado caía donde no era: en una pasada del recorrido, un «10» y un «5» acabaron guardados como 105,00 €. El fallo estaba en la pieza de la hoja, así que afectaba a todas las pantallas hechas esta noche. Arreglado en la pieza, y el recorrido escribe ahora con el teclado, despacio, en dos hojas para vigilarlo.
 - Al cambiar solo el código postal de una dirección no se comprobaba, porque no venía el país. Ahora se comprueba con el país que ya tenía.
 - En el móvil, las líneas del historial de permisos se cortaban con puntos suspensivos. Ahora ocupan las líneas que necesiten.
 

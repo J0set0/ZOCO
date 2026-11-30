@@ -622,7 +622,10 @@ async def recorrido(nav, ancho, alto, primera):
     # Precios
     larga = pag.locator(".fila", has_text="L · Rojo")
     await larga.locator("text=Precio").click(); await pag.wait_for_selector(".hoja #amount")
-    await pag.fill(".hoja #amount", "10"); await pag.fill(".hoja #compareAtAmount", "5"); await pag.click(".hoja button[type=submit]")
+    # Se escribe con el teclado, despacio, mientras la hoja termina de cargar el historial: el cursor no debe saltar de campo.
+    await pag.fill(".hoja #amount", "10"); await pag.click(".hoja #compareAtAmount"); await pag.wait_for_timeout(700); await pag.keyboard.type("5", delay=60)
+    comprobar(await pag.input_value(".hoja #amount") == "10" and await pag.input_value(".hoja #compareAtAmount") == "5", "Al escribir en una hoja, lo escrito queda en su campo: el cursor no salta a otro", ancho)
+    await pag.click(".hoja button[type=submit]")
     await pag.wait_for_selector(".hoja .campo .err")
     await medir(pag, ancho, "hoja-precio-error", completa=False)
     await pag.fill(".hoja #amount", "64,5"); await pag.fill(".hoja #compareAtAmount", ""); await pag.click(".hoja button[type=submit]"); await aviso("Precio guardado")
@@ -692,7 +695,9 @@ async def recorrido(nav, ancho, alto, primera):
     await linea.locator("text=Ajustar").click(); await pag.wait_for_selector(".hoja"); await pag.click(".hoja button[type=submit]")
     await pag.wait_for_selector(".hoja .campo .err")
     await medir(pag, ancho, "hoja-ajustar-error", completa=False)
-    await pag.fill(".hoja #unidades", "12"); await pag.fill(".hoja #note", "Recuento inicial"); await pag.click(".hoja button[type=submit]"); await aviso("Existencias ajustadas")
+    await pag.click(".hoja #unidades"); await pag.keyboard.type("12", delay=60); await pag.click(".hoja #note"); await pag.keyboard.type("Recuento inicial", delay=20)
+    comprobar(await pag.input_value(".hoja #unidades") == "12" and await pag.input_value(".hoja #note") == "Recuento inicial", "Tras un error, al corregir escribiendo, cada cosa queda en su campo", ancho)
+    await pag.click(".hoja button[type=submit]"); await aviso("Existencias ajustadas")
     comprobar(await sale("L · Rojo · 12 unidades", "+12", "Ajuste a mano", "«Recuento inicial»"), "El recuento queda en la lista y en las entradas y salidas", ancho)
     nave = f"Nave del polígono {ancho}"
     await pag.click("text=Crear almacén"); await pag.wait_for_selector(".hoja"); await pag.click(".hoja button[type=submit]")

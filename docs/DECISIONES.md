@@ -75,6 +75,7 @@ Cada decisión importante se anota aquí con su motivo.
 | 69 | 30 nov 2026 | Las notas internas de un cliente salen en la copia de sus datos, y la pantalla lo avisa | El cliente tiene derecho a ver todo lo que se guarda de él |
 | 70 | 30 nov 2026 | En España el código postal de una dirección se comprueba (cinco cifras, provincia del 01 al 52); en otros países es libre | Evita envíos devueltos por un código mal escrito |
 | 71 | 30 nov 2026 | Los grupos de clientes son, por ahora, listas hechas a mano. Los grupos que se llenan solos según reglas (por ejemplo, «han comprado más de tres veces») llegan con la analítica (fase 3) | Hacen falta los pedidos para calcularlos |
+| 72 | 30 nov 2026 | Una hoja emergente solo se prepara (cursor en el primer campo, fondo bloqueado) en el momento de abrirse, nunca al repintarse. El recorrido con navegador escribe con el teclado en al menos dos hojas para comprobarlo | El cursor saltaba de campo mientras se escribía y un precio se guardó mal |
 
 ## Decisiones pendientes de quien dirige
 

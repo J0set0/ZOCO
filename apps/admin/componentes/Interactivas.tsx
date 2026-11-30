@@ -43,20 +43,24 @@ export function Pestanas({ pestanas }: { pestanas: { clave: string; nombre: stri
 /** Hoja emergente: desde abajo en móvil, centrada en ordenador. Se cierra tocando fuera, con Escape o con su botón. */
 export function Hoja({ abierta, alCerrar, titulo, sub, children }: { abierta: boolean; alCerrar: () => void; titulo: string; sub?: string; children: ReactNode }) {
   const caja = useRef<HTMLDivElement>(null);
+  // La función de cerrar suele ser nueva en cada pintado de la pantalla. Se guarda aparte para que la hoja solo se prepare
+  // al abrirse: si se preparase en cada pintado, el cursor saltaría al primer campo mientras la persona escribe en otro.
+  const cerrar = useRef(alCerrar);
+  useEffect(() => { cerrar.current = alCerrar; });
   useEffect(() => {
     if (!abierta) return;
     const antes = document.activeElement as HTMLElement | null;
     document.body.style.overflow = "hidden";
     window.dispatchEvent(new CustomEvent("zoco:aviso", { detail: "" })); // un aviso breve que siga a la vista taparía los botones de la hoja
     caja.current?.querySelector<HTMLElement>("input, select, textarea, button, a")?.focus();
-    const tecla = (e: KeyboardEvent) => e.key === "Escape" && alCerrar();
+    const tecla = (e: KeyboardEvent) => e.key === "Escape" && cerrar.current();
     window.addEventListener("keydown", tecla);
     return () => {
       document.body.style.overflow = "";
       window.removeEventListener("keydown", tecla);
       antes?.focus?.();
     };
-  }, [abierta, alCerrar]);
+  }, [abierta]);
   // La hoja se cuelga del final de la página, no de la tarjeta que la abre: así nada la recorta ni la tapa.
   if (!abierta || typeof document === "undefined") return null;
   return createPortal(
