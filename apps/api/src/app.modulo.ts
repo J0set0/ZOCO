@@ -4,6 +4,8 @@ import { AccesoControlador } from "./acceso/acceso.controlador.js";
 import { AccesoServicio } from "./acceso/acceso.servicio.js";
 import { CatalogoControlador } from "./catalogo/catalogo.controlador.js";
 import { CatalogoServicio } from "./catalogo/catalogo.servicio.js";
+import { ClientesControlador } from "./clientes/clientes.controlador.js";
+import { ClientesServicio } from "./clientes/clientes.servicio.js";
 import { CONFIGURACION, leerConfiguracion } from "./configuracion.js";
 import { ExistenciasControlador } from "./existencias/existencias.controlador.js";
 import { ExistenciasServicio } from "./existencias/existencias.servicio.js";
@@ -19,10 +21,10 @@ import { TiendasControlador } from "./tiendas/tiendas.controlador.js";
 import { TiendasServicio } from "./tiendas/tiendas.servicio.js";
 
 @Module({
-  controllers: [SaludControlador, AccesoControlador, OrganizacionControlador, TiendasControlador, CatalogoControlador, ExistenciasControlador],
+  controllers: [SaludControlador, AccesoControlador, OrganizacionControlador, TiendasControlador, CatalogoControlador, ExistenciasControlador, ClientesControlador],
   providers: [
     { provide: CONFIGURACION, useFactory: () => leerConfiguracion() },
-    Bd, Memoria, Limites, Correo, SaludServicio, AccesoServicio, OrganizacionServicio, Idempotencia, TiendasServicio, CatalogoServicio, ExistenciasServicio,
+    Bd, Memoria, Limites, Correo, SaludServicio, AccesoServicio, OrganizacionServicio, Idempotencia, TiendasServicio, CatalogoServicio, ExistenciasServicio, ClientesServicio,
     { provide: APP_GUARD, useClass: Guardian },
     { provide: APP_FILTER, useClass: FiltroDeErrores },
   ],
