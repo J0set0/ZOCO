@@ -1,0 +1,81 @@
+# Requisitos
+
+Resumen en español de lo que pide el documento maestro («AI Commerce OS – Master Prompt V2»), con el nombre definitivo, ZOCO, y lo añadido después por quien dirige el proyecto. Sirve para comprobar, al cerrar cada fase, que no se ha dejado nada.
+
+## Qué es
+
+Una plataforma privada para crear y llevar varias tiendas online desde un solo sitio, con agentes de IA que investigan, proponen y, dentro de unos límites, actúan. De uso propio: un administrador principal, personas autorizadas, varias organizaciones, marcas y tiendas. Se construye desde el principio para poder abrirse a clientes externos más adelante, aunque hoy no se venda.
+
+## Módulos del documento
+
+| Módulo | Qué cubre | Fase |
+| --- | --- | --- |
+| M01 Centro de mando | Panel global, cifras de todas las tiendas, alertas y aprobaciones pendientes | 3 |
+| M02 Gestión de tiendas | Crear, duplicar, archivar, publicar; dominios, idiomas, monedas, impuestos, pagos, envíos, usuarios | 1 y 2 |
+| M03 Constructor de tiendas | Editor visual, constructor por IA y modo para programadores | 2 y 5 |
+| M04 Motor de comercio | Productos, variantes, pedidos, clientes, existencias y pagos | 1 |
+| M05 Núcleo de IA | Agente director y 15 agentes especializados | 5 |
+| M06 Investigación de mercado | Tendencias, competencia y oportunidades | 5 |
+| M07 Inteligencia de producto | Análisis y puntuación de productos | 5 |
+| M08 Conversión | Pruebas A/B y mejora de páginas | 6 |
+| M09 Marketing | Campañas, correo y automatizaciones | 7 |
+| M10 Clientes | Grupos, valor de cliente y riesgo de pérdida | 7 |
+| M11 Existencias y logística | Almacenes, proveedores, compras, envíos y previsión | 1 y 6 |
+| M12 Analítica | Cifras, informes, comparativas y exportaciones | 3 |
+| M13 SEO | SEO técnico y de contenidos | 7 |
+| M14 Integraciones | Pagos, envíos, anuncios, correo | 7 |
+| M15 Seguridad y administración | Usuarios, permisos, doble paso, sesiones, auditoría, copias | 1 y 8 |
+| M16 Plantillas | Formato propio, importador, conversión, biblioteca, versiones, asignación | 0, 2 y 4 |
+
+## Añadido por quien dirige el proyecto
+
+| Fecha | Qué | Dónde queda |
+| --- | --- | --- |
+| 29 nov 2026 | Aspecto igual a la imagen de referencia, sin portada de venta | Decisión 12 |
+| 29 nov 2026 | Productos físicos y digitales por igual; el asistente de creación adapta la tienda a lo que vende | Decisiones 13 y 14 |
+| 30 nov 2026 | Tomar de Amboras el asistente de IA en cada pantalla y cuatro grupos de funciones | Decisión 24 y REFERENCIAS.md |
+
+## Lo que debe demostrar el primer producto utilizable
+
+Son los 26 puntos del documento. La columna «Estado» se actualiza al cerrar cada fase.
+
+| N.º | Punto | Fase | Estado |
+| --- | --- | --- | --- |
+| 1 | Entrada segura | 1 | Diseñado y probado en la base de datos; falta la API y la pantalla |
+| 2 | Crear una organización | 1 | Pendiente |
+| 3 | Varias tiendas independientes | 1 | Separación probada en la base de datos; falta la gestión |
+| 4 | Dominios separados | 2 | Pendiente |
+| 5 | Gestión de productos | 1 | Pendiente |
+| 6 | Gestión de variantes | 1 | Pendiente |
+| 7 | Existencias | 1 | Pendiente |
+| 8 | Publicar una tienda | 2 | Pendiente |
+| 9 | Pago de prueba que funciona | 1 y 2 | Pendiente |
+| 10 | Gestión de pedidos | 1 | Pendiente |
+| 11 | Gestión de clientes | 1 | Pendiente |
+| 12 | Analítica con datos reales | 3 | Pendiente |
+| 13 | Centro de mando de IA | 5 | Pendiente |
+| 14 | Investigación de producto | 5 | Pendiente |
+| 15 | Páginas generadas por IA | 5 | Pendiente |
+| 16 | Importar una plantilla en ZIP | 4 | Pendiente |
+| 17 | Biblioteca de plantillas propia | 4 | Formato definido y validado; falta la biblioteca |
+| 18 | Vista previa de plantillas | 4 | Pendiente |
+| 19 | Edición de plantillas | 4 | Pendiente |
+| 20 | Duplicar plantillas | 4 | Pendiente |
+| 21 | Asignación independiente a tiendas | 4 | Pendiente |
+| 22 | Versiones de plantillas | 4 | Pendiente |
+| 23 | Adaptación de plantillas por IA | 5 | Pendiente |
+| 24 | Acciones de IA auditables | 5 | La auditoría ya admite agentes como autores; falta lo demás |
+| 25 | Control de permisos | 1 | Roles y permisos en la base de datos; falta comprobarlos en la API |
+| 26 | Copia y restauración probadas | 1 | Pendiente |
+
+## Normas que no se negocian
+
+Vienen del documento y se aplican en todas las fases:
+
+- Nunca se guardan números de tarjeta ni códigos de seguridad.
+- El código de plantillas importadas no se ejecuta dentro de la aplicación.
+- Los agentes no tienen acceso libre a la base de datos ni a producción: solo herramientas autorizadas.
+- No se inventan credenciales ni se simulan integraciones de producción. Si falta una credencial, se construye el adaptador y se documenta qué hace falta.
+- No se dice que algo funciona si no se ha construido y probado.
+- No se redistribuyen plantillas de terceros sin los derechos necesarios.
+- Una función no está terminada solo porque su pantalla se vea.

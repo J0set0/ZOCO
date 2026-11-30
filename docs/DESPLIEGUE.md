@@ -1,0 +1,41 @@
+# Puesta en marcha
+
+## En tu ordenador (desarrollo)
+
+Hace falta tener instalados Node.js 22, pnpm 10 y Docker.
+
+1. Descarga el proyecto: `git clone https://github.com/J0set0/zoco.git` y entra en la carpeta con `cd zoco`.
+2. Copia el archivo de ajustes: `cp .env.example .env`. Las contraseñas que trae solo valen para pruebas en tu ordenador.
+3. Arranca todo con una orden: `pnpm arrancar`.
+4. Al terminar debes ver tres direcciones:
+   - Panel: http://localhost:3000
+   - API: http://localhost:4000/api/v1/salud
+   - Documentación de la API: http://localhost:4000/api/docs
+5. Para parar: `pnpm parar`.
+
+**Aviso:** `pnpm arrancar` no se ha podido probar entero, porque en el entorno donde se construye no se puede usar Docker. La API, el trabajador y el panel sí se han probado arrancados contra un PostgreSQL y un Redis instalados directamente.
+
+## Pruebas
+
+`pnpm probar` pasa todas las pruebas. Necesita PostgreSQL y Redis arrancados (`pnpm servicios`). Ver PRUEBAS.md.
+
+## Servicios
+
+| Servicio | Para qué | Desde qué fase se usa |
+| --- | --- | --- |
+| PostgreSQL 16 | Todos los datos | 0 |
+| Redis 7 | Colas de tareas y límites de peticiones | 0 |
+| Almacén de archivos (compatible con S3) | Fotos y descargas | 1 |
+| OpenSearch | Buscador de productos | 2 |
+| ClickHouse | Sucesos de analítica | 3 |
+
+Todos escuchan solo en el propio ordenador, no en internet.
+
+## En un servidor (producción)
+
+No está preparado todavía: es la fase 8. Lo que ya se sabe que hará falta:
+
+- Un servidor o servicio en la nube con Docker, y un dominio para el panel.
+- PostgreSQL con dos usuarios: el dueño, que aplica las migraciones, y `zoco_app`, que usa la aplicación y no puede saltarse la separación entre organizaciones. Desde la fase 1, un tercero, `zoco_acceso`, para la entrada al programa.
+- Certificados https automáticos y copias de seguridad cifradas fuera del servidor, con la restauración probada.
+- Las claves de los proveedores (pagos, correo, IA) guardadas como secretos del servidor, nunca en el repositorio.
