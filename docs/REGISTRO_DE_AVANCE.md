@@ -5,7 +5,7 @@
 Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes de pasar a la siguiente. El detalle de cada una está más abajo.
 
 - **Hecho y probado:** la organización (1.3), las tiendas (1.4), el catálogo (1.5), las existencias (1.6), las compras a proveedor (1.6b), los clientes (1.7) y la primera parte de los pedidos (1.8a).
-- **Pruebas:** 226 de 226 superadas. **Recorrido con navegador de verdad:** 833 comprobaciones y 963 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada, hecha sobre lo que está guardado en GitHub.
+- **Pruebas:** 226 de 226 superadas. **Recorrido con navegador de verdad:** 833 comprobaciones y 963 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada, hecha sobre lo que está guardado en GitHub. Además, una copia limpia bajada de GitHub se instala, compila y pasa las 226 pruebas: lo guardado está completo.
 - **Aprobado por delegación:** las decisiones 37 a 90 de `DECISIONES.md`. Ninguna es irreversible.
 - **Fallos de fondo que encontré y corregí** (los cuento porque afectaban a lo ya dado por bueno): el cursor saltaba de campo en las hojas emergentes y un precio se guardó mal; en un portátil pequeño las tablas de Tiendas y Clientes estrujaban el nombre letra a letra; el aviso de error de un campo seguía en rojo después de corregirlo; y tres pasadas del recorrido se hicieron sobre una versión vieja del panel, así que no valían y se repitieron. Las cuatro cosas están arregladas en la pieza o en la herramienta, no pantalla a pantalla.
 - **Lo que no se ha podido probar:** un móvil real y su teclado, un revisor independiente del diseño, el envío de correo por un proveedor real, el arranque con Docker (`pnpm arrancar`), y OpenSearch, ClickHouse y MinIO.
