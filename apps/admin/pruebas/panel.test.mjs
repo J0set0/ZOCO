@@ -1,4 +1,4 @@
-// Arranca la API y el panel ya compilados y comprueba lo que ve una persona al abrirlo.
+// Arranca la API y el panel ya compilados y comprueba lo que ve una persona al abrirlo, entre o no.
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
@@ -6,108 +6,198 @@ import { fileURLToPath } from "node:url";
 const aqui = fileURLToPath(new URL("..", import.meta.url));
 const api = fileURLToPath(new URL("../../api", import.meta.url));
 const bd = new URL(process.env.ZOCO_PRUEBAS_ADMIN_URL ?? "postgresql://zoco:zoco@localhost:5432/postgres");
-bd.username = "zoco_app"; bd.password = "zoco_app_pruebas"; bd.pathname = "/zoco_prueba";
+bd.username = "zoco_app"; bd.password = "zoco_app_pruebas"; bd.pathname = "/zoco_panel";
+const redis = new URL(process.env.ZOCO_PRUEBAS_REDIS_URL ?? "redis://localhost:6379"); redis.pathname = "/4";
+const CODIGO = "codigo-de-pruebas-del-panel";
 const entorno = {
   ...process.env,
-  DATABASE_URL_APP: bd.toString(),
-  REDIS_URL: process.env.ZOCO_PRUEBAS_REDIS_URL ?? "redis://localhost:6379",
-  PUERTO_API: "4101",
-  API_URL: "http://localhost:4101",
+  DATABASE_URL_APP: bd.toString(), REDIS_URL: redis.toString(), PUERTO_API: "4101", API_URL: "http://localhost:4101",
+  ZOCO_SECRETO: "secreto-de-pruebas-del-panel-de-mas-de-32-caracteres", ZOCO_CODIGO_INSTALACION: CODIGO, ZOCO_URL_PANEL: "http://localhost:3101",
 };
+const PANEL = "http://localhost:3101";
 const procesos = [];
-const lanzar = (orden, args, cwd) => {
-  const p = spawn(orden, args, { cwd, env: entorno, stdio: "ignore" });
-  procesos.push(p);
-  return p;
-};
+const lanzar = (orden, args, cwd) => { const p = spawn(orden, args, { cwd, env: entorno, stdio: "ignore" }); procesos.push(p); return p; };
 const esperar = async (url) => {
-  for (let i = 0; i < 80; i++) {
-    try { await fetch(url); return; } catch { await new Promise((r) => setTimeout(r, 250)); }
-  }
+  for (let i = 0; i < 80; i++) { try { await fetch(url); return; } catch { await new Promise((r) => setTimeout(r, 250)); } }
   throw new Error("No arrancó a tiempo: " + url);
 };
 const veces = (texto, trozo) => texto.split(trozo).length - 1;
-let fallos = 0;
+
+/** Un navegador de mentira: guarda cookies, no sigue redirecciones y añade el sello en los cambios. */
+class Navegador {
+  cookies = new Map();
+  async pedir(metodo, ruta, cuerpo) {
+    const cabeceras = {};
+    if (this.cookies.size) cabeceras.cookie = [...this.cookies].map(([n, v]) => `${n}=${v}`).join("; ");
+    if (cuerpo !== undefined) cabeceras["content-type"] = "application/json";
+    if (metodo !== "GET" && this.cookies.has("zoco_csrf")) cabeceras["x-zoco-csrf"] = decodeURIComponent(this.cookies.get("zoco_csrf"));
+    const r = await fetch(PANEL + ruta, { method: metodo, headers: cabeceras, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo), redirect: "manual" });
+    for (const linea of r.headers.getSetCookie()) {
+      const [par] = linea.split(";"); const i = par.indexOf("=");
+      if (par.slice(i + 1) === "" || /expires=Thu, 01 Jan 1970/i.test(linea)) this.cookies.delete(par.slice(0, i)); else this.cookies.set(par.slice(0, i), par.slice(i + 1));
+    }
+    return { status: r.status, html: await r.text(), destino: r.headers.get("location"), tipo: r.headers.get("content-type") ?? "" };
+  }
+  get(ruta) { return this.pedir("GET", ruta); }
+  post(ruta, cuerpo = {}) { return this.pedir("POST", ruta, cuerpo); }
+}
+
+let fallos = 0, hechas = 0;
 const prueba = async (nombre, tarea) => {
-  try { await tarea(); console.log("ok - " + nombre); } catch (e) { fallos++; console.log("not ok - " + nombre + "\n  " + e.message); }
+  hechas++;
+  try { await tarea(); console.log("ok - " + nombre); } catch (e) { fallos++; console.log("not ok - " + nombre + "\n  " + String(e.message).split("\n").slice(0, 6).join("\n  ")); }
 };
+const jose = new Navegador(), nadie = new Navegador();
 
 try {
   const procesoApi = lanzar("node", ["dist/main.js"], api);
   lanzar("node", ["node_modules/next/dist/bin/next", "start", "-p", "3101"], aqui);
   await esperar("http://localhost:4101/api/v1/salud");
-  await esperar("http://localhost:3101/");
+  await esperar(PANEL + "/entrar");
 
-  await prueba("con todo arrancado, el panel muestra los tres servicios funcionando", async () => {
-    const r = await fetch("http://localhost:3101/");
-    const html = await r.text();
-    assert.equal(r.status, 200);
-    assert.match(html, /Centro de mando/);
-    assert.equal(veces(html, ">Funciona<"), 3);
-    assert.equal(veces(html, ">No responde<"), 0);
-    assert.match(html, /<html lang="es"/);
+  await prueba("la primera vez, cualquier página lleva a crear la cuenta de administrador", async () => {
+    const r = await nadie.get("/");
+    assert.equal(r.status, 307);
+    assert.equal(r.destino, "/instalar");
+    assert.equal((await nadie.get("/entrar")).destino, "/instalar");
+    const p = await nadie.get("/instalar");
+    assert.equal(p.status, 200);
+    assert.match(p.html, /<html lang="es"/);
+    assert.match(p.html, /noindex/);
+    assert.match(p.html, /Crea tu cuenta/);
+    for (const campo of ["code", "name", "email", "password", "organization"]) assert.ok(p.html.includes(`<label for="${campo}"`), "falta la etiqueta de " + campo);
+    assert.doesNotMatch(p.html, /class="lateral"/, "antes de entrar no se enseña el menú");
   });
 
-  await prueba("el panel no se deja indexar por buscadores", async () => {
-    const html = await (await fetch("http://localhost:3101/")).text();
-    assert.match(html, /noindex/);
+  await prueba("el panel pasa las peticiones a la API y devuelve sus errores tal cual, en español", async () => {
+    const r = await nadie.post("/api/v1/auth/setup", { code: "malo", name: "x", email: "x@ejemplo.es", password: "una frase larga", organization: "x" });
+    assert.equal(r.status, 422);
+    assert.match(r.tipo, /application\/problem\+json/);
+    assert.match(r.html, /El código de instalación no es correcto/);
+  });
+
+  await prueba("tras crear la cuenta se entra directamente y el panel enseña quién eres y que todo funciona", async () => {
+    const r = await jose.post("/api/v1/auth/setup", { code: CODIGO, name: "Jose Tomas", email: "jose@ejemplo.es", password: "una frase larga para entrar", organization: "Mis Tiendas" });
+    assert.equal(r.status, 201, r.html);
+    const p = await jose.get("/");
+    assert.equal(p.status, 200);
+    assert.match(p.html, /Centro de mando/);
+    assert.equal(veces(p.html, ">Funciona<"), 3);
+    assert.equal(veces(p.html, ">No responde<"), 0);
+    assert.match(p.html, /Mis Tiendas/);
+    assert.match(p.html, /Jose Tomas/);
+    assert.match(p.html, />Salir</);
+  });
+
+  await prueba("sin haber entrado no se ve ninguna pantalla del panel: todas mandan a entrar", async () => {
+    for (const ruta of ["/", "/tiendas", "/productos", "/configuracion", "/muestra"]) {
+      const r = await nadie.get(ruta);
+      assert.equal(r.status, 307, ruta);
+      assert.equal(r.destino, "/entrar", ruta);
+      assert.doesNotMatch(r.html, /Mis Tiendas|jose@ejemplo\.es/, ruta);
+    }
+    const p = await nadie.get("/entrar");
+    assert.equal(p.status, 200);
+    assert.match(p.html, /<h1>Entrar<\/h1>/);
+    assert.match(p.html, /He olvidado mi contraseña/);
+    assert.equal((await nadie.get("/instalar")).destino, "/entrar", "con la cuenta creada, la instalación ya no se ofrece");
+  });
+
+  await prueba("quien ya ha entrado no vuelve a ver la pantalla de entrar", async () => {
+    const r = await jose.get("/entrar");
+    assert.equal(r.status, 307);
+    assert.equal(r.destino, "/");
   });
 
   await prueba("cada sección del menú abre con su título y su estado vacío", async () => {
-    const secciones = { tiendas: "Tiendas", productos: "Productos", pedidos: "Pedidos", clientes: "Clientes", marketing: "Marketing IA", automatizaciones: "Automatizaciones IA", analisis: "Analítica IA", plantillas: "Plantillas", apps: "Apps e integraciones", configuracion: "Configuración" };
+    const secciones = { tiendas: "Tiendas", productos: "Productos", pedidos: "Pedidos", clientes: "Clientes", marketing: "Marketing IA", automatizaciones: "Automatizaciones IA", analisis: "Analítica IA", plantillas: "Plantillas", apps: "Apps e integraciones" };
     for (const [ruta, titulo] of Object.entries(secciones)) {
-      const r = await fetch("http://localhost:3101/" + ruta);
-      const html = await r.text();
+      const r = await jose.get("/" + ruta);
       assert.equal(r.status, 200, ruta);
-      assert.ok(html.includes(`<h1>${titulo}</h1>`), "falta el título en " + ruta);
-      assert.ok(html.includes(`<title>${titulo} · ZOCO</title>`), "falta el título de pestaña en " + ruta);
-      assert.match(html, /class="vacio"/, ruta);
-      assert.match(html, /aria-current="page"/, ruta);
+      assert.ok(r.html.includes(`<h1>${titulo}</h1>`), "falta el título en " + ruta);
+      assert.ok(r.html.includes(`<title>${titulo} · ZOCO</title>`), "falta el título de pestaña en " + ruta);
+      assert.match(r.html, /class="vacio"/, ruta);
+      assert.match(r.html, /aria-current="page"/, ruta);
     }
   });
 
+  await prueba("la configuración enseña la cuenta, la contraseña, el doble paso y las sesiones abiertas", async () => {
+    const r = await jose.get("/configuracion");
+    assert.equal(r.status, 200);
+    for (const trozo of ["<h1>Configuración</h1>", "jose@ejemplo.es", "Propietario", "Contraseña actual", "Activar el doble paso", "Sin activar", "Sesiones abiertas", "Esta sesión"]) assert.ok(r.html.includes(trozo), "falta «" + trozo + "»");
+    assert.doesNotMatch(r.html, /scrypt\$|password_?hash|tokenHash/i);
+  });
+
   await prueba("una dirección que no existe responde «no encontrado» y ofrece volver al inicio", async () => {
-    const r = await fetch("http://localhost:3101/esto-no-existe");
-    const html = await r.text();
+    const r = await jose.get("/esto-no-existe");
     assert.equal(r.status, 404);
-    assert.match(html, /Página no encontrada/);
-    assert.match(html, /Volver al inicio/);
+    assert.match(r.html, /Página no encontrada/);
+    assert.match(r.html, /Volver al inicio/);
+    assert.equal((await jose.get("/esto/tampoco/existe")).status, 404);
   });
 
   await prueba("la página de muestra enseña todas las piezas y las letras salen del propio panel", async () => {
-    const r = await fetch("http://localhost:3101/muestra");
-    const html = await r.text();
+    const r = await jose.get("/muestra");
     assert.equal(r.status, 200);
-    for (const pieza of ['class="tarjeta cifra"', 'class="graf"', 'role="switch"', 'role="tablist"', 'class="pildora bien"', 'class="btn principal"', 'class="campo"']) assert.ok(html.includes(pieza), "falta la pieza " + pieza);
-    assert.doesNotMatch(html, /fonts\.googleapis|fonts\.gstatic/);
-    const hojas = [...html.matchAll(/href="(\/_next\/static\/[^"]+\.css)"/g)].map((m) => m[1]);
+    for (const pieza of ['class="tarjeta cifra"', 'class="graf"', 'role="switch"', 'role="tablist"', 'class="pildora bien"', 'class="btn principal"', 'class="campo"']) assert.ok(r.html.includes(pieza), "falta la pieza " + pieza);
+    assert.doesNotMatch(r.html, /fonts\.googleapis|fonts\.gstatic/);
+    const hojas = [...r.html.matchAll(/href="(\/_next\/static\/[^"]+\.css)"/g)].map((m) => m[1]);
     assert.ok(hojas.length > 0, "no hay hoja de estilos");
     let css = "";
-    for (const h of hojas) css += await (await fetch("http://localhost:3101" + h)).text();
+    for (const h of hojas) css += await (await fetch(PANEL + h)).text();
     assert.match(css, /Inter Variable/);
     assert.match(css, /Plus Jakarta Sans Variable/);
     assert.doesNotMatch(css, /fonts\.googleapis|fonts\.gstatic/);
   });
 
   await prueba("el menú no tiene enlaces muertos: todo lo que enlaza la portada existe", async () => {
-    const html = await (await fetch("http://localhost:3101/")).text();
-    const enlaces = [...new Set([...html.matchAll(/<a[^>]+href="(\/[^"]*)"/g)].map((m) => m[1]))];
+    const p = await jose.get("/");
+    const enlaces = [...new Set([...p.html.matchAll(/<a[^>]+href="(\/[^"]*)"/g)].map((m) => m[1]))];
     assert.ok(enlaces.length >= 11, "menos enlaces de los esperados: " + enlaces.length);
-    for (const e of enlaces) assert.equal((await fetch("http://localhost:3101" + e)).status, 200, e);
+    for (const e of enlaces) assert.equal((await jose.get(e)).status, 200, e);
+  });
+
+  await prueba("recuperar la contraseña avisa de que falta configurar el correo, en vez de prometer un envío", async () => {
+    const r = await nadie.get("/recuperar");
+    assert.equal(r.status, 200);
+    assert.match(r.html, /no tiene el correo configurado/);
+    assert.match(r.html, /Volver a entrar/);
+    const sinEnlace = await nadie.get("/restablecer");
+    assert.match(sinEnlace.html, /Este enlace no está completo/);
+    const conEnlace = await nadie.get("/restablecer?clave=un-enlace-cualquiera-de-prueba");
+    assert.match(conEnlace.html, /Contraseña nueva/);
+  });
+
+  await prueba("al salir, el panel vuelve a pedir la entrada", async () => {
+    const r = await jose.post("/api/v1/auth/logout");
+    assert.equal(r.status, 200);
+    const p = await jose.get("/");
+    assert.equal(p.status, 307);
+    assert.equal(p.destino, "/entrar");
+    const dentro = await jose.post("/api/v1/auth/login", { email: "jose@ejemplo.es", password: "una frase larga para entrar" });
+    assert.equal(dentro.status, 200);
+    assert.equal((await jose.get("/")).status, 200);
   });
 
   procesoApi.kill();
   await new Promise((r) => setTimeout(r, 800));
 
   await prueba("si la API se cae, el panel sigue abriendo y lo dice claro", async () => {
-    const r = await fetch("http://localhost:3101/");
-    const html = await r.text();
+    const r = await jose.get("/");
     assert.equal(r.status, 200);
-    assert.equal(veces(html, ">No responde<"), 3);
-    assert.match(html, /La API no responde/);
+    assert.equal(veces(r.html, ">No responde<"), 3);
+    assert.match(r.html, /La API no responde/);
+    assert.doesNotMatch(r.html, /class="lateral"/, "sin poder comprobar la sesión no se enseña el panel");
+    const e = await nadie.get("/entrar");
+    assert.equal(e.status, 200);
+    assert.match(e.html, /ZOCO no responde ahora mismo/);
+    const intento = await nadie.post("/api/v1/auth/login", { email: "jose@ejemplo.es", password: "una frase larga para entrar" });
+    assert.equal(intento.status, 503);
+    assert.match(intento.tipo, /application\/problem\+json/);
+    assert.match(intento.html, /ZOCO no responde/);
   });
 } finally {
   for (const p of procesos) p.kill();
 }
-console.log(`# pruebas 7 · fallos ${fallos}`);
+console.log(`# pruebas ${hechas} · fallos ${fallos}`);
 process.exit(fallos ? 1 : 0);

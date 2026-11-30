@@ -28,7 +28,7 @@
 | Entrega | Contenido | Estado |
 | --- | --- | --- |
 | 1.1 | Las tablas de la fase 1 en la base de datos real, cliente con tipos y copia y restauración probadas | Hecha |
-| 1.2 | Entrada al programa: contraseñas, sesiones, doble paso, límite de intentos y pantallas de entrada | Pendiente |
+| 1.2 | Entrada al programa: contraseñas, sesiones, doble paso, límite de intentos y pantallas de entrada | Hecha |
 | 1.3 | Organización: personas, invitaciones, roles, claves de la API y registro de actividad | Pendiente |
 | 1.4 | Tiendas: crear, cambiar, duplicar, archivar y configurar (impuestos, pagos, envíos) | Pendiente |
 | 1.5 | Catálogo: productos, variantes, precios, categorías y archivos | Pendiente |

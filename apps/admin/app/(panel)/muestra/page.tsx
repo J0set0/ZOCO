@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { Grafico } from "../../componentes/Grafico";
-import { Icono } from "../../componentes/Icono";
-import { Interruptor, Pestanas } from "../../componentes/Interactivas";
-import { Cabecera, Cifra, Fila, Pildora, Tarjeta, Vacio } from "../../componentes/piezas";
+import { Grafico } from "../../../componentes/Grafico";
+import { Icono } from "../../../componentes/Icono";
+import { Interruptor, Pestanas } from "../../../componentes/Interactivas";
+import { Cabecera, Cifra, Fila, Pildora, Tarjeta, Vacio } from "../../../componentes/piezas";
 
 export const metadata: Metadata = { title: "Página de muestra" };
 

@@ -5,13 +5,13 @@ Se pasan todas con `pnpm probar`. Necesitan PostgreSQL y Redis arrancados (`pnpm
 | Parte | Qué comprueba | Pruebas |
 | --- | --- | --- |
 | Formato de plantillas | Validación, valores por defecto, enlaces, archivos, código escondido | 17 |
-| Base de datos | Separación entre organizaciones, auditoría, roles y tipo de producto de la tienda; que la base de datos coincide con el esquema; copia y restauración reales; cliente con tipos. Contra PostgreSQL real | 25 |
+| Base de datos | Separación entre organizaciones, auditoría, roles y tipo de producto de la tienda; que la base de datos coincide con el esquema; copia y restauración reales; cliente con tipos (también con la base de datos en otra zona horaria); funciones de entrada al programa. Contra PostgreSQL real | 36 |
 | Diseño de la base de datos (lo que falta de las fases 2 y 3, sobre la base de datos real) | Normas de todo el diseño, una compra completa, cupones, packs, tarjetas regalo, importaciones y entrada al programa, contra PostgreSQL real | 27 |
-| API | Estado con servicios arrancados y caídos, documentación, direcciones inexistentes | 4 |
+| API | Estado con servicios arrancados y caídos; claves, códigos y cifrado; la entrada al programa de principio a fin; envío de correo contra un servidor local; que todo lo construido está en el diseño. Contra PostgreSQL y Redis reales | 38 |
 | Diseño de la API (fases 1 a 3) | Contrato válido, permisos que existen, qué es público, operaciones que no se repiten, listas por páginas | 8 |
 | Trabajador | Un trabajo se procesa; uno que falla se reintenta y se guarda | 2 |
-| Panel | Lo que ve una persona con todo arrancado y con la API caída, las diez secciones, la página de muestra, la dirección inexistente, las tipografías propias y que ningún enlace del menú esté muerto | 7 |
-| **Total** | | **90** |
+| Panel | Instalación inicial, que sin entrar no se ve nada, las secciones, la configuración, la página de muestra, la dirección inexistente, las tipografías propias, que ningún enlace del menú esté muerto y qué pasa con la API caída | 13 |
+| **Total** | | **141** |
 
 Para usar otra base de datos u otro Redis en las pruebas:
 
@@ -26,7 +26,14 @@ No entra en `pnpm probar`: necesita un navegador (Playwright para Python). Mide 
 
 ```bash
 python3 scripts/control-diseno.py docs/maqueta/index.html capturas-maqueta
-python3 scripts/control-diseno.py http://localhost:3000 capturas-panel
+```
+
+## Recorrido del panel con un navegador de verdad
+
+Tampoco entra en `pnpm probar`. Arranca la API y el panel sobre una base de datos recién creada y hace, en cinco anchos de pantalla, lo que haría una persona: instalar, entrar, equivocarse, cambiar y recuperar la contraseña, activar el doble paso, entrar con un código, cerrar sesiones y salir. En cada pantalla y en cada estado mide y guarda una captura.
+
+```bash
+bash scripts/recorrido-panel.sh capturas-panel
 ```
 
 Las pruebas crean y borran una base de datos llamada `zoco_prueba`. Nunca tocan la base de datos real.

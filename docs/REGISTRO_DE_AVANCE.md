@@ -1,5 +1,47 @@
 # Registro de avance
 
+## Entrega 1.2 · 30 nov 2026 · Entrada al programa
+
+**Qué funciona**
+
+- **Instalación inicial**: la primera vez, el panel lleva a crear la cuenta del administrador. Pide un código de instalación que genera `pnpm arrancar`; sin él nadie puede adelantarse a crear esa cuenta. Solo se puede hacer una vez.
+- **Entrar y salir**, con la misma respuesta si el correo no existe que si la contraseña está mal.
+- **Límite de intentos**: al sexto intento fallido en un minuto hay que esperar, y se dice cuánto.
+- **Sesiones**: la clave viaja en una cookie que ningún programa del navegador puede leer; en la base de datos solo queda su huella. Caducan a las 12 horas sin uso y, como mucho, a los 7 días. Se ven las abiertas y se pueden cerrar.
+- **Protección contra peticiones falsas**: todo cambio debe traer un sello que solo el panel conoce.
+- **Cambio de contraseña** (cierra las demás sesiones) y **recuperación por correo** con un enlace de un solo uso que vale una hora.
+- **Doble paso** con aplicación de códigos: se activa escaneando un dibujo, entrega diez códigos de rescate, y un código ya usado no vale otra vez.
+- **Pantallas**: instalar, entrar (con su segundo paso), recuperar, restablecer y Configuración (cuenta, contraseña, doble paso y sesiones abiertas). El panel enseña quién ha entrado y tiene botón de salir.
+- **Sin entrar no se ve nada**: todas las pantallas del panel mandan a la entrada, y se comprueba en el servidor.
+
+**Pruebas:** 141 de 141 superadas (17 de plantillas, 63 de base de datos, 46 de API, 2 del trabajador y 13 del panel).
+
+**Recorrido con navegador de verdad** (`scripts/recorrido-panel.sh`): instala, entra, falla, cambia y recupera la contraseña, activa el doble paso, entra con código de rescate, cierra sesiones y sale, en cinco anchos de pantalla. 68 comprobaciones y 153 vistas medidas, sin fallos en la última pasada. Capturas miradas a ojo: 17.
+
+**Fallos encontrados por el camino y corregidos**
+
+- **Fechas desplazadas una hora.** El servidor de base de datos estaba en hora de Madrid y las fechas enviadas sin zona se guardaban una hora antes: un enlace de una hora nacía ya caducado. Ahora la conexión va siempre en hora universal, y hay una prueba que pone la base de datos en hora de Tokio para comprobarlo.
+- **La aplicación podía cambiar los permisos de los roles de sistema** (venía de la primera migración). Cerrado en la migración 4, con su prueba.
+- **La dirección de la API quedaba fijada al compilar el panel.** Ahora se lee en cada petición.
+- Las hojas emergentes se dibujaban dentro de la tarjeta que las abría; ahora cuelgan del final de la página.
+- Nombres largos de organización partidos en tres líneas en el menú; ahora se cortan con puntos suspensivos.
+
+**Lo que no se ha podido probar**
+
+- El envío de correo contra un proveedor real. Sí está probado contra un servidor de correo local: el mensaje llega con su remitente, su asunto y sus tildes.
+- Un móvil real, el teclado del móvil abierto y un revisor independiente del diseño.
+- Una aplicación de códigos real en un móvil: los códigos se han comprobado contra los ejemplos de la norma (RFC 6238).
+
+**Límites conocidos**
+
+- Sin servidor de correo configurado (`SMTP_URL`), ZOCO no puede enviar el enlace de recuperación. Lo avisa en la propia pantalla en vez de prometer un envío.
+- El límite de intentos por dirección de internet se fía de la cabecera que pone el servidor de delante. Para internet hará falta un servidor intermedio que la fije (fase 8). El límite por correo no depende de eso.
+- Todavía no se puede cambiar el nombre ni el correo de la cuenta, ni confirmar el correo con un enlace.
+
+**Para ti:** nada todavía. Cuando arranques ZOCO en tu ordenador, `pnpm arrancar` te enseñará el código de instalación; con él creas tu cuenta en la primera pantalla.
+
+**Siguiente:** entrega 1.3, la organización (personas, invitaciones, roles, claves de la API y registro de actividad).
+
 ## Entrega 1.1 · 30 nov 2026 · La base de datos de la fase 1, de verdad
 
 **Qué queda hecho**

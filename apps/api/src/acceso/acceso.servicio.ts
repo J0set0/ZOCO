@@ -87,9 +87,9 @@ export class AccesoServicio {
   }
 
   // ───────────── Instalación inicial ─────────────
-  async instalacion(): Promise<{ pending: boolean; codeConfigured: boolean }> {
+  async instalacion(): Promise<{ pending: boolean; codeConfigured: boolean; mailConfigured: boolean }> {
     const hay = (await this.bd.cliente.$queryRaw<{ hay: boolean }[]>`SELECT acceso_hay_personas() AS hay`)[0]!.hay;
-    return { pending: !hay, codeConfigured: this.cfg.codigoDeInstalacion !== null };
+    return { pending: !hay, codeConfigured: this.cfg.codigoDeInstalacion !== null, mailConfigured: this.correo.configurado };
   }
 
   async instalar(datos: { code: string; name: string; email: string; password: string; organization: string }, origen: Origen): Promise<{ clave: string }> {

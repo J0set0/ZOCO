@@ -1,5 +1,5 @@
 // ZOCO · Piezas comunes del panel. Las pantallas se montan solo con estas piezas.
-import type { ReactNode } from "react";
+import type { InputHTMLAttributes, ReactNode } from "react";
 import { Icono } from "./Icono";
 
 export type Tono = "bien" | "aviso" | "error" | "info" | "acento" | "";
@@ -85,5 +85,28 @@ export function Fila({ titulo, detalle, icono, derecha, plana = false, larga = f
       </div>
       {derecha}
     </li>
+  );
+}
+
+/** Campo de formulario: la etiqueta siempre visible encima y el error, si lo hay, debajo. */
+export function Campo({ id, etiqueta, error, ayuda, ...entrada }: { id: string; etiqueta: string; error?: string; ayuda?: string } & InputHTMLAttributes<HTMLInputElement>) {
+  const describe = [ayuda ? `${id}-ayuda` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined;
+  return (
+    <div className="campo">
+      <label htmlFor={id}>{etiqueta}</label>
+      <input id={id} name={id} aria-invalid={error ? true : undefined} aria-describedby={describe} {...entrada} />
+      {ayuda ? <div className="ayuda" id={`${id}-ayuda`}>{ayuda}</div> : null}
+      {error ? <div className="err" id={`${id}-error`} role="alert">{error}</div> : null}
+    </div>
+  );
+}
+
+/** Mensaje destacado dentro de una pantalla: un error del formulario, un aviso o una confirmación. */
+export function Alerta({ tono = "error", children }: { tono?: "error" | "aviso" | "bien" | "info"; children: ReactNode }) {
+  return (
+    <div className={`alerta ${tono}`} role={tono === "error" ? "alert" : "status"}>
+      <Icono n={tono === "bien" ? "ok" : "aviso"} />
+      <div>{children}</div>
+    </div>
   );
 }

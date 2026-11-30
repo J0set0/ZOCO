@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Cabecera, Vacio } from "../../componentes/piezas";
-import { SECCIONES } from "../../componentes/secciones";
+import { Cabecera, Vacio } from "../../../componentes/piezas";
+import { SECCIONES } from "../../../componentes/secciones";
 
 // Solo existen las secciones de la lista: cualquier otra dirección da «no encontrado».
 export const dynamicParams = false;

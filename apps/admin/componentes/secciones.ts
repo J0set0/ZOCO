@@ -19,5 +19,4 @@ export const SECCIONES: Seccion[] = [
   { ruta: "analisis", nombre: "Análisis", icono: "analisis", titulo: "Analítica IA", vacio: "Aún no hay datos que analizar", detalle: "Aquí verás las ventas y las previsiones cuando haya pedidos.", fase: 3 },
   { ruta: "plantillas", nombre: "Plantillas", icono: "plantilla", titulo: "Plantillas", vacio: "Tu biblioteca está vacía", detalle: "Aquí guardarás, importarás y asignarás plantillas a tus tiendas.", fase: 4 },
   { ruta: "apps", nombre: "Apps", icono: "apps", titulo: "Apps e integraciones", vacio: "Aún no hay apps conectadas", detalle: "Aquí conectarás pagos, envíos, anuncios y correo.", fase: 7 },
-  { ruta: "configuracion", nombre: "Configuración", icono: "config", titulo: "Configuración", vacio: "Aún no hay nada que configurar", detalle: "Aquí estarán tu cuenta, los usuarios y los límites de la IA.", fase: 1 },
 ];

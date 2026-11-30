@@ -1,5 +1,5 @@
-import { leerEstado, type Estado } from "./estado";
-import { Cabecera, Cifra, Fila, Pildora, Tarjeta, Vacio } from "../componentes/piezas";
+import { leerEstado, type Estado } from "../estado";
+import { Cabecera, Cifra, Fila, Pildora, Tarjeta, Vacio } from "../../componentes/piezas";
 
 export const dynamic = "force-dynamic";
 

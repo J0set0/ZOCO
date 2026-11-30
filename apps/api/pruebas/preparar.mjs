@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 
 const admin = process.env.ZOCO_PRUEBAS_ADMIN_URL ?? "postgresql://zoco:zoco@localhost:5432/postgres";
-const nombre = "zoco_api";
+const nombre = process.env.ZOCO_PRUEBAS_BD ?? "zoco_api"; // otras pruebas (las del panel) piden la suya
 const cliente = new pg.Client({ connectionString: admin });
 await cliente.connect();
 await cliente.query(`DROP DATABASE IF EXISTS ${nombre} WITH (FORCE)`);
@@ -22,4 +22,4 @@ const bd = new pg.Client({ connectionString: url.toString() });
 await bd.connect();
 await bd.query("ALTER ROLE zoco_app LOGIN PASSWORD 'zoco_app_pruebas'");
 await bd.end();
-console.log("Base de datos de pruebas de la API lista:", nombre);
+console.log("Base de datos de pruebas lista:", nombre);

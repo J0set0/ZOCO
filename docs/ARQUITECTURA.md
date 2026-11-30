@@ -14,6 +14,7 @@ ZOCO es un único programa ordenado por módulos (un «monolito modular»). Cada
 ## Piezas que ya existen (fase 0)
 
 - **API** (`apps/api`): NestJS. Todas las direcciones empiezan por `/api/v1`. La documentación se genera sola en `/api/docs`. De momento tiene una dirección, `/api/v1/salud`, que dice si la base de datos y las colas responden (devuelve 503 si algo falla).
+- **API** (`apps/api`): cada dirección declara quién puede usarla; la que no lo declara exige haber entrado. Un guardián común reconoce la sesión, comprueba el sello contra peticiones falsas, el doble paso y los permisos, y cuenta los intentos. Los errores salen todos con la misma forma.
 - **Panel** (`apps/admin`): Next.js con Tailwind. Lleva el sistema de diseño (menú lateral en ordenador, barra inferior en móvil y las piezas comunes de `componentes/`, visibles en `/muestra`). La portada muestra el estado real de los servicios; las diez secciones del menú existen con su estado vacío hasta que se conecte cada una. Si la API se cae, el panel sigue abriendo y lo dice. El asistente de IA (un panel lateral presente en todas las pantallas, que propone cambios para aprobar) está en la maqueta y llegará al panel con la fase 5.
 - **Trabajador** (`apps/worker`): BullMQ sobre Redis. Reintenta lo que falla (tres veces, con espera creciente) y guarda lo que falla del todo para revisarlo.
 - **Datos** (`packages/database`): esquema Prisma, migraciones numeradas y la función `conOrganizacion`, por la que pasa toda consulta de la aplicación.

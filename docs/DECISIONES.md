@@ -33,6 +33,13 @@ Cada decisión importante se anota aquí con su motivo.
 | 27 | 30 nov 2026 | En el panel real el asistente no aparece hasta que funcione (fase 5); en la maqueta sí, simulado | No se dibujan botones que no hacen nada |
 | 28 | 30 nov 2026 | En ordenador el botón del asistente va en el menú lateral; el contenido se aparta al abrirlo solo desde 1.500 px de ancho | Un botón flotante tapaba cifras e interruptores, y en pantallas más estrechas las tablas no caben al lado del asistente |
 | 29 | 30 nov 2026 | Dos columnas en el panel desde 1.300 px de ancho, no desde 1.000 o 1.100 | Al medir en 1.100 px, las cifras y las tarjetas estrechas partían el texto letra a letra |
+| 30 | 30 nov 2026 | La primera cuenta se crea en una pantalla del panel, con un código de instalación que genera `pnpm arrancar` | Más fácil que una orden de terminal, y nadie puede adelantarse a crear la cuenta |
+| 31 | 30 nov 2026 | El navegador habla solo con el panel, y el panel pasa las peticiones a la API | Las cookies son del propio panel y la API no se abre a otros orígenes |
+| 32 | 30 nov 2026 | La conexión a la base de datos va siempre en hora universal (UTC) | Evita desfases de fechas según cómo esté configurado el servidor |
+| 33 | 30 nov 2026 | Los datos de la API se llaman en inglés y sin guiones (`createdAt`), como en la base de datos; los mensajes para personas, en español | Una sola forma de nombrar de punta a punta |
+| 34 | 30 nov 2026 | El panel muestra las horas en hora de Madrid | Es un programa para un negocio español; se podrá elegir por persona más adelante |
+| 35 | 30 nov 2026 | Sin Redis no se deja entrar | Sin poder contar los intentos, la entrada quedaría sin límite |
+| 36 | 30 nov 2026 | El recorrido del panel con navegador (prueba de principio a fin y control de diseño) va en un guion aparte de `pnpm probar` | Necesita un navegador instalado; las demás pruebas, no |
 
 ## Decisiones pendientes de quien dirige
 

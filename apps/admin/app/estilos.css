@@ -316,3 +316,42 @@ button.fila:hover,a.fila:hover{border-color:var(--linea-2);background:#FBFAFF}
 .banda{display:flex;align-items:center;justify-content:space-between;gap:var(--e3);flex-wrap:wrap;background:var(--aviso-suave);border:1px solid #E9B47A;border-radius:var(--radio);padding:var(--e3) var(--e4);margin-bottom:var(--e4)}
 .nota-pie{margin-top:var(--e6);font-size:var(--t-mini);color:var(--apagado)}
 @media(prefers-reduced-motion:no-preference){.btn,.lateral a,.opc,.fila{transition:background .12s,border-color .12s}}
+
+/* ───────── Pantallas de antes de entrar ───────── */
+.acceso{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:var(--e5) var(--e4)}
+.acceso-caja{width:100%;max-width:440px;display:grid;gap:var(--e4)}
+.acceso-caja>.marca{color:var(--texto);justify-content:center;font-size:22px;margin-bottom:var(--e2)}
+.acceso-caja>.marca i{width:36px;height:36px;border-radius:10px;font-size:16px}
+.acceso-caja .tarjeta{padding:var(--e5)}
+.acceso-caja h1{font-size:22px;margin-bottom:var(--e1)}
+.acceso-caja .entrada{color:var(--apagado);margin-bottom:var(--e4)}
+.acceso-caja form .btn{width:100%}
+.acceso-pie{display:flex;justify-content:center;flex-wrap:wrap;gap:var(--e1) var(--e3)}
+.enlace{display:inline-flex;align-items:center;min-height:var(--toque);padding:0 var(--e2);border:0;background:none;color:var(--acento);font:600 14.5px var(--letra);text-decoration:none;cursor:pointer;border-radius:8px}
+.enlace:hover{text-decoration:underline}
+
+/* ───────── Pieza: alerta ───────── */
+.alerta{display:flex;gap:var(--e3);align-items:flex-start;padding:var(--e3) var(--e4);border-radius:var(--radio-ctrl);margin-bottom:var(--e4);font-size:14.5px;line-height:1.45}
+.alerta .ico{flex:0 0 auto;width:20px;height:20px;margin-top:1px}
+.alerta>div{min-width:0}
+.alerta.error{background:var(--error-suave);color:var(--error)}
+.alerta.aviso{background:var(--aviso-suave);color:var(--aviso)}
+.alerta.bien{background:var(--bien-suave);color:var(--bien-fuerte)}
+.alerta.info{background:var(--info-suave);color:var(--info)}
+.campo .ayuda{color:var(--apagado);font-size:13px}
+.campo input[aria-invalid=true]{border-color:var(--error)}
+
+/* ───────── Configuración: doble paso y sesiones ───────── */
+.qr{width:200px;max-width:100%;aspect-ratio:1;margin:0 auto var(--e3);padding:var(--e2);background:#fff;border:1px solid var(--linea);border-radius:var(--radio-ctrl)}
+.qr svg{display:block;width:100%;height:100%}
+.secreto{font:600 15px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;word-break:break-all;background:var(--superficie-2);padding:var(--e2) var(--e3);border-radius:10px;text-align:center}
+.codigos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--e2);margin:var(--e3) 0;padding:0;list-style:none}
+.codigos li{font:600 15px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;background:var(--superficie-2);padding:12px var(--e2);border-radius:10px;text-align:center}
+.lateral .salir{display:flex;align-items:center;gap:14px;width:100%;min-height:var(--toque);padding:0 var(--e3);border:0;border-radius:10px;background:none;color:var(--lat-texto);font:500 15px var(--letra);cursor:pointer;text-align:left}
+.lateral .salir:hover{background:var(--lat-2);color:#fff}
+.lateral .salir .ico{width:20px;height:20px}
+.pila{display:grid;gap:var(--e4)}
+@media(min-width:1300px){.pila.doble{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+.acceso-caja h1+.alerta{margin-top:var(--e3)}
+/* El nombre de la organización y el de la persona, por largos que sean, ocupan una línea cada uno. */
+.negocio .tx b,.negocio .tx span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

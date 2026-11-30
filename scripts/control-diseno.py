@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
-"""ZOCO · Control de diseño de la maqueta y del panel real.
-Abre cada pantalla en cuatro anchos, mide y guarda capturas.
-Maqueta: python3 scripts/control-diseno.py docs/maqueta/index.html carpeta_de_capturas
-Panel:   python3 scripts/control-diseno.py http://localhost:3000 carpeta_de_capturas [ruta1,ruta2]
+"""ZOCO · Control de diseño de la maqueta.
+Abre cada pantalla y cada estado en cinco anchos, mide y guarda capturas.
+Uso: python3 scripts/control-diseno.py docs/maqueta/index.html carpeta_de_capturas
+El panel real se mide con scripts/recorrido-panel.sh, que además lo prueba de principio a fin.
 """
 import asyncio, json, sys, pathlib
 from playwright.async_api import async_playwright
 
-PANEL = sys.argv[1].startswith("http")
-ARCHIVO = sys.argv[1].rstrip("/") if PANEL else pathlib.Path(sys.argv[1]).resolve().as_uri()
-RUTAS = sys.argv[3].split(",") if len(sys.argv) > 3 else ["", "tiendas", "productos", "pedidos", "clientes", "marketing", "automatizaciones", "analisis", "plantillas", "apps", "configuracion", "muestra", "no-existe"]
+ARCHIVO = pathlib.Path(sys.argv[1]).resolve().as_uri()
 SALIDA = pathlib.Path(sys.argv[2]); SALIDA.mkdir(parents=True, exist_ok=True)
 ANCHOS = [(360, 740), (390, 844), (768, 1024), (1100, 800), (1440, 900)]  # 1100: el ordenador más estrecho, donde menos sitio hay
 import os
@@ -82,41 +80,6 @@ MEDIR = r"""() => {
   return fallos;
 }"""
 
-async def panel():
-    """El panel real: cada ruta en los cuatro anchos, más la hoja «Más» del móvil y la segunda pestaña de la muestra."""
-    resumen, total = [], 0
-    async with async_playwright() as p:
-        nav = await p.chromium.launch()
-        for ancho, alto in ANCHOS:
-            pag = await nav.new_page(viewport={"width": ancho, "height": alto})
-            errores = []
-            pag.on("console", lambda m: errores.append(m.text) if m.type == "error" and "404" not in m.text else None)
-            pag.on("pageerror", lambda e: errores.append(str(e)))
-            pasos = [(r or "inicio", r, None) for r in RUTAS]
-            if "muestra" in RUTAS:
-                pasos.append(("muestra-pestana-vacio", "muestra", "document.querySelectorAll('[role=tab]')[1].click()"))
-            if "" in RUTAS and ancho < 900:
-                pasos.append(("hoja-mas", "", "document.querySelector('.inferior button').click()"))
-            for nombre, ruta, despues in pasos:
-                await pag.goto(ARCHIVO + "/" + ruta, wait_until="networkidle")
-                await pag.evaluate("document.fonts.ready")
-                if despues:
-                    await pag.evaluate(despues); await pag.wait_for_timeout(350)
-                fallos = await pag.evaluate(MEDIR)
-                letras = await pag.evaluate("[document.fonts.check('16px \"Inter Variable\"'), document.fonts.check('700 16px \"Plus Jakarta Sans Variable\"')]")
-                if not all(letras): fallos.append("No han cargado las tipografías del panel")
-                await pag.screenshot(path=str(SALIDA / f"{ancho}-{nombre}.png"), full_page=not nombre.startswith("hoja"))
-                total += 1
-                if fallos: resumen.append((ancho, nombre, sorted(set(fallos))))
-            if errores: resumen.append((ancho, "consola", sorted(set(errores))))
-            await pag.close()
-        await nav.close()
-    for ancho, nombre, fallos in resumen:
-        print(f"\n[{ancho}px · {nombre}]")
-        for f in fallos[:12]: print("  -", f)
-    print(f"\nVistas revisadas: {total} · con fallos: {len(resumen)}")
-    sys.exit(1 if resumen else 0)
-
 async def main():
     resumen, total = [], 0
     async with async_playwright() as p:
@@ -187,4 +150,4 @@ async def main():
     print(f"\nVistas revisadas: {total} · con fallos: {len(resumen)}")
     sys.exit(1 if resumen else 0)
 
-asyncio.run(panel() if PANEL else main())
+asyncio.run(main())

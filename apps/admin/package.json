@@ -6,12 +6,14 @@
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "next": "^16.4.6",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "postcss": "^8.5.34",
@@ -22,6 +24,6 @@
     "desarrollo": "next dev -p 3000",
     "compilar": "next build",
     "iniciar": "next start -p 3000",
-    "probar": "node pruebas/panel.test.mjs"
+    "probar": "ZOCO_PRUEBAS_BD=zoco_panel node ../api/pruebas/preparar.mjs && node pruebas/panel.test.mjs"
   }
 }

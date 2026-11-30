@@ -13,6 +13,8 @@ export interface Configuracion {
   /** Servidor de correo saliente (smtp://usuario:clave@servidor:587). Sin él, los correos no salen. */
   smtp: string | null;
   remitente: string;
+  /** Solo para desarrollo y pruebas: archivo donde se apuntan los correos cuando no hay servidor de correo. */
+  bandejaDePruebas: string | null;
 }
 
 export const CONFIGURACION = Symbol("CONFIGURACION");
@@ -36,5 +38,6 @@ export function leerConfiguracion(entorno: NodeJS.ProcessEnv = process.env): Con
     codigoDeInstalacion: entorno.ZOCO_CODIGO_INSTALACION?.trim() || null,
     smtp: entorno.SMTP_URL?.trim() || null,
     remitente: entorno.CORREO_REMITENTE ?? "ZOCO <no-responder@localhost>",
+    bandejaDePruebas: entorno.ZOCO_BANDEJA_DE_PRUEBAS?.trim() || null,
   };
 }

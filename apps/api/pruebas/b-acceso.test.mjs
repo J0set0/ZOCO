@@ -21,7 +21,7 @@ const intento = (password) => nav().post("/auth/login", { email: "jose@ejemplo.e
 test("recién instalado, ZOCO dice que falta crear la primera cuenta", async () => {
   const r = await nav().get("/auth/setup");
   assert.equal(r.status, 200);
-  assert.deepEqual(r.datos, { pending: true, codeConfigured: true });
+  assert.deepEqual(r.datos, { pending: true, codeConfigured: true, mailConfigured: false });
 });
 
 test("la instalación exige el código, un correo válido y una contraseña larga, y lo explica en español", async () => {
@@ -65,7 +65,7 @@ test("la instalación crea la primera cuenta como propietaria de su organizació
 });
 
 test("una vez instalado no se puede repetir la instalación, ni con el código bueno", async () => {
-  assert.deepEqual((await nav().get("/auth/setup")).datos, { pending: false, codeConfigured: true });
+  assert.deepEqual((await nav().get("/auth/setup")).datos, { pending: false, codeConfigured: true, mailConfigured: false });
   const r = await nav().post("/auth/setup", { ...JOSE, email: "intruso@ejemplo.es" });
   assert.equal(r.status, 409);
   assert.equal(r.datos.title, "ZOCO ya está instalado");

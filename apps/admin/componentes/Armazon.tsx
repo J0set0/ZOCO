@@ -2,27 +2,29 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Icono } from "./Icono";
+import { Avisos, Hoja } from "./Interactivas";
+import { pedir } from "./pedir";
 import { SECCIONES } from "./secciones";
 
-const MENU = SECCIONES.filter((s) => s.ruta !== "configuracion");
+/** Sale de ZOCO y vuelve a la pantalla de entrada. */
+async function salir(): Promise<void> {
+  await pedir("POST", "/auth/logout", {});
+  window.location.assign("/entrar");
+}
 
 /** El armazón del panel: menú lateral en ordenador y barra inferior en móvil. */
-export function Armazon({ children }: { children: ReactNode }) {
+export function Armazon({ children, persona, organizacion }: { children: ReactNode; persona: string; organizacion: string }) {
   const ruta = usePathname();
   const [menu, setMenu] = useState(false);
+  const cerrar = useCallback(() => setMenu(false), []);
   const actual = (r: string) => (r === "/" ? ruta === "/" : ruta === r || ruta.startsWith(r + "/"));
   const marca = (r: string) => (actual(r) ? ({ "aria-current": "page" } as const) : {});
+  const inicial = (organizacion.trim()[0] ?? "Z").toUpperCase();
 
-  // Al cambiar de pantalla se cierra la hoja; con la hoja abierta no se mueve el fondo y Escape la cierra.
+  // Al cambiar de pantalla se cierra la hoja del menú.
   useEffect(() => setMenu(false), [ruta]);
-  useEffect(() => {
-    document.body.style.overflow = menu ? "hidden" : "";
-    const tecla = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
-    window.addEventListener("keydown", tecla);
-    return () => window.removeEventListener("keydown", tecla);
-  }, [menu]);
 
   return (
     <>
@@ -32,17 +34,17 @@ export function Armazon({ children }: { children: ReactNode }) {
             <i>Z</i>ZOCO
           </div>
           <div className="negocio" style={{ cursor: "default" }}>
-            <i>Z</i>
+            <i>{inicial}</i>
             <span className="tx">
-              <b>Mi negocio</b>
-              <span>Plan privado</span>
+              <b>{organizacion}</b>
+              <span>{persona}</span>
             </span>
           </div>
           <Link href="/" {...marca("/")}>
             <Icono n="inicio" />
             Inicio
           </Link>
-          {MENU.map((s) => (
+          {SECCIONES.map((s) => (
             <Link key={s.ruta} href={`/${s.ruta}`} {...marca(`/${s.ruta}`)}>
               <Icono n={s.icono} />
               {s.nombre}
@@ -53,6 +55,10 @@ export function Armazon({ children }: { children: ReactNode }) {
               <Icono n="config" />
               Configuración
             </Link>
+            <button type="button" className="salir" onClick={salir}>
+              <Icono n="salir" />
+              Salir
+            </button>
           </div>
         </aside>
 
@@ -78,30 +84,31 @@ export function Armazon({ children }: { children: ReactNode }) {
         </nav>
       </div>
 
-      <div className={menu ? "velo ver" : "velo"} onClick={(e) => e.target === e.currentTarget && setMenu(false)}>
-        {menu && (
-          <div className="hoja" role="dialog" aria-modal="true" aria-labelledby="hoja-tit">
-            <h2 id="hoja-tit">Más</h2>
-            <p className="sub">Todas las secciones.</p>
-            <div className="opciones">
-              {SECCIONES.filter((s) => s.ruta !== "tiendas" && s.ruta !== "pedidos").map((s) => (
-                <Link key={s.ruta} className="opcion" href={`/${s.ruta}`}>
-                  <Icono n={s.icono} />
-                  <div className="tx">
-                    <b>{s.nombre}</b>
-                  </div>
-                  <Icono n="flecha" />
-                </Link>
-              ))}
+      <Hoja abierta={menu} alCerrar={cerrar} titulo="Más" sub={`${organizacion} · ${persona}`}>
+        <div className="opciones">
+          {[...SECCIONES.filter((s) => s.ruta !== "tiendas" && s.ruta !== "pedidos"), { ruta: "configuracion", nombre: "Configuración", icono: "config" }].map((s) => (
+            <Link key={s.ruta} className="opcion" href={`/${s.ruta}`}>
+              <Icono n={s.icono} />
+              <div className="tx">
+                <b>{s.nombre}</b>
+              </div>
+              <Icono n="flecha" />
+            </Link>
+          ))}
+          <button type="button" className="opcion" onClick={salir}>
+            <Icono n="salir" />
+            <div className="tx">
+              <b>Salir</b>
             </div>
-            <div className="pie">
-              <button type="button" className="btn" onClick={() => setMenu(false)}>
-                Cerrar
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+          </button>
+        </div>
+        <div className="pie">
+          <button type="button" className="btn" onClick={cerrar}>
+            Cerrar
+          </button>
+        </div>
+      </Hoja>
+      <Avisos />
     </>
   );
 }

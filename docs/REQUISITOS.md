@@ -41,8 +41,8 @@ Son los 26 puntos del documento. La columna «Estado» se actualiza al cerrar ca
 
 | N.º | Punto | Fase | Estado |
 | --- | --- | --- | --- |
-| 1 | Entrada segura | 1 | Diseñado y probado en la base de datos; falta la API y la pantalla |
-| 2 | Crear una organización | 1 | Pendiente |
+| 1 | Entrada segura | 1 | Hecho y probado (entrega 1.2): contraseña, sesiones, doble paso y límite de intentos |
+| 2 | Crear una organización | 1 | La primera se crea en la instalación inicial. Falta crear más desde el panel (entrega 1.3) |
 | 3 | Varias tiendas independientes | 1 | Separación probada en la base de datos; falta la gestión |
 | 4 | Dominios separados | 2 | Pendiente |
 | 5 | Gestión de productos | 1 | Pendiente |

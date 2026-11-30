@@ -23,6 +23,22 @@ Probado sobre PostgreSQL. Falta la parte de la API, que llega con las entregas d
 - **Códigos de tarjetas regalo, claves de la API, enlaces de un solo uso y sesiones**: se guarda su huella, nunca el valor.
 - **La API**: solo es pública la tienda, la entrada, el estado y el aviso de pagos (con firma); todo lo que mueve dinero exige una clave que impide repetirlo.
 
+## Entrada al programa (entrega 1.2, construida y probada)
+
+- Contraseñas con cifrado lento (scrypt) y sal propia; mínimo 10 caracteres y se rechazan las más usadas.
+- La clave de sesión va en una cookie `HttpOnly` y `SameSite=Lax` (y `Secure` cuando el panel va por https). En la base de datos solo queda su huella.
+- Todo cambio exige un sello que una web ajena no puede conocer.
+- Límite de intentos por dirección de internet y por correo; si la memoria rápida (Redis) no responde, no se deja entrar.
+- Doble paso con códigos de 30 segundos (RFC 6238). El secreto se guarda cifrado (AES-256-GCM) y un código usado no vale otra vez.
+- Enlaces de un solo uso: se guarda su huella, valen una hora y pedir otro anula el anterior.
+- Al cambiar o restablecer la contraseña se cierran las demás sesiones.
+- La instalación inicial exige un código que solo conoce quien arranca ZOCO.
+- Ninguna dirección de la API queda abierta por olvido: la que no declara quién puede usarla exige haber entrado.
+- Los errores no enseñan nada del interior; llevan un código para localizarlos en el registro.
+- Cada entrada fallida, cambio de contraseña y cambio del doble paso queda apuntado como suceso de seguridad.
+
+**Pendiente para internet (fase 8):** un servidor intermedio que fije la dirección de quien llama, cabeceras de seguridad del panel (política de contenido) y https.
+
 ## Lo que entra en cada fase
 
 | Fase | Medida |

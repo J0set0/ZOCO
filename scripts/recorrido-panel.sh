@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# ZOCO · Arranca la API y el panel sobre una base de datos recién creada y hace el recorrido completo con un navegador.
+# Uso: bash scripts/recorrido-panel.sh [carpeta_de_capturas]
+# Necesita PostgreSQL y Redis (ZOCO_PRUEBAS_ADMIN_URL y ZOCO_PRUEBAS_REDIS_URL), el proyecto compilado y Playwright para Python.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+CAPTURAS="${1:-/tmp/zoco-recorrido}"
+ADMIN="${ZOCO_PRUEBAS_ADMIN_URL:-postgresql://zoco:zoco@localhost:5432/postgres}"
+REDIS_BASE="${ZOCO_PRUEBAS_REDIS_URL:-redis://localhost:6379}"
+export ZOCO_PRUEBAS_REDIS_URL="${REDIS_BASE%/}/5"
+export ZOCO_CODIGO_INSTALACION="codigo-del-recorrido"
+export ZOCO_BANDEJA_DE_PRUEBAS="$(mktemp -d)/correos.jsonl"
+
+ZOCO_PRUEBAS_BD=zoco_recorrido node apps/api/pruebas/preparar.mjs
+redis-cli -u "$ZOCO_PRUEBAS_REDIS_URL" flushdb >/dev/null
+BD_APP="$(node -e 'const u=new URL(process.argv[1]);u.username="zoco_app";u.password="zoco_app_pruebas";u.pathname="/zoco_recorrido";console.log(u.toString())' "$ADMIN")"
+
+if curl -s -o /dev/null http://localhost:4102/api/v1/salud || curl -s -o /dev/null http://localhost:3102/entrar; then
+  echo "Los puertos 4102 o 3102 están ocupados por otro programa. Ciérralo y vuelve a intentarlo." >&2; exit 1
+fi
+trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+# «exec» hace que lo que se apaga al terminar sea el propio programa, y no una envoltura que lo deje huérfano.
+(cd apps/api && exec env DATABASE_URL_APP="$BD_APP" REDIS_URL="$ZOCO_PRUEBAS_REDIS_URL" PUERTO_API=4102 ZOCO_URL_PANEL=http://localhost:3102 \
+  ZOCO_SECRETO="secreto-del-recorrido-de-mas-de-treinta-y-dos-caracteres" node dist/main.js >/tmp/zoco-recorrido-api.log 2>&1) &
+(cd apps/admin && exec env API_URL=http://localhost:4102 node node_modules/next/dist/bin/next start -p 3102 >/tmp/zoco-recorrido-panel.log 2>&1) &
+for i in $(seq 1 60); do curl -sf http://localhost:4102/api/v1/salud >/dev/null && curl -sf -o /dev/null http://localhost:3102/entrar && break; sleep 0.5; done
+
+rm -rf "$CAPTURAS"
+python3 scripts/recorrido-panel.py http://localhost:3102 "$CAPTURAS"

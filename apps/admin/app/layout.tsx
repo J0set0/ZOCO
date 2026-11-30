@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./estilos.css";
-import { Armazon } from "../componentes/Armazon";
 import { Trazos } from "../componentes/Icono";
 
 export const metadata: Metadata = {
@@ -17,7 +16,7 @@ export default function Raiz({ children }: { children: ReactNode }) {
     <html lang="es">
       <body>
         <Trazos />
-        <Armazon>{children}</Armazon>
+        {children}
       </body>
     </html>
   );

@@ -11,7 +11,11 @@ Hace falta tener instalados Node.js 22, pnpm 10 y Docker.
    - Panel: http://localhost:3000
    - API: http://localhost:4000/api/v1/salud
    - Documentación de la API: http://localhost:4000/api/docs
-5. Para parar: `pnpm parar`.
+5. La primera vez, abre el panel: te pedirá crear tu cuenta. Escribe el **código de instalación** que te ha enseñado `pnpm arrancar` (también está en el archivo `.env`, en la línea `ZOCO_CODIGO_INSTALACION`), tu nombre, tu correo, una contraseña de al menos 10 caracteres y el nombre de tu empresa o marca.
+6. Entra en Configuración y activa el doble paso: es un minuto y protege la cuenta aunque alguien averigüe la contraseña.
+7. Para parar: `pnpm parar`.
+
+**Correo:** para que ZOCO pueda enviar el enlace de «he olvidado mi contraseña» hay que poner un servidor de correo en la línea `SMTP_URL` del archivo `.env`. Sin eso, ZOCO lo avisa y no envía nada.
 
 **Aviso:** `pnpm arrancar` no se ha podido probar entero, porque en el entorno donde se construye no se puede usar Docker. La API, el trabajador y el panel sí se han probado arrancados contra un PostgreSQL y un Redis instalados directamente.
 

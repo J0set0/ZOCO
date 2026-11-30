@@ -1,5 +1,6 @@
 // ZOCO · Servicios comunes de la API: base de datos, memoria rápida (Redis), límite de peticiones y correo.
 import { Inject, Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
+import { appendFileSync } from "node:fs";
 import { Redis } from "ioredis";
 import nodemailer, { type Transporter } from "nodemailer";
 import { conContexto, crearCliente, type Cliente, type Contexto, type Tx } from "@zoco/database";
@@ -83,6 +84,7 @@ export class Correo {
     if (!this.transporte) {
       this.bandejaDePruebas.push(mensaje);
       if (this.bandejaDePruebas.length > 50) this.bandejaDePruebas.shift();
+      if (this.cfg.bandejaDePruebas) appendFileSync(this.cfg.bandejaDePruebas, JSON.stringify(mensaje) + "\n");
       this.registro.warn(`Correo NO enviado a ${mensaje.para} («${mensaje.asunto}»): falta configurar SMTP_URL.`);
       return;
     }
