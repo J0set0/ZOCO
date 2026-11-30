@@ -10,14 +10,14 @@ import { MONEDAS, PROVEEDORES, TiendasServicio, ZONAS_HORARIAS, pais } from "./t
 const tipo = z.enum(["physical", "dropshipping", "digital", "mixed"], { error: "Elige qué vende la tienda" });
 const codigoDePais = z.string({ error: "Elige un país" }).trim().toUpperCase().refine((c) => pais(c) !== null, "Ese país no existe");
 const idioma = z.string({ error: "Elige un idioma" }).trim().regex(/^[a-z]{2}(-[A-Z]{2})?$/, "Ese idioma no es válido. Usa su código, por ejemplo «es» o «pt-BR»");
-const moneda = z.string({ error: "Elige una moneda" }).trim().toUpperCase().refine((m) => MONEDAS.has(m), "Esa moneda no existe. Usa su código de tres letras, por ejemplo EUR");
+export const moneda = z.string({ error: "Elige una moneda" }).trim().toUpperCase().refine((m) => MONEDAS.has(m), "Esa moneda no existe. Usa su código de tres letras, por ejemplo EUR");
 const zonaHoraria = z.string({ error: "Elige una zona horaria" }).trim().refine((z0) => ZONAS_HORARIAS.has(z0), "Esa zona horaria no existe");
 /** Un importe como texto decimal con punto y hasta dos decimales: «4.95». */
-const importe = z.union([z.string(), z.number()], { error: "Escribe un importe" }).transform((v) => String(v).trim().replace(",", "."))
+export const importe = z.union([z.string(), z.number()], { error: "Escribe un importe" }).transform((v) => String(v).trim().replace(",", "."))
   .pipe(z.string().regex(/^\d{1,10}(\.\d{1,2})?$/, "Escribe un importe válido, por ejemplo 4,95"));
-const importeOpcional = importe.nullable().optional();
+export const importeOpcional = importe.nullable().optional();
 const dias = z.number({ error: "Escribe un número de días" }).int("Días enteros").min(0, "No puede ser negativo").max(120, "Como mucho 120 días").nullable().optional();
-const gramos = z.number({ error: "Escribe el peso en gramos" }).int("Gramos enteros").min(0, "No puede ser negativo").max(1_000_000, "Como mucho 1.000 kg").nullable().optional();
+export const gramos = z.number({ error: "Escribe el peso en gramos" }).int("Gramos enteros").min(0, "No puede ser negativo").max(1_000_000, "Como mucho 1.000 kg").nullable().optional();
 /** Un porcentaje de impuesto como fracción entre 0 y 1: el 21 % es «0.21». */
 const fraccion = z.union([z.string(), z.number()], { error: "Escribe el porcentaje" }).transform((v) => String(v).trim().replace(",", "."))
   .pipe(z.string().regex(/^(0(\.\d{1,4})?|1(\.0{1,4})?)$/, "El porcentaje va como fracción entre 0 y 1: el 21 % es 0.21"));
@@ -36,7 +36,7 @@ const Lista = Pagina.extend({ status: z.enum(["active", "archived", "all"], { er
 const Duplicar = z.object({ name: textoCorto("el nombre de la tienda nueva").optional() });
 
 const color = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "El color va en formato #RRGGBB, por ejemplo #6C4DF4").nullable();
-const textoLibre = (max: number) => z.string().trim().max(max, `Como mucho ${max} caracteres`).nullable();
+export const textoLibre = (max: number) => z.string().trim().max(max, `Como mucho ${max} caracteres`).nullable();
 const Ajustes = z.object({
   branding: z.object({ displayName: textoLibre(120), primaryColor: color, accentColor: color, supportEmail: correo.nullable(), supportPhone: textoLibre(30) }).partial().strict(),
   seo: z.object({ title: textoLibre(70), description: textoLibre(160), indexable: z.boolean().nullable() }).partial().strict(),

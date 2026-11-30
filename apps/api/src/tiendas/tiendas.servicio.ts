@@ -67,6 +67,8 @@ export class TiendasServicio {
     if (t.status === "archived") throw choca("La tienda está archivada", "Recupérala para poder cambiarla.");
     return t;
   }
+  /** Para los demás módulos: la tienda sobre la que van a trabajar. Con «viva», además exige que no esté archivada. */
+  abrir(tx: Tx, quien: Quien, id: string, viva = false) { return viva ? this.tiendaViva(tx, quien, id) : this.tienda(tx, quien, id); }
   private base(quien: Quien, tiendaId: string) { return { organizationId: quien.organizacionId!, storeId: tiendaId }; }
 
   /** Lo que una tienda nueva necesita para no empezar en blanco, según el país y lo que vende. */
