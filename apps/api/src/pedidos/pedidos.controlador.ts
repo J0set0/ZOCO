@@ -1,0 +1,76 @@
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query } from "@nestjs/common";
+import { ApiOperation, ApiTags } from "@nestjs/swagger";
+import { camposDeDireccion, conCodigoPostal, mensajeDeCodigoPostal } from "../clientes/clientes.controlador.js";
+import { Llama, Permiso, type Quien } from "../nucleo/acceso.js";
+import { Identificador, Pagina } from "../nucleo/comun.js";
+import { Idempotencia } from "../nucleo/idempotencia.js";
+import { correo, leer, z } from "../nucleo/validar.js";
+import { importe, textoLibre } from "../tiendas/tiendas.controlador.js";
+import { PedidosServicio } from "./pedidos.servicio.js";
+
+const { isDefaultShipping: _envio, isDefaultBilling: _factura, ...deDireccion } = camposDeDireccion;
+const direccion = z.object(deDireccion).refine(conCodigoPostal, mensajeDeCodigoPostal);
+const CrearPedido = z.object({
+  customerId: z.uuid("Ese cliente no existe").optional(), email: correo.optional(),
+  items: z.array(z.object({ variantId: z.uuid("Elige un producto"), quantity: z.number({ error: "Escribe cuántas unidades" }).int("Unidades enteras").min(1, "Al menos una unidad").max(100_000, "Demasiadas unidades"), unitPrice: importe.optional() }), { error: "Añade al menos un producto" })
+    .min(1, "Añade al menos un producto").max(200, "Como mucho 200 líneas").refine((l) => new Set(l.map((x) => x.variantId)).size === l.length, "Hay un producto repetido: junta sus unidades en una sola línea"),
+  shippingAddress: direccion.optional(), billingAddress: direccion.optional(), customerNote: textoLibre(1000).optional(),
+});
+const DePedidos = Pagina.extend({ status: z.enum(["open", "pending", "confirmed", "processing", "completed", "cancelled"], { error: "Ese filtro no existe" }).optional(), q: z.string().trim().max(100).optional() });
+const Cancelar = z.object({ reason: textoLibre(300).optional() });
+const Cobrar = z.object({ paymentMethodId: z.uuid("Elige una forma de pago") });
+const id = (valor: string) => leer(Identificador, valor);
+
+@ApiTags("Pedidos")
+@Controller("stores/:storeId")
+export class PedidosControlador {
+  constructor(private readonly pedidos: PedidosServicio, private readonly idempotencia: Idempotencia) {}
+
+  @Get("orders") @Permiso("pedidos.ver")
+  @ApiOperation({ summary: "Lista de pedidos" })
+  lista(@Llama() q: Quien, @Param("storeId") t: string, @Query() consulta: unknown) { const { status, q: busca, ...pagina } = leer(DePedidos, consulta); return this.pedidos.lista(q, id(t), pagina, { status, q: busca }); }
+
+  @Post("orders") @Permiso("pedidos.gestionar")
+  @ApiOperation({ summary: "Crear un pedido a mano" })
+  crear(@Llama() q: Quien, @Param("storeId") t: string, @Body() cuerpo: unknown, @Headers("idempotency-key") clave?: string) {
+    const datos = leer(CrearPedido, cuerpo), tienda = id(t);
+    return this.idempotencia.unaVez(q, "pedido.crear:" + tienda, clave, datos, () => this.pedidos.crear(q, tienda, datos));
+  }
+
+  @Get("orders/:orderId") @Permiso("pedidos.ver")
+  @ApiOperation({ summary: "Ver un pedido" })
+  ver(@Llama() q: Quien, @Param("storeId") t: string, @Param("orderId") p: string) { return this.pedidos.uno(q, id(t), id(p)); }
+
+  @Post("orders/:orderId/cancel") @HttpCode(200) @Permiso("pedidos.gestionar")
+  @ApiOperation({ summary: "Cancelar un pedido" })
+  cancelar(@Llama() q: Quien, @Param("storeId") t: string, @Param("orderId") p: string, @Body() cuerpo: unknown, @Headers("idempotency-key") clave?: string) {
+    const datos = leer(Cancelar, cuerpo ?? {}), tienda = id(t), pedido = id(p);
+    return this.idempotencia.unaVez(q, "pedido.cancelar:" + pedido, clave, datos, () => this.pedidos.cancelar(q, tienda, pedido, datos.reason ?? null));
+  }
+
+  @Get("orders/:orderId/history") @Permiso("pedidos.ver")
+  @ApiOperation({ summary: "Cambios de estado de un pedido" })
+  historial(@Llama() q: Quien, @Param("storeId") t: string, @Param("orderId") p: string) { return this.pedidos.historial(q, id(t), id(p)); }
+
+  @Get("orders/:orderId/payments") @Permiso("pagos.ver")
+  @ApiOperation({ summary: "Cobros y reembolsos de un pedido" })
+  cobros(@Llama() q: Quien, @Param("storeId") t: string, @Param("orderId") p: string) { return this.pedidos.cobros(q, id(t), id(p)); }
+
+  @Post("orders/:orderId/payments") @Permiso("pagos.reembolsar")
+  @ApiOperation({ summary: "Empezar un cobro con el proveedor de pagos" })
+  cobrar(@Llama() q: Quien, @Param("storeId") t: string, @Param("orderId") p: string, @Body() cuerpo: unknown, @Headers("idempotency-key") clave?: string) {
+    const datos = leer(Cobrar, cuerpo), tienda = id(t), pedido = id(p);
+    return this.idempotencia.unaVez(q, "pedido.cobrar:" + pedido, clave, datos, () => this.pedidos.cobrar(q, tienda, pedido, datos.paymentMethodId, clave));
+  }
+
+  @Post("payments/:paymentId/capture") @HttpCode(200) @Permiso("pagos.reembolsar")
+  @ApiOperation({ summary: "Cobrar un pago que estaba solo autorizado" })
+  confirmar(@Llama() q: Quien, @Param("storeId") t: string, @Param("paymentId") g: string, @Headers("idempotency-key") clave?: string) {
+    const tienda = id(t), pago = id(g);
+    return this.idempotencia.unaVez(q, "pago.confirmar:" + pago, clave, {}, () => this.pedidos.confirmar(q, tienda, pago));
+  }
+
+  @Get("customers/:customerId/orders") @Permiso("pedidos.ver")
+  @ApiOperation({ summary: "Pedidos de un cliente" })
+  deCliente(@Llama() q: Quien, @Param("storeId") t: string, @Param("customerId") c: string, @Query() consulta: unknown) { return this.pedidos.lista(q, id(t), leer(Pagina, consulta), { customerId: id(c) }); }
+}

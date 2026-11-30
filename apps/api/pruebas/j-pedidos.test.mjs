@@ -1,0 +1,164 @@
+// Pedidos: se crean a mano, apartan género, se cobran (de prueba o confirmando una transferencia) y se cancelan. API real, PostgreSQL y Redis.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { arrancar, Navegador, organizacionConPropietario, entrarComo, rolDeSistema } from "./_ayuda.mjs";
+
+let e, a, b;
+const d = {};
+const CLAVE = "una frase larga para entrar";
+const crear = async (nav, ruta, cuerpo, cabeceras) => { const r = await nav.post(ruta, cuerpo, cabeceras ? { cabeceras } : undefined); assert.equal(r.status, 201, ruta + " " + r.texto); return r.datos; };
+const hay = async (variante) => { const l = (await a.nav.get(`/stores/${d.tienda}/inventory?limit=100`)).datos.data.find((x) => x.id === variante); return [l.onHand, l.reserved, l.available]; };
+const CASA = { name: "Lucía Ortega", line1: "Calle Ancha, 12", city: "Valdepeñas", postalCode: "13300", country: "ES", phone: "600 111 222" };
+
+before(async () => {
+  e = await arrancar();
+  a = await organizacionConPropietario(e, "Bici Sur");
+  b = await organizacionConPropietario(e, "Papelería Azahar");
+  d.tienda = (await crear(a.nav, "/stores", { name: "Bici Sur", kind: "physical" })).id;
+  d.T = "/stores/" + d.tienda;
+  d.principal = (await a.nav.get("/warehouses")).datos.data[0].id;
+  const p = await crear(a.nav, d.T + "/products", { title: "Maillot Sierra Nevada", variant: { title: "M", sku: "MAI-M", price: { amount: "59.90", costAmount: "24.50" } } });
+  d.M = p.variants[0].id;
+  d.guantes = (await crear(a.nav, d.T + "/products", { title: "Guantes de invierno", variant: { sku: "GUA-1" } })).variants[0].id;
+  for (const [variante, unidades] of [[d.M, 5], [d.guantes, 10]]) assert.equal((await a.nav.post(d.T + "/inventory/adjustments", { variantId: variante, warehouseId: d.principal, onHand: unidades })).status, 201);
+  d.lucia = (await crear(a.nav, d.T + "/customers", { email: "lucia@ejemplo.es", firstName: "Lucía", lastName: "Ortega" })).id;
+  const formas = (await a.nav.get(d.T + "/payment-methods")).datos.data;
+  d.prueba = formas.find((f) => f.provider === "prueba").id; d.transferencia = formas.find((f) => f.provider === "transferencia").id; d.reembolso = formas.find((f) => f.provider === "contra_reembolso").id;
+  assert.equal((await a.nav.patch(`${d.T}/payment-methods/${d.transferencia}`, { isEnabled: true })).status, 200);
+});
+after(() => e.cerrar());
+
+test("un pedido a mano toma el precio del catálogo, saca el IVA que lleva dentro, coge su número y aparta el género", async () => {
+  const cuerpo = { customerId: d.lucia, items: [{ variantId: d.M, quantity: 2 }], shippingAddress: CASA, customerNote: "Llamar antes de entregar" }, clave = { cabeceras: { "idempotency-key": "pedido-de-lucia-1" } };
+  let r = await a.nav.post(d.T + "/orders", cuerpo, clave);
+  assert.equal(r.status, 201, r.texto);
+  const p = r.datos; d.uno = p.id;
+  assert.deepEqual([p.number, p.name, p.email, p.customerName, p.status, p.paymentStatus, p.fulfillmentStatus, p.source, p.currency, p.pricesIncludeTax], [1001, "#1001", "lucia@ejemplo.es", "Lucía Ortega", "pending", "unpaid", "unfulfilled", "manual", "EUR", true]);
+  assert.deepEqual([p.subtotal, p.taxTotal, p.shippingTotal, p.discountTotal, p.total], ["119.80", "20.79", "0.00", "0.00", "119.80"]);
+  assert.deepEqual(p.items.map((l) => [l.productTitle, l.variantTitle, l.sku, l.delivery, l.quantity, l.unitPrice, l.taxRate, l.taxAmount, l.total, l.reserved]),
+    [["Maillot Sierra Nevada", "M", "MAI-M", "shipped", 2, "59.90", "0.2100", "20.79", "119.80", [{ warehouseName: "Almacén principal", quantity: 2 }]]]);
+  assert.deepEqual([p.shippingAddress.city, p.shippingAddress.postalCode, p.billingAddress.line1, p.customerNote, p.payments], ["Valdepeñas", "13300", "Calle Ancha, 12", "Llamar antes de entregar", []]);
+  assert.equal((await a.nav.post(d.T + "/orders", cuerpo, clave)).datos.id, d.uno, "la misma petición repetida devuelve el mismo pedido");
+  assert.deepEqual(await hay(d.M), [5, 2, 3], "dos unidades apartadas: siguen en el almacén, pero ya no se pueden vender");
+  r = await a.nav.post(d.T + "/orders", { email: "Mostrador@Ejemplo.es", items: [{ variantId: d.M, quantity: 3, unitPrice: "50" }, { variantId: d.guantes, quantity: 1, unitPrice: "19,95" }] });
+  assert.equal(r.status, 201, r.texto);
+  d.dos = r.datos.id;
+  assert.deepEqual([r.datos.number, r.datos.email, r.datos.customerName, r.datos.total, r.datos.taxTotal, r.datos.shippingAddress, r.datos.items.map((l) => [l.variantTitle, l.unitPrice, l.total])],
+    [1002, "mostrador@ejemplo.es", null, "169.95", "29.49", null, [["M", "50.00", "150.00"], [null, "19.95", "19.95"]]]);
+  assert.deepEqual(await hay(d.M), [5, 5, 0]);
+  const h = (await a.nav.get(`${d.T}/orders/${d.uno}/history`)).datos.data;
+  assert.deepEqual(h.map((x) => [x.fromStatus, x.toStatus, x.by, x.note]), [[null, "pending", a.nombre ?? h[0].by, "Pedido creado a mano desde el panel"]]);
+});
+
+test("lo que no se puede vender se rechaza diciendo por qué, y no deja nada apartado a medias", async () => {
+  const sinPrecio = (await crear(a.nav, d.T + "/products", { title: "Casco sin precio" })).variants[0].id;
+  const archivado = await crear(a.nav, d.T + "/products", { title: "Culote viejo", variant: { price: { amount: "30" } } });
+  assert.equal((await a.nav.post(`${d.T}/products/${archivado.id}/archive`)).status, 200);
+  const deOtra = (await crear(a.nav, "/stores", { name: "Outlet", kind: "physical" })).id;
+  const clienteDeOtra = (await crear(a.nav, `/stores/${deOtra}/customers`, { email: "otro@ejemplo.es" })).id;
+  for (const [malo, campo, mensaje] of [
+    [{ email: "x@ejemplo.es", items: [] }, "items", /al menos un producto/], [{ items: [{ variantId: d.guantes, quantity: 1, unitPrice: "1" }] }, "email", /Elige un cliente o escribe el correo/],
+    [{ email: "x@ejemplo.es", items: [{ variantId: d.guantes, quantity: 0, unitPrice: "1" }] }, "items.0.quantity", /Al menos una/],
+    [{ email: "x@ejemplo.es", items: [{ variantId: d.guantes, quantity: 1, unitPrice: "1" }, { variantId: d.guantes, quantity: 2, unitPrice: "1" }] }, "items", /repetido/],
+    [{ email: "x@ejemplo.es", items: [{ variantId: "00000000-0000-4000-8000-000000000000", quantity: 1 }] }, "items.0.variantId", /no existe en esta tienda/],
+    [{ email: "x@ejemplo.es", items: [{ variantId: d.guantes, quantity: 1 }] }, "items.0.unitPrice", /«Guantes de invierno» no tiene precio en EUR/],
+    [{ email: "x@ejemplo.es", items: [{ variantId: sinPrecio, quantity: 1, unitPrice: "-3" }] }, "items.0.unitPrice", /./],
+    [{ email: "x@ejemplo.es", items: [{ variantId: archivado.variants[0].id, quantity: 1 }] }, "items.0.variantId", /está archivado/],
+    [{ email: "x@ejemplo.es", items: [{ variantId: d.guantes, quantity: 2, unitPrice: "19.95" }, { variantId: d.M, quantity: 1 }] }, "items.1.quantity", /De «Maillot Sierra Nevada · M» no queda ninguna disponible/],
+    [{ email: "x@ejemplo.es", items: [{ variantId: d.guantes, quantity: 10, unitPrice: "19.95" }] }, "items.0.quantity", /solo quedan 9 disponibles/],
+    [{ customerId: clienteDeOtra, items: [{ variantId: d.guantes, quantity: 1, unitPrice: "1" }] }, "customerId", /no existe/],
+    [{ email: "x@ejemplo.es", items: [{ variantId: d.guantes, quantity: 1, unitPrice: "1" }], shippingAddress: { ...CASA, postalCode: "99999" } }, "shippingAddress.postalCode", /cinco cifras/],
+  ]) {
+    const r = await a.nav.post(d.T + "/orders", malo);
+    assert.equal(r.status, 422, JSON.stringify(malo) + " " + r.texto);
+    assert.equal(r.datos.errors[0].field, campo, JSON.stringify(malo));
+    assert.match(r.datos.errors[0].message, mensaje, JSON.stringify(malo));
+  }
+  assert.deepEqual(await hay(d.guantes), [10, 1, 9], "el pedido rechazado a medias no dejó guantes apartados");
+  assert.equal((await a.nav.get(d.T + "/orders")).datos.data.length, 2);
+});
+
+test("con precios sin impuestos el IVA se suma; cada tienda lleva su numeración", async () => {
+  const t = (await crear(a.nav, "/stores", { name: "Bici Sur Profesional", kind: "physical", pricesIncludeTax: false })).id;
+  const v = (await crear(a.nav, `/stores/${t}/products`, { title: "Rodillo", variant: { price: { amount: "100" } } })).variants[0].id;
+  const almacen = (await a.nav.get(`/stores/${t}/inventory`)).datos.warehouses[0].id;
+  await a.nav.post(`/stores/${t}/inventory/adjustments`, { variantId: v, warehouseId: almacen, onHand: 3 });
+  const p = await crear(a.nav, `/stores/${t}/orders`, { email: "taller@ejemplo.es", items: [{ variantId: v, quantity: 2 }] });
+  assert.deepEqual([p.number, p.pricesIncludeTax, p.subtotal, p.taxTotal, p.total, p.items[0].taxAmount, p.items[0].total], [1001, false, "200.00", "42.00", "242.00", "42.00", "242.00"]);
+  const fuera = await crear(a.nav, `/stores/${t}/orders`, { email: "taller@ejemplo.es", items: [{ variantId: v, quantity: 1 }], shippingAddress: { ...CASA, country: "PT", postalCode: "1000-001", city: "Lisboa" } });
+  assert.deepEqual([fuera.taxTotal, fuera.total, fuera.items[0].taxRate], ["0.00", "100.00", "0.0000"], "sin un tipo de impuesto para ese país no se inventa ninguno");
+});
+
+test("el pago de prueba cobra al momento; la transferencia espera a que confirmes que ha llegado", async () => {
+  let r = await a.nav.post(`${d.T}/orders/${d.uno}/payments`, { paymentMethodId: d.prueba }, { cabeceras: { "idempotency-key": "cobro-del-1001" } });
+  assert.equal(r.status, 201, r.texto);
+  assert.deepEqual([r.datos.status, r.datos.amount, r.datos.methodName, r.datos.provider, r.datos.capturedAt !== null], ["captured", "119.80", "Pago de prueba", "prueba", true]);
+  assert.equal((await a.nav.post(`${d.T}/orders/${d.uno}/payments`, { paymentMethodId: d.prueba }, { cabeceras: { "idempotency-key": "cobro-del-1001" } })).datos.id, r.datos.id, "repetir la petición no cobra dos veces");
+  let p = (await a.nav.get(`${d.T}/orders/${d.uno}`)).datos;
+  assert.deepEqual([p.status, p.paymentStatus, p.paidAt !== null, p.payments.length], ["confirmed", "paid", true, 1]);
+  r = await a.nav.post(`${d.T}/orders/${d.uno}/payments`, { paymentMethodId: d.prueba });
+  assert.deepEqual([r.status, r.datos.title], [409, "Ese pedido ya está cobrado"]);
+  r = await a.nav.post(`${d.T}/orders/${d.uno}/cancel`, {});
+  assert.deepEqual([r.status, r.datos.title], [409, "Ese pedido está cobrado"]);
+  assert.deepEqual((await a.nav.get(`${d.T}/orders/${d.uno}/history`)).datos.data.map((x) => [x.fromStatus, x.toStatus, x.note]), [[null, "pending", "Pedido creado a mano desde el panel"], ["pending", "confirmed", "Cobrado: Pago de prueba"]]);
+
+  for (const [forma, mensaje] of [[d.reembolso, /está desactivada/], ["00000000-0000-4000-8000-000000000000", /no existe en esta tienda/]]) {
+    r = await a.nav.post(`${d.T}/orders/${d.dos}/payments`, { paymentMethodId: forma });
+    assert.equal(r.status, 422); assert.match(r.datos.errors[0].message, mensaje);
+  }
+  r = await a.nav.post(`${d.T}/orders/${d.dos}/payments`, { paymentMethodId: d.transferencia });
+  assert.deepEqual([r.status, r.datos.status, r.datos.amount, r.datos.methodName, r.datos.capturedAt], [201, "pending", "169.95", "Transferencia bancaria", null]);
+  const pago = r.datos.id;
+  assert.deepEqual([(await a.nav.get(`${d.T}/orders/${d.dos}`)).datos.paymentStatus, (await a.nav.post(`${d.T}/orders/${d.dos}/payments`, { paymentMethodId: d.prueba })).status], ["unpaid", 409], "con un cobro a la espera no se empieza otro");
+  r = await a.nav.post(`${d.T}/payments/${pago}/capture`);
+  assert.deepEqual([r.status, r.datos.status], [200, "captured"]);
+  assert.equal((await a.nav.post(`${d.T}/payments/${pago}/capture`)).datos.status, "captured", "confirmar dos veces no rompe nada");
+  p = (await a.nav.get(`${d.T}/orders/${d.dos}`)).datos;
+  assert.deepEqual([p.status, p.paymentStatus], ["confirmed", "paid"]);
+  assert.deepEqual((await a.nav.get(`${d.T}/orders/${d.dos}/payments`)).datos.data.map((g) => [g.methodName, g.status]), [["Transferencia bancaria", "captured"]]);
+  assert.equal((await a.nav.post(`${d.T}/payments/00000000-0000-4000-8000-000000000000/capture`)).status, 404);
+});
+
+test("cancelar devuelve a la venta el género apartado y anula el cobro que estaba a la espera", async () => {
+  const p = await crear(a.nav, d.T + "/orders", { customerId: d.lucia, items: [{ variantId: d.guantes, quantity: 4, unitPrice: "19.95" }] });
+  assert.deepEqual(await hay(d.guantes), [10, 5, 5]);
+  const pago = (await crear(a.nav, `${d.T}/orders/${p.id}/payments`, { paymentMethodId: d.transferencia })).id;
+  let r = await a.nav.post(`${d.T}/orders/${p.id}/cancel`, { reason: "El cliente se ha arrepentido" }, { cabeceras: { "idempotency-key": "cancelar-el-1003" } });
+  assert.equal(r.status, 200, r.texto);
+  assert.deepEqual([r.datos.status, r.datos.cancelReason, r.datos.cancelledAt !== null, r.datos.items[0].reserved, r.datos.payments.map((g) => g.status)], ["cancelled", "El cliente se ha arrepentido", true, [], ["cancelled"]]);
+  assert.deepEqual(await hay(d.guantes), [10, 1, 9], "los cuatro pares vuelven a estar disponibles; no se ha movido nada del almacén");
+  assert.equal((await a.nav.post(`${d.T}/orders/${p.id}/cancel`, {})).datos.status, "cancelled", "cancelar dos veces no rompe nada");
+  assert.deepEqual(await hay(d.guantes), [10, 1, 9]);
+  r = await a.nav.post(`${d.T}/payments/${pago}/capture`);
+  assert.deepEqual([r.status, r.datos.title], [409, "Ese cobro ya no está a la espera"]);
+  assert.equal((await a.nav.post(`${d.T}/orders/${p.id}/payments`, { paymentMethodId: d.prueba })).status, 409, "un pedido cancelado no se cobra");
+  assert.deepEqual((await a.nav.get(`${d.T}/orders/${p.id}/history`)).datos.data.map((x) => [x.fromStatus, x.toStatus, x.note]).at(-1), ["pending", "cancelled", "El cliente se ha arrepentido"]);
+});
+
+test("la lista se filtra por estado, número y correo; cada cliente tiene sus pedidos; nadie de fuera ve nada y quien solo lee no cambia nada", async () => {
+  let r = await a.nav.get(d.T + "/orders");
+  assert.deepEqual(r.datos.data.map((p) => [p.name, p.status, p.paymentStatus, p.total, p.units, p.customerName]), [["#1003", "cancelled", "unpaid", "79.80", 4, "Lucía Ortega"], ["#1002", "confirmed", "paid", "169.95", 4, null], ["#1001", "confirmed", "paid", "119.80", 2, "Lucía Ortega"]]);
+  for (const [consulta, esperados] of [["status=open", ["#1002", "#1001"]], ["status=cancelled", ["#1003"]], ["q=%231002", ["#1002"]], ["q=1001", ["#1001"]], ["q=MOSTRADOR", ["#1002"]], ["q=nadie", []], ["limit=1", ["#1003"]]])
+    assert.deepEqual((await a.nav.get(`${d.T}/orders?${consulta}`)).datos.data.map((p) => p.name), esperados, consulta);
+  assert.equal((await a.nav.get(d.T + "/orders?status=inventado")).status, 422);
+  assert.deepEqual((await a.nav.get(`${d.T}/customers/${d.lucia}/orders`)).datos.data.map((p) => p.name), ["#1003", "#1001"]);
+  assert.equal((await a.nav.get(`${d.T}/customers/${d.lucia}`)).datos.orders, 2);
+  assert.equal((await a.nav.get(`${d.T}/customers/00000000-0000-4000-8000-000000000000/orders`)).status, 404);
+
+  for (const [metodo, ruta, cuerpo] of [["GET", d.T + "/orders"], ["GET", `${d.T}/orders/${d.uno}`], ["POST", d.T + "/orders", { email: "x@ejemplo.es", items: [{ variantId: d.guantes, quantity: 1, unitPrice: "1" }] }], ["POST", `${d.T}/orders/${d.uno}/cancel`, {}], ["GET", `${d.T}/orders/${d.uno}/payments`]])
+    assert.equal((await b.nav.pedir(metodo, ruta, cuerpo)).status, 404, metodo + " " + ruta);
+  const deB = (await crear(b.nav, "/stores", { name: "Azahar", kind: "physical" })).id;
+  assert.equal((await b.nav.get(`/stores/${deB}/orders/${d.uno}`)).status, 404);
+  assert.equal((await b.nav.post(`/stores/${deB}/orders`, { email: "x@ejemplo.es", items: [{ variantId: d.guantes, quantity: 1, unitPrice: "1" }] })).status, 422, "una variante de otra organización no vale");
+
+  const i = await a.nav.post("/invitations", { email: "marta-pedidos@ejemplo.es", roleId: await rolDeSistema(e, "lector") });
+  await e.olvidarTopes();
+  await new Navegador(e.base).post(`/auth/invitations/${i.datos.link.match(/clave=([\w-]+)/)[1]}/accept`, { name: "Marta Ruiz", password: CLAVE });
+  const marta = await entrarComo(e, "marta-pedidos@ejemplo.es", CLAVE);
+  for (const ruta of [d.T + "/orders", `${d.T}/orders/${d.uno}`, `${d.T}/orders/${d.uno}/history`, `${d.T}/customers/${d.lucia}/orders`]) assert.equal((await marta.get(ruta)).status, 200, ruta);
+  for (const [ruta, cuerpo] of [[d.T + "/orders", { email: "x@ejemplo.es", items: [{ variantId: d.guantes, quantity: 1, unitPrice: "1" }] }], [`${d.T}/orders/${d.dos}/cancel`, {}], [`${d.T}/orders/${d.dos}/payments`, { paymentMethodId: d.prueba }]])
+    assert.equal((await marta.post(ruta, cuerpo)).status, 403, ruta);
+  const registro = (await a.nav.get("/audit-logs?limit=20&action=pedido.")).datos.data;
+  assert.deepEqual([...new Set(registro.map((x) => x.action))].sort(), ["pedido.cancelar", "pedido.cobrar", "pedido.crear"]);
+  assert.doesNotMatch(JSON.stringify(registro), /lucia@|mostrador@|Calle Ancha/, "el registro de actividad no guarda datos personales del cliente");
+});

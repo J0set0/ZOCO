@@ -17,11 +17,11 @@ const CrearCliente = z.object({ ...camposDeCliente, marketingEmail: z.boolean().
 const CambiarCliente = z.object(camposDeCliente).partial().refine((d) => Object.keys(d).length > 0, "No hay nada que cambiar");
 const DeClientes = Pagina.extend({ q: z.string().trim().max(100).optional(), segmentId: z.uuid("Ese grupo no existe").optional() });
 
-const camposDeDireccion = { name: textoCorto("el nombre de quien recibe", 120), company: textoLibre(120).optional(), taxId: textoLibre(30).optional(), line1: textoCorto("la calle y el número", 160), line2: textoLibre(160).optional(),
+export const camposDeDireccion = { name: textoCorto("el nombre de quien recibe", 120), company: textoLibre(120).optional(), taxId: textoLibre(30).optional(), line1: textoCorto("la calle y el número", 160), line2: textoLibre(160).optional(),
   city: textoCorto("la localidad", 80), region: textoLibre(80).optional(), postalCode: textoCorto("el código postal", 16), country: codigoDePais, phone: telefono.optional(), isDefaultShipping: z.boolean().optional(), isDefaultBilling: z.boolean().optional() };
 /** En España el código postal son cinco cifras y las dos primeras dicen la provincia (01 a 52). */
-const conCodigoPostal = <T extends { postalCode?: string; country?: string }>(d: T) => d.country !== "ES" || d.postalCode === undefined || /^(0[1-9]|[1-4]\d|5[0-2])\d{3}$/.test(d.postalCode);
-const mensajeDeCodigoPostal = { path: ["postalCode"], message: "En España el código postal tiene cinco cifras, por ejemplo 13300" };
+export const conCodigoPostal = <T extends { postalCode?: string; country?: string }>(d: T) => d.country !== "ES" || d.postalCode === undefined || /^(0[1-9]|[1-4]\d|5[0-2])\d{3}$/.test(d.postalCode);
+export const mensajeDeCodigoPostal = { path: ["postalCode"], message: "En España el código postal tiene cinco cifras, por ejemplo 13300" };
 const CrearDireccion = z.object(camposDeDireccion).refine(conCodigoPostal, mensajeDeCodigoPostal);
 const CambiarDireccion = z.object(camposDeDireccion).partial().refine((d) => Object.keys(d).length > 0, "No hay nada que cambiar").refine(conCodigoPostal, mensajeDeCodigoPostal);
 
