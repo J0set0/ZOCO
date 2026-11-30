@@ -1,6 +1,7 @@
 // Arranca la API y el panel ya compilados y comprueba lo que ve una persona al abrirlo, entre o no.
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const aqui = fileURLToPath(new URL("..", import.meta.url));
@@ -50,6 +51,11 @@ const prueba = async (nombre, tarea) => {
 const jose = new Navegador(), nadie = new Navegador();
 
 try {
+  // La base de datos se crea de cero en cada pasada; la zona de Redis de estas pruebas también debe empezar vacía,
+  // o los intentos contados en la pasada anterior dejan a esta sin poder entrar.
+  const { Redis } = createRequire(api + "/package.json")("ioredis");
+  const memoria = new Redis(redis.toString(), { lazyConnect: true, maxRetriesPerRequest: 1 });
+  await memoria.connect(); await memoria.flushdb(); memoria.disconnect();
   const procesoApi = lanzar("node", ["dist/main.js"], api);
   lanzar("node", ["node_modules/next/dist/bin/next", "start", "-p", "3101"], aqui);
   await esperar("http://localhost:4101/api/v1/salud");
@@ -166,6 +172,96 @@ try {
     assert.match(sinEnlace.html, /Este enlace no está completo/);
     const conEnlace = await nadie.get("/restablecer?clave=un-enlace-cualquiera-de-prueba");
     assert.match(conEnlace.html, /Contraseña nueva/);
+  });
+
+  await prueba("personas, roles, claves y actividad abren con sus datos y su apartado marcado", async () => {
+    const vistas = {
+      "/configuracion/personas": ["Personas (1)", "Invitar", "jose@ejemplo.es", "Invitaciones pendientes (0)", "No hay invitaciones pendientes"],
+      "/configuracion/roles": ["Roles (3)", "Crear rol", "Propietario", "Administrador", "Solo lectura", "De sistema"],
+      "/configuracion/claves": ["Claves de la API (0)", "Crear clave", "Aún no hay claves"],
+      "/configuracion/actividad": ["Registro de actividad", "Toda la actividad", "Creó la organización"],
+    };
+    for (const [ruta, trozos] of Object.entries(vistas)) {
+      const r = await jose.get(ruta);
+      assert.equal(r.status, 200, ruta);
+      for (const t of trozos) assert.ok(r.html.includes(t), `falta «${t}» en ${ruta}`);
+      assert.match(r.html, new RegExp(`aria-current="page"[^>]*href="${ruta}"|href="${ruta}"[^>]*aria-current="page"`), "el apartado no está marcado en " + ruta);
+      assert.doesNotMatch(r.html, /scrypt\$|password_?hash|tokenHash|keyHash/i, ruta);
+    }
+    const filtrada = await jose.get("/configuracion/actividad?accion=rol.");
+    assert.match(filtrada.html, /No hay actividad que enseñar/);
+    assert.match(filtrada.html, /Prueba con otro filtro/);
+  });
+
+  await prueba("la organización se puede renombrar, se crea otra y se pasa de una a otra sin mezclar nada", async () => {
+    let r = await jose.get("/configuracion/organizacion");
+    assert.equal(r.status, 200);
+    for (const t of ["Esta organización", "Guardar el nombre", "Tus organizaciones (1)", "Estás aquí", "Crear otra"]) assert.ok(r.html.includes(t), "falta «" + t + "»");
+    const vacio = await jose.pedir("PATCH", "/api/v1/organizations/current", { name: "  " });
+    assert.equal(vacio.status, 422, vacio.html);
+    assert.equal(JSON.parse(vacio.html).errors[0].field, "name");
+    const antes = JSON.parse((await jose.get("/api/v1/organizations/current")).html);
+    assert.equal((await jose.pedir("PATCH", "/api/v1/organizations/current", { name: "Tiendas de Jose" })).status, 200);
+    r = await jose.get("/configuracion/organizacion");
+    assert.match(r.html, /value="Tiendas de Jose"/);
+    const otra = await jose.post("/api/v1/organizations", { name: "Taller de pruebas" });
+    assert.equal(otra.status, 201, otra.html);
+    const idDeLaOtra = JSON.parse(otra.html).id;
+    r = await jose.get("/configuracion/organizacion");
+    assert.match(r.html, /Tus organizaciones \(2\)/);
+    assert.equal(veces(r.html, "Estás aquí"), 1);
+    assert.equal((await jose.post("/api/v1/auth/switch-organization", { organizationId: idDeLaOtra })).status, 200);
+    r = await jose.get("/configuracion/organizacion");
+    assert.match(r.html, /value="Taller de pruebas"/);
+    const actividad = await jose.get("/configuracion/actividad");
+    assert.doesNotMatch(actividad.html, /Cambió los datos de la organización/, "la otra organización no ve la actividad de la primera");
+    assert.equal((await jose.post("/api/v1/auth/switch-organization", { organizationId: "00000000-0000-4000-8000-000000000000" })).status, 404);
+    assert.equal((await jose.post("/api/v1/auth/switch-organization", { organizationId: antes.id })).status, 200);
+    assert.equal((await jose.pedir("PATCH", "/api/v1/organizations/current", { name: antes.name })).status, 200);
+    assert.match((await jose.get("/configuracion/actividad")).html, /Cambió los datos de la organización/);
+  });
+
+  const marta = new Navegador();
+  await prueba("una invitación se abre con su enlace, crea la cuenta y deja dentro; un enlace inventado no revela nada", async () => {
+    const roles = JSON.parse((await jose.get("/api/v1/roles")).html).data;
+    const lector = roles.find((r) => r.name === "Solo lectura");
+    const creada = await jose.post("/api/v1/invitations", { email: "marta@ejemplo.es", roleId: lector.id });
+    assert.equal(creada.status, 201, creada.html);
+    const enlace = new URL(JSON.parse(creada.html).link);
+    assert.equal(enlace.origin + enlace.pathname, PANEL + "/invitacion");
+    const pagina = await marta.get(enlace.pathname + enlace.search);
+    assert.equal(pagina.status, 200);
+    for (const t of ["Te han invitado", "marta@ejemplo.es", "Solo lectura", "Tu nombre"]) assert.ok(pagina.html.includes(t), "falta «" + t + "»");
+    for (const mala of ["/invitacion", "/invitacion?clave=corta", "/invitacion?clave=un-enlace-inventado-que-no-existe-en-ninguna-parte"]) {
+      const r = await nadie.get(mala);
+      assert.equal(r.status, 200, mala);
+      assert.match(r.html, /Esta invitación ya no vale/, mala);
+      assert.doesNotMatch(r.html, /marta@ejemplo\.es/, mala);
+    }
+    const pendientes = await jose.get("/configuracion/personas");
+    assert.match(pendientes.html, /Invitaciones pendientes \(1\)/);
+    const dentro = await marta.post(`/api/v1/auth/invitations/${enlace.searchParams.get("clave")}/accept`, { name: "Marta Ruiz Ocaña", password: "otra frase larga para Marta" });
+    assert.equal(dentro.status, 200, dentro.html);
+    const portada = await marta.get("/");
+    assert.equal(portada.status, 200);
+    assert.match(portada.html, /Marta Ruiz Ocaña/);
+    const usada = await nadie.get(enlace.pathname + enlace.search);
+    assert.match(usada.html, /Esta invitación ya no vale/);
+  });
+
+  await prueba("quien no tiene permiso no ve ni los apartados ni sus datos, aunque escriba la dirección", async () => {
+    const cuenta = await marta.get("/configuracion");
+    assert.equal(cuenta.status, 200);
+    assert.match(cuenta.html, /marta@ejemplo\.es/);
+    for (const oculto of ["/configuracion/personas", "/configuracion/roles", "/configuracion/claves"]) {
+      assert.ok(!cuenta.html.includes(`href="${oculto}"`), "enlaza " + oculto);
+      const r = await marta.get(oculto);
+      assert.equal(r.status, 200, oculto);
+      assert.match(r.html, /No tienes permiso para ver esto/, oculto);
+      assert.doesNotMatch(r.html, /jose@ejemplo\.es|Crear rol|Crear clave|Invitar/, oculto);
+    }
+    assert.equal((await marta.get("/api/v1/members")).status, 403);
+    assert.equal((await marta.post("/api/v1/invitations", { email: "x@ejemplo.es", roleId: "00000000-0000-4000-8000-000000000000" })).status, 403);
   });
 
   await prueba("al salir, el panel vuelve a pedir la entrada", async () => {

@@ -40,6 +40,12 @@ Cada decisión importante se anota aquí con su motivo.
 | 34 | 30 nov 2026 | El panel muestra las horas en hora de Madrid | Es un programa para un negocio español; se podrá elegir por persona más adelante |
 | 35 | 30 nov 2026 | Sin Redis no se deja entrar | Sin poder contar los intentos, la entrada quedaría sin límite |
 | 36 | 30 nov 2026 | El recorrido del panel con navegador (prueba de principio a fin y control de diseño) va en un guion aparte de `pnpm probar` | Necesita un navegador instalado; las demás pruebas, no |
+| 37 | 30 nov 2026 | Nadie puede dar más permisos de los que tiene: ni al crear o cambiar un rol, ni al invitar, ni al crear una clave de la API | Evita que alguien con pocos permisos se suba a sí mismo o a otro por un rodeo |
+| 38 | 30 nov 2026 | Los tres roles de sistema (Propietario, Administrador y Solo lectura) no se pueden cambiar; cada organización crea los suyos propios. Una organización no puede quedarse sin propietario | Siempre hay un punto de partida seguro y alguien que puede administrar |
+| 39 | 30 nov 2026 | Una clave de la API se enseña entera una sola vez; ZOCO guarda solo su huella. Sirve únicamente para lo que lleva un permiso expreso: no puede cambiar la cuenta, las sesiones ni la contraseña de nadie | Si alguien copia la base de datos no obtiene claves que funcionen |
+| 40 | 30 nov 2026 | Al invitar, el enlace se enseña una vez para copiarlo, haya o no correo configurado. Vale siete días y solo puede haber una invitación viva por correo | ZOCO funciona sin servidor de correo, y no promete envíos que no ha hecho |
+| 41 | 30 nov 2026 | Quien no tiene permiso para un apartado no lo ve en el menú; si escribe la dirección, se le dice «No tienes permiso» y no se le enseña ningún dato. La comprobación que cuenta es la del servidor | Esconder botones no es seguridad |
+| 42 | 30 nov 2026 | Al abrirse una hoja emergente se retira el aviso breve que hubiera a la vista | El aviso tapaba el botón de cancelar de la hoja |
 
 ## Decisiones pendientes de quien dirige
 

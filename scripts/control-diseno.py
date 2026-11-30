@@ -35,7 +35,8 @@ MEDIR = r"""() => {
     if (e.scrollWidth > e.clientWidth + 1 && s.textOverflow !== 'ellipsis' && s.overflowX !== 'auto' && s.display !== 'inline' && !e.closest('.chips,.pestanas,.ed-menu,.pasos')) fallos.push('Texto cortado sin puntos suspensivos: ' + quien(e));
   }
   // Tamaño de lo que se toca
-  const tocables = [...document.querySelectorAll('button, a[href], input, select, textarea')].filter((e) => visible(e) && !e.classList.contains('oculto'));
+  // Una casilla se toca por su etiqueta: es la etiqueta la que debe medir 44 px, no el cuadradito.
+  const tocables = [...document.querySelectorAll('button, a[href], input, select, textarea, label.casilla')].filter((e) => visible(e) && !e.classList.contains('oculto') && !(e.matches('input[type=checkbox], input[type=radio]') && e.closest('label.casilla')));
   for (const e of tocables) {
     const r = e.getBoundingClientRect();
     if (r.height < 43.5 || r.width < 43.5) fallos.push('Menos de 44 px (' + Math.round(r.width) + '×' + Math.round(r.height) + '): ' + quien(e));

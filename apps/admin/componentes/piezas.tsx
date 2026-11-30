@@ -1,5 +1,5 @@
 // ZOCO · Piezas comunes del panel. Las pantallas se montan solo con estas piezas.
-import type { InputHTMLAttributes, ReactNode } from "react";
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import { Icono } from "./Icono";
 
 export type Tono = "bien" | "aviso" | "error" | "info" | "acento" | "";
@@ -108,5 +108,44 @@ export function Alerta({ tono = "error", children }: { tono?: "error" | "aviso" 
       <Icono n={tono === "bien" ? "ok" : "aviso"} />
       <div>{children}</div>
     </div>
+  );
+}
+
+/** Lista desplegable con su etiqueta encima. Para elegir entre más de seis opciones o cuando no cabe una selección rápida. */
+export function Seleccion({ id, etiqueta, error, ayuda, opciones, ...resto }: { id: string; etiqueta: string; error?: string; ayuda?: string; opciones: { valor: string; nombre: string }[] } & SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <div className="campo">
+      <label htmlFor={id}>{etiqueta}</label>
+      <select id={id} name={id} aria-invalid={error ? true : undefined} {...resto}>
+        {opciones.map((o) => <option key={o.valor} value={o.valor}>{o.nombre}</option>)}
+      </select>
+      {ayuda ? <div className="ayuda">{ayuda}</div> : null}
+      {error ? <div className="err" role="alert">{error}</div> : null}
+    </div>
+  );
+}
+
+/** Grupo de casillas para marcar varias opciones, cada una con su explicación. */
+export function Casillas({ nombre, etiqueta, opciones, marcadas, error }: { nombre: string; etiqueta: string; opciones: { valor: string; nombre: string; detalle?: string; fija?: boolean }[]; marcadas?: string[]; error?: string }) {
+  return (
+    <fieldset className="casillas">
+      <legend>{etiqueta}</legend>
+      {opciones.map((o) => (
+        <label key={o.valor} className="casilla">
+          <input type="checkbox" name={nombre} value={o.valor} defaultChecked={marcadas?.includes(o.valor)} disabled={o.fija} />
+          <span><b>{o.nombre}</b>{o.detalle ? <small>{o.detalle}</small> : null}</span>
+        </label>
+      ))}
+      {error ? <div className="err" role="alert">{error}</div> : null}
+    </fieldset>
+  );
+}
+
+/** Lo que ve quien abre por su dirección una pantalla para la que no tiene permiso. */
+export function SinPermiso() {
+  return (
+    <section className="tarjeta">
+      <Vacio titulo="No tienes permiso para ver esto" icono="candado">Pide a quien administra la organización que te lo dé.</Vacio>
+    </section>
   );
 }

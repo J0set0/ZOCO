@@ -47,6 +47,7 @@ export function Hoja({ abierta, alCerrar, titulo, sub, children }: { abierta: bo
     if (!abierta) return;
     const antes = document.activeElement as HTMLElement | null;
     document.body.style.overflow = "hidden";
+    window.dispatchEvent(new CustomEvent("zoco:aviso", { detail: "" })); // un aviso breve que siga a la vista taparía los botones de la hoja
     caja.current?.querySelector<HTMLElement>("input, select, textarea, button, a")?.focus();
     const tecla = (e: KeyboardEvent) => e.key === "Escape" && alCerrar();
     window.addEventListener("keydown", tecla);
@@ -82,9 +83,10 @@ export function Avisos() {
   useEffect(() => {
     let reloj: ReturnType<typeof setTimeout>;
     const oir = (e: Event) => {
-      setTexto((e as CustomEvent<string>).detail);
+      const nuevo = (e as CustomEvent<string>).detail;
+      setTexto(nuevo);
       clearTimeout(reloj);
-      reloj = setTimeout(() => setTexto(""), 2800);
+      if (nuevo) reloj = setTimeout(() => setTexto(""), 2800);
     };
     window.addEventListener("zoco:aviso", oir);
     return () => { window.removeEventListener("zoco:aviso", oir); clearTimeout(reloj); };

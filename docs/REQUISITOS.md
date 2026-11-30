@@ -42,7 +42,7 @@ Son los 26 puntos del documento. La columna «Estado» se actualiza al cerrar ca
 | N.º | Punto | Fase | Estado |
 | --- | --- | --- | --- |
 | 1 | Entrada segura | 1 | Hecho y probado (entrega 1.2): contraseña, sesiones, doble paso y límite de intentos |
-| 2 | Crear una organización | 1 | La primera se crea en la instalación inicial. Falta crear más desde el panel (entrega 1.3) |
+| 2 | Crear una organización | 1 | Hecho y probado (entrega 1.3): la primera se crea al instalar; desde Configuración se cambia su nombre, se crean más y se pasa de una a otra |
 | 3 | Varias tiendas independientes | 1 | Separación probada en la base de datos; falta la gestión |
 | 4 | Dominios separados | 2 | Pendiente |
 | 5 | Gestión de productos | 1 | Pendiente |
@@ -65,7 +65,7 @@ Son los 26 puntos del documento. La columna «Estado» se actualiza al cerrar ca
 | 22 | Versiones de plantillas | 4 | Pendiente |
 | 23 | Adaptación de plantillas por IA | 5 | Pendiente |
 | 24 | Acciones de IA auditables | 5 | La auditoría ya admite agentes como autores; falta lo demás |
-| 25 | Control de permisos | 1 | Roles y permisos en la base de datos; falta comprobarlos en la API |
+| 25 | Control de permisos | 1 | Hecho y probado para lo construido (entrega 1.3): cada dirección de la API exige su permiso, hay roles propios y nadie puede dar más permisos de los que tiene. Cada entrega nueva añade los suyos |
 | 26 | Copia y restauración probadas | 1 | Probado sobre PostgreSQL real (5 pruebas). Falta la copia automática de cada noche (fase 8) |
 
 ## Normas que no se negocian

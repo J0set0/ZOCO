@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { NOMBRE_DE_ROL } from "../../../componentes/formato";
-import { Cabecera, Fila, Tarjeta } from "../../../componentes/piezas";
+import { Fila, Tarjeta } from "../../../componentes/piezas";
 import { leerDatos, leerSesion } from "../../servidor";
 import { CambiarClave, DoblePaso, SesionesAbiertas, type SesionAbierta } from "./Seguridad";
 
@@ -14,7 +14,6 @@ export default async function Configuracion() {
   const sesiones = (await leerDatos<{ data: SesionAbierta[] }>("/auth/sessions"))?.data ?? [];
   return (
     <>
-      <Cabecera titulo="Configuración" sub="Tu cuenta y la seguridad de la entrada." />
       <div className="pila doble">
         <Tarjeta titulo="Tu cuenta">
           <ul className="lista plana">

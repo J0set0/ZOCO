@@ -1,5 +1,46 @@
 # Registro de avance
 
+## Entrega 1.3 · 30 nov 2026 · La organización
+
+**Qué funciona**
+
+- **Organización**: desde Configuración se cambia su nombre, se crean más organizaciones y se pasa de una a otra. Cada una tiene sus personas, sus roles, sus claves y su actividad por separado.
+- **Personas**: lista de quién está en la organización, con su rol, su última entrada y si tiene el doble paso. Se cambia el rol y se quita a una persona; a quien se quita se le acaba el acceso en el acto. La organización no puede quedarse sin propietario.
+- **Invitaciones**: se invita por correo con un rol. El enlace se enseña una vez para copiarlo (y se envía por correo si hay servidor de correo). Vale siete días y es de un solo uso. Quien lo abre ve a qué le invitan, crea su cuenta —o entra con la que ya tiene— y queda dentro. Se pueden anular.
+- **Roles**: los tres de sistema (Propietario, Administrador y Solo lectura) más los que cree cada organización, eligiendo permisos por grupos. Un rol que alguien tiene no se puede borrar.
+- **Claves de la API**: para que otro programa trabaje con ZOCO sin contraseña. Se enseña entera una sola vez, lleva solo los permisos que se le marquen y se anula al momento.
+- **Registro de actividad**: quién hizo qué y cuándo, con filtro por tipo y páginas. No se puede modificar ni borrar.
+- **Permisos de verdad**: cada dirección de la API exige su permiso. Quien no lo tiene no ve el apartado en el menú y, si escribe la dirección, se le dice «No tienes permiso» sin enseñarle ningún dato.
+- **Nadie puede dar más permisos de los que tiene**, ni con un rol, ni con una invitación, ni con una clave.
+
+**Pruebas:** 162 de 162 superadas (17 de plantillas, 64 de base de datos, 62 de API, 2 del trabajador y 17 del panel). De la organización: 16 en la API y 4 en el panel.
+
+**Recorrido con navegador de verdad:** 163 comprobaciones y 283 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada. Incluye invitar, aceptar la invitación como persona nueva, ver qué ve quien solo puede leer, cambiar y quitar roles, crear y anular una clave, filtrar la actividad, crear otra organización y pasar de una a otra comprobando que no se mezcla nada. Capturas miradas a ojo: unas veinte, en móvil y en ordenador.
+
+**Fallos encontrados por el camino y corregidos**
+
+- En el móvil, los botones de una fila aplastaban el título hasta dejarlo sin sitio. Ahora los botones bajan debajo del texto. Arreglado en la pieza, así que vale para todas las listas.
+- Un aviso breve («Nombre guardado») seguía a la vista al abrir una hoja y tapaba su botón de cancelar. Ahora se retira al abrirla.
+- En ordenador, el botón de guardar ocupaba todo el ancho de la pantalla, y a quien no administra se le cortaba una frase con puntos suspensivos. Corregidos los dos.
+- Las pruebas del panel fallaban si se pasaban dos veces en menos de un minuto, porque los intentos de entrada contados en la primera pasada seguían en Redis. Ahora empiezan con su zona de Redis vacía.
+
+**Lo que no se ha podido probar**
+
+- El correo de invitación contra un proveedor real (sí contra un servidor de correo local).
+- Un móvil real, el teclado del móvil abierto y un revisor independiente del diseño: las capturas las he repasado yo en frío.
+
+**Límites conocidos**
+
+- Sin servidor de correo, la invitación no se envía sola: hay que copiar el enlace y mandarlo a mano. La pantalla lo dice.
+- Todavía no se puede limitar a una persona o a una clave a una sola tienda desde el panel (la API ya lo admite); llegará con las tiendas, en la entrega 1.4.
+- No hay todavía forma de borrar una organización. Es una acción sin vuelta atrás y se decidirá cómo hacerla con la copia de seguridad, en la fase 8.
+
+**Aprobado por delegación** (me pediste seguir de noche y aprobar lo que estuviera bien): las decisiones 37 a 42 de `DECISIONES.md`.
+
+**Para ti:** nada todavía.
+
+**Siguiente:** entrega 1.4, las tiendas.
+
 ## Entrega 1.2 · 30 nov 2026 · Entrada al programa
 
 **Qué funciona**

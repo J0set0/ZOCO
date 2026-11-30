@@ -1,5 +1,13 @@
 # Cambios
 
+## En curso · fase 1
+
+- Migraciones 3, 4 y 5: las 61 tablas de la fase 1, la entrada al programa, las invitaciones y las claves de la API. La base de datos tiene 71 tablas.
+- Entrada al programa: instalación inicial con código, contraseñas, sesiones, doble paso con códigos de rescate, límite de intentos y recuperación por correo.
+- Organización: cambiar su nombre, crear más y pasar de una a otra; personas e invitaciones; roles propios; claves de la API; registro de actividad.
+- Panel: pantallas de instalar, entrar, recuperar, restablecer, aceptar una invitación y Configuración con seis apartados.
+- Recorrido del panel con un navegador de verdad (`scripts/recorrido-panel.sh`).
+
 ## 0.3.0 · 30 nov 2026
 
 - Diseño de la base de datos de las fases 1 a 3: 87 tablas nuevas, probado sobre PostgreSQL.

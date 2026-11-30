@@ -121,9 +121,12 @@ svg.ico{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;strok
 .fila{display:flex;align-items:center;gap:var(--e3);padding:var(--e3) var(--e4);min-height:64px;background:var(--superficie);border:1px solid var(--linea);border-radius:14px;min-width:0}
 .fila .txt{min-width:0;flex:1}
 .fila .txt b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fila .txt span{display:block;font-size:13px;color:var(--apagado);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila .txt>span{display:block;font-size:13px;color:var(--apagado);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fila .der{flex:0 0 auto;text-align:right}
-.fila.larga .txt b,.fila.larga .txt span{white-space:normal;overflow:visible}
+.fila.larga .txt b,.fila.larga .txt>span{white-space:normal;overflow:visible}
+/* Una fila larga con varios botones: si no caben al lado del texto, bajan a su propia línea en vez de aplastarlo. */
+.fila.larga{flex-wrap:wrap}
+.fila.larga .txt{flex:1 1 200px}
 .fila.plana{border:0;border-top:1px solid var(--linea);border-radius:0;padding:var(--e3) 0;background:transparent}
 .lista.plana{gap:0}.lista.plana>.fila:first-child{border-top:0}
 button.fila,a.fila{width:100%;text-align:left;cursor:pointer;color:inherit;text-decoration:none}
@@ -355,3 +358,20 @@ button.fila:hover,a.fila:hover{border-color:var(--linea-2);background:#FBFAFF}
 .acceso-caja h1+.alerta{margin-top:var(--e3)}
 /* El nombre de la organización y el de la persona, por largos que sean, ocupan una línea cada uno. */
 .negocio .tx b,.negocio .tx span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ───────── Piezas: submenú con enlaces, casillas y texto para copiar ───────── */
+.pestanas a{flex:0 0 auto;display:inline-flex;align-items:center;min-height:var(--toque);min-width:var(--toque);padding:0 2px;border-bottom:2.5px solid transparent;font-weight:500;font-size:14.5px;color:var(--claro);text-decoration:none;white-space:nowrap}
+.pestanas a[aria-current=page]{color:var(--acento);border-bottom-color:var(--acento);font-weight:700}
+.casillas{border:0;padding:0;margin:0 0 var(--e4);min-width:0;display:grid;gap:var(--e1)}
+.casillas legend{font-size:14px;font-weight:600;padding:0;margin-bottom:var(--e2)}
+.casilla{display:flex;align-items:flex-start;gap:var(--e3);min-height:var(--toque);padding:10px var(--e3);border:1px solid var(--linea);border-radius:var(--radio-ctrl);cursor:pointer}
+.casilla input{flex:0 0 auto;width:20px;height:20px;margin:1px 0 0;accent-color:var(--acento)}
+.casilla span{min-width:0;display:grid;gap:2px}
+.casilla b{font-weight:600;font-size:14.5px}
+.casilla small{color:var(--apagado);font-size:13px}
+.casilla:has(input:checked){border-color:var(--acento);background:var(--acento-suave)}
+.casilla:has(input:disabled){cursor:default;opacity:.75}
+.copiable{font:600 14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;background:var(--superficie-2);padding:var(--e3);border-radius:10px;margin-bottom:var(--e3)}
+.fila .acc-f{display:flex;gap:var(--e2);flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+.fila .txt .extra{display:flex;gap:var(--e2);flex-wrap:wrap;margin-top:6px}
+.hoja-larga{max-height:52vh;overflow:auto;margin-bottom:var(--e2);padding-right:2px}
