@@ -22,9 +22,9 @@ export default async function Inicio() {
       <Cabecera titulo="👋 Hola" sub="Aquí tendrás el rendimiento de todas tus tiendas." />
 
       <div className="rejilla cifras">
-        <Cifra icono="euro" etiqueta="Ventas totales" valor="—" nota="Sin datos todavía" />
-        <Cifra icono="carro" etiqueta="Pedidos" valor="—" nota="Sin datos todavía" />
-        <Cifra icono="tendencia" etiqueta="Tasa de conversión" valor="—" nota="Sin datos todavía" />
+        <Cifra icono="euro" etiqueta="Ventas totales" valor="—" nota="Llegará con la analítica" />
+        <Cifra icono="carro" etiqueta="Pedidos" valor="—" nota="Llegará con la analítica" />
+        <Cifra icono="tendencia" etiqueta="Tasa de conversión" valor="—" nota="Llegará con la analítica" />
         <Cifra icono="tienda" etiqueta="Tiendas publicadas" valor={String(tiendas.filter((t) => t.status === "published").length)} nota={`(de ${tiendas.length})`} />
       </div>
 

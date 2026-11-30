@@ -1,5 +1,17 @@
 # Registro de avance
 
+## Resumen de la noche del 29 al 30 de noviembre de 2026
+
+Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes de pasar a la siguiente. El detalle de cada una está más abajo.
+
+- **Hecho y probado:** la organización (1.3), las tiendas (1.4), el catálogo (1.5), las existencias (1.6), las compras a proveedor (1.6b), los clientes (1.7) y la primera parte de los pedidos (1.8a).
+- **Pruebas:** 226 de 226 superadas. **Recorrido con navegador de verdad:** 833 comprobaciones y 963 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada, hecha sobre lo que está guardado en GitHub.
+- **Aprobado por delegación:** las decisiones 37 a 90 de `DECISIONES.md`. Ninguna es irreversible.
+- **Fallos de fondo que encontré y corregí** (los cuento porque afectaban a lo ya dado por bueno): el cursor saltaba de campo en las hojas emergentes y un precio se guardó mal; en un portátil pequeño las tablas de Tiendas y Clientes estrujaban el nombre letra a letra; el aviso de error de un campo seguía en rojo después de corregirlo; y tres pasadas del recorrido se hicieron sobre una versión vieja del panel, así que no valían y se repitieron. Las cuatro cosas están arregladas en la pieza o en la herramienta, no pantalla a pantalla.
+- **Lo que no se ha podido probar:** un móvil real y su teclado, un revisor independiente del diseño, el envío de correo por un proveedor real, el arranque con Docker (`pnpm arrancar`), y OpenSearch, ClickHouse y MinIO.
+- **Lo que falta de la fase 1:** fotos de producto y archivos de descarga (1.5b), gastos de envío, envíos por partes y devoluciones de lo ya entregado (1.8b), facturas (1.8c) e importar y exportar por CSV (1.9). La fase 1 no está cerrada.
+- **Para ti:** nada urgente ni nada que instalar. Cuando puedas: (1) la maqueta sigue esperando tu visto bueno; (2) dos decisiones conviene que las vea tu gestor antes de vender de verdad: la 83 (impuestos al vender a otro país) y la 87 (qué se conserva de un pedido cuando el cliente pide que se borren sus datos).
+
 ## Entrega 1.8a · 30 nov 2026 · Los pedidos (primera parte: apuntar, cobrar, dar salida, devolver el dinero y cancelar)
 
 **Qué funciona**
@@ -24,6 +36,7 @@
 - Tras borrar los datos de un cliente, sus pedidos enseñaban un correo de relleno larguísimo en vez de decir «Cliente sin datos». Corregido en la lista y en la ficha.
 - En el móvil, el botón de cobrar quedaba al final de la ficha, después del historial. Ahora el cobro va justo después de lo que lleva el pedido.
 - En el móvil, la cabecera del pedido repetía el nombre de la tienda y ocupaba ocho líneas. Ahora dice solo de quién es.
+- La portada decía «Sin datos todavía» en la cifra de pedidos aunque ya hubiera pedidos. Ahora dice que esas cifras llegarán con la analítica.
 - Con el dinero devuelto, la tarjeta de entrega decía a la vez «dale salida» y «este pedido ya no sale». Ahora dice solo lo segundo.
 - Dos cobros de pedidos distintos podían chocar si un programa de fuera mandaba la misma clave de «no repetir» en los dos. Corregido antes de que pudiera pasar, y probado.
 
