@@ -19,6 +19,16 @@ enum StoreStatus {
   @@map("store_status")
 }
 
+// Qué vende la tienda. Decide envíos, existencias, entrega por descarga y el pago.
+enum StoreKind {
+  physical
+  dropshipping
+  digital
+  mixed
+
+  @@map("store_kind")
+}
+
 enum ActorType {
   user
   agent
@@ -121,6 +131,7 @@ model Store {
   name            String
   slug            String
   status          StoreStatus @default(draft)
+  kind            StoreKind   @default(physical)
   defaultLanguage String      @default("es") @map("default_language")
   defaultCurrency String      @default("EUR") @map("default_currency") @db.Char(3)
   createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)

@@ -19,5 +19,6 @@
 | 0.1 | Esqueleto, primer esquema con separación entre organizaciones, formato de plantillas, servicios y documentación | Hecha |
 | 0.2 | Maqueta navegable del centro de mando para elegir el aspecto | Hecha, pendiente de tu elección |
 | 0.3 | Maqueta rehecha con el aspecto de la referencia y adaptada a producto físico y digital | Hecha, pendiente de tu visto bueno |
-| 0.4 | Sistema de diseño (piezas comunes) en el panel, con el aspecto elegido | Pendiente |
-| 0.5 | Diseño completo de la base de datos de las fases 1 a 3 y de la API, con el tipo de producto | Pendiente |
+| 0.4 | Maqueta rehecha como réplica de la imagen de referencia | Hecha, pendiente de tu visto bueno |
+| 0.5 | Sistema de diseño (piezas comunes) en el panel real y tipo de producto de cada tienda en la base de datos | Hecha |
+| 0.6 | Diseño completo de la base de datos de las fases 1 a 3 y de la API | Pendiente |

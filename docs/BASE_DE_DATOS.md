@@ -28,6 +28,19 @@ PostgreSQL 16. El esquema está en `packages/database/prisma/schema.prisma` y lo
 
 Roles de partida: Propietario, Administrador y Solo lectura.
 
+## Migración 2 · Tipo de producto de cada tienda
+
+La tabla `stores` gana la columna `kind`, obligatoria, con cuatro valores posibles:
+
+| Valor | Lo que ve la persona | Qué decide |
+| --- | --- | --- |
+| `physical` | Productos físicos | Envíos y existencias propias |
+| `dropshipping` | Dropshipping | Envíos del proveedor, sin existencias propias |
+| `digital` | Productos digitales | Entrega por descarga, sin envíos |
+| `mixed` | Físicos y digitales | Las dos cosas |
+
+Las tiendas que ya existieran quedan como `physical`. La base de datos rechaza cualquier otro valor.
+
 ## Separación entre organizaciones
 
 La aplicación se conecta con el usuario `zoco_app`, que no es administrador ni puede saltarse las reglas de seguridad por filas (RLS). En cada transacción se fijan dos valores:

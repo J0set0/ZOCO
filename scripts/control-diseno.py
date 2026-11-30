@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""ZOCO · Control de diseño de la maqueta.
+"""ZOCO · Control de diseño de la maqueta y del panel real.
 Abre cada pantalla en cuatro anchos, mide y guarda capturas.
-Uso: python3 scripts/control-diseno.py docs/maqueta/index.html carpeta_de_capturas
+Maqueta: python3 scripts/control-diseno.py docs/maqueta/index.html carpeta_de_capturas
+Panel:   python3 scripts/control-diseno.py http://localhost:3000 carpeta_de_capturas [ruta1,ruta2]
 """
 import asyncio, json, sys, pathlib
 from playwright.async_api import async_playwright
 
-ARCHIVO = pathlib.Path(sys.argv[1]).resolve().as_uri()
+PANEL = sys.argv[1].startswith("http")
+ARCHIVO = sys.argv[1].rstrip("/") if PANEL else pathlib.Path(sys.argv[1]).resolve().as_uri()
+RUTAS = sys.argv[3].split(",") if len(sys.argv) > 3 else ["", "tiendas", "productos", "pedidos", "clientes", "marketing", "automatizaciones", "analisis", "plantillas", "apps", "configuracion", "muestra", "no-existe"]
 SALIDA = pathlib.Path(sys.argv[2]); SALIDA.mkdir(parents=True, exist_ok=True)
 ANCHOS = [(360, 740), (390, 844), (768, 1024), (1440, 900)]
 PANTALLAS = ["inicio", "tiendas", "crear", "productos", "producto", "pedidos", "clientes", "marketing", "automatizaciones", "analisis", "plantillas", "apps", "configuracion", "editor", "vista"]
@@ -66,7 +69,7 @@ MEDIR = r"""() => {
   const barra = document.querySelector('.inferior');
   if (barra && visible(barra)) {
     window.scrollTo(0, de.scrollHeight);
-    const ult = [...document.querySelectorAll('#cuerpo .tarjeta, #cuerpo .btn')].filter(visible).pop();
+    const ult = [...document.querySelectorAll('#cuerpo .tarjeta, #cuerpo .btn, main.cuerpo .tarjeta, main.cuerpo .btn')].filter(visible).pop();
     if (ult && ult.getBoundingClientRect().bottom > barra.getBoundingClientRect().top - 4) fallos.push('La barra inferior tapa el último elemento');
     window.scrollTo(0, 0);
   }
@@ -75,6 +78,41 @@ MEDIR = r"""() => {
   if (lat && visible(lat) && Math.abs(lat.getBoundingClientRect().height - innerHeight) > 2) fallos.push('El menú lateral no ocupa toda la altura');
   return fallos;
 }"""
+
+async def panel():
+    """El panel real: cada ruta en los cuatro anchos, más la hoja «Más» del móvil y la segunda pestaña de la muestra."""
+    resumen, total = [], 0
+    async with async_playwright() as p:
+        nav = await p.chromium.launch()
+        for ancho, alto in ANCHOS:
+            pag = await nav.new_page(viewport={"width": ancho, "height": alto})
+            errores = []
+            pag.on("console", lambda m: errores.append(m.text) if m.type == "error" and "404" not in m.text else None)
+            pag.on("pageerror", lambda e: errores.append(str(e)))
+            pasos = [(r or "inicio", r, None) for r in RUTAS]
+            if "muestra" in RUTAS:
+                pasos.append(("muestra-pestana-vacio", "muestra", "document.querySelectorAll('[role=tab]')[1].click()"))
+            if "" in RUTAS and ancho < 900:
+                pasos.append(("hoja-mas", "", "document.querySelector('.inferior button').click()"))
+            for nombre, ruta, despues in pasos:
+                await pag.goto(ARCHIVO + "/" + ruta, wait_until="networkidle")
+                await pag.evaluate("document.fonts.ready")
+                if despues:
+                    await pag.evaluate(despues); await pag.wait_for_timeout(350)
+                fallos = await pag.evaluate(MEDIR)
+                letras = await pag.evaluate("[document.fonts.check('16px \"Inter Variable\"'), document.fonts.check('700 16px \"Plus Jakarta Sans Variable\"')]")
+                if not all(letras): fallos.append("No han cargado las tipografías del panel")
+                await pag.screenshot(path=str(SALIDA / f"{ancho}-{nombre}.png"), full_page=not nombre.startswith("hoja"))
+                total += 1
+                if fallos: resumen.append((ancho, nombre, sorted(set(fallos))))
+            if errores: resumen.append((ancho, "consola", sorted(set(errores))))
+            await pag.close()
+        await nav.close()
+    for ancho, nombre, fallos in resumen:
+        print(f"\n[{ancho}px · {nombre}]")
+        for f in fallos[:12]: print("  -", f)
+    print(f"\nVistas revisadas: {total} · con fallos: {len(resumen)}")
+    sys.exit(1 if resumen else 0)
 
 async def main():
     resumen, total = [], 0
@@ -139,4 +177,4 @@ async def main():
     print(f"\nVistas revisadas: {total} · con fallos: {len(resumen)}")
     sys.exit(1 if resumen else 0)
 
-asyncio.run(main())
+asyncio.run(panel() if PANEL else main())

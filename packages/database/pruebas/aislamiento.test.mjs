@@ -109,6 +109,23 @@ test("los roles de sistema se ven desde cualquier organización, pero no se pued
   assert.equal(cambio.rowCount, 0);
 });
 
+test("una tienda nueva es de productos físicos si no se dice otra cosa, y admite los cuatro tipos", async () => {
+  const defecto = await raiz.query("SELECT kind FROM stores WHERE id=$1", [d.tiendaA]);
+  assert.equal(defecto.rows[0].kind, "physical");
+  for (const tipo of ["physical", "dropshipping", "digital", "mixed"]) {
+    const r = await conOrganizacion(conexion, { organizationId: d.orgA }, (c) =>
+      c.query("INSERT INTO stores (organization_id, name, slug, kind) VALUES ($1,$2,$3,$4) RETURNING kind", [d.orgA, "Tienda " + tipo, "tipo-" + tipo, tipo]));
+    assert.equal(r.rows[0].kind, tipo);
+  }
+});
+
+test("no se admite un tipo de tienda que no existe", async () => {
+  await assert.rejects(
+    conOrganizacion(conexion, { organizationId: d.orgA }, (c) => c.query("INSERT INTO stores (organization_id, name, slug, kind) VALUES ($1,'Rara','rara','servicios')", [d.orgA])),
+    /invalid input value for enum store_kind/,
+  );
+});
+
 test("la organización fijada no se queda pegada a la conexión", async () => {
   await conOrganizacion(conexion, { organizationId: d.orgA }, (c) => c.query("SELECT 1"));
   const c = await conexion.connect();
