@@ -18,7 +18,7 @@ export function BarraDelCatalogo({ tiendas, tienda }: { tiendas: Tienda[]; tiend
           </select>
         </div>
       ) : null}
-      <Apartados nombre="Apartados del catálogo" conConsulta enlaces={[{ ruta: con("/productos"), nombre: "Productos" }, { ruta: con("/productos/categorias"), nombre: "Categorías" }, { ruta: con("/productos/caracteristicas"), nombre: "Características" }]} />
+      <Apartados nombre="Apartados del catálogo" conConsulta enlaces={[{ ruta: con("/productos"), nombre: "Productos" }, { ruta: con("/productos/categorias"), nombre: "Categorías" }, { ruta: con("/productos/caracteristicas"), nombre: "Características" }, { ruta: con("/productos/existencias"), nombre: "Existencias" }]} />
     </>
   );
 }

@@ -1,5 +1,42 @@
 # Registro de avance
 
+## Entrega 1.6 · 30 nov 2026 · Las existencias
+
+**Qué funciona**
+
+- **Existencias de cada tienda**, dentro de Productos: cuántas unidades hay de cada variante, cuántas en cada almacén, cuántas están apartadas para pedidos y cuántas quedan disponibles. Buscador por producto o referencia y pestaña «Quedan pocas».
+- **Ajustar**: decir cuántas hay después de contar, o sumar o restar unidades, con su motivo.
+- **Almacenes**: son de toda la organización y cada tienda marca cuáles usa. Una tienda con género propio nace ya con su «Almacén principal». Se crean, se cambian y se borran (solo vacíos).
+- **Traspasar** unidades de un almacén a otro: o se mueve todo o no se mueve nada.
+- **Aviso de pocas existencias** por variante: la marca como «Quedan pocas» o «Agotado».
+- **Entradas y salidas**: cada ajuste y cada traspaso queda apuntado con quién lo hizo y cuándo. La aplicación no puede cambiar ni borrar esos apuntes.
+- Las tiendas digitales no llevan existencias, y en dropshipping no se pide contar el género del proveedor.
+
+**Pruebas:** 202 de 202 superadas (17 de plantillas, 64 de base de datos, 97 de API, 2 del trabajador y 22 del panel). De las existencias: 9 en la API y 1 en el panel.
+
+**Recorrido con navegador de verdad:** 458 comprobaciones y 658 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada. En cada ancho hace un recuento, crea otro almacén, lo marca para la tienda, intenta traspasar más de lo que hay, traspasa bien, pone un aviso, intenta restar de más y borrar un almacén con género. Capturas miradas a ojo: cuatro montajes, en móvil y en ordenador.
+
+**Fallos encontrados por el camino y corregidos**
+
+- En la lista de almacenes, el texto «lo usan: …» enumeraba todas las tiendas y se hacía un párrafo. Ahora dice cuántas son.
+- En el móvil, al abrir el cuarto apartado de Productos su pestaña quedaba cortada a la derecha. Ahora la barra se desplaza sola hasta el apartado abierto.
+
+**Lo que no se ha podido probar**
+
+- Un móvil real, el teclado del móvil abierto y un revisor independiente del diseño.
+
+**Límites conocidos**
+
+- Los pedidos todavía no apartan ni descuentan género: llegará con los pedidos (entrega 1.8). La cuenta de «apartadas» ya está preparada y probada.
+- Las compras a proveedor, que dan entrada al género, van en la entrega 1.6b.
+- El aviso de pocas existencias se ve en el panel; el aviso por correo o al móvil llegará con las alertas (fase 3).
+
+**Aprobado por delegación:** las decisiones 59 a 64 de `DECISIONES.md`.
+
+**Para ti:** nada todavía.
+
+**Siguiente:** entrega 1.7, los clientes. Quedan apuntadas la 1.5b (fotos y archivos de descarga) y la 1.6b (compras a proveedor).
+
 ## Entrega 1.5 · 30 nov 2026 · El catálogo
 
 **Qué funciona**

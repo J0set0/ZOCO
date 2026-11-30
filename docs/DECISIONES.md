@@ -62,6 +62,12 @@ Cada decisión importante se anota aquí con su motivo.
 | 56 | 30 nov 2026 | Las características (talla, color, formato) son de la tienda y se reutilizan en todos sus productos. Una variante lleva un valor de cada una como mucho, y en un producto no hay dos variantes con la misma combinación | Evita variantes repetidas y permitirá filtrar por talla o color en la tienda |
 | 57 | 30 nov 2026 | En el menú, «Productos» trabaja sobre una tienda cada vez: la primera en uso o la que se elija arriba. Los productos no se comparten entre tiendas | Cada tienda es independiente; compartir catálogo se estudiará si hace falta |
 | 58 | 30 nov 2026 | La entrega 1.5 se parte en dos: el catálogo (hecho) y los archivos, 1.5b (fotos y descargas), que necesitan el almacén de archivos | Entregar lo que ya está probado sin esperar a lo que falta |
+| 59 | 30 nov 2026 | Los almacenes son de la organización y cada tienda elige cuáles usa. Una tienda con género propio (física, o física y digital) nace usando el primer almacén de la organización; si no hay ninguno, se crea «Almacén principal» | Varias tiendas pueden vender el género de un mismo almacén, y ninguna nace sin dónde apuntarlo |
+| 60 | 30 nov 2026 | Las tiendas digitales no llevan existencias. En dropshipping el género es del proveedor: sus variantes nacen sin control de existencias, y se puede activar en la que haga falta | Así no se pide contar lo que no se tiene |
+| 61 | 30 nov 2026 | Toda entrada o salida de género queda apuntada con quién la hizo, y la aplicación no puede cambiarla ni borrarla. Lo que hay es siempre la suma de sus movimientos | Para poder explicar cualquier descuadre |
+| 62 | 30 nov 2026 | Nunca puede quedar menos género del que ya está apartado para pedidos, ni menos de cero. Un almacén con género no se borra y una tienda no puede dejar de usarlo: antes hay que traspasarlo | No se pierde género por un error ni se vende lo que ya está comprometido |
+| 63 | 30 nov 2026 | El aviso de pocas existencias se pone por variante y cuenta lo disponible (lo que hay menos lo apartado), sumando todos los almacenes de la tienda | Es lo que de verdad se puede vender |
+| 64 | 30 nov 2026 | La entrega 1.6 se parte en dos: existencias (hecha) y compras a proveedor (1.6b). En el panel, las existencias van como un apartado más dentro de Productos | El menú principal sigue siendo el de la imagen de referencia |
 
 ## Decisiones pendientes de quien dirige
 

@@ -24,7 +24,7 @@ const esperar = async (url) => {
 };
 const veces = (texto, trozo) => texto.split(trozo).length - 1;
 /** Solo el contenido de la pantalla, sin el menú ni el armazón. */
-const pantalla = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+const pantalla = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>")).replaceAll("<!-- -->", ""); // React parte los textos con esos comentarios
 
 /** Un navegador de mentira: guarda cookies, no sigue redirecciones y añade el sello en los cambios. */
 class Navegador {
@@ -359,6 +359,24 @@ try {
     assert.doesNotMatch(pantalla((await marta.get("/productos?tienda=" + d.tienda)).html), /Crear producto/);
     assert.match((await marta.get("/productos/nuevo?tienda=" + d.tienda)).html, /No tienes permiso para ver esto/);
     for (const apartado of ["categorias", "caracteristicas"]) assert.doesNotMatch(pantalla((await marta.get(`/productos/${apartado}?tienda=${d.tienda}`)).html), /<button/, "Marta ve botones en " + apartado);
+  });
+
+  await prueba("las existencias: lo que hay de cada variante, sus almacenes y las últimas entradas y salidas", async () => {
+    const T = "/api/v1/stores/" + d.tienda;
+    const almacen = JSON.parse((await jose.get("/api/v1/warehouses")).html).data[0];
+    const linea = JSON.parse((await jose.get(T + "/inventory")).html).data.find((x) => x.sku === "MAI-M");
+    assert.equal((await jose.post(T + "/inventory/adjustments", { variantId: linea.id, warehouseId: almacen.id, onHand: 12, note: "Recuento inicial" })).status, 201);
+    assert.equal((await jose.pedir("PATCH", `${T}/inventory/${linea.id}/threshold`, { lowStockThreshold: 15 })).status, 200);
+    const vista = pantalla((await jose.get("/productos/existencias?tienda=" + d.tienda)).html);
+    for (const t of ["Maillot Sierra Nevada · M · ", "12 unidades", "Ref. MAI-M", "aviso con 15", "Quedan pocas", "Agotado", "Almacenes (1)", "Almacén principal", "Últimas entradas y salidas", "+12", "Ajuste a mano", "«Recuento inicial»", "Ajustar", "Crear almacén"])
+      assert.ok(vista.includes(t), "falta «" + t + "» en existencias");
+    const pocas = pantalla((await jose.get(`/productos/existencias?tienda=${d.tienda}&ver=pocas`)).html);
+    assert.match(pocas, /Maillot Sierra Nevada · M/);
+    assert.doesNotMatch(pocas, /Maillot Sierra Nevada · L/, "la L no tiene aviso puesto");
+    assert.match(pantalla((await jose.get(`/productos/existencias?tienda=${d.tienda}&q=nada-de-esto`)).html), /Nada coincide/);
+    const deMarta = pantalla((await marta.get("/productos/existencias?tienda=" + d.tienda)).html);
+    assert.match(deMarta, /12 unidades/);
+    assert.doesNotMatch(deMarta, /<button type="button"/, "Marta ve botones para cambiar existencias");
   });
 
   await prueba("al salir, el panel vuelve a pedir la entrada", async () => {
