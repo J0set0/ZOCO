@@ -1,5 +1,43 @@
 # Registro de avance
 
+## Entrega 1.7 · 30 nov 2026 · Los clientes
+
+**Qué funciona**
+
+- **Clientes de cada tienda**: lista con buscador por nombre, correo o teléfono y filtro por grupo; alta a mano de alguien que ha comprado por otro lado.
+- **Ficha del cliente**: correo, nombre, teléfono y notas internas; cuántos pedidos tiene.
+- **Permisos**: si ha dado permiso para recibir correos o mensajes al móvil. Se activan y desactivan con un interruptor, y cada cambio queda en un historial que nadie puede modificar.
+- **Direcciones**: varias por cliente, con una habitual para envíos y otra para facturas. En España se comprueba el código postal.
+- **Grupos**: listas hechas a mano («Clientes del club», «Mayoristas»); desde el grupo se va a sus clientes.
+- **Sus derechos**: descargar en un archivo todo lo que la tienda guarda de un cliente, y borrar sus datos personales si lo pide. Al borrarlos queda un «cliente sin datos» para que sus pedidos y facturas sigan cuadrando.
+- **Permisos de quien trabaja**: quien solo puede leer ve a los clientes, pero no puede cambiarlos, ni descargar sus datos, ni borrarlos. Otra tienda y otra organización no ven nada.
+
+**Pruebas:** 210 de 210 superadas (17 de plantillas, 64 de base de datos, 104 de API, 2 del trabajador y 23 del panel). De los clientes: 7 en la API y 1 en el panel.
+
+**Recorrido con navegador de verdad:** 513 comprobaciones y 718 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada. En cada ancho da de alta a un cliente, se equivoca a propósito con el correo y el código postal, cambia sus permisos, le añade dirección y grupo, descarga su archivo de datos (lo abre y comprueba lo que trae) y borra sus datos. Capturas miradas a ojo: dos montajes, en móvil y en ordenador.
+
+**Fallos encontrados por el camino y corregidos**
+
+- Al cambiar solo el código postal de una dirección no se comprobaba, porque no venía el país. Ahora se comprueba con el país que ya tenía.
+- En el móvil, las líneas del historial de permisos se cortaban con puntos suspensivos. Ahora ocupan las líneas que necesiten.
+
+**Lo que no se ha podido probar**
+
+- Un móvil real, el teclado del móvil abierto y un revisor independiente del diseño.
+
+**Límites conocidos**
+
+- Los pedidos de cada cliente se verán en su ficha cuando existan los pedidos (entrega 1.8); la copia de sus datos los incluirá entonces.
+- El historial de permisos se conserva también tras borrar sus datos: es la prueba de lo que aceptó. No guarda su nombre ni su correo.
+- La cuenta del cliente en la tienda (entrar con su contraseña) llega con la tienda pública (fase 2).
+- Esto no sustituye a un asesor de protección de datos: deja preparado lo que la ley pide (consentimiento con prueba, copia y borrado), pero los textos legales de cada tienda hay que redactarlos.
+
+**Aprobado por delegación:** las decisiones 65 a 71 de `DECISIONES.md`.
+
+**Para ti:** nada todavía.
+
+**Siguiente:** entrega 1.8, pedidos, pagos de prueba y facturas. Quedan apuntadas la 1.5b (fotos y archivos de descarga) y la 1.6b (compras a proveedor).
+
 ## Entrega 1.6 · 30 nov 2026 · Las existencias
 
 **Qué funciona**

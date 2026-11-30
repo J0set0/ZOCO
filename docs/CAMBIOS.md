@@ -2,6 +2,7 @@
 
 ## 0.4.0 · en curso (fase 1)
 
+- Clientes: lista con buscador y filtro por grupo, alta, ficha con datos, permisos con historial, direcciones y grupos, descarga de todos sus datos y borrado de sus datos personales.
 - Existencias: almacenes, recuento y ajustes, traspasos entre almacenes, registro de entradas y salidas y aviso de que quedan pocas unidades.
 - Catálogo: lista de productos con buscador, alta de producto, ficha con variantes y precios (con historial), categorías en árbol y características (talla, color…).
 - Tiendas: asistente de creación en cuatro pasos adaptado a lo que vende cada tienda; lista con buscador y archivadas; datos, idiomas y monedas, contacto, impuestos, formas de pago y envíos de cada tienda; duplicar, archivar y recuperar.

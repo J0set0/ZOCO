@@ -24,6 +24,8 @@ const ACCIONES: Record<string, string> = {
   "caracteristica.crear": "Creó una característica", "caracteristica.cambiar": "Cambió una característica", "caracteristica.borrar": "Borró una característica",
   "existencias.ajustar": "Ajustó existencias", "existencias.traspasar": "Traspasó existencias entre almacenes", "existencias.aviso": "Cambió un aviso de pocas existencias",
   "almacen.crear": "Creó un almacén", "almacen.cambiar": "Cambió un almacén", "almacen.borrar": "Borró un almacén",
+  "cliente.crear": "Dio de alta a un cliente", "cliente.cambiar": "Cambió los datos de un cliente", "cliente.permiso": "Apuntó un permiso de un cliente", "cliente.exportar": "Sacó los datos de un cliente", "cliente.olvidar": "Borró los datos personales de un cliente",
+  "grupo.crear": "Creó un grupo de clientes", "grupo.cambiar": "Cambió un grupo de clientes", "grupo.borrar": "Borró un grupo de clientes",
   "envio.crear": "Añadió un envío", "envio.cambiar": "Cambió un envío", "envio.borrar": "Borró un envío",
 };
 /** Una acción del registro contada como una frase. Si no se conoce, se enseña tal cual: mejor eso que esconderla. */
@@ -31,5 +33,5 @@ export const aFrase = (accion: string): string => ACCIONES[accion] ?? accion;
 
 export const GRUPOS_DE_ACCIONES: { valor: string; nombre: string }[] = [
   { valor: "", nombre: "Toda la actividad" }, { valor: "persona.", nombre: "Personas" }, { valor: "invitacion.", nombre: "Invitaciones" },
-  { valor: "rol.", nombre: "Roles" }, { valor: "clave_api.", nombre: "Claves de la API" }, { valor: "organizacion.", nombre: "Organización" }, { valor: "tienda.", nombre: "Tiendas" }, { valor: "producto.", nombre: "Productos" }, { valor: "precio.", nombre: "Precios" }, { valor: "existencias.", nombre: "Existencias" }, { valor: "impuesto.", nombre: "Impuestos" }, { valor: "forma_de_pago.", nombre: "Pagos" }, { valor: "envio.", nombre: "Envíos" },
+  { valor: "rol.", nombre: "Roles" }, { valor: "clave_api.", nombre: "Claves de la API" }, { valor: "organizacion.", nombre: "Organización" }, { valor: "tienda.", nombre: "Tiendas" }, { valor: "producto.", nombre: "Productos" }, { valor: "precio.", nombre: "Precios" }, { valor: "existencias.", nombre: "Existencias" }, { valor: "cliente.", nombre: "Clientes" }, { valor: "impuesto.", nombre: "Impuestos" }, { valor: "forma_de_pago.", nombre: "Pagos" }, { valor: "envio.", nombre: "Envíos" },
 ];

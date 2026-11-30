@@ -119,7 +119,7 @@ try {
   });
 
   await prueba("cada sección del menú abre con su título y su estado vacío", async () => {
-    const secciones = { pedidos: "Pedidos", clientes: "Clientes", marketing: "Marketing IA", automatizaciones: "Automatizaciones IA", analisis: "Analítica IA", plantillas: "Plantillas", apps: "Apps e integraciones" };
+    const secciones = { pedidos: "Pedidos", marketing: "Marketing IA", automatizaciones: "Automatizaciones IA", analisis: "Analítica IA", plantillas: "Plantillas", apps: "Apps e integraciones" };
     for (const [ruta, titulo] of Object.entries(secciones)) {
       const r = await jose.get("/" + ruta);
       assert.equal(r.status, 200, ruta);
@@ -377,6 +377,40 @@ try {
     const deMarta = pantalla((await marta.get("/productos/existencias?tienda=" + d.tienda)).html);
     assert.match(deMarta, /12 unidades/);
     assert.doesNotMatch(deMarta, /<button type="button"/, "Marta ve botones para cambiar existencias");
+  });
+
+  await prueba("los clientes: lista, ficha con direcciones y permisos, grupos, y lo que queda al borrar sus datos", async () => {
+    const T = "/api/v1/stores/" + d.tienda;
+    const vacia = await jose.get("/clientes?tienda=" + d.tienda);
+    for (const t of ["<h1>Clientes</h1>", "<title>Clientes · ZOCO</title>", "Aún no hay clientes", "Añadir cliente", "Grupos"]) assert.ok(vacia.html.includes(t), "falta «" + t + "»");
+    const grupo = JSON.parse((await jose.post(T + "/segments", { name: "Clientes del club" })).html).id;
+    const alta = await jose.post(T + "/customers", { email: "lucia.ortega@ejemplo.es", firstName: "Lucía", lastName: "Ortega Ruiz", phone: "600 111 222", marketingEmail: true, segmentIds: [grupo] });
+    assert.equal(alta.status, 201, alta.html);
+    const id = JSON.parse(alta.html).id;
+    assert.equal((await jose.post(`${T}/customers/${id}/addresses`, { name: "Lucía Ortega Ruiz", line1: "Calle Real, 12", city: "La Solana", postalCode: "13240", country: "ES" })).status, 201);
+    const lista = pantalla((await jose.get("/clientes?tienda=" + d.tienda)).html);
+    for (const t of ["Lucía Ortega Ruiz", "lucia.ortega@ejemplo.es", "600 111 222", `href="/clientes/${d.tienda}/${id}"`, "Clientes del club"]) assert.ok(lista.includes(t), "falta «" + t + "» en la lista");
+    assert.match(pantalla((await jose.get(`/clientes?tienda=${d.tienda}&q=nadie`)).html), /Ningún cliente coincide/);
+    assert.match(pantalla((await jose.get(`/clientes?tienda=${d.tienda}&grupo=${grupo}`)).html), /Lucía Ortega Ruiz/);
+    const ficha = await jose.get(`/clientes/${d.tienda}/${id}`);
+    assert.equal(ficha.status, 200);
+    for (const t of ["<h1>Lucía Ortega Ruiz</h1>", "<title>Lucía Ortega Ruiz · ZOCO</title>", 'value="lucia.ortega@ejemplo.es"', "Lo ha dado", "Dio el permiso: correos con novedades y ofertas", "Direcciones (1)", "13240 La Solana", "Envío habitual", "Facturación habitual", "Descargar todos sus datos", "Borrar sus datos personales"])
+      assert.ok(ficha.html.includes(t), "falta «" + t + "» en la ficha");
+    assert.doesNotMatch(ficha.html, /password/i);
+    assert.match(pantalla((await jose.get("/clientes/grupos?tienda=" + d.tienda)).html), /Grupos \(1\)[\s\S]*Clientes del club[\s\S]*1 cliente/);
+    // Marta solo puede leer: ve al cliente, pero no puede cambiarlo, ni sacar sus datos, ni borrarlos.
+    const deMarta = pantalla((await marta.get(`/clientes/${d.tienda}/${id}`)).html);
+    assert.match(deMarta, /Lucía Ortega Ruiz/);
+    assert.doesNotMatch(deMarta, /<button|Descargar todos sus datos|Borrar sus datos personales/);
+    assert.doesNotMatch(pantalla((await marta.get("/clientes?tienda=" + d.tienda)).html), /Añadir cliente/);
+    // Tras el derecho al olvido, ni la ficha ni la lista enseñan nada suyo.
+    assert.equal((await jose.post(`${T}/customers/${id}/anonymize`)).status, 200);
+    const borrada = await jose.get(`/clientes/${d.tienda}/${id}`);
+    assert.match(borrada.html, /<h1>Cliente sin datos<\/h1>/);
+    assert.match(borrada.html, /Este cliente pidió que se borraran sus datos personales/);
+    assert.doesNotMatch(pantalla(borrada.html), /Ortega|600 111 222|La Solana|<button/);
+    assert.match(pantalla((await jose.get("/clientes?tienda=" + d.tienda)).html), /Aún no hay clientes/);
+    for (const mala of [`/clientes/${d.tienda}/00000000-0000-4000-8000-000000000000`, `/clientes/${d.tienda}/no-es-un-cliente`]) assert.equal((await jose.get(mala)).status, 404, mala);
   });
 
   await prueba("al salir, el panel vuelve a pedir la entrada", async () => {

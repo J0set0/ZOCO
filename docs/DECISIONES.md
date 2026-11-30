@@ -68,6 +68,13 @@ Cada decisión importante se anota aquí con su motivo.
 | 62 | 30 nov 2026 | Nunca puede quedar menos género del que ya está apartado para pedidos, ni menos de cero. Un almacén con género no se borra y una tienda no puede dejar de usarlo: antes hay que traspasarlo | No se pierde género por un error ni se vende lo que ya está comprometido |
 | 63 | 30 nov 2026 | El aviso de pocas existencias se pone por variante y cuenta lo disponible (lo que hay menos lo apartado), sumando todos los almacenes de la tienda | Es lo que de verdad se puede vender |
 | 64 | 30 nov 2026 | La entrega 1.6 se parte en dos: existencias (hecha) y compras a proveedor (1.6b). En el panel, las existencias van como un apartado más dentro de Productos | El menú principal sigue siendo el de la imagen de referencia |
+| 65 | 30 nov 2026 | Cada tienda guarda sus clientes por separado: el mismo correo puede ser cliente de dos tiendas sin que se mezclen | Las tiendas son independientes, y así un cliente de una no recibe nada de otra |
+| 66 | 30 nov 2026 | Los permisos del cliente (recibir correos, mensajes al móvil…) se apuntan uno detrás de otro y ni la aplicación puede cambiarlos ni borrarlos. Vale el último de cada tipo | Es la prueba de qué aceptó y cuándo, por si alguien la pide |
+| 67 | 30 nov 2026 | Derecho al olvido: se borran nombre, correo, teléfono, notas, contraseña y direcciones, se retiran sus permisos y queda un cliente sin datos para que sus pedidos y facturas sigan cuadrando. El historial de permisos se conserva. No tiene vuelta atrás | La ley obliga a borrar, pero también a conservar las facturas |
+| 68 | 30 nov 2026 | El registro de actividad no guarda datos personales de los clientes: apunta qué se hizo y sobre qué ficha, no el nombre ni el correo | Si no, borrar a un cliente dejaría sus datos en el registro, que no se puede borrar |
+| 69 | 30 nov 2026 | Las notas internas de un cliente salen en la copia de sus datos, y la pantalla lo avisa | El cliente tiene derecho a ver todo lo que se guarda de él |
+| 70 | 30 nov 2026 | En España el código postal de una dirección se comprueba (cinco cifras, provincia del 01 al 52); en otros países es libre | Evita envíos devueltos por un código mal escrito |
+| 71 | 30 nov 2026 | Los grupos de clientes son, por ahora, listas hechas a mano. Los grupos que se llenan solos según reglas (por ejemplo, «han comprado más de tres veces») llegan con la analítica (fase 3) | Hacen falta los pedidos para calcularlos |
 
 ## Decisiones pendientes de quien dirige
 

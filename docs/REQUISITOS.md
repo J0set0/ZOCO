@@ -51,7 +51,7 @@ Son los 26 puntos del documento. La columna «Estado» se actualiza al cerrar ca
 | 8 | Publicar una tienda | 2 | Pendiente |
 | 9 | Pago de prueba que funciona | 1 y 2 | Pendiente |
 | 10 | Gestión de pedidos | 1 | Pendiente |
-| 11 | Gestión de clientes | 1 | Pendiente |
+| 11 | Gestión de clientes | 1 | Hecho y probado (entrega 1.7): alta, datos, direcciones, grupos, permisos con historial, copia de sus datos y borrado a petición. Falta enlazar sus pedidos (entrega 1.8) |
 | 12 | Analítica con datos reales | 3 | Pendiente |
 | 13 | Centro de mando de IA | 5 | Pendiente |
 | 14 | Investigación de producto | 5 | Pendiente |
