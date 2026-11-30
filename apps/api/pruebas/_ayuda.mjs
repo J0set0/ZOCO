@@ -27,6 +27,8 @@ export async function arrancar() {
   const redis = new Redis(redisUrl.toString());
   await redis.flushdb();
   return {
+    /** Para conectarse como lo hace la aplicación (sin privilegios) y comprobar lo que la base de datos no le deja hacer. */
+    urlApp: app.toString(),
     api, base, raiz, redis,
     correos: api.get(Correo).bandejaDePruebas,
     /** Olvida los intentos contados, para que una prueba no se quede sin intentos por culpa de la anterior. */

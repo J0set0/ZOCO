@@ -302,7 +302,7 @@ export class CatalogoServicio {
       const { price, attributeValueIds, ...datosDeVariante } = variant ?? {};
       const v = await tx.productVariant.create({
         data: { ...this.base(quien, tiendaId), productId: p.id, title: datosDeVariante.title ?? "Única", sku: datosDeVariante.sku ?? null, barcode: datosDeVariante.barcode ?? null,
-          weightGrams: entrega === "download" ? null : (datosDeVariante.weightGrams ?? null), trackInventory: datosDeVariante.trackInventory ?? entrega === "shipped", isDefault: true },
+          weightGrams: entrega === "download" ? null : (datosDeVariante.weightGrams ?? null), trackInventory: datosDeVariante.trackInventory ?? (entrega === "shipped" && tienda.kind !== "dropshipping"), isDefault: true },
         select: { id: true },
       });
       if (attributeValueIds?.length) await this.fijarOpciones(tx, quien, tiendaId, p.id, v.id, attributeValueIds);
@@ -424,7 +424,7 @@ export class CatalogoServicio {
       const { price, attributeValueIds, isDefault: _principal, ...resto } = datos;
       const v = await tx.productVariant.create({
         data: { ...this.base(quien, tiendaId), productId: productoId, ...resto, position: resto.position ?? cuantas, weightGrams: p.delivery === "download" ? null : (resto.weightGrams ?? null),
-          trackInventory: resto.trackInventory ?? p.delivery === "shipped", isDefault: cuantas === 0 },
+          trackInventory: resto.trackInventory ?? (p.delivery === "shipped" && tienda.kind !== "dropshipping"), isDefault: cuantas === 0 },
         select: { id: true },
       });
       if (attributeValueIds?.length) await this.fijarOpciones(tx, quien, tiendaId, productoId, v.id, attributeValueIds);

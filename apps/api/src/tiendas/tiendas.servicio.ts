@@ -89,6 +89,17 @@ export class TiendasServicio {
       if (p.conEnvio && (t.kind === "digital" || t.kind === "dropshipping")) continue; // sin paquete propio no hay contra reembolso
       await tx.paymentMethod.create({ data: { ...base, ...alta(), provider: clave, displayName: p.nombre, isEnabled: p.soloPruebas, isTestMode: p.soloPruebas } });
     }
+    // Una tienda con género propio necesita dónde guardarlo: usa el primer almacén de la organización o estrena uno.
+    if (t.kind === "physical" || t.kind === "mixed") {
+      const organizationId = quien.organizacionId!;
+      let almacen = await tx.warehouse.findFirst({ where: { organizationId, deletedAt: null, isActive: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true } });
+      if (!almacen) {
+        let code = "PRINCIPAL";
+        for (let n = 2; await tx.warehouse.findFirst({ where: { organizationId, code }, select: { id: true } }); n++) code = `PRINCIPAL-${n}`;
+        almacen = await tx.warehouse.create({ data: { organizationId, code, name: "Almacén principal", country: t.country }, select: { id: true } });
+      }
+      await tx.storeWarehouse.create({ data: { ...base, warehouseId: almacen.id, priority: 0 } });
+    }
     if (envia(t.kind) && envio) {
       const zona = await tx.shippingZone.create({ data: { ...base, name: pais(t.country) ?? t.country, countries: [t.country] }, select: { id: true } });
       await tx.shippingMethod.create({ data: { ...base, zoneId: zona.id, name: "Envío estándar", price: envio.price, freeOver: envio.freeOver ?? null, minDays: envio.minDays ?? null, maxDays: envio.maxDays ?? null } });
@@ -212,6 +223,7 @@ export class TiendasServicio {
           await tx.shippingMethod.create({ data: { ...base, ...alta(), zoneId: zona.id, name: e.name, carrier: e.carrier, price: e.price, freeOver: e.freeOver, minOrderAmount: e.minOrderAmount, maxOrderAmount: e.maxOrderAmount,
             minWeightGrams: e.minWeightGrams, maxWeightGrams: e.maxWeightGrams, minDays: e.minDays, maxDays: e.maxDays, isEnabled: e.isEnabled, position: e.position } });
       }
+      for (const a of await tx.storeWarehouse.findMany({ where: { storeId: id }, orderBy: { priority: "asc" } })) await tx.storeWarehouse.create({ data: { ...base, warehouseId: a.warehouseId, priority: a.priority } });
       await anotar(tx, quien, "tienda.duplicar", "tienda", t.id, { nombre: t.name, copiaDe: original.name }, t.id);
       await anunciar(tx, quien, "tienda.creada", "tienda", t.id, { tipo: t.kind, copiaDe: original.id }, t.id);
       return t;
