@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { aEuros, aFechaYHora } from "../../../../../componentes/formato";
 import { Icono } from "../../../../../componentes/Icono";
 import { Hoja } from "../../../../../componentes/Interactivas";
-import { ESTADOS_DE_COBRO, PASOS, nombreDeLinea, sinDatos, type DireccionDePedido, type Paso, type Pedido } from "../../../../../componentes/pedidos";
+import { CLASES_DE_FACTURA, ESTADOS_DE_COBRO, PASOS, nombreDeLinea, sinDatos, type DireccionDePedido, type Paso, type Pedido } from "../../../../../componentes/pedidos";
 import { errorDe, pedir, textoDe } from "../../../../../componentes/pedir";
 import { Alerta, Campo, Fila, Pildora, Seleccion, Tarjeta, Vacio } from "../../../../../componentes/piezas";
 import { aPorcentaje, nombreDePais } from "../../../../../componentes/tiendas";
@@ -20,7 +20,7 @@ function Direccion({ d }: { d: DireccionDePedido }) {
   return <address style={{ fontStyle: "normal" }}>{lineas.filter(Boolean).map((linea, i) => <span key={i} style={{ display: "block" }}>{linea}</span>)}</address>;
 }
 
-export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, veCliente }: { tiendaId: string; pedido: Pedido; historial: Paso[]; formas: FormaDePago[]; puedo: boolean; cobra: boolean; veCliente: boolean }) {
+export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, veCliente, emite, configura }: { tiendaId: string; pedido: Pedido; historial: Paso[]; formas: FormaDePago[]; puedo: boolean; cobra: boolean; veCliente: boolean; emite: boolean; configura: boolean }) {
   const { ocupado, problema, limpiar, hacer } = useAccion();
   const [hoja, setHoja] = useState<Abierta>(null);
   const [clave, setClave] = useState("");
@@ -144,6 +144,28 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
         </div>
 
         <div className="pila">
+          <Tarjeta titulo={p.invoices.length > 1 ? `Facturas (${p.invoices.length})` : "Factura"}>
+            {p.invoices.length > 0 ? (
+              <ul className="lista plana">
+                {p.invoices.map((x) => (
+                  <Fila key={x.id} plana larga titulo={<>{x.name} · <span className="num">{aEuros(x.total, p.currency)}</span></>} detalle={`${CLASES_DE_FACTURA[x.kind]} · ${aFechaYHora(x.issuedAt)}`}
+                    derecha={<div className="acc-f"><Link prefetch={false} className="btn mini" href={`/pedidos/facturas/${tiendaId}/${x.id}`} aria-label={`Ver la factura ${x.name}`}>Ver</Link></div>} />
+                ))}
+              </ul>
+            ) : sinCobrar || cancelado ? <p className="apagado">{cancelado ? "No llegó a facturarse." : "La factura se emite sola en cuanto el pedido quede cobrado."}</p>
+              : p.invoicing && !p.invoicing.ready ? (
+                <>
+                  <Alerta tono="aviso">{`Está cobrado, pero no se ha emitido su factura: falta ${p.invoicing.missing.join(", ")} de ${p.invoicing.ownData ? "esta tienda" : "la organización"}.`}</Alerta>
+                  {configura ? <Link prefetch={false} className="btn" href={p.invoicing.ownData ? `/tiendas/${tiendaId}` : "/configuracion/organizacion"}><Icono n="editar" />Poner los datos fiscales</Link> : null}
+                </>
+              ) : (
+                <>
+                  <p className="apagado" style={{ marginBottom: "var(--e3)" }}>Está cobrado y todavía no tiene factura.</p>
+                  {emite ? <button type="button" className="btn principal" disabled={ocupado} onClick={() => void hacer(() => pedir("POST", `${raiz}/orders/${p.id}/invoices`, undefined, { "idempotency-key": crypto.randomUUID() }), "Factura emitida")}><Icono n="plantilla" />{ocupado ? "Emitiendo…" : "Emitir la factura"}</button> : null}
+                </>
+              )}
+          </Tarjeta>
+
           <Tarjeta titulo="Quién compra">
             <dl className="dl">
               {p.customerName ? <><dt>Cliente</dt><dd>{p.customerName}</dd></> : null}

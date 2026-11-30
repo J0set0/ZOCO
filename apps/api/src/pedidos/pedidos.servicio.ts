@@ -7,6 +7,7 @@ import { anotar, anunciar, enPagina, trozo, type Pagina } from "../nucleo/comun.
 import { choca, noEncontrado, noValido } from "../nucleo/errores.js";
 import { Bd } from "../nucleo/servicios.js";
 import { ExistenciasServicio } from "../existencias/existencias.servicio.js";
+import { FacturasServicio } from "../facturas/facturas.servicio.js";
 import { PROVEEDORES, TiendasServicio, pais as nombreDePais } from "../tiendas/tiendas.servicio.js";
 
 type Decimal = { toFixed(n: number): string };
@@ -28,7 +29,7 @@ type Fila = { id: string; number: bigint; subtotal: Decimal; discountTotal: Deci
 
 @Injectable()
 export class PedidosServicio {
-  constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio, private readonly existencias: ExistenciasServicio) {}
+  constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio, private readonly existencias: ExistenciasServicio, private readonly facturas: FacturasServicio) {}
 
   private ver<P extends Fila>({ customer, number, subtotal, discountTotal, shippingTotal, taxTotal, total, ...p }: P) {
     const nombre = customer && !customer.anonymizedAt ? [customer.firstName, customer.lastName].filter(Boolean).join(" ") : "";
@@ -38,16 +39,17 @@ export class PedidosServicio {
     return { ...g, amount: amount.toFixed(2), methodName: paymentMethod?.displayName ?? PROVEEDORES[g.provider]?.nombre ?? g.provider, refunds: refunds.map((d) => ({ ...d, amount: d.amount.toFixed(2) })) };
   }
 
-  private async entero(tx: Tx, tiendaId: string, id: string) {
+  private async entero(tx: Tx, tiendaId: string, id: string, quien?: Quien) {
     const p = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: PEDIDO });
     if (!p) throw noEncontrado("Ese pedido");
-    const [lineas, direcciones, pagos, apartado, envios, devoluciones] = await Promise.all([
+    const [lineas, direcciones, pagos, apartado, envios, devoluciones, facturacion] = await Promise.all([
       tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, variantId: true, productTitle: true, variantTitle: true, sku: true, delivery: true, quantity: true, unitPrice: true, taxRate: true, taxAmount: true, total: true } }),
       tx.orderAddress.findMany({ where: { orderId: id }, select: { kind: true, name: true, company: true, taxId: true, line1: true, line2: true, city: true, region: true, postalCode: true, country: true, phone: true } }),
       tx.payment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: PAGO }),
       tx.stockReservation.findMany({ where: { orderId: id, status: "active" }, select: { variantId: true, quantity: true, warehouse: { select: { name: true } } } }),
       tx.shipment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: ENVIO }),
       tx.return.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, status: true, reason: true, receivedAt: true, returnItems: { select: { orderItemId: true, quantity: true, restock: true } }, refunds: { where: { status: "succeeded" }, select: { amount: true } } } }),
+      quien ? this.facturas.resumen(tx, quien, tiendaId, id) : Promise.resolve({ invoices: [], invoicing: null }),
     ]);
     const devuelto = (linea: string) => devoluciones.reduce((n, d) => n + d.returnItems.filter((x) => x.orderItemId === linea).reduce((m, x) => m + x.quantity, 0), 0);
     const direccion = (clase: "shipping" | "billing") => { const d = direcciones.find((x) => x.kind === clase); if (!d) return null; const { kind: _clase, ...resto } = d; return resto; };
@@ -55,7 +57,7 @@ export class PedidosServicio {
         returned: devuelto(l.id), reserved: apartado.filter((a) => a.variantId === l.variantId).map((a) => ({ warehouseName: a.warehouse.name, quantity: a.quantity })) })),
       shippingAddress: direccion("shipping"), billingAddress: direccion("billing"), payments: pagos.map((g) => this.verPago(g)),
       shipments: envios.map(({ warehouse, ...e }) => ({ ...e, warehouseName: warehouse?.name ?? null })),
-      returns: devoluciones.map(({ returnItems, refunds, ...d }) => ({ ...d, items: returnItems, refunded: refunds.length ? euros(refunds.reduce((n, x) => n + centimos(x.amount), 0)) : null })) };
+      returns: devoluciones.map(({ returnItems, refunds, ...d }) => ({ ...d, items: returnItems, refunded: refunds.length ? euros(refunds.reduce((n, x) => n + centimos(x.amount), 0)) : null })), ...facturacion };
   }
 
   async lista(quien: Quien, tiendaId: string, pagina: Pagina, filtro: { status?: string; q?: string; customerId?: string } = {}) {
@@ -71,7 +73,7 @@ export class PedidosServicio {
     });
   }
   async uno(quien: Quien, tiendaId: string, id: string) {
-    return this.bd.con(contextoDe(quien), async (tx) => { await this.tiendas.abrir(tx, quien, tiendaId); return this.entero(tx, tiendaId, id); });
+    return this.bd.con(contextoDe(quien), async (tx) => { await this.tiendas.abrir(tx, quien, tiendaId); return this.entero(tx, tiendaId, id, quien); });
   }
   async historial(quien: Quien, tiendaId: string, id: string) {
     return this.bd.con(contextoDe(quien), async (tx) => {
@@ -158,7 +160,7 @@ export class PedidosServicio {
       await this.apuntar(tx, quien, tiendaId, p.id, null, "pending", "Pedido creado a mano desde el panel");
       await anotar(tx, quien, "pedido.crear", "pedido", p.id, { numero: Number(numero), total }, tiendaId);
       await anunciar(tx, quien, "order.created", "order", p.id, { number: Number(numero) }, tiendaId);
-      return this.entero(tx, tiendaId, p.id);
+      return this.entero(tx, tiendaId, p.id, quien);
     });
   }
 
@@ -191,7 +193,7 @@ export class PedidosServicio {
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
       const antes = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: { status: true, paymentStatus: true, fulfillmentStatus: true, number: true } });
       if (!antes) throw noEncontrado("Ese pedido");
-      if (antes.status === "cancelled") return this.entero(tx, tiendaId, id);
+      if (antes.status === "cancelled") return this.entero(tx, tiendaId, id, quien);
       if (antes.fulfillmentStatus !== "unfulfilled") throw choca("Ese pedido ya ha salido", "Lo que ya se ha entregado se gestiona como una devolución.");
       if (antes.paymentStatus !== "unpaid" && antes.paymentStatus !== "failed" && antes.paymentStatus !== "refunded") throw choca("Ese pedido está cobrado", "Devuelve antes el dinero al cliente.");
       await this.soltar(tx, id);
@@ -200,7 +202,7 @@ export class PedidosServicio {
       await this.apuntar(tx, quien, tiendaId, id, antes.status, "cancelled", motivo);
       await anotar(tx, quien, "pedido.cancelar", "pedido", id, { numero: Number(antes.number) }, tiendaId);
       await anunciar(tx, quien, "order.cancelled", "order", id, { number: Number(antes.number) }, tiendaId);
-      return this.entero(tx, tiendaId, id);
+      return this.entero(tx, tiendaId, id, quien);
     });
   }
 
@@ -236,7 +238,7 @@ export class PedidosServicio {
       if (cobrado) await this.apuntar(tx, quien, tiendaId, id, "fulfilled", "completed", null, new Date(ahora.getTime() + 1));
       await anotar(tx, quien, "pedido.enviar", "pedido", id, { numero: Number(p.number), transportista: datos.carrier ?? null }, tiendaId);
       await anunciar(tx, quien, "order.fulfilled", "order", id, { number: Number(p.number) }, tiendaId);
-      return this.entero(tx, tiendaId, id);
+      return this.entero(tx, tiendaId, id, quien);
     });
   }
 
@@ -249,6 +251,8 @@ export class PedidosServicio {
     await tx.order.update({ where: { id: pedido.id }, data: { paymentStatus: "paid", paidAt: new Date(), status: destino as "confirmed", updatedAt: new Date() } });
     if (destino !== pedido.status) await this.apuntar(tx, quien, tiendaId, pedido.id, pedido.status, destino, `Cobrado: ${forma}`);
     await anotar(tx, quien, "pedido.cobrar", "pedido", pedido.id, { numero: Number(pedido.number), forma }, tiendaId);
+    // La factura sale sola al cobrar. Si faltan los datos fiscales, el pedido queda cobrado sin factura y se emite a mano después.
+    await this.facturas.emitir(tx, quien, tiendaId, pedido.id);
     await anunciar(tx, quien, "order.paid", "order", pedido.id, { number: Number(pedido.number) }, tiendaId);
   }
   /**
@@ -310,6 +314,7 @@ export class PedidosServicio {
         await tx.refund.create({ data: { organizationId: quien.organizacionId!, storeId: tiendaId, paymentId: g.id, orderId: g.orderId, createdById: quien.usuarioId, amount: g.amount, currency: g.currency, reason: motivo, status: "succeeded", idempotencyKey: clave ? `${pagoId}:${clave}` : randomUUID() } });
         await tx.order.update({ where: { id: g.orderId }, data: { paymentStatus: "refunded", updatedAt: new Date() } });
         await this.apuntar(tx, quien, tiendaId, g.orderId, pedido!.status, "refunded", motivo);
+        await this.facturas.rectificar(tx, quien, tiendaId, g.orderId, { todo: true }, motivo);
         await anotar(tx, quien, "pedido.devolver", "pedido", g.orderId, { numero: Number(pedido!.number), forma: g.paymentMethod?.displayName ?? g.provider }, tiendaId);
         await anunciar(tx, quien, "order.refunded", "order", g.orderId, { number: Number(pedido!.number) }, tiendaId);
       }
@@ -361,6 +366,7 @@ export class PedidosServicio {
           await tx.refund.create({ data: { ...base, paymentId: cobro.id, orderId: id, returnId: dev.id, createdById: quien.usuarioId, amount: euros(devueltoAhora), currency: p.currency, reason: datos.reason ?? null, status: "succeeded", idempotencyKey: clave ? `${dev.id}:${clave}` : randomUUID() } });
           await tx.return.update({ where: { id: dev.id }, data: { status: "refunded", updatedAt: ahora } });
           await tx.order.update({ where: { id }, data: { paymentStatus: devueltoAhora === queda ? "refunded" : "partially_refunded", updatedAt: ahora } });
+          await this.facturas.rectificar(tx, quien, tiendaId, id, { unidades: datos.items.map((d) => ({ orderItemId: d.orderItemId, quantity: d.quantity })), importe: devueltoAhora }, datos.reason ?? null);
         }
       }
       const todoDevuelto = lineas.every((l) => l.returnItems.reduce((n, x) => n + x.quantity, 0) + (datos.items.find((d) => d.orderItemId === l.id)?.quantity ?? 0) >= l.quantity);
@@ -368,7 +374,7 @@ export class PedidosServicio {
       await this.apuntar(tx, quien, tiendaId, id, p.status, "returned", datos.reason ?? null);
       await anotar(tx, quien, "pedido.devolucion", "pedido", id, { numero: Number(p.number), unidades: datos.items.reduce((n, d) => n + d.quantity, 0), devuelto: devueltoAhora ? euros(devueltoAhora) : null }, tiendaId);
       if (devueltoAhora > 0) await anunciar(tx, quien, "order.refunded", "order", id, { number: Number(p.number) }, tiendaId);
-      return this.entero(tx, tiendaId, id);
+      return this.entero(tx, tiendaId, id, quien);
     });
   }
 }

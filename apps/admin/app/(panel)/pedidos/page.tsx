@@ -37,7 +37,7 @@ export default async function Pedidos({ searchParams }: { searchParams: Promise<
   return (
     <>
       <Cabecera titulo="Pedidos">{crear}</Cabecera>
-      <BarraDeTienda tiendas={e.tiendas} tienda={t} nombre="Apartados de pedidos" enlaces={[{ ruta: "/pedidos", nombre: "Pedidos" }]} />
+      <BarraDeTienda tiendas={e.tiendas} tienda={t} nombre="Apartados de pedidos" enlaces={[{ ruta: "/pedidos", nombre: "Pedidos" }, { ruta: "/pedidos/facturas", nombre: "Facturas" }]} />
       <form className="barra-f" method="get" action="/pedidos" role="search">
         <input type="hidden" name="tienda" value={t.id} />
         <div className="buscador">

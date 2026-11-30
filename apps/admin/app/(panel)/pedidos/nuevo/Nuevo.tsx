@@ -92,7 +92,7 @@ export function Nuevo({ tienda, productos, clientes, envios }: { tienda: Tienda;
     const r = await pedir<Pedido>("POST", raiz + "/orders", { ...(cliente ? { customerId: cliente } : { email: correo }), customerNote: nota || null, items: puestas.map((p) => ({ variantId: p.variantId, quantity: p.unidades, unitPrice: p.precio })),
       ...(d && forma ? { shippingMethodId: forma.id } : {}), ...(d ? { shippingAddress: { name: d.name, company: d.company, taxId: d.taxId, line1: d.line1, line2: d.line2, city: d.city, region: d.region, postalCode: d.postalCode, country: d.country, phone: d.phone } } : {}) }, { "idempotency-key": crypto.randomUUID() });
     if (!r.ok) { setOcupado(false); setProblema(r.problema); return; }
-    avisar(`Pedido ${r.datos.name} creado`);
+    avisar(`Pedido ${r.datos.name} creado`, { sigue: true });
     router.push(`/pedidos/${tienda.id}/${r.datos.id}`); router.refresh();
   }
   const general = problema ? textoDe(problema) : "", deLineas = malos.items || problema?.errors?.find((x) => x.field.startsWith("items"))?.message;

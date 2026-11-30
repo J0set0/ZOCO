@@ -4,6 +4,7 @@ import { Llama, Permiso, type Quien } from "../nucleo/acceso.js";
 import { Identificador, Pagina } from "../nucleo/comun.js";
 import { Idempotencia } from "../nucleo/idempotencia.js";
 import { correo, leer, textoCorto, z } from "../nucleo/validar.js";
+import { FacturacionDeTienda } from "../facturas/fiscal.esquema.js";
 import { MONEDAS, PROVEEDORES, TiendasServicio, ZONAS_HORARIAS, pais } from "./tiendas.servicio.js";
 
 // ───────────── Datos que se aceptan ─────────────
@@ -40,6 +41,7 @@ export const textoLibre = (max: number) => z.string().trim().max(max, `Como much
 const Ajustes = z.object({
   branding: z.object({ displayName: textoLibre(120), primaryColor: color, accentColor: color, supportEmail: correo.nullable(), supportPhone: textoLibre(30) }).partial().strict(),
   seo: z.object({ title: textoLibre(70), description: textoLibre(160), indexable: z.boolean().nullable() }).partial().strict(),
+  billing: FacturacionDeTienda,
   ai: z.object({ tone: z.enum(["cercano", "profesional", "divertido", "elegante", "tecnico"], { error: "Ese tono no existe" }).nullable(), audience: textoLibre(300), instructions: textoLibre(1000) }).partial().strict(),
 }).partial().strict().refine((d) => Object.keys(d).length > 0, "No hay nada que cambiar");
 

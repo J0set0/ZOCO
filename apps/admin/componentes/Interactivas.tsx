@@ -1,4 +1,5 @@
 "use client";
+import { usePathname } from "next/navigation";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -76,18 +77,29 @@ export function Hoja({ abierta, alCerrar, titulo, sub, children }: { abierta: bo
 }
 
 // ───────────── Aviso breve ─────────────
-/** Enseña un aviso breve sobre la barra inferior. Se llama desde cualquier sitio: avisar("Guardado"). */
-export function avisar(texto: string): void {
-  window.dispatchEvent(new CustomEvent("zoco:aviso", { detail: texto }));
+/**
+ * Enseña un aviso breve sobre la barra inferior. Se llama desde cualquier sitio: avisar("Guardado").
+ * Al cambiar de pantalla el aviso se quita, salvo que se pida que siga porque anuncia justo ese salto:
+ * avisar("Producto creado", { sigue: true }) y después router.push a su ficha.
+ */
+export function avisar(texto: string, opciones?: { sigue?: boolean }): void {
+  window.dispatchEvent(new CustomEvent("zoco:aviso", { detail: { texto, sigue: !!opciones?.sigue } }));
 }
 
 /** Se coloca una vez en el armazón: es donde aparecen los avisos breves. */
 export function Avisos() {
   const [texto, setTexto] = useState("");
+  const ruta = usePathname();
+  const sigue = useRef(false);
+  // Al cambiar de pantalla, el aviso de la anterior ya no tiene sentido. Solo pasa a la siguiente
+  // el que anuncia ese salto, y solo una vez.
+  useEffect(() => { if (sigue.current) sigue.current = false; else setTexto(""); }, [ruta]);
   useEffect(() => {
     let reloj: ReturnType<typeof setTimeout>;
     const oir = (e: Event) => {
-      const nuevo = (e as CustomEvent<string>).detail;
+      const d = (e as CustomEvent<string | { texto: string; sigue: boolean }>).detail;
+      const nuevo = typeof d === "string" ? d : d.texto;
+      sigue.current = typeof d === "string" ? false : d.sigue;
       setTexto(nuevo);
       clearTimeout(reloj);
       if (nuevo) reloj = setTimeout(() => setTexto(""), 2800);

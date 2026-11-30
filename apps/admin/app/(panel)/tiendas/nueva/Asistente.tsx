@@ -61,7 +61,7 @@ export function Asistente() {
       if (campo) setPaso(campo.startsWith("shipping") ? 3 : (PASO_DE[campo] ?? 4));
       return;
     }
-    avisar("Tienda creada");
+    avisar("Tienda creada", { sigue: true });
     router.push(`/tiendas/${r.datos.id}`); router.refresh();
   }
 

@@ -38,6 +38,7 @@
 | 1.7 | Clientes: datos, direcciones, grupos, permisos, llevarse sus datos y derecho al olvido | Hecha |
 | 1.8a | Pedidos a mano: apuntarlos, apartar el género, cobrar (de prueba o confirmando una transferencia), darles salida, devolver el dinero y cancelar | Hecha |
 | 1.8b | Gastos de envío en los pedidos y devoluciones de lo ya entregado (género y dinero) | Hecha |
-| 1.8c | Facturas | Pendiente |
+| 1.8c | Facturas: datos fiscales, factura al cobrar, rectificativas y documento imprimible | Hecha |
 | 1.8d | Envíos por partes | Pendiente |
+| 1.8e | VeriFactu: firma, código QR y envío de las facturas a Hacienda (antes de la fecha obligatoria) | Pendiente |
 | 1.9 | Importar y exportar datos por CSV | Pendiente |

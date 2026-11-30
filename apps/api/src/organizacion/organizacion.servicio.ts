@@ -60,15 +60,18 @@ export class OrganizacionServicio {
 
   async actual(quien: Quien) {
     if (!quien.organizacionId) throw noEncontrado("Tu organización");
-    const o = await this.bd.con(contextoDe(quien), (tx) => tx.organization.findUnique({ where: { id: quien.organizacionId! }, select: { id: true, name: true, slug: true, createdAt: true } }));
+    const o = await this.bd.con(contextoDe(quien), (tx) => tx.organization.findUnique({ where: { id: quien.organizacionId! }, select: { id: true, name: true, slug: true, createdAt: true, billing: true } }));
     if (!o) throw noEncontrado("Tu organización");
     return o;
   }
 
-  async cambiar(quien: Quien, datos: { name: string }) {
+  /** Cambia el nombre y los datos fiscales. Los datos fiscales nuevos solo valen para las facturas que se emitan desde ahora. */
+  async cambiar(quien: Quien, datos: { name?: string; billing?: object | null }) {
     return this.bd.con(contextoDe(quien), async (tx) => {
-      const o = await tx.organization.update({ where: { id: quien.organizacionId! }, data: { name: datos.name, updatedAt: new Date() }, select: { id: true, name: true, slug: true, createdAt: true } });
-      await anotar(tx, quien, "organizacion.cambiar", "organizacion", o.id, { nombre: datos.name });
+      const o = await tx.organization.update({ where: { id: quien.organizacionId! }, data: { ...(datos.name ? { name: datos.name } : {}), ...(datos.billing !== undefined ? { billing: datos.billing ?? {} } : {}), updatedAt: new Date() },
+        select: { id: true, name: true, slug: true, createdAt: true, billing: true } });
+      if (datos.name) await anotar(tx, quien, "organizacion.cambiar", "organizacion", o.id, { nombre: datos.name });
+      if (datos.billing !== undefined) await anotar(tx, quien, "organizacion.facturacion", "organizacion", o.id, {});
       return o;
     });
   }

@@ -12,7 +12,14 @@ export interface LineaDePedido { id: string; variantId: string | null; productTi
 export interface DireccionDePedido { name: string; company: string | null; taxId: string | null; line1: string; line2: string | null; city: string; region: string | null; postalCode: string; country: string; phone: string | null }
 export interface Cobro { id: string; provider: string; status: "pending" | "authorized" | "captured" | "failed" | "cancelled"; amount: string; currency: string; capturedAt: string | null; createdAt: string; methodName: string; refunds: { amount: string; reason: string | null; createdAt: string }[] }
 export interface Envio { id: string; carrier: string | null; trackingNumber: string | null; trackingUrl: string | null; status: string; shippedAt: string | null; warehouseName: string | null }
-export interface Pedido extends Omit<PedidoEnLista, "units"> { items: LineaDePedido[]; shippingAddress: DireccionDePedido | null; billingAddress: DireccionDePedido | null; payments: Cobro[] | null; shipments: Envio[]; returns: Devolucion[] }
+export interface Pedido extends Omit<PedidoEnLista, "units"> { items: LineaDePedido[]; shippingAddress: DireccionDePedido | null; billingAddress: DireccionDePedido | null; payments: Cobro[] | null; shipments: Envio[]; returns: Devolucion[];
+  invoices: FacturaCorta[]; invoicing: { ready: boolean; missing: string[]; ownData: boolean } | null }
+export interface FacturaCorta { id: string; kind: "invoice" | "credit_note"; name: string; issuedAt: string; total: string }
+export interface LineaDeFactura { orderItemId: string | null; description: string; sku: string | null; quantity: number; unitPrice: string; taxRate: string; base: string; tax: string; total: string }
+export interface Parte { name: string | null; legalName?: string; taxId: string | null; line1?: string; line2?: string | null; postalCode?: string; city?: string; region?: string | null; country?: string; countryName?: string; email?: string; storeName?: string }
+export interface Factura { id: string; kind: "invoice" | "credit_note"; series: string; number: number; name: string; issuedAt: string; currency: string; subtotal: string; taxTotal: string; total: string;
+  seller: Parte; buyer: Parte; lines: LineaDeFactura[]; taxes: { rate: string; base: string; tax: string }[]; orderId: string; orderName: string; rectifiesId: string | null; rectifiesName: string | null; reason: string | null }
+export const CLASES_DE_FACTURA: Record<Factura["kind"], string> = { invoice: "Factura", credit_note: "Factura rectificativa" };
 export interface Devolucion { id: string; status: string; reason: string | null; receivedAt: string | null; items: { orderItemId: string; quantity: number; restock: boolean }[]; refunded: string | null }
 /** Una forma de envío de la tienda con los países a los que llega, para ofrecerla al apuntar un pedido. */
 export interface EnvioDeTienda { id: string; name: string; price: string; freeOver: string | null; countries: string[] }

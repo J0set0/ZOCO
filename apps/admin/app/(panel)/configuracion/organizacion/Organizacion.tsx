@@ -6,16 +6,17 @@ import { aFecha } from "../../../../componentes/formato";
 import { Icono } from "../../../../componentes/Icono";
 import { avisar, Hoja } from "../../../../componentes/Interactivas";
 import { errorDe, pedir, textoDe, type Problema } from "../../../../componentes/pedir";
+import { CamposFiscales, enUnaLinea, faltanFiscales, leerFiscales, type Fiscales } from "../../../../componentes/fiscales";
 import { Alerta, Campo, Fila, Pildora, Tarjeta } from "../../../../componentes/piezas";
 
-export interface Actual { id: string; name: string; slug: string; createdAt: string }
+export interface Actual { id: string; name: string; slug: string; createdAt: string; billing?: Partial<Fiscales> }
 export interface Mia { id: string; name: string; slug: string; role: { key: string; name: string }; current: boolean }
 
 export function Organizacion({ actual, mias, puedoCambiar }: { actual: Actual | null; mias: Mia[]; puedoCambiar: boolean }) {
   const router = useRouter();
   const [crear, setCrear] = useState(false);
   const [ocupado, setOcupado] = useState("");
-  const [problema, setProblema] = useState<{ donde: "nombre" | "crear" | "pasar"; p: Problema } | null>(null);
+  const [problema, setProblema] = useState<{ donde: "nombre" | "crear" | "pasar" | "fiscales"; p: Problema } | null>(null);
   const cerrar = useCallback(() => { setCrear(false); setProblema(null); }, []);
 
   async function guardarNombre(e: FormEvent<HTMLFormElement>) {
@@ -26,6 +27,14 @@ export function Organizacion({ actual, mias, puedoCambiar }: { actual: Actual | 
     setOcupado("");
     if (!r.ok) { setProblema({ donde: "nombre", p: r.problema }); return; }
     avisar("Nombre guardado"); router.refresh();
+  }
+  async function guardarFiscales(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setOcupado("fiscales"); setProblema(null);
+    const r = await pedir("PATCH", "/organizations/current", { billing: leerFiscales(new FormData(e.currentTarget), "org") });
+    setOcupado("");
+    if (!r.ok) { setProblema({ donde: "fiscales", p: r.problema }); return; }
+    avisar("Datos fiscales guardados"); router.refresh();
   }
   async function crearOtra(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -44,8 +53,8 @@ export function Organizacion({ actual, mias, puedoCambiar }: { actual: Actual | 
     avisar(`Ahora estás en ${o.name}`); router.refresh();
   }
 
-  const de = (donde: "nombre" | "crear" | "pasar") => (problema?.donde === donde ? problema.p : null);
-  const general = (donde: "nombre" | "crear" | "pasar") => { const p = de(donde); return p ? textoDe(p) : ""; };
+  const de = (donde: "nombre" | "crear" | "pasar" | "fiscales") => (problema?.donde === donde ? problema.p : null);
+  const general = (donde: "nombre" | "crear" | "pasar" | "fiscales") => { const p = de(donde); return p ? textoDe(p) : ""; };
   return (
     <div className="pila doble">
       <Tarjeta titulo="Esta organización">
@@ -81,6 +90,19 @@ export function Organizacion({ actual, mias, puedoCambiar }: { actual: Actual | 
               derecha={o.current ? undefined : <button type="button" className="btn mini" disabled={ocupado === o.id} onClick={() => pasarA(o)}>{ocupado === o.id ? "Entrando…" : "Entrar"}</button>} />
           ))}
         </ul>
+      </Tarjeta>
+
+      <Tarjeta titulo="Datos para las facturas">
+        {actual && puedoCambiar ? (
+          <form onSubmit={guardarFiscales} noValidate key={JSON.stringify(actual.billing ?? {})}>
+            {general("fiscales") ? <Alerta>{general("fiscales")}</Alerta> : null}
+            {faltanFiscales(actual.billing) ? <Alerta tono="aviso">Sin estos datos, los pedidos se cobran pero no se emite su factura. Cuando los guardes, podrás emitir las que falten desde cada pedido.</Alerta> : null}
+            <p className="apagado" style={{ marginBottom: "var(--e3)" }}>Salen como vendedor en las facturas de todas tus tiendas. Cambiarlos no altera las facturas ya emitidas.</p>
+            <CamposFiscales antes={actual.billing} problema={de("fiscales")} grupo="org" campo="billing" />
+            <button type="submit" className="btn suave" disabled={ocupado === "fiscales"}>{ocupado === "fiscales" ? "Guardando…" : "Guardar los datos fiscales"}</button>
+          </form>
+        ) : actual && !faltanFiscales(actual.billing) ? <p>{enUnaLinea(actual.billing as Fiscales)}</p>
+          : <p className="apagado">Todavía no hay datos fiscales. Solo quien administra la organización puede ponerlos.</p>}
       </Tarjeta>
 
       <Hoja abierta={crear} alCerrar={cerrar} titulo="Crear otra organización" sub="Serás su propietario. Empieza vacía: sin tiendas ni personas.">

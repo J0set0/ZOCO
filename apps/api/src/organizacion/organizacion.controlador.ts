@@ -7,9 +7,11 @@ import { Identificador, Pagina } from "../nucleo/comun.js";
 import { selloDeSesion } from "../nucleo/criptografia.js";
 import { TOPES } from "../nucleo/servicios.js";
 import { claveNueva, correo, leer, textoCorto, z } from "../nucleo/validar.js";
+import { DatosFiscales } from "../facturas/fiscal.esquema.js";
 import { OrganizacionServicio } from "./organizacion.servicio.js";
 
 const Nombre = z.object({ name: textoCorto("el nombre") });
+const CambiarOrganizacion = z.object({ name: textoCorto("el nombre"), billing: DatosFiscales.nullable() }).partial().strict().refine((d) => Object.keys(d).length > 0, "No hay nada que cambiar");
 const tiendaOpcional = z.uuid("Esa tienda no existe").nullable().optional();
 const CambiarPersona = z.object({ roleId: z.uuid("Ese rol no existe").optional(), storeId: tiendaOpcional }).refine((d) => d.roleId !== undefined || d.storeId !== undefined, "No hay nada que cambiar");
 const Invitar = z.object({ email: correo, roleId: z.uuid("Elige un rol"), storeId: tiendaOpcional });
@@ -42,7 +44,7 @@ export class OrganizacionControlador {
 
   @Patch("organizations/current") @Permiso("organizacion.administrar")
   @ApiOperation({ summary: "Cambiar los datos de la organización" })
-  cambiar(@Llama() quien: Quien, @Body() cuerpo: unknown) { return this.organizacion.cambiar(quien, leer(Nombre, cuerpo)); }
+  cambiar(@Llama() quien: Quien, @Body() cuerpo: unknown) { return this.organizacion.cambiar(quien, leer(CambiarOrganizacion, cuerpo)); }
 
   @Get("members") @Permiso("usuarios.gestionar")
   @ApiOperation({ summary: "Personas de la organización" })

@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**282 direcciones**: 1 ya construida, 172 de la fase 1, 83 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**284 direcciones**: 1 ya construida, 174 de la fase 1, 83 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -239,6 +239,8 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | POST | `/stores/{storeId}/orders/{pedidoId}/invoices` | Emitir la factura de un pedido | `facturas.emitir` | 1 | No se repite |
 | POST | `/stores/{storeId}/orders/{pedidoId}/invoices/{facturaId}/rectify` | Emitir una factura rectificativa | `facturas.emitir` | 1 | No se repite |
 | GET | `/stores/{storeId}/orders/{pedidoId}/invoices/{facturaId}/pdf` | Descargar una factura en PDF | `pedidos.ver` | 1 |  |
+| GET | `/stores/{storeId}/invoices` | Facturas y rectificativas de la tienda | `pedidos.ver` | 1 | Por páginas |
+| GET | `/stores/{storeId}/invoices/{facturaId}` | Ver una factura | `pedidos.ver` | 1 |  |
 
 ## Pagos
 

@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { aFecha } from "../../../../componentes/formato";
 import { Icono } from "../../../../componentes/Icono";
 import { avisar, Hoja } from "../../../../componentes/Interactivas";
+import { CamposFiscales, enUnaLinea, faltanFiscales, leerFiscales, type Fiscales } from "../../../../componentes/fiscales";
 import { errorDe, pedir, textoDe, type Problema } from "../../../../componentes/pedir";
 import { Alerta, Campo, Casillas, Fila, Seleccion, Tarjeta } from "../../../../componentes/piezas";
 import { conValor, IDIOMAS, MONEDAS, nombreDeIdioma, nombreDePais, ORDEN_DE_TIPOS, PAISES, TIPOS, ZONAS, type Tienda } from "../../../../componentes/tiendas";
@@ -13,9 +14,13 @@ import { useAccion } from "../../../../componentes/usarAccion";
 type Abierta = "duplicar" | "archivar" | null;
 const general = (p: Problema | null) => (p ? textoDe(p) : "");
 
-export function General({ tienda: t, marca, puedo, puedoCrear, gestiona }: { tienda: Tienda; marca: Record<string, string>; puedo: boolean; puedoCrear: boolean; gestiona: boolean }) {
+export interface Facturacion { prefix?: string; own?: Fiscales; facturas: number; deLaOrganizacion: Partial<Fiscales> | null }
+
+export function General({ tienda: t, marca, facturacion: fa, puedo, puedoCrear, gestiona }: { tienda: Tienda; marca: Record<string, string>; facturacion: Facturacion; puedo: boolean; puedoCrear: boolean; gestiona: boolean }) {
   const router = useRouter();
-  const datos = useAccion(), idiomas = useAccion(), contacto = useAccion(), accion = useAccion();
+  const datos = useAccion(), idiomas = useAccion(), contacto = useAccion(), accion = useAccion(), facturas = useAccion();
+  const [propios, setPropios] = useState(Boolean(fa.own));
+  const anio = new Date().getFullYear();
   const [hoja, setHoja] = useState<Abierta>(null);
   const [claveDeCopia, setClaveDeCopia] = useState("");
   const cerrar = () => { setHoja(null); accion.limpiar(); };
@@ -41,6 +46,12 @@ export function General({ tienda: t, marca, puedo, puedoCrear, gestiona }: { tie
     const f = new FormData(e.currentTarget);
     const o = (campo: string) => String(f.get(campo)).trim() || null;
     void contacto.hacer(() => pedir("PATCH", `/stores/${t.id}/settings`, { branding: { displayName: o("displayName"), supportEmail: o("supportEmail"), supportPhone: o("supportPhone") } }), "Datos de contacto guardados");
+  }
+  function guardarFacturacion(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget), prefijo = String(f.get("prefijo") ?? "").trim().toUpperCase();
+    const billing = { ...(fa.facturas === 0 ? { prefix: prefijo || null } : {}), own: propios ? leerFiscales(f, "tienda") : null };
+    void facturas.hacer(() => pedir("PATCH", `/stores/${t.id}/settings`, { billing }), "Datos de facturación guardados");
   }
   function duplicar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -107,6 +118,27 @@ export function General({ tienda: t, marca, puedo, puedoCrear, gestiona }: { tie
             </form>
           </Tarjeta>
         </div>
+      </div>
+
+      <div className="bloque">
+        <Tarjeta titulo="Facturas de esta tienda">
+          <form onSubmit={guardarFacturacion} noValidate key={JSON.stringify([fa.prefix, fa.own, fa.facturas])}>
+            <fieldset className="sin-marco" disabled={!puedo}>
+              {general(facturas.problema) ? <Alerta>{general(facturas.problema)}</Alerta> : null}
+              <p className="apagado" style={{ marginBottom: "var(--e3)" }}>La factura de cada pedido se emite sola en cuanto queda cobrado, y la rectificativa cuando se devuelve dinero.</p>
+              <Campo id="prefijo" etiqueta="Prefijo de las facturas" defaultValue={fa.prefix ?? ""} error={errorDe(facturas.problema, "billing.prefix")} maxLength={6} autoComplete="off" autoCapitalize="characters"
+                disabled={fa.facturas > 0} placeholder="Se pone solo con las iniciales"
+                ayuda={fa.facturas > 0 ? `Ya ha emitido ${fa.facturas === 1 ? "1 factura" : `${fa.facturas} facturas`}: el prefijo ya no cambia. Se numeran ${fa.prefix}-${anio}-0001, ${fa.prefix}-${anio}-0002…`
+                  : "De 1 a 6 letras o cifras. Si lo dejas vacío, se pone solo con las iniciales de la tienda en la primera factura. Una vez emitida, ya no cambia."} />
+              <Seleccion id="quien" etiqueta="Quién factura" value={propios ? "propios" : "organizacion"} onChange={(e) => setPropios(e.target.value === "propios")}
+                opciones={[{ valor: "organizacion", nombre: fa.deLaOrganizacion?.legalName ? `La organización: ${fa.deLaOrganizacion.legalName}` : "La organización" }, { valor: "propios", nombre: "Esta tienda, con sus propios datos fiscales" }]} />
+              {!propios && faltanFiscales(fa.deLaOrganizacion) ? <Alerta tono="aviso">La organización todavía no tiene datos fiscales: sin ellos no se emiten facturas. Se ponen en Configuración, apartado Organización.</Alerta> : null}
+              {!propios && !faltanFiscales(fa.deLaOrganizacion) ? <p className="apagado mini" style={{ marginBottom: "var(--e3)" }}>{enUnaLinea(fa.deLaOrganizacion as Fiscales)}</p> : null}
+              {propios ? <CamposFiscales antes={fa.own} problema={facturas.problema} grupo="tienda" campo="billing.own" /> : null}
+              {puedo ? <button type="submit" className="btn suave" disabled={facturas.ocupado}>{facturas.ocupado ? "Guardando…" : "Guardar la facturación"}</button> : null}
+            </fieldset>
+          </form>
+        </Tarjeta>
       </div>
 
       <div className="bloque">

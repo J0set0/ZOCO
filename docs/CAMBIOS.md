@@ -2,6 +2,8 @@
 
 ## 0.4.0 · en curso (fase 1)
 
+- Facturas: datos fiscales de la organización (y de una tienda si los necesita), factura que sale sola al cobrar, rectificativas al devolver dinero, lista de facturas y documento imprimible. Las facturas no se pueden cambiar ni borrar.
+- Migración 6: datos fiscales de la organización y de cada tienda, y motivo de las rectificativas.
 - Pedidos: gastos de envío según la forma de envío de la tienda, y devoluciones de género ya entregado con su dinero.
 - Pedidos: apuntarlos a mano, apartar el género, cobrar con el pago de prueba o confirmando una transferencia, darles salida (el género sale del almacén como venta), apuntar la devolución del dinero, cancelar, y verlos desde la ficha del cliente.
 - Compras: proveedores y pedidos de compra en borrador, enviados, recibidos por partes o cancelados; lo recibido entra en el almacén.

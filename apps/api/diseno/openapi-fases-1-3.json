@@ -11347,6 +11347,132 @@
     ]
    }
   },
+  "/stores/{storeId}/invoices": {
+   "get": {
+    "operationId": "getStoresStoreidInvoices",
+    "summary": "Facturas y rectificativas de la tienda",
+    "tags": [
+     "Pedidos"
+    ],
+    "x-zoco-permiso": "pedidos.ver",
+    "x-zoco-fase": 1,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Limite"
+     },
+     {
+      "$ref": "#/components/parameters/Cursor"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Pagina"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/stores/{storeId}/invoices/{facturaId}": {
+   "get": {
+    "operationId": "getStoresStoreidInvoicesFacturaid",
+    "summary": "Ver una factura",
+    "tags": [
+     "Pedidos"
+    ],
+    "x-zoco-permiso": "pedidos.ver",
+    "x-zoco-fase": 1,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "facturaId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
   "/stores/{storeId}/orders/{pedidoId}/payments": {
    "get": {
     "operationId": "getStoresStoreidOrdersPedidoidPayments",

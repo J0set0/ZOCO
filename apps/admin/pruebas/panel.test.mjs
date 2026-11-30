@@ -442,6 +442,7 @@ try {
     const creado = await jose.post(T + "/orders", { email: "mostrador@ejemplo.es", items: [{ variantId: M.id, quantity: 2 }], customerNote: "Lo recoge el sábado" });
     assert.equal(creado.status, 201, creado.html);
     const pedido = JSON.parse(creado.html), ficha = `/pedidos/${d.tienda}/${pedido.id}`;
+    d.pedido = pedido.id;
     const lista = pantalla((await jose.get("/pedidos?tienda=" + d.tienda)).html);
     for (const t of ["#1001 · mostrador@ejemplo.es", "Apuntado a mano", "Sin cobrar", "119,80\u00a0€", `href="${ficha}"`]) assert.ok(lista.includes(t), "falta «" + t + "» en la lista de pedidos");
     const abierta = await jose.get(ficha);
@@ -499,6 +500,40 @@ try {
     assert.doesNotMatch(deMarta, /Crear pedido/);
     assert.doesNotMatch(pantalla((await marta.get(`/pedidos/${d.tienda}/${otro.id}`)).html), /<button/);
     assert.match((await marta.get("/pedidos/nuevo?tienda=" + d.tienda)).html, /No tienes permiso para ver esto/);
+  });
+
+  await prueba("las facturas: qué falta para facturar, la factura que sale sola al cobrar, su lista y su documento imprimible", async () => {
+    const T = "/api/v1/stores/" + d.tienda, anio = new Date().getFullYear(), ficha = `/pedidos/${d.tienda}/${d.pedido}`;
+    let vista = pantalla((await jose.get(ficha)).html);
+    for (const t of ["Factura", "no se ha emitido su factura: falta la razón social, el NIF", "de la organización", "Poner los datos fiscales", 'href="/configuracion/organizacion"']) assert.ok(vista.includes(t), "falta «" + t + "» en el pedido sin datos fiscales");
+    const org = pantalla((await jose.get("/configuracion/organizacion")).html);
+    for (const t of ["Datos para las facturas", "Sin estos datos, los pedidos se cobran pero no se emite su factura", "Razón social o nombre completo", "Guardar los datos fiscales"]) assert.ok(org.includes(t), "falta «" + t + "» en la organización");
+    assert.equal((await jose.pedir("PATCH", "/api/v1/organizations/current", { billing: { legalName: "Mis Tiendas Online, S. L.", taxId: "B12345674", line1: "Calle Real, 1", postalCode: "13240", city: "La Solana", country: "ES" } })).status, 200);
+    vista = pantalla((await jose.get(ficha)).html);
+    for (const t of ["Está cobrado y todavía no tiene factura", "Emitir la factura"]) assert.ok(vista.includes(t), "falta «" + t + "» con los datos fiscales puestos");
+    const M = JSON.parse((await jose.get(T + "/inventory")).html).data.find((x) => x.sku === "MAI-M");
+    const prueba = JSON.parse((await jose.get(T + "/payment-methods")).html).data.find((f) => f.provider === "prueba");
+    const nuevo = JSON.parse((await jose.post(T + "/orders", { email: "factura@ejemplo.es", items: [{ variantId: M.id, quantity: 1, unitPrice: "59.90" }] })).html);
+    assert.equal((await jose.post(`${T}/orders/${nuevo.id}/payments`, { paymentMethodId: prueba.id })).status, 201);
+    const facturas = JSON.parse((await jose.get(`${T}/orders/${nuevo.id}/invoices`)).html).data;
+    assert.equal(facturas.length, 1, "la factura sale sola al cobrar");
+    const f = facturas[0], numero = `BS-${anio}-0001`;
+    assert.equal(f.name, numero);
+    vista = pantalla((await jose.get(`/pedidos/${d.tienda}/${nuevo.id}`)).html);
+    for (const t of [`${numero} · <span class="num">59,90\u00a0€</span>`, "Factura · ", `href="/pedidos/facturas/${d.tienda}/${f.id}"`]) assert.ok(vista.includes(t), "falta «" + t + "» en el pedido facturado");
+    const lista = await jose.get("/pedidos/facturas?tienda=" + d.tienda);
+    for (const t of ["<title>Facturas · ZOCO</title>", numero, "factura@ejemplo.es", "59,90\u00a0€", "Rectificativas"]) assert.ok(lista.html.includes(t), "falta «" + t + "» en la lista de facturas");
+    assert.match(pantalla(lista.html), /<a [^>]*aria-current="page"[^>]*>Facturas<\/a>/);
+    const documento = await jose.get(`/pedidos/facturas/${d.tienda}/${f.id}`);
+    for (const t of [`<title>Factura ${numero} · ZOCO</title>`, "Imprimir o guardar en PDF", "Mis Tiendas Online, S. L.", "NIF B12345674", "13240 La Solana", "Bici Sur", "factura@ejemplo.es", "Maillot Sierra Nevada · M", "Ref. MAI-M", "Base imponible", "49,50\u00a0€", "10,40\u00a0€", "21 %", "Desglose por tipo de impuesto", "59,90\u00a0€"])
+      assert.ok(documento.html.includes(t), "falta «" + t + "» en el documento de la factura");
+    assert.equal((await jose.get(`/pedidos/facturas/${d.tienda}/00000000-0000-4000-8000-000000000000`)).status, 404);
+    const tienda = pantalla((await jose.get("/tiendas/" + d.tienda)).html);
+    for (const t of ["Facturas de esta tienda", "Ya ha emitido 1 factura: el prefijo ya no cambia", `BS-${anio}-0001`, "La organización: Mis Tiendas Online, S. L."]) assert.ok(tienda.includes(t), "falta «" + t + "» en la tienda");
+    // Marta solo lee: ve las facturas, sin poder emitir ni cambiar los datos fiscales.
+    assert.match((await marta.get(`/pedidos/facturas/${d.tienda}/${f.id}`)).html, /Mis Tiendas Online, S\. L\./);
+    assert.doesNotMatch(pantalla((await marta.get(ficha)).html), /Emitir la factura/);
+    assert.doesNotMatch(pantalla((await marta.get("/configuracion/organizacion")).html), /Guardar los datos fiscales/);
   });
 
   await prueba("los clientes: lista, ficha con direcciones y permisos, grupos, y lo que queda al borrar sus datos", async () => {

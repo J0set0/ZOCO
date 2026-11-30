@@ -234,13 +234,13 @@ export class TiendasServicio {
   async ajustes(quien: Quien, id: string) {
     return this.bd.con(contextoDe(quien), async (tx) => {
       await this.tienda(tx, quien, id);
-      const a = await tx.storeSettings.findUnique({ where: { storeId: id }, select: { branding: true, seo: true, ai: true, updatedAt: true } });
-      return a ?? { branding: {}, seo: {}, ai: {}, updatedAt: null };
+      const a = await tx.storeSettings.findUnique({ where: { storeId: id }, select: { branding: true, seo: true, ai: true, billing: true, updatedAt: true } });
+      return { ...(a ?? { branding: {}, seo: {}, ai: {}, billing: {}, updatedAt: null }), invoices: await tx.invoice.count({ where: { storeId: id, kind: "invoice" } }) };
     });
   }
 
   /** Cambia solo lo que llega; un valor vacío (null) quita ese dato. */
-  async cambiarAjustes(quien: Quien, id: string, datos: { branding?: Record<string, unknown>; seo?: Record<string, unknown>; ai?: Record<string, unknown> }) {
+  async cambiarAjustes(quien: Quien, id: string, datos: { branding?: Record<string, unknown>; seo?: Record<string, unknown>; ai?: Record<string, unknown>; billing?: Record<string, unknown> }) {
     const mezclar = (antes: unknown, cambios: Record<string, unknown> | undefined): object => {
       const junto: Record<string, unknown> = { ...((antes ?? {}) as Record<string, unknown>), ...(cambios ?? {}) };
       for (const k of Object.keys(junto)) if (junto[k] === null) delete junto[k];
@@ -249,8 +249,15 @@ export class TiendasServicio {
     return this.bd.con(contextoDe(quien), async (tx) => {
       await this.tiendaViva(tx, quien, id);
       const antes = await tx.storeSettings.findUnique({ where: { storeId: id } });
-      const nuevo = { branding: mezclar(antes?.branding, datos.branding), seo: mezclar(antes?.seo, datos.seo), ai: mezclar(antes?.ai, datos.ai), updatedAt: new Date() };
-      const a = await tx.storeSettings.upsert({ where: { storeId: id }, create: { ...this.base(quien, id), ...nuevo }, update: nuevo, select: { branding: true, seo: true, ai: true, updatedAt: true } });
+      const prefijo = datos.billing?.prefix;
+      if (prefijo !== undefined && prefijo !== (antes?.billing as { prefix?: string } | undefined)?.prefix) {
+        // El prefijo da nombre a la serie de facturas: una vez emitida la primera, ya no cambia.
+        if (await tx.invoice.count({ where: { storeId: id } })) throw choca("Esta tienda ya ha emitido facturas", "Su prefijo ya no se puede cambiar.");
+        if (prefijo && (await tx.storeSettings.findFirst({ where: { organizationId: quien.organizacionId!, storeId: { not: id }, billing: { path: ["prefix"], equals: prefijo } }, select: { storeId: true } })))
+          throw noValido([{ field: "billing.prefix", message: `Otra tienda ya usa el prefijo ${prefijo}` }]);
+      }
+      const nuevo = { branding: mezclar(antes?.branding, datos.branding), seo: mezclar(antes?.seo, datos.seo), ai: mezclar(antes?.ai, datos.ai), billing: mezclar(antes?.billing, datos.billing), updatedAt: new Date() };
+      const a = await tx.storeSettings.upsert({ where: { storeId: id }, create: { ...this.base(quien, id), ...nuevo }, update: nuevo, select: { branding: true, seo: true, ai: true, billing: true, updatedAt: true } });
       await anotar(tx, quien, "tienda.configurar", "tienda", id, { apartados: Object.keys(datos) }, id);
       return a;
     });

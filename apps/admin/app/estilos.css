@@ -393,3 +393,44 @@ fieldset.sin-marco{border:0;padding:0;margin:0;min-width:0}
 /* Acciones que no se estiran: un botón normal y, a su derecha, la acción destructiva como enlace discreto */
 .acciones.sueltas{align-items:center;justify-content:space-between}
 .acciones.sueltas .btn{flex:0 1 auto}
+
+/* ───────── Documento para el cliente (factura): fondo claro, imprimible en A4 ───────── */
+.documento{background:#fff;color:#16141f;border:1px solid var(--linea);border-radius:var(--radio);padding:var(--e5);max-width:900px;font-size:14px;line-height:1.45}
+.documento h2{font-size:24px;margin:2px 0 0}
+.documento h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#6b6880;margin-bottom:var(--e1)}
+.documento address{font-style:normal}.documento address span{display:block}
+.doc-cab{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--e4);padding-bottom:var(--e4);border-bottom:2px solid #16141f}
+.doc-tienda{color:#6b6880;font-weight:600}
+.doc-datos{display:grid;grid-template-columns:auto auto;gap:2px var(--e4);margin:0;align-content:start}
+.doc-datos dt{color:#6b6880}.doc-datos dd{margin:0;text-align:right;font-weight:600}
+.doc-motivo{margin-top:var(--e3);padding:var(--e2) var(--e3);background:#fbf6ea;border-radius:8px}
+.doc-partes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--e4);margin:var(--e4) 0}
+.doc-tabla,.doc-desglose{width:100%;border-collapse:collapse}
+.doc-tabla th,.doc-desglose th{font-size:12px;font-weight:600;color:#6b6880;text-align:left;padding:6px 8px;border-bottom:1px solid #d9d6e4}
+.doc-tabla td,.doc-desglose td{padding:8px;border-bottom:1px solid #ecebf2;vertical-align:top}
+.doc-tabla td small{display:block;color:#6b6880}
+.doc-tabla .d,.doc-desglose .d{text-align:right;white-space:nowrap}
+.doc-pie{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:var(--e4);margin-top:var(--e4)}
+.doc-desglose{width:auto;min-width:260px;flex:0 1 360px}
+.doc-totales{display:grid;grid-template-columns:auto auto;gap:4px var(--e5);margin:0;min-width:220px}
+.doc-totales dt{color:#6b6880}.doc-totales dd{margin:0;text-align:right}
+.doc-totales .doc-total{font-size:18px;font-weight:800;color:#16141f;padding-top:var(--e2);border-top:2px solid #16141f}
+/* En el móvil, cada línea de la factura se lee de arriba abajo, con el nombre de cada dato a la izquierda. */
+@media screen and (max-width:619px){
+  .documento{padding:var(--e4)}
+  .doc-tabla thead{display:none}
+  .doc-tabla tr{display:block;padding:var(--e2) 0;border-bottom:1px solid #ecebf2}
+  .doc-tabla td{display:flex;justify-content:space-between;gap:var(--e3);border:0;padding:2px 0}
+  .doc-tabla td:first-child{display:block;font-weight:600;padding-bottom:4px}
+  .doc-tabla td[data-titulo]::before{content:attr(data-titulo);color:#6b6880;font-weight:400}
+  .doc-desglose{flex-basis:100%}
+}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff}
+  .lateral,.inferior,.no-imprimir,.breve{display:none!important}
+  .armazon{display:block}
+  .cuerpo{padding:0!important;max-width:none}
+  .documento{border:0;border-radius:0;padding:0;max-width:none;font-size:11pt}
+  .doc-tabla tr{break-inside:avoid}
+}

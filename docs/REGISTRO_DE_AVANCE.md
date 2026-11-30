@@ -14,6 +14,46 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 1.8c · 30 nov 2026 · Las facturas
+
+**Lo que elegiste** (encuesta del 30 nov): que las facturas las emita ZOCO, con los mismos datos fiscales para todas las tiendas (y la opción de que una tienda tenga los suyos), y que se emitan solas al cobrar.
+
+**Qué funciona**
+
+- **Datos fiscales**: en Configuración, apartado Organización, se ponen la razón social, el NIF y el domicilio. En España se comprueban la letra o el dígito de control del NIF (DNI, NIE o NIF de sociedad) y el código postal. Una tienda puede facturar con datos propios desde su pestaña General.
+- **La factura sale sola al cobrar** un pedido (con el pago de prueba o al confirmar una transferencia). Lleva una línea por producto y otra por los gastos de envío, con su base imponible, tipo, cuota y total, el desglose por tipo de impuesto y los datos del vendedor y del cliente.
+- **Sin datos fiscales no se inventa nada**: el pedido se cobra igual y su ficha avisa de qué falta, con un botón para ir a ponerlo. Cuando están, el pedido ofrece «Emitir la factura».
+- **Rectificativas**: al devolver dinero sale sola la rectificativa, entera si se anula la venta antes de salir o solo de las unidades devueltas (sin el envío), con su motivo y la factura que rectifica.
+- **Numeración**: cada tienda tiene su serie por año, por ejemplo BS-2026-0001, y las rectificativas la suya, R-BS-2026-0001. El prefijo se pone solo con las iniciales de la tienda y, una vez emitida la primera factura, ya no cambia. Dos tiendas de la misma organización nunca comparten prefijo, así que los números no se repiten.
+- **No se pueden tocar**: la base de datos solo deja leer y añadir facturas; ni cambiarlas ni borrarlas, ni siquiera desde dentro. Cada factura guarda su copia de los datos del vendedor y del cliente: cambiar después la razón social o borrar los datos de un cliente no altera ninguna factura emitida.
+- **Pantallas**: tarjeta «Factura» en cada pedido, apartado «Facturas» en Pedidos (todas, facturas, rectificativas) y el documento de cada factura, que se imprime o se guarda en PDF en A4 desde el propio navegador, sin menús ni botones.
+
+**Pruebas:** 234 de 234 superadas (17 de plantillas, 64 de base de datos, 125 de API, 2 del trabajador y 26 del panel). De las facturas: 5 en la API y 1 en el panel.
+
+**Recorrido con navegador de verdad:** 919 comprobaciones y 1.001 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada. En el primer ancho cobra un pedido sin datos fiscales, sigue el aviso hasta la organización, se equivoca a propósito con el NIF, lo corrige, vuelve y emite la factura a mano; en los demás comprueba que sale sola. En todos abre el documento, comprueba lo que trae, lo mira tal como se imprime y en el último lo guarda en PDF; después comprueba las dos rectificativas y la lista de facturas.
+
+**Arreglado de paso:** el aviso breve («Pedido cobrado») se quedaba a la vista al cambiar de pantalla y aparecía, por ejemplo, en Configuración. Ahora desaparece al cambiar de pantalla, salvo los cuatro que anuncian justo ese salto («Producto creado», «Tienda creada», «Pedido creado» y el del pedido de compra), que pasan a la pantalla siguiente. Se ha arreglado en la pieza, así que vale para todo el panel, y el recorrido comprueba los dos casos.
+
+**Plantillas de la tienda:** elegiste 37 temas de pago de Shopify como referencia de aspecto. Serán 8 plantillas propias de ZOCO con 37 estilos (decisiones 101 y 102). Primero se termina la fase 1; después llega la maqueta con Lujo sereno, Vende rápido, Gran catálogo y Moda editorial.
+
+**Lo que no se ha podido probar**
+
+- Un móvil real, un revisor independiente del diseño y la impresión en una impresora de verdad (sí se ha generado y mirado el PDF).
+
+**Límites conocidos**
+
+- **VeriFactu**: las facturas de ZOCO todavía no van firmadas ni con el código QR ni se mandan a Hacienda como pide VeriFactu. Será una entrega aparte, antes de que sea obligatorio. La fecha que dice la ley vigente es 2027 (1 de enero para sociedades y 1 de julio para autónomos) y Hacienda anunció que la retrasará a octubre de 2028; he encontrado fuentes que dicen que ese retraso ya está en el BOE y otras que no. Confírmalo con tu gestor.
+- **Factura completa o simplificada**: cuando el cliente no ha dado su dirección, la factura sale solo con su correo. Conviene que tu gestor confirme cuándo basta con una factura simplificada.
+- El PDF lo genera el navegador al imprimir. El que haga el servidor, para mandarlo por correo al cliente, llegará con los correos al cliente.
+- No se puede emitir a mano una rectificativa por otro motivo (por ejemplo, para corregir un dato mal puesto): de momento solo salen al devolver dinero.
+- Si un pedido se cobró y se devolvió parte del dinero antes de tener los datos fiscales, la factura que se emita después es del pedido entero.
+
+**Aprobado por delegación:** las decisiones 95 a 100 de `DECISIONES.md`. La 94 la elegiste tú.
+
+**Para ti (sin prisa):** enséñale a tu gestor la factura de ejemplo y las decisiones 83, 87, 91, 97 y 100; y la fecha de VeriFactu.
+
+**Siguiente:** entrega 1.5b, fotos de producto y archivos de descarga. Después la 1.9 (importar y exportar) y la 1.8d (envíos por partes).
+
 ## Entrega 1.8b · 30 nov 2026 · Gastos de envío y devoluciones de lo ya entregado
 
 **Qué funciona**

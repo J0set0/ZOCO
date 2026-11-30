@@ -47,6 +47,8 @@ model Organization {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  /// Datos fiscales con los que factura: razón social, NIF y domicilio.
+  billing   Json      @default("{}")
 
   memberships   Membership[]
   roles         Role[]
@@ -327,6 +329,8 @@ model StoreSettings {
   branding       Json     @default("{}")
   seo            Json     @default("{}")
   ai             Json     @default("{}")
+  /// Prefijo de sus facturas y, si los tiene, datos fiscales propios que sustituyen a los de la organización.
+  billing        Json     @default("{}")
   updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
@@ -2019,6 +2023,8 @@ model Invoice {
   seller Json
   buyer Json
   lines Json
+  /// En una rectificativa, por qué se emite.
+  reason String?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)

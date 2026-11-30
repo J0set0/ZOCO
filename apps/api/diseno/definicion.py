@@ -164,6 +164,8 @@ ruta("GET", f"{O}/invoices", "Facturas de un pedido", "pedidos.ver", 1, G)
 ruta("POST", f"{O}/invoices", "Emitir la factura de un pedido", "facturas.emitir", 1, G, "idem")
 ruta("POST", f"{O}/invoices/{{facturaId}}/rectify", "Emitir una factura rectificativa", "facturas.emitir", 1, G, "idem")
 ruta("GET", f"{O}/invoices/{{facturaId}}/pdf", "Descargar una factura en PDF", "pedidos.ver", 1, G)
+ruta("GET", f"{T}/invoices", "Facturas y rectificativas de la tienda", "pedidos.ver", 1, G, "lista")
+ruta("GET", f"{T}/invoices/{{facturaId}}", "Ver una factura", "pedidos.ver", 1, G)
 G = "Pagos"
 ruta("GET", f"{O}/payments", "Cobros y reembolsos de un pedido", "pagos.ver", 1, G)
 ruta("POST", f"{O}/payments", "Empezar un cobro con el proveedor de pagos", "pagos.reembolsar", 1, G, "idem")

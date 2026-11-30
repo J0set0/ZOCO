@@ -11,11 +11,12 @@ Plataforma privada para crear, alojar y llevar varias tiendas online desde un so
 - **Catálogo**: productos, variantes, precios con historial, categorías y características.
 - **Existencias y compras**: almacenes, recuentos, traspasos, movimientos, avisos, proveedores y pedidos de compra que dan entrada al género.
 - **Clientes**: fichas, direcciones, grupos, permisos con historial, copia de sus datos y borrado a petición.
-- **Pedidos (primera parte)**: apuntarlos a mano, apartar género, cobrar con el pago de prueba o confirmando una transferencia, darles salida, cobrar gastos de envío, apuntar devoluciones y cancelar. Faltan las facturas.
+- **Pedidos (primera parte)**: apuntarlos a mano, apartar género, cobrar con el pago de prueba o confirmando una transferencia, darles salida, cobrar gastos de envío, apuntar devoluciones y cancelar.
+- **Facturas**: datos fiscales, factura que sale sola al cobrar, rectificativas al devolver dinero y documento imprimible. Falta adaptarlas a VeriFactu.
 
 ## Qué no hay todavía
 
-- La tienda pública que ven los clientes (fase 2), el cobro con tarjeta, las facturas, las fotos de producto, los archivos de descarga, los agentes de IA y la importación desde otras plataformas. El orden previsto está en `docs/HOJA_DE_RUTA.md`.
+- La tienda pública que ven los clientes (fase 2), el cobro con tarjeta, VeriFactu, las fotos de producto, los archivos de descarga, los agentes de IA y la importación desde otras plataformas. El orden previsto está en `docs/HOJA_DE_RUTA.md`.
 
 ## Arrancar en tu ordenador
 

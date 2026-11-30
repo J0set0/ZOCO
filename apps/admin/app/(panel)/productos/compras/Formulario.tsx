@@ -68,7 +68,7 @@ export function Formulario({ tienda, proveedores, almacenes, disponibles, antes 
     const cuerpo = { supplierId: proveedor, warehouseId: almacen, currency: moneda, expectedAt: fecha || null, items: puestas.map((p) => ({ variantId: p.variantId, quantity: p.unidades, unitCost: p.coste })) };
     const r = antes ? await pedir<CompraEntera>("PATCH", "/purchase-orders/" + antes.id, cuerpo) : await pedir<CompraEntera>("POST", "/purchase-orders", cuerpo);
     if (!r.ok) { setOcupado(false); setProblema(r.problema); return; }
-    avisar(antes ? "Pedido de compra guardado" : "Pedido de compra creado en borrador");
+    avisar(antes ? "Pedido de compra guardado" : "Pedido de compra creado en borrador", { sigue: true });
     router.push(`/productos/compras/${r.datos.id}?tienda=${tienda.id}`); router.refresh();
   }
   const general = problema ? textoDe(problema) : "", deLineas = malos.items || problema?.errors?.find((x) => x.field.startsWith("items"))?.message;

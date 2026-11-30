@@ -38,7 +38,7 @@ export function Nuevo({ tienda, impuestos, categorias }: { tienda: Tienda; impue
         ...(precio ? { price: { amount: aImporte(precio), compareAtAmount: anterior ? aImporte(anterior) : null, costAmount: coste ? aImporte(coste) : null } } : {}) },
     });
     if (!r.ok) { setOcupado(false); setProblema(r.problema); return; }
-    avisar("Producto creado");
+    avisar("Producto creado", { sigue: true });
     router.push(`/productos/${tienda.id}/${r.datos.id}`); router.refresh();
   }
   /** Al corregir un campo se quita su aviso de error, sin esperar a volver a enviar. */
