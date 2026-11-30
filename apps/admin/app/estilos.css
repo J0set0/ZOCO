@@ -386,7 +386,7 @@ button.fila:hover,a.fila:hover{border-color:var(--linea-2);background:#FBFAFF}
 @media(min-width:620px){.par{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .bloque+.bloque{margin-top:var(--e4)}
 fieldset.sin-marco{border:0;padding:0;margin:0;min-width:0}
-.casillas.compactas{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--e2)}
+.casillas.compactas{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--e2)}
 .con-icono{display:flex;align-items:center;gap:var(--e2)}
 .con-icono .ico{flex:0 0 auto}
 /* Acciones que no se estiran: un botón normal y, a su derecha, la acción destructiva como enlace discreto */
