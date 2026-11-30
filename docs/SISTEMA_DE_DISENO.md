@@ -41,8 +41,10 @@ Las pantallas se montan solo con estas piezas. Un fallo de una pieza se arregla 
 | Cifra | El número y su unidad no se separan; la variación va con texto además de color |
 | Lista y fila | Título largo con puntos suspensivos; lo de la derecha no se encoge |
 | Tabla | Solo en ordenador; en móvil pasa a lista. Las cabeceras no parten línea |
-| Píldora de estado | Siempre con texto; nunca solo color |
+| Píldora de estado | Siempre con texto; nunca solo color. Solo textos cortos y fijos («Se descarga», «Activo»): un nombre que escribe alguien (un archivo, un cliente) nunca va en una píldora, porque no parte línea y se sale en el móvil; va en la línea de detalle, que se corta con puntos suspensivos |
 | Campo | Etiqueta siempre visible; el error va debajo |
+| Aviso (alerta) | Error, aviso, bien e información, cada uno con su color y su propio icono; dice qué pasa y qué hacer |
+| Elección rápida | Para escoger entre dos o tres cosas sin desplegable («Todo el pedido» o «Solo una parte»); la elegida se distingue por su fondo, no solo por el color del texto |
 | Pestañas | Se desplazan dentro de su caja sin desbordar la página |
 | Interruptor | Con nombre para lectores de pantalla |
 | Hoja emergente | Desde abajo en móvil, centrada en ordenador; se cierra tocando fuera o con Escape |

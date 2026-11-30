@@ -2,13 +2,20 @@ import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { AccesoControlador } from "./acceso/acceso.controlador.js";
 import { AccesoServicio } from "./acceso/acceso.servicio.js";
+import { ALMACEN, crearAlmacen } from "./archivos/almacen.js";
+import { ArchivosControlador } from "./archivos/archivos.controlador.js";
+import { ArchivosServicio } from "./archivos/archivos.servicio.js";
 import { CatalogoControlador } from "./catalogo/catalogo.controlador.js";
 import { CatalogoServicio } from "./catalogo/catalogo.servicio.js";
 import { ClientesControlador } from "./clientes/clientes.controlador.js";
 import { ClientesServicio } from "./clientes/clientes.servicio.js";
 import { ComprasControlador } from "./compras/compras.controlador.js";
 import { ComprasServicio } from "./compras/compras.servicio.js";
-import { CONFIGURACION, leerConfiguracion } from "./configuracion.js";
+import { DatosControlador } from "./datos/datos.controlador.js";
+import { ExportacionesServicio } from "./datos/exportaciones.servicio.js";
+import { ImportacionesControlador } from "./datos/importaciones.controlador.js";
+import { ImportacionesServicio } from "./datos/importaciones.servicio.js";
+import { CONFIGURACION, leerConfiguracion, type Configuracion } from "./configuracion.js";
 import { FacturasControlador } from "./facturas/facturas.controlador.js";
 import { FacturasServicio } from "./facturas/facturas.servicio.js";
 import { PedidosControlador } from "./pedidos/pedidos.controlador.js";
@@ -27,10 +34,11 @@ import { TiendasControlador } from "./tiendas/tiendas.controlador.js";
 import { TiendasServicio } from "./tiendas/tiendas.servicio.js";
 
 @Module({
-  controllers: [SaludControlador, AccesoControlador, OrganizacionControlador, TiendasControlador, CatalogoControlador, ExistenciasControlador, ClientesControlador, ComprasControlador, PedidosControlador, FacturasControlador],
+  controllers: [SaludControlador, AccesoControlador, OrganizacionControlador, TiendasControlador, CatalogoControlador, ExistenciasControlador, ClientesControlador, ComprasControlador, PedidosControlador, FacturasControlador, ArchivosControlador, DatosControlador, ImportacionesControlador],
   providers: [
     { provide: CONFIGURACION, useFactory: () => leerConfiguracion() },
-    Bd, Memoria, Limites, Correo, SaludServicio, AccesoServicio, OrganizacionServicio, Idempotencia, TiendasServicio, CatalogoServicio, ExistenciasServicio, ClientesServicio, ComprasServicio, PedidosServicio, FacturasServicio,
+    { provide: ALMACEN, useFactory: (cfg: Configuracion) => crearAlmacen(cfg.almacen), inject: [CONFIGURACION] },
+    Bd, Memoria, Limites, Correo, SaludServicio, AccesoServicio, OrganizacionServicio, Idempotencia, TiendasServicio, CatalogoServicio, ExistenciasServicio, ClientesServicio, ComprasServicio, PedidosServicio, FacturasServicio, ArchivosServicio, ExportacionesServicio, ImportacionesServicio,
     { provide: APP_GUARD, useClass: Guardian },
     { provide: APP_FILTER, useClass: FiltroDeErrores },
   ],

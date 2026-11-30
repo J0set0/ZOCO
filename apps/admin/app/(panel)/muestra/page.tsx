@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Grafico } from "../../../componentes/Grafico";
 import { Icono } from "../../../componentes/Icono";
 import { Interruptor, Pestanas } from "../../../componentes/Interactivas";
-import { Cabecera, Cifra, Fila, Pildora, Tarjeta, Vacio } from "../../../componentes/piezas";
+import { Alerta, Cabecera, Cifra, Fila, Pildora, Tarjeta, Vacio } from "../../../componentes/piezas";
 
 export const metadata: Metadata = { title: "Página de muestra" };
 
@@ -111,6 +111,22 @@ export default function Muestra() {
             ]}
           />
         </Tarjeta>
+        <Tarjeta titulo="Avisos y elección">
+          <div className="pila">
+            <Alerta>Así se ve un error: dice qué pasa y qué hacer.</Alerta>
+            <Alerta tono="aviso">Así se ve un aviso: algo que conviene mirar.</Alerta>
+            <Alerta tono="bien">Así se ve que algo ha ido bien.</Alerta>
+            <Alerta tono="info">Así se ve una explicación, con su propio icono.</Alerta>
+            <div className="campo">
+              <span className="et" id="m-elige">¿Qué sale en este paquete?</span>
+              <div className="seg" role="group" aria-labelledby="m-elige">
+                <button type="button" aria-pressed="true">Todo el pedido</button>
+                <button type="button" aria-pressed="false">Solo una parte</button>
+              </div>
+              <div className="ayuda">Para elegir entre dos o tres cosas sin desplegable.</div>
+            </div>
+          </div>
+        </Tarjeta>
       </div>
 
       <div style={{ marginTop: "var(--e4)" }}>
@@ -133,6 +149,38 @@ export default function Muestra() {
           <ul className="lista solo-movil">
             {MUESTRA.map((t) => <Fila key={t.direccion} larga titulo={t.nombre} detalle={`${t.ventas} · España`} derecha={<Pildora tono={t.publicada ? "bien" : ""} punto>{t.publicada ? "Publicada" : "Borrador"}</Pildora>} />)}
           </ul>
+        </Tarjeta>
+      </div>
+
+      <div style={{ marginTop: "var(--e4)" }}>
+        <Tarjeta titulo="Fotos y archivos" accion={<button type="button" className="btn"><Icono n="subir" />Subir fotos</button>}>
+          <ul className="fotos" aria-label="Fotos de ejemplo">
+            {["Maillot rojo de manga corta visto de frente, con el logotipo bordado en el pecho", "", "Detalle del tejido"].map((alt, i) => (
+              <li key={i} className="foto">
+                <div className="marco"><Icono n="foto" />{i === 0 ? <span className="sello">Portada</span> : null}</div>
+                <p className={alt ? "alt" : "alt apagado"}>{alt || "Sin descripción"}</p>
+                <div className="acc-foto">
+                  <button type="button" className="btn mini describir"><Icono n="editar" />Editar</button>
+                  <button type="button" className="btn mini icono" aria-label="Poner antes" disabled={i === 0}><Icono n="izq" /></button>
+                  <button type="button" className="btn mini icono" aria-label="Poner después" disabled={i === 2}><Icono n="der" /></button>
+                </div>
+              </li>
+            ))}
+            <li className="foto subiendo">
+              <div className="marco"><Icono n="foto" /></div>
+              <p className="alt">foto-trasera-maillot-sierra-nevada-2026-alta-resolucion.jpg</p>
+              <div className="barra" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={62} aria-label="Subiendo foto de ejemplo"><span style={{ width: "62%" }} /></div>
+              <p className="mini apagado">Subiendo… 62 %</p>
+            </li>
+          </ul>
+          <div className="campo" style={{ marginTop: "var(--e5)" }}>
+            <span className="et">Archivo</span>
+            <div className="archivo-elegido">
+              <span className="ic-s"><Icono n="descarga" /></span>
+              <div className="txt"><b>Plan de entrenamiento de 12 semanas para ciclistas de carretera.pdf</b><span className="mini apagado">12,4 MB</span></div>
+              <label className="btn mini"><Icono n="subir" />Cambiar<input type="file" hidden /></label>
+            </div>
+          </div>
         </Tarjeta>
       </div>
     </>

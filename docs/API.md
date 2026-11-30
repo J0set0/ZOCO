@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**284 direcciones**: 1 ya construida, 174 de la fase 1, 83 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**291 direcciones**: 1 ya construida, 181 de la fase 1, 83 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -136,8 +136,9 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | DELETE | `/stores/{storeId}/products/{productoId}/variants/{varianteId}` | Borrar una variante | `productos.gestionar` | 1 |  |
 | PUT | `/stores/{storeId}/products/{productoId}/variants/{varianteId}/prices` | Fijar el precio, el precio anterior y el coste de una variante | `productos.gestionar` | 1 |  |
 | GET | `/stores/{storeId}/products/{productoId}/variants/{varianteId}/prices` | Precios de una variante y su historial | `productos.ver` | 1 |  |
-| POST | `/stores/{storeId}/products/{productoId}/images` | Añadir una foto o un vídeo a un producto | `productos.gestionar` | 1 |  |
+| POST | `/stores/{storeId}/products/{productoId}/images` | Añadir una foto a un producto (los vídeos llegarán más adelante) | `productos.gestionar` | 1 |  |
 | PUT | `/stores/{storeId}/products/{productoId}/images/order` | Ordenar las fotos de un producto | `productos.gestionar` | 1 |  |
+| PATCH | `/stores/{storeId}/products/{productoId}/images/{imagenId}` | Cambiar el texto de una foto o la variante que enseña | `productos.gestionar` | 1 |  |
 | DELETE | `/stores/{storeId}/products/{productoId}/images/{imagenId}` | Quitar una foto de un producto | `productos.gestionar` | 1 |  |
 | PUT | `/stores/{storeId}/products/{productoId}/categories` | Fijar las categorías de un producto | `productos.gestionar` | 1 |  |
 | PUT | `/stores/{storeId}/products/{productoId}/relations` | Fijar los productos relacionados | `productos.gestionar` | 1 |  |
@@ -159,8 +160,10 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 
 | Método | Dirección | Qué hace | Quién puede | Fase | Notas |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/stores/{storeId}/assets` | Pedir permiso para subir un archivo (devuelve dónde subirlo) | `productos.gestionar` | 1 |  |
-| POST | `/stores/{storeId}/assets/{archivoId}/complete` | Confirmar que el archivo se ha subido | `productos.gestionar` | 1 |  |
+| POST | `/stores/{storeId}/assets` | Apuntar un archivo para subirlo (devuelve dónde subirlo) | `productos.gestionar` | 1 |  |
+| PUT | `/stores/{storeId}/assets/{archivoId}/content` | Subir el contenido de un archivo apuntado: se comprueba qué es mirando su contenido | `productos.gestionar` | 1 |  |
+| GET | `/stores/{storeId}/assets/{archivoId}/content` | Ver o descargar un archivo | `productos.ver` | 1 |  |
+| POST | `/stores/{storeId}/assets/{archivoId}/complete` | Confirmar que un archivo subido directamente al almacén ha llegado (subida directa, para archivos muy grandes) | `productos.gestionar` | 2 |  |
 | GET | `/stores/{storeId}/assets` | Lista de archivos | `productos.ver` | 1 | Por páginas |
 | DELETE | `/stores/{storeId}/assets/{archivoId}` | Borrar un archivo | `productos.gestionar` | 1 |  |
 
@@ -239,6 +242,9 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | POST | `/stores/{storeId}/orders/{pedidoId}/invoices` | Emitir la factura de un pedido | `facturas.emitir` | 1 | No se repite |
 | POST | `/stores/{storeId}/orders/{pedidoId}/invoices/{facturaId}/rectify` | Emitir una factura rectificativa | `facturas.emitir` | 1 | No se repite |
 | GET | `/stores/{storeId}/orders/{pedidoId}/invoices/{facturaId}/pdf` | Descargar una factura en PDF | `pedidos.ver` | 1 |  |
+| POST | `/stores/{storeId}/orders/{pedidoId}/downloads` | Dar los enlaces de descarga que falten (por ejemplo, si el archivo se subió después de cobrar) | `pedidos.gestionar` | 1 |  |
+| POST | `/stores/{storeId}/orders/{pedidoId}/downloads/{descargaId}/link` | Hacer un enlace de descarga nuevo para mandárselo al cliente (el anterior deja de valer) | `pedidos.gestionar` | 1 |  |
+| POST | `/stores/{storeId}/orders/{pedidoId}/downloads/{descargaId}/extend` | Dar más descargas o más días a un enlace de descarga | `pedidos.gestionar` | 1 |  |
 | GET | `/stores/{storeId}/invoices` | Facturas y rectificativas de la tienda | `pedidos.ver` | 1 | Por páginas |
 | GET | `/stores/{storeId}/invoices/{facturaId}` | Ver una factura | `pedidos.ver` | 1 |  |
 
@@ -256,14 +262,15 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 
 | Método | Dirección | Qué hace | Quién puede | Fase | Notas |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/stores/{storeId}/imports` | Empezar a traer productos, clientes o pedidos de un archivo CSV | `datos.importar` | 1 | No se repite |
+| POST | `/stores/{storeId}/imports` | Comprobar un CSV de productos o clientes (sin guardar nada) o empezar a importarlo. Entiende el CSV de ZOCO y el de Shopify | `datos.importar` | 1 | No se repite |
 | GET | `/stores/{storeId}/imports` | Importaciones hechas y en marcha | `datos.importar` | 1 | Por páginas |
 | GET | `/stores/{storeId}/imports/{importacionId}` | Avance de una importación | `datos.importar` | 1 |  |
 | GET | `/stores/{storeId}/imports/{importacionId}/errors` | Filas que no se han podido traer, con el motivo | `datos.importar` | 1 | Por páginas |
 | POST | `/stores/{storeId}/imports/{importacionId}/cancel` | Parar una importación | `datos.importar` | 1 |  |
-| POST | `/exports` | Pedir una exportación de datos a un archivo | `clientes.exportar` | 1 | No se repite |
+| POST | `/exports` | Exportar productos, clientes o pedidos de una tienda a un archivo CSV (para Excel o estándar) | `clientes.exportar` | 1 | No se repite |
 | GET | `/exports` | Exportaciones pedidas | `clientes.exportar` | 1 | Por páginas |
 | GET | `/exports/{exportacionId}` | Estado de una exportación y enlace de descarga | `clientes.exportar` | 1 |  |
+| GET | `/exports/{exportacionId}/download` | Descargar el archivo de una exportación (durante 7 días) | `clientes.exportar` | 1 |  |
 
 ## Descuentos
 
@@ -341,7 +348,7 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | GET | `/storefront/{storeId}/carts/{cartToken}/shipping-options` | Formas de envío posibles para una dirección | Cualquiera | 2 |  |
 | POST | `/storefront/{storeId}/carts/{cartToken}/checkout` | Pasar el carrito a pedido y empezar el pago | Cualquiera | 2 | No se repite |
 | GET | `/storefront/{storeId}/orders/{orderToken}` | Ver un pedido con el enlace recibido por correo | Cualquiera | 2 |  |
-| GET | `/storefront/{storeId}/downloads/{downloadToken}` | Descargar un producto digital comprado | Cualquiera | 2 |  |
+| GET | `/storefront/{storeId}/downloads/{downloadToken}` | Descargar un producto digital comprado | Cualquiera | 1 |  |
 | POST | `/storefront/{storeId}/customers/register` | Crear una cuenta de cliente | Cualquiera | 2 |  |
 | POST | `/storefront/{storeId}/customers/login` | Entrar como cliente | Cualquiera | 2 |  |
 | POST | `/storefront/{storeId}/customers/logout` | Salir de la cuenta de cliente | El cliente, en su cuenta | 2 |  |
@@ -444,6 +451,8 @@ Lo que la plataforma anuncia por dentro cuando pasa algo, para que otras partes 
 | `order.paid` | Se cobra un pedido | 1 |
 | `order.cancelled` | Se cancela un pedido | 1 |
 | `order.fulfilled` | Se envía o se entrega todo un pedido | 1 |
+| `order.partially_fulfilled` | Sale una parte de un pedido | 1 |
+| `shipment.delivered` | Llega un paquete a su destino | 1 |
 | `order.refunded` | Se reembolsa un pedido | 1 |
 | `payment.failed` | Falla un cobro | 1 |
 | `return.requested` | Un cliente pide una devolución | 1 |
@@ -451,6 +460,6 @@ Lo que la plataforma anuncia por dentro cuando pasa algo, para que otras partes 
 | `cart.abandoned` | Un carrito se queda sin terminar | 2 |
 | `discount.redeemed` | Un pedido usa un descuento | 2 |
 | `gift_card.redeemed` | Se gasta una tarjeta regalo | 2 |
-| `download.granted` | Se entrega un producto digital | 2 |
+| `download.granted` | Se entrega un producto digital | 1 |
 | `alert.raised` | Se levanta una alerta | 3 |
 | `report.generated` | Se genera un informe | 3 |

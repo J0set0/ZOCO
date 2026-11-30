@@ -8,15 +8,17 @@ Plataforma privada para crear, alojar y llevar varias tiendas online desde un so
 
 - **Entrada y organización**: instalación inicial, contraseñas, doble paso, sesiones, personas, invitaciones, roles, claves de la API y registro de actividad.
 - **Tiendas**: asistente de creación según lo que vende cada una (físico, digital, mixto, dropshipping), idiomas, monedas, impuestos, formas de pago y envíos.
-- **Catálogo**: productos, variantes, precios con historial, categorías y características.
+- **Catálogo**: productos, variantes, precios con historial, categorías, características y fotos. Los productos digitales llevan el archivo que se descarga al comprar.
 - **Existencias y compras**: almacenes, recuentos, traspasos, movimientos, avisos, proveedores y pedidos de compra que dan entrada al género.
 - **Clientes**: fichas, direcciones, grupos, permisos con historial, copia de sus datos y borrado a petición.
 - **Pedidos (primera parte)**: apuntarlos a mano, apartar género, cobrar con el pago de prueba o confirmando una transferencia, darles salida, cobrar gastos de envío, apuntar devoluciones y cancelar.
 - **Facturas**: datos fiscales, factura que sale sola al cobrar, rectificativas al devolver dinero y documento imprimible. Falta adaptarlas a VeriFactu.
+- **Descargas**: al cobrar un pedido digital sale su enlace de descarga, con límite de descargas y caducidad.
+- **Exportar e importar**: productos, clientes y pedidos a un CSV que se abre bien en Excel; y traer productos y clientes desde un CSV de ZOCO o de Shopify.
 
 ## Qué no hay todavía
 
-- La tienda pública que ven los clientes (fase 2), el cobro con tarjeta, VeriFactu, las fotos de producto, los archivos de descarga, los agentes de IA y la importación desde otras plataformas. El orden previsto está en `docs/HOJA_DE_RUTA.md`.
+- La tienda pública que ven los clientes (fase 2), el cobro con tarjeta, VeriFactu, importar pedidos antiguos, los envíos por partes, los agentes de IA y la importación desde otras plataformas. El orden previsto está en `docs/HOJA_DE_RUTA.md`.
 
 ## Arrancar en tu ordenador
 

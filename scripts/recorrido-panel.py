@@ -35,6 +35,36 @@ MEDIR = re.search(r'MEDIR = r"""(.*?)"""', (pathlib.Path(__file__).parent / "con
 
 fallos, vistas, comprobaciones = [], 0, 0
 
+def archivos_de_ejemplo():
+    """Fotos de producto de verdad (dibujadas aquí), un PDF y un programa disfrazado de foto, para subirlos desde el navegador."""
+    from PIL import Image, ImageDraw
+    carpeta = pathlib.Path("/tmp/zoco-recorrido-archivos"); carpeta.mkdir(exist_ok=True)
+    def maillot(nombre, fondo, color, giro):
+        img = Image.new("RGB", (1200, 1200), fondo); d = ImageDraw.Draw(img)
+        d.polygon([(330, 260 + giro), (520, 200), (680, 200), (870, 260 + giro), (1010, 470), (900, 540), (840, 450), (840, 1000), (360, 1000), (360, 450), (300, 540), (190, 470)], fill=color)
+        d.rectangle([360, 640, 840, 700], fill=(255, 255, 255)); d.ellipse([540, 180, 660, 260], fill=fondo)
+        img.save(carpeta / nombre, quality=88)
+    maillot("maillot-frontal.jpg", (241, 239, 251), (200, 38, 48), 0)
+    maillot("maillot-espalda.png", (236, 244, 250), (178, 30, 40), 30)
+    maillot("maillot-detalle.jpg", (250, 246, 238), (24, 24, 42), 10)
+    (carpeta / "programa.png").write_bytes(b"MZ" + bytes(4000))
+    (carpeta / "productos-shopify.csv").write_text("\n".join([
+        "Handle,Title,Body (HTML),Vendor,Type,Option1 Name,Option1 Value,Variant SKU,Variant Grams,Variant Inventory Qty,Variant Price,Variant Compare At Price,Image Src,Status",
+        "culotte-pro,Culotte Pro con tirantes,<p>Badana de <strong>alta densidad</strong>.</p>,Sierra,Culottes,Talla,M,CUL-M,210,6,89.00,99.00,https://ejemplo.es/c.jpg,active",
+        "culotte-pro,,,,,,L,CUL-L,215,3,89.00,99.00,,active",
+        "bidon-750,Bidón 750 ml,Sin BPA,Sierra,Accesorios,Title,Default Title,BID-750,90,30,6.50,,,draft",
+        "roto,Producto roto,,,,Title,Default Title,ROT-1,,,doce,,,active",
+    ]) + "\n", encoding="utf-8")
+    (carpeta / "clientes.csv").write_text("\ufeffCorreo;Nombre;Apellidos;Teléfono;Acepta correos de novedades;Dirección;Código postal;Localidad;Provincia;País\r\n"
+        "ana.garcia@ejemplo.es;Ana;García López;611 222 333;Sí;Calle Mayor, 3;13300;Valdepeñas;Ciudad Real;ES\r\n"
+        "luis.martin@ejemplo.es;Luis;Martín;;No;Calle sin ciudad;;;;ES\r\n"
+        "marta.ruiz@ejemplo.es;Marta;Ruiz Fernández de la Vega;622 333 444;No;;;;;\r\n", encoding="utf-8")
+    (carpeta / "control-de-gastos-2027.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj "
+        b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n" + b"%" * 20000)
+    return carpeta
+
+ARCHIVOS = archivos_de_ejemplo()
+
 
 def olvidar_topes():
     """Olvida los intentos contados, para que el recorrido no se quede sin intentos."""
@@ -77,6 +107,32 @@ async def medir(pag, ancho, nombre, completa=True):
     if encontrados:
         fallos.append((ancho, nombre, sorted(set(encontrados))))
 
+
+async def api(pag, metodo, ruta, cuerpo=None):
+    """Pide algo a la API a través del panel, como lo haría la propia página (con su sesión y su sello). Solo para preparar datos."""
+    return await pag.evaluate("""async ([m, r, c]) => {
+      const sello = decodeURIComponent((document.cookie.split('; ').find((x) => x.startsWith('zoco_csrf=')) || '').slice(10));
+      const res = await fetch('/api/v1' + r, { method: m, headers: { 'content-type': 'application/json', 'x-zoco-csrf': sello }, body: c ? JSON.stringify(c) : undefined });
+      return { status: res.status, datos: await res.json().catch(() => null) };
+    }""", [metodo, ruta, cuerpo])
+
+async def exportar(pag, ancho, nombre, cabecera, filas):
+    """Abre «Exportar», hace el archivo para Excel, lo descarga de verdad y mira lo que trae."""
+    await pag.click("main >> button:has-text('Exportar')"); await pag.wait_for_selector(".hoja .opc")
+    comprobar(await pag.locator(".hoja .opc[aria-pressed=true]", has_text="Para Excel").count() == 1, f"Al exportar {nombre}, viene elegido el formato para Excel", ancho)
+    await medir(pag, ancho, f"hoja-exportar-{nombre}", completa=False)
+    await pag.click(".hoja >> text=Hacer el archivo"); await pag.wait_for_selector(".hoja .alerta.bien")
+    await medir(pag, ancho, f"hoja-exportar-{nombre}-listo", completa=False)
+    dice = re.search(r"Listo: (\d+|1) ", await pag.inner_text(".hoja .alerta.bien"))
+    if filas is None: filas = int(dice.group(1)) if dice else -1
+    comprobar(dice is not None and int(dice.group(1)) == filas, f"La hoja dice cuántas filas lleva el archivo de {nombre}", ancho)
+    async with pag.expect_download() as bajada:
+        await pag.click(".hoja a:has-text('Descargar')")
+    archivo = await (await bajada.value).path()
+    texto = pathlib.Path(archivo).read_bytes().decode("utf-8-sig")
+    lineas = texto.strip().split("\r\n")
+    comprobar(lineas[0].startswith(cabecera) and len(lineas) - 1 == filas, f"El archivo de {nombre} se descarga, se abre y trae {filas} filas", ancho)
+    await pag.click(".hoja >> text=Cerrar")
 
 async def entrar(pag, clave=CLAVE):
     olvidar_topes()
@@ -368,6 +424,13 @@ async def recorrido(nav, ancho, alto, primera):
             return True
         except Exception:
             return False
+    async def sale_en_hoja(*textos):
+        """Lo mismo que «sale», pero dentro de la hoja abierta, que está fuera de la pantalla principal."""
+        try:
+            await pag.wait_for_function("ts => { const h = document.querySelector('.hoja'); if (!h) return false; const t = h.innerText.split(/\\s+/).join(' '); return ts.every((x) => t.includes(x)); }", arg=list(textos), timeout=6000)
+            return True
+        except Exception:
+            return False
     await pag.goto(BASE + "/tiendas", wait_until="networkidle")
     await medir(pag, ancho, "tiendas")
     await pag.click("main >> text=Crear tienda >> nth=0")
@@ -593,6 +656,33 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.click("text=Poner a la venta"); await aviso("Producto a la venta")
     comprobar(await sale("Está a la venta"), "Con precio, el producto se puede poner a la venta", ancho)
 
+    # Fotos: subir varias a la vez, rechazar lo que no es una foto, ordenar, describir y quitar
+    comprobar(await sale("Fotos (0)", "Todavía no tiene fotos"), "Sin fotos, el producto explica qué subir y cuál será la portada", ancho)
+    await pag.locator("input[aria-label='Elegir fotos']").set_input_files([str(ARCHIVOS / n) for n in ("maillot-frontal.jpg", "maillot-espalda.png", "maillot-detalle.jpg")])
+    await pag.wait_for_selector("text=Fotos (3)"); await aviso("3 fotos añadidas")
+    await pag.wait_for_function("[...document.querySelectorAll('.foto .marco img')].every(i => i.complete && i.naturalWidth > 0)")
+    comprobar(await pag.locator(".foto .marco img").count() == 3 and await pag.locator(".foto .sello", has_text="Portada").count() == 1, "Las tres fotos suben, se ven y la primera es la portada", ancho)
+    await medir(pag, ancho, "producto-con-fotos")
+    primera = await pag.locator(".foto .marco img").nth(1).get_attribute("src")
+    await pag.locator(".foto").first.locator("button[aria-label='Poner después']").click()
+    await pag.wait_for_function(f"document.querySelector('.foto .marco img')?.getAttribute('src') === {json.dumps(primera)}")
+    await pag.wait_for_load_state("networkidle")
+    comprobar(await pag.locator(".foto").first.locator(".sello").count() == 1, "Al mover una foto, la que queda delante pasa a ser la portada", ancho)
+    await pag.locator(".foto").first.locator("button", has_text="Editar").click(); await pag.wait_for_selector(".hoja #alt")
+    await pag.fill(".hoja #alt", "Maillot rojo visto por la espalda, con los tres bolsillos")
+    await medir(pag, ancho, "hoja-describir-foto", completa=False)
+    await pag.click(".hoja button[type=submit]"); await aviso("Foto guardada")
+    comprobar(await sale("Maillot rojo visto por la espalda, con los tres bolsillos"), "La descripción de la foto se ve debajo de ella", ancho)
+    await pag.locator("input[aria-label='Elegir fotos']").set_input_files(str(ARCHIVOS / "programa.png"))
+    await pag.wait_for_selector(".zona-fotos .alerta")
+    comprobar("«programa.png» no se puede subir" in await pag.inner_text(".zona-fotos") and await pag.locator(".foto").count() == 3, "Un programa disfrazado de foto se rechaza, con su nombre, y no se añade", ancho)
+    await medir(pag, ancho, "fotos-archivo-rechazado")
+    await pag.locator(".foto").last.locator("button", has_text="Editar").click(); await pag.wait_for_selector(".hoja #alt")
+    await pag.click(".hoja >> text=Quitar esta foto"); await pag.wait_for_selector(".hoja >> text=¿Quitar esta foto del producto?")
+    await medir(pag, ancho, "hoja-quitar-foto", completa=False)
+    await pag.click(".hoja .btn.principal"); await aviso("Foto quitada")
+    comprobar(await sale("Fotos (2)"), "Al quitar una foto quedan las otras dos", ancho)
+
     # Variantes
     unica = pag.locator(".fila", has_text="Única")
     await unica.locator("text=Cambiar").click(); await pag.wait_for_selector(".hoja")
@@ -657,6 +747,7 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.click(".hoja button[type=submit]")
     await pag.wait_for_function("document.querySelector('h1')?.innerText.startsWith('Copia de')")
     comprobar(pag.url.rsplit("/", 1)[1] != producto and await sale("Borrador", "L · Rojo · 64,50 €", "Sin referencia"), "La copia nace en borrador, con el precio y sin la referencia", ancho)
+    comprobar(await sale("Fotos (2)"), "La copia lleva las mismas fotos", ancho)
     await pag.click("text=Archivar"); await pag.wait_for_selector(".hoja"); await pag.click(".hoja .btn.principal"); await aviso("Producto archivado")
     comprobar(await sale("Está archivado"), "Archivado lo dice y ofrece recuperarlo", ancho)
     await medir(pag, ancho, "producto-archivado")
@@ -666,7 +757,10 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.wait_for_selector("#lista-productos")
     en_lista = " ".join((await pag.inner_text("#lista-productos")).split())
     comprobar(nombre_producto in en_lista and "Copia de" not in en_lista and "64,50 €" in en_lista, "La lista enseña el producto con su precio, y no la copia borrada", ancho)
+    await pag.wait_for_function("[...document.querySelectorAll('#lista-productos img.miniatura')].some(i => i.complete && i.naturalWidth > 0)")
+    comprobar(await pag.locator("#lista-productos img.miniatura").count() >= 1, "En la lista, el producto lleva su foto de portada", ancho)
     await medir(pag, ancho, "productos")
+    await exportar(pag, ancho, "productos", "Identificador;Nombre;Descripción", 1)
     await pag.fill("#busca-productos", f"mai-{ancho}-l"); await pag.press("#busca-productos", "Enter"); await pag.wait_for_url("**q=mai-**")
     comprobar(nombre_producto in await pag.inner_text("#lista-productos"), "Se encuentra por la referencia", ancho)
     await pag.fill("#busca-productos", "esto no existe"); await pag.click("form[role=search] button"); await pag.wait_for_selector("text=Ningún producto coincide")
@@ -682,6 +776,21 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.wait_for_url(re.compile(r"/productos/[0-9a-f-]{36}/[0-9a-f-]{36}$")); await pag.wait_for_selector("#slug")
     comprobar(await sale("Se entrega por descarga", "Única · 9,99 €"), "El producto digital dice que se entrega por descarga", ancho)
     await medir(pag, ancho, "producto-digital")
+    # El archivo que se descarga al comprarlo
+    comprobar(await sale("Falta el archivo que se descarga"), "Sin archivo, el producto digital avisa de que falta", ancho)
+    producto_digital = pag.url.rsplit("/", 1)[1]
+    await pag.locator(".fila", has_text="Única").locator("button", has_text="Archivo").click(); await pag.wait_for_selector(".hoja")
+    await pag.click(".hoja button[type=submit]"); await pag.wait_for_selector(".hoja .err")
+    comprobar("Sube el archivo que se descarga" in await pag.inner_text(".hoja"), "Guardar sin archivo dice que falta subirlo", ancho)
+    await medir(pag, ancho, "hoja-archivo-descarga-vacia", completa=False)
+    await pag.locator(".hoja input[type=file]").set_input_files(str(ARCHIVOS / "control-de-gastos-2027.pdf"))
+    await pag.wait_for_selector(".hoja >> text=nuevo, falta guardar")
+    comprobar(await pag.locator(".hoja .err").count() == 0, "Al subir el archivo, desaparece el aviso de que faltaba", ancho)
+    await pag.fill(".hoja #name", "Control de gastos 2027"); await pag.fill(".hoja #downloadLimit", "3")
+    await medir(pag, ancho, "hoja-archivo-descarga", completa=False)
+    await pag.click(".hoja button[type=submit]"); await aviso("Archivo guardado")
+    comprobar(await sale("Se descarga", "Archivo: Control de gastos 2027.pdf", "3 descargas · 30 días"), "El producto digital dice qué archivo se lleva quien lo compre", ancho)
+    await medir(pag, ancho, "producto-digital-con-archivo")
     await pag.goto(BASE + "/productos", wait_until="networkidle")
     comprobar(await pag.locator("#tienda").count() == 1, "Con varias tiendas, el catálogo deja elegir de cuál", ancho)
     await medir(pag, ancho, "productos-con-selector")
@@ -984,8 +1093,9 @@ async def recorrido(nav, ancho, alto, primera):
     if ancho == ANCHOS[0][0]:
         comprobar(await sale("no se ha emitido su factura", "Poner los datos fiscales"), "Sin datos fiscales, el pedido cobrado dice que no tiene factura y qué falta", ancho)
         await pag.click("text=Poner los datos fiscales"); await pag.wait_for_url("**/configuracion/organizacion"); await pag.wait_for_load_state("networkidle")
-        comprobar(await pag.locator(".breve.ver").count() == 0, "Al cambiar de pantalla no se queda el aviso de la anterior («Pedido cobrado»)", ancho)
         comprobar(await sale("Datos para las facturas", "Sin estos datos, los pedidos se cobran pero no se emite su factura"), "La organización explica para qué hacen falta los datos fiscales", ancho)
+        # Ya con la pantalla nueva pintada (la dirección cambia un instante antes): el aviso del pedido no la acompaña.
+        comprobar(await pag.locator(".breve.ver").count() == 0, "Al cambiar de pantalla no se queda el aviso de la anterior («Pedido cobrado»)", ancho)
         await medir(pag, ancho, "organizacion-sin-datos-fiscales")
         await pag.fill("#org-legalName", "Mis Tiendas Online, Sociedad Limitada"); await pag.fill("#org-taxId", "B12345675")
         await pag.fill("#org-line1", "Calle Real, 1"); await pag.fill("#org-postalCode", "13240"); await pag.fill("#org-city", "La Solana"); await pag.fill("#org-region", "Ciudad Real")
@@ -1022,8 +1132,9 @@ async def recorrido(nav, ancho, alto, primera):
     await medir(pag, ancho, "hoja-dar-salida-error", completa=False)
     await pag.fill(".hoja #trackingUrl", "https://www.correos.es/es/es/herramientas/localizador/envios/detalle?tracking-number=PK123456789ES")
     await pag.click(".hoja button[type=submit]"); await aviso("su género ha salido del almacén")
-    comprobar(await sale("Completado", "Salió el", "Correos · seguimiento PK123456789ES · desde Almacén principal", "Ha salido del almacén", "Pedido completado", "Este pedido ya ha salido", "Devoluciones (0)") and await pag.locator("main button").count() == 1
-              and "Apartadas" not in await pag.inner_text("main") and await pag.locator("main a:has-text('Seguir')").count() == 1, "Con la salida, el pedido queda completado, con su seguimiento, y solo ofrece apuntar una devolución", ancho)
+    comprobar(await sale("Completado", "Salió el", "Correos · seguimiento PK123456789ES · desde Almacén principal", "Ha salido del almacén", "Pedido completado", "Este pedido ya ha salido", "Devoluciones (0)") and await pag.locator("main button").count() == 2
+              and await pag.locator("main button:has-text('Actualizar')").count() == 1 and "Apartadas" not in await pag.inner_text("main") and await pag.locator("main a:has-text('Seguir')").count() == 1,
+              "Con la salida, el pedido queda completado, con su seguimiento, y solo ofrece actualizar el envío o apuntar una devolución", ancho)
     await medir(pag, ancho, "pedido-completado")
     await pag.goto(f"{BASE}/productos/existencias?tienda={tienda}", wait_until="networkidle")
     comprobar(await sale("Venta", "«Pedido #1001»") and "apartadas para pedidos" not in await pag.inner_text("main"), "Las unidades han salido del almacén como venta y ya no están apartadas", ancho)
@@ -1076,6 +1187,45 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.goto(f"{BASE}/productos/existencias?tienda={tienda}", wait_until="networkidle")
     comprobar(await sale("Venta") and "apartadas para pedidos" not in await pag.inner_text("main"), "Al cancelar, lo apartado para ese pedido vuelve a estar disponible", ancho)
 
+    # ───── Envíos por partes: un pedido de dos unidades sale en dos paquetes ─────
+    t_id, p_id = re.search(r"/pedidos/([0-9a-f-]{36})/([0-9a-f-]{36})$", ficha_pedido).groups()
+    linea = (await api(pag, "GET", f"/stores/{t_id}/orders/{p_id}"))["datos"]["items"][0]
+    forma = next(f for f in (await api(pag, "GET", f"/stores/{t_id}/payment-methods"))["datos"]["data"] if f["provider"] == "prueba")["id"]
+    en_dos = (await api(pag, "POST", f"/stores/{t_id}/orders", {"email": f"paquetes.{ancho}@ejemplo.es", "items": [{"variantId": linea["variantId"], "quantity": 2}]}))["datos"]["id"]
+    comprobar((await api(pag, "POST", f"/stores/{t_id}/orders/{en_dos}/payments", {"paymentMethodId": forma}))["status"] == 201, "El pedido de dos unidades se cobra", ancho)
+    await pag.goto(f"{BASE}/pedidos/{t_id}/{en_dos}", wait_until="networkidle")
+    await pag.click("text=Dar salida al pedido"); await pag.wait_for_selector(".hoja")
+    comprobar(await pag.locator(".hoja .seg button[aria-pressed=true]", has_text="Todo el pedido").count() == 1 and "Salen 2 unidades en un solo paquete" in await pag.inner_text(".hoja") and await pag.locator(".hoja input[id^='sale-']").count() == 0,
+              "Al dar salida a un pedido de varias unidades, viene elegido que sale todo junto", ancho)
+    await pag.click(".hoja .seg >> text=Solo una parte")
+    sale_l = ".hoja input[id^='sale-']"
+    comprobar(await pag.input_value(sale_l) == "2" and "faltan 2" in await pag.inner_text(".hoja"), "Al elegir «Solo una parte» sale cada producto con las unidades que faltan", ancho)
+    await pag.fill(sale_l, "3"); await pag.click(".hoja button[type=submit]"); await pag.wait_for_selector(".hoja .alerta")
+    comprobar("solo faltan 2 por salir" in await pag.inner_text(".hoja"), "No puede salir más de lo que falta, y se dice", ancho)
+    await pag.fill(sale_l, ""); await pag.click(sale_l); await pag.keyboard.type("1", delay=60)
+    await pag.click(".hoja #carrier"); await pag.keyboard.type("Correos", delay=20); await pag.click(".hoja #trackingNumber"); await pag.keyboard.type("PK1", delay=20)
+    comprobar(await pag.input_value(sale_l) == "1" and await pag.input_value(".hoja #carrier") == "Correos" and await pag.locator(".hoja .alerta").count() == 0, "Al corregir las unidades se va el aviso y cada cosa queda en su campo", ancho)
+    await medir(pag, ancho, "hoja-salida-en-parte", completa=False)
+    await pag.click(".hoja button[type=submit]"); await aviso("Ha salido una parte del pedido")
+    comprobar(await sale("Salido en parte", "Han salido 1 de 2", "Falta por salir: 1 × ", "Correos · seguimiento PK1", "Ha salido", "Salida de una parte", "«1 unidad de 2 · Correos · seguimiento PK1»", "Dar salida a lo que falta", "Una parte de este pedido ya ha salido")
+              and await pag.locator("main button:has-text('Actualizar')").count() == 1, "Tras la primera salida, el pedido dice qué ha salido, qué falta y ofrece dar salida al resto", ancho)
+    await medir(pag, ancho, "pedido-salido-en-parte")
+    await pag.click("main button:has-text('Actualizar')"); await pag.wait_for_selector(".hoja")
+    comprobar(await pag.input_value(".hoja #carrier") == "Correos" and await pag.input_value(".hoja #trackingNumber") == "PK1", "Al actualizar un envío vienen puestos su transportista y su seguimiento", ancho)
+    await pag.click(".hoja button[type=submit]"); await pag.wait_for_selector(".hoja .alerta")
+    comprobar("No has cambiado nada" in await pag.inner_text(".hoja"), "Guardar sin cambiar nada lo dice en vez de apuntar un cambio vacío", ancho)
+    await pag.select_option(".hoja #status", value="delivered")
+    await medir(pag, ancho, "hoja-actualizar-envio", completa=False)
+    await pag.click(".hoja button[type=submit]"); await aviso("Paquete entregado")
+    comprobar(await sale("Entregado", "entregado el", "Paquete entregado") and await pag.locator("main button:has-text('Actualizar')").count() == 0, "Un paquete entregado lo dice con su fecha y ya no se actualiza", ancho)
+    await pag.click("text=Dar salida a lo que falta"); await pag.wait_for_selector(".hoja")
+    comprobar(await pag.locator(".hoja .seg").count() == 0, "Si solo falta una unidad, no se pregunta qué sale", ancho)
+    await pag.click(".hoja #carrier"); await pag.keyboard.type("SEUR", delay=20)
+    await pag.click(".hoja button[type=submit]"); await aviso("Ha salido lo que faltaba")
+    comprobar(await sale("Completado", "Entrega (2 paquetes)", "Paquete 1: salió el", "Paquete 2: salió el", "1 × ", "SEUR", "Ha salido del almacén", "Pedido completado") and "Falta por salir" not in await pag.inner_text("main")
+              and await pag.locator("main button:has-text('Dar salida')").count() == 0, "Con el segundo paquete, el pedido queda completado y enseña los dos, cada uno con lo suyo", ancho)
+    await medir(pag, ancho, "pedido-en-dos-paquetes")
+
     await pag.goto(f"{BASE}/pedidos?tienda={tienda}", wait_until="networkidle")
     en_marcha = await pag.inner_text("main")
     comprobar("No hay pedidos en marcha" in en_marcha and "#1001" not in en_marcha and "#1002" not in en_marcha, "Completado uno y cancelado el otro, no queda ninguno en marcha", ancho)
@@ -1084,6 +1234,7 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.click(".pestanas >> text=Todos"); await pag.wait_for_url("**ver=todos**")
     comprobar(await sale(f"#1001 · {cliente_largo}", "Devuelto", "#1002", "Cancelado"), "La pestaña «Todos» enseña los dos, cada uno con su estado", ancho)
     await medir(pag, ancho, "pedidos")
+    await exportar(pag, ancho, "pedidos", "Número;Fecha;Estado", None)
     await pag.fill("#busca-pedidos", "1002"); await pag.click("form[role=search] button"); await pag.wait_for_url("**q=1002**")
     comprobar(await sale("#1002") and "#1001" not in await pag.inner_text("main"), "Buscar por número encuentra ese pedido aunque esté cancelado", ancho)
     await pag.fill("#busca-pedidos", "nadie con este correo"); await pag.click("form[role=search] button"); await pag.wait_for_selector("text=Ningún pedido coincide")
@@ -1095,7 +1246,7 @@ async def recorrido(nav, ancho, alto, primera):
     comprobar(await sale("-129,00 €", "-50,00 €") and not any(t.strip().startswith(numero_factura) for t in await pag.locator("#lista-facturas b").all_inner_texts()), "La pestaña de rectificativas enseña solo las rectificativas", ancho)
     await medir(pag, ancho, "facturas-rectificativas")
     await pag.goto(f"{BASE}/tiendas/{tienda}", wait_until="networkidle")
-    comprobar(await sale("Facturas de esta tienda", "Ya ha emitido 2 facturas: el prefijo ya no cambia", "La organización: Mis Tiendas Online, Sociedad Limitada"), "La tienda dice cuántas facturas lleva y con qué datos factura", ancho)
+    comprobar(await sale("Facturas de esta tienda", "Ya ha emitido 3 facturas: el prefijo ya no cambia", "La organización: Mis Tiendas Online, Sociedad Limitada"), "La tienda dice cuántas facturas lleva y con qué datos factura", ancho)
     await pag.goto(f"{BASE}/pedidos/{tienda}/00000000-0000-4000-8000-000000000000", wait_until="networkidle")
     comprobar("Página no encontrada" in await pag.inner_text("body"), "Un pedido que no existe da «no encontrado»", ancho)
     await pag.goto(ficha_cliente, wait_until="networkidle")
@@ -1125,6 +1276,53 @@ async def recorrido(nav, ancho, alto, primera):
     comprobar("Aún no hay clientes" in await pag.inner_text("main"), "El cliente borrado ya no sale en la lista", ancho)
     await pag.goto(f"{BASE}/clientes/{tienda}/00000000-0000-4000-8000-000000000000", wait_until="networkidle")
     comprobar("Página no encontrada" in await pag.inner_text("body"), "Un cliente que no existe da «no encontrado»", ancho)
+
+    # ───── Lo que se descarga: el pedido cobrado da su enlace, se descarga sin entrar y se pueden dar más descargas ─────
+    variante = (await api(pag, "GET", f"/stores/{digital}/products/{producto_digital}"))["datos"]["variants"][0]["id"]
+    forma = next(f for f in (await api(pag, "GET", f"/stores/{digital}/payment-methods"))["datos"]["data"] if f["provider"] == "prueba")["id"]
+    venta = (await api(pag, "POST", f"/stores/{digital}/orders", {"email": f"compradora.{ancho}@ejemplo.es", "items": [{"variantId": variante, "quantity": 1}]}))["datos"]["id"]
+    await pag.goto(f"{BASE}/pedidos/{digital}/{venta}", wait_until="networkidle")
+    comprobar(await sale("Los enlaces de descarga salen solos en cuanto el pedido quede cobrado"), "Antes de cobrar, el pedido digital dice cuándo sale su enlace", ancho)
+    comprobar((await api(pag, "POST", f"/stores/{digital}/orders/{venta}/payments", {"paymentMethodId": forma}))["status"] == 201, "El pedido digital se cobra", ancho)
+    await pag.reload(wait_until="networkidle")
+    comprobar(await sale("Control de gastos 2027.pdf", "Descargado 0 de 3 veces", "Vale hasta el", "Activo"), "Cobrado, el pedido enseña su descarga con sus límites", ancho)
+    await medir(pag, ancho, "pedido-digital-cobrado")
+    await pag.locator(".tarjeta", has_text="Descarga").locator("button", has_text="Enlace").click(); await pag.wait_for_selector(".hoja #enlace-descarga")
+    enlace = await pag.input_value(".hoja #enlace-descarga")
+    comprobar(f"/api/v1/storefront/{digital}/downloads/" in enlace, "Sale un enlace de descarga para mandárselo al cliente", ancho)
+    await medir(pag, ancho, "hoja-enlace-descarga", completa=False)
+    bajada = await pag.request.get(enlace.replace("http://localhost:3102", BASE))
+    comprobar(bajada.status == 200 and bajada.headers.get("content-type") == "application/pdf" and (await bajada.body()).startswith(b"%PDF"), "Con el enlace se descarga el PDF, sin entrar en ningún sitio", ancho)
+    await pag.click(".hoja >> text=Cerrar"); await pag.reload(wait_until="networkidle")
+    comprobar(await sale("Descargado 1 de 3 veces"), "La descarga queda contada", ancho)
+    await pag.locator(".tarjeta", has_text="Descarga").locator("button", has_text="Dar más").click(); await pag.wait_for_selector(".hoja #extraDownloads")
+    await medir(pag, ancho, "hoja-dar-mas-descargas", completa=False)
+    await pag.click(".hoja button[type=submit]"); await aviso("Enlace ampliado")
+    comprobar(await sale("Descargado 1 de 6 veces"), "Se le pueden dar más descargas al cliente", ancho)
+
+    # ───── Importar: productos desde un CSV de Shopify y clientes desde uno de Excel ─────
+    await pag.goto(f"{BASE}/productos?tienda={tienda}", wait_until="networkidle")
+    await pag.click("main >> button:has-text('Importar')"); await pag.wait_for_selector(".hoja")
+    await medir(pag, ancho, "hoja-importar", completa=False)
+    await pag.locator("input[aria-label='Elegir el archivo CSV']").set_input_files(str(ARCHIVOS / "productos-shopify.csv"))
+    await pag.wait_for_selector(".hoja >> text=Se crearán")
+    comprobar(await sale_en_hoja("de Shopify: 4 filas", "Se crearán 2 productos", "1 fila con errores: se saltarán", "Fila 5", "No se entiende el precio", "No se usan estas columnas: Image Src"),
+              "Al comprobar un CSV de Shopify dice qué se creará, qué filas tienen errores y qué columnas no se usan, sin guardar nada", ancho)
+    await medir(pag, ancho, "hoja-importar-comprobado", completa=False)
+    await pag.click(".hoja button:has-text('Importar')"); await pag.wait_for_selector(".hoja >> text=Hecho:", timeout=60000)
+    comprobar(await sale_en_hoja("Hecho: 2 productos creados. 1 fila no se ha podido traer"), "La importación termina y dice qué ha hecho", ancho)
+    await medir(pag, ancho, "hoja-importar-hecho", completa=False)
+    await pag.click(".hoja >> text=Cerrar"); await pag.wait_for_load_state("networkidle")
+    comprobar(await sale("Culotte Pro con tirantes", "Bidón 750 ml"), "Los productos importados salen en la lista", ancho)
+    await pag.goto(f"{BASE}/clientes?tienda={tienda}", wait_until="networkidle")
+    await pag.click("main >> button:has-text('Importar')"); await pag.wait_for_selector(".hoja")
+    await pag.locator("input[aria-label='Elegir el archivo CSV']").set_input_files(str(ARCHIVOS / "clientes.csv"))
+    await pag.wait_for_selector(".hoja >> text=Se crearán")
+    comprobar(await sale_en_hoja("Se crearán 2 clientes", "Fila 3", "La dirección está a medias"), "Al comprobar un CSV de clientes de Excel dice qué se creará y qué fila tiene la dirección a medias", ancho)
+    await pag.click(".hoja button:has-text('Importar')"); await pag.wait_for_selector(".hoja >> text=Hecho:", timeout=60000)
+    await pag.click(".hoja >> text=Cerrar"); await pag.wait_for_load_state("networkidle")
+    comprobar(await sale("ana.garcia@ejemplo.es", "marta.ruiz@ejemplo.es"), "Los clientes importados salen en la lista", ancho)
+    await medir(pag, ancho, "clientes-importados")
 
     # ───── Recuperar la contraseña por correo (solo en el primer ancho: cambia la contraseña de verdad) ─────
     anonimo = await nav.new_context(viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")

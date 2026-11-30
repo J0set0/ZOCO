@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query } from "@nestjs/common";
+import { Body, Controller, Patch, Get, Headers, HttpCode, Param, Post, Query } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { camposDeDireccion, conCodigoPostal, mensajeDeCodigoPostal } from "../clientes/clientes.controlador.js";
 import { Llama, Permiso, type Quien } from "../nucleo/acceso.js";
@@ -19,8 +19,12 @@ const CrearPedido = z.object({
 });
 const DePedidos = Pagina.extend({ status: z.enum(["open", "pending", "confirmed", "processing", "completed", "cancelled"], { error: "Ese filtro no existe" }).optional(), q: z.string().trim().max(100).optional() });
 const Cancelar = z.object({ reason: textoLibre(300).optional() });
-const Enviar = z.object({ carrier: textoLibre(80).optional(), trackingNumber: textoLibre(80).optional(),
-  trackingUrl: z.string().trim().max(500, "Esa dirección es demasiado larga").refine((u) => /^https?:\/\/[^\s]+\.[^\s]+$/i.test(u), "Escribe una dirección completa, que empiece por https://").nullable().optional() });
+const direccionDeSeguimiento = z.string().trim().max(500, "Esa dirección es demasiado larga").refine((u) => /^https?:\/\/[^\s]+\.[^\s]+$/i.test(u), "Escribe una dirección completa, que empiece por https://").nullable().optional();
+const Enviar = z.object({ carrier: textoLibre(80).optional(), trackingNumber: textoLibre(80).optional(), trackingUrl: direccionDeSeguimiento,
+  items: z.array(z.object({ orderItemId: z.uuid("Esa línea no es de este pedido"), quantity: z.number({ error: "Di cuántas unidades salen" }).int("Sin decimales").min(1, "Como poco 1 unidad").max(100000) }), { error: "Di qué sale en este envío" })
+    .min(1, "Di qué sale en este envío").max(500).refine((l) => new Set(l.map((x) => x.orderItemId)).size === l.length, "Hay una línea repetida").optional() });
+const CambiarEnvio = z.object({ status: z.enum(["in_transit", "delivered", "failed"], { error: "Ese estado de envío no existe" }).optional(), carrier: textoLibre(80).optional(), trackingNumber: textoLibre(80).optional(), trackingUrl: direccionDeSeguimiento })
+  .refine((d) => Object.keys(d).length > 0, "No hay nada que cambiar");
 const Devolver = z.object({ reason: textoLibre(300).optional(), amount: z.unknown().optional() }).refine((d) => d.amount === undefined || d.amount === null, { path: ["amount"], message: "Por ahora solo se puede devolver el cobro entero: no indiques importe" });
 const Devolucion = z.object({
   items: z.array(z.object({ orderItemId: z.uuid("Esa línea no es de este pedido"), quantity: z.number({ error: "Escribe cuántas unidades vuelven" }).int("Unidades enteras").min(1, "Al menos una unidad").max(100_000, "Demasiadas unidades"), restock: z.boolean().optional() }), { error: "Indica qué se devuelve" })
@@ -64,6 +68,12 @@ export class PedidosControlador {
   enviar(@Llama() q: Quien, @Param("storeId") t: string, @Param("orderId") p: string, @Body() cuerpo: unknown, @Headers("idempotency-key") clave?: string) {
     const datos = leer(Enviar, cuerpo ?? {}), tienda = id(t), pedido = id(p);
     return this.idempotencia.unaVez(q, "pedido.enviar:" + pedido, clave, datos, () => sinCobros(q, this.pedidos.enviar(q, tienda, pedido, datos)));
+  }
+
+  @Patch("orders/:orderId/shipments/:shipmentId") @Permiso("pedidos.gestionar")
+  @ApiOperation({ summary: "Cambiar el estado o el seguimiento de un envío" })
+  cambiarEnvio(@Llama() q: Quien, @Param("storeId") t: string, @Param("orderId") p: string, @Param("shipmentId") e: string, @Body() cuerpo: unknown) {
+    return sinCobros(q, this.pedidos.cambiarEnvio(q, id(t), id(p), id(e), leer(CambiarEnvio, cuerpo)));
   }
 
   @Post("orders/:orderId/returns") @Permiso("pedidos.gestionar")

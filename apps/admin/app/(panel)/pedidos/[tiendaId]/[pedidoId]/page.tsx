@@ -42,7 +42,7 @@ export default async function PaginaDePedido({ params }: Props) {
     <>
       <Cabecera titulo={`Pedido ${p.name}`} sub={`De ${quienCompra(p)}`}>
         {p.status === "cancelled" ? <Pildora tono="error" punto>Cancelado</Pildora> : p.fulfillmentStatus === "returned" ? <><Pildora punto>Género devuelto</Pildora><Pildora tono={COBROS_DE_PEDIDO[p.paymentStatus].tono}>{COBROS_DE_PEDIDO[p.paymentStatus].nombre}</Pildora></>
-          : p.paymentStatus === "refunded" ? <Pildora punto>Dinero devuelto</Pildora> : <><Pildora tono={ESTADOS_DE_PEDIDO[p.status].tono} punto>{ESTADOS_DE_PEDIDO[p.status].nombre}</Pildora><Pildora tono={COBROS_DE_PEDIDO[p.paymentStatus].tono}>{COBROS_DE_PEDIDO[p.paymentStatus].nombre}</Pildora>{p.fulfillmentStatus === "fulfilled" && p.status !== "completed" ? <Pildora tono="bien">Entregado</Pildora> : null}</>}
+          : p.paymentStatus === "refunded" ? <Pildora punto>Dinero devuelto</Pildora> : <><Pildora tono={ESTADOS_DE_PEDIDO[p.status].tono} punto>{ESTADOS_DE_PEDIDO[p.status].nombre}</Pildora><Pildora tono={COBROS_DE_PEDIDO[p.paymentStatus].tono}>{COBROS_DE_PEDIDO[p.paymentStatus].nombre}</Pildora>{p.fulfillmentStatus === "fulfilled" && p.status !== "completed" ? <Pildora tono="bien">Entregado</Pildora> : p.fulfillmentStatus === "partially_fulfilled" ? <Pildora tono="info">Salido en parte</Pildora> : null}</>}
         <Link className="btn solo-ordenador" href={`/pedidos?tienda=${tiendaId}`}>Volver a pedidos</Link>
       </Cabecera>
       <Ficha tiendaId={tiendaId} pedido={p} historial={historial?.data ?? []} formas={(formas?.data ?? []).filter((f) => f.isEnabled)} puedo={viva && d.permisos.includes("pedidos.gestionar")} cobra={cobra} veCliente={d.permisos.includes("clientes.ver")}

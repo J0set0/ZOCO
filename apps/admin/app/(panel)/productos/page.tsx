@@ -1,3 +1,5 @@
+import { Exportar } from "../../../componentes/Exportar";
+import { Importar } from "../../../componentes/Importar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ENTREGAS, ESTADOS_DE_PRODUCTO, type ProductoEnLista } from "../../../componentes/catalogo";
@@ -12,6 +14,12 @@ export const metadata: Metadata = { title: "Productos" };
 export const dynamic = "force-dynamic";
 
 const precio = (p: ProductoEnLista): string => p.priceFrom === null ? "Sin precio" : p.priceFrom === p.priceTo ? aEuros(p.priceFrom, p.currency) : `${aEuros(p.priceFrom, p.currency)} – ${aEuros(p.priceTo!, p.currency)}`;
+
+/** La foto de portada del producto, o el icono de cómo se entrega si aún no tiene fotos. */
+function portada(p: ProductoEnLista) {
+  // eslint-disable-next-line @next/next/no-img-element -- la foto viene del almacén de ZOCO, con la sesión
+  return p.image ? <img className="miniatura" src={p.image.url} alt="" loading="lazy" /> : <span className="ic-l"><Icono n={ENTREGAS[p.delivery].icono} /></span>;
+}
 
 export default async function Productos({ searchParams }: { searchParams: Promise<{ tienda?: string; q?: string; estado?: string; cursor?: string }> }) {
   const { tienda: pedida, q = "", estado, cursor } = await searchParams;
@@ -37,7 +45,7 @@ export default async function Productos({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <Cabecera titulo="Productos">{crear}</Cabecera>
+      <Cabecera titulo="Productos">{e.permisos.includes("datos.importar") && t.status !== "archived" ? <Importar tiendaId={t.id} que="products" /> : null}{e.permisos.includes("clientes.exportar") ? <Exportar tiendaId={t.id} tiendaNombre={t.name} que="products" /> : null}{crear}</Cabecera>
       <BarraDelCatalogo tiendas={e.tiendas} tienda={t} />
       <form className="barra-f" method="get" action="/productos" role="search">
         <input type="hidden" name="tienda" value={t.id} />
@@ -65,7 +73,7 @@ export default async function Productos({ searchParams }: { searchParams: Promis
               <tbody>
                 {productos.map((p) => (
                   <tr key={p.id}>
-                    <td><div className="nom"><span className="ic-l"><Icono n={ENTREGAS[p.delivery].icono} /></span><div style={{ minWidth: 0 }}><b>{p.title}</b><span>{p.sku ?? "Sin referencia"}</span></div></div></td>
+                    <td><div className="nom">{portada(p)}<div style={{ minWidth: 0 }}><b>{p.title}</b><span>{p.sku ?? "Sin referencia"}</span></div></div></td>
                     <td><Pildora tono={ESTADOS_DE_PRODUCTO[p.status].tono} punto>{ESTADOS_DE_PRODUCTO[p.status].nombre}</Pildora></td>
                     <td className="num sec">{ENTREGAS[p.delivery].nombre}</td>
                     <td className="d num"><b>{precio(p)}</b></td>
@@ -78,7 +86,7 @@ export default async function Productos({ searchParams }: { searchParams: Promis
             <div className="lista solo-movil">
               {productos.map((p) => (
                 <Link prefetch={false} key={p.id} className="fila" href={`/productos/${t.id}/${p.id}`}>
-                  <span className="ic-l"><Icono n={ENTREGAS[p.delivery].icono} /></span>
+                  {portada(p)}
                   <div className="txt"><b>{p.title}</b><span>{`${precio(p)} · ${p.variants === 1 ? "1 variante" : `${p.variants} variantes`}`}</span></div>
                   <div className="der"><Pildora tono={ESTADOS_DE_PRODUCTO[p.status].tono} punto>{ESTADOS_DE_PRODUCTO[p.status].nombre}</Pildora></div>
                 </Link>

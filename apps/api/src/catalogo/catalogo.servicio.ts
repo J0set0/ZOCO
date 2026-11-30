@@ -6,9 +6,12 @@ import { contextoDe, type Quien } from "../nucleo/acceso.js";
 import { anotar, anunciar, enPagina, trozo, type Pagina } from "../nucleo/comun.js";
 import { choca, noEncontrado, noValido } from "../nucleo/errores.js";
 import { Bd } from "../nucleo/servicios.js";
+import { ArchivosServicio } from "../archivos/archivos.servicio.js";
 import { envia, TiendasServicio } from "../tiendas/tiendas.servicio.js";
 
 type Decimal = { toFixed(n: number): string };
+/** El orden de las opciones de una variante: el de sus características (posición y, a igualdad, la que se creó antes). */
+export const ordenDeOpciones = (): { attributeValue: { attribute: { position?: "asc"; createdAt?: "asc" } } }[] => [{ attributeValue: { attribute: { position: "asc" } } }, { attributeValue: { attribute: { createdAt: "asc" } } }];
 const importe = (d: Decimal | null): string | null => (d === null ? null : d.toFixed(2));
 export type Entrega = "shipped" | "download";
 export interface DatosDePrecio { currency?: string; amount: string; compareAtAmount?: string | null; costAmount?: string | null }
@@ -20,7 +23,9 @@ export interface DatosDeCategoria { name?: string; slug?: string; parentId?: str
 const CATEGORIA = { id: true, parentId: true, name: true, slug: true, description: true, position: true, seoTitle: true, seoDescription: true, createdAt: true, _count: { select: { productCategoryLinks: true, productCategoriesAsParent: true } } } as const;
 const PRODUCTO = { id: true, title: true, slug: true, description: true, status: true, delivery: true, isBundle: true, vendor: true, taxClassId: true, seoTitle: true, seoDescription: true, publishedAt: true, createdAt: true, updatedAt: true } as const;
 const VARIANTE = { id: true, productId: true, title: true, sku: true, barcode: true, position: true, isDefault: true, weightGrams: true, trackInventory: true, createdAt: true,
-  variantAttributeValues: { select: { attributeValue: { select: { id: true, value: true, attribute: { select: { id: true, name: true } } } } } } } as const;
+  // Las opciones salen siempre en el orden de sus características (primero la que se creó antes: talla, luego color…).
+  variantAttributeValues: { orderBy: ordenDeOpciones(),
+    select: { attributeValue: { select: { id: true, value: true, attribute: { select: { id: true, name: true } } } } } } } as const;
 const PRECIO = { id: true, variantId: true, currency: true, amount: true, compareAtAmount: true, costAmount: true, validFrom: true } as const;
 type FilaDePrecio = { id: string; variantId: string; currency: string; amount: Decimal; compareAtAmount: Decimal | null; costAmount: Decimal | null; validFrom: Date };
 const verCaracteristica = <A extends { productAttributeValues: unknown[] }>({ productAttributeValues, ...a }: A) => ({ ...a, values: productAttributeValues as A["productAttributeValues"] });
@@ -28,7 +33,7 @@ const verPrecio = (p: FilaDePrecio) => ({ currency: p.currency, amount: p.amount
 
 @Injectable()
 export class CatalogoServicio {
-  constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio) {}
+  constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio, private readonly archivos: ArchivosServicio) {}
 
   // ───────────── Ayudas ─────────────
   private base(quien: Quien, tiendaId: string) { return { organizationId: quien.organizacionId!, storeId: tiendaId }; }
@@ -219,9 +224,10 @@ export class CatalogoServicio {
         select: { ...PRODUCTO, productVariants: { where: { deletedAt: null }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, sku: true, isDefault: true } } },
       });
       const precios = await this.preciosVigentes(tx, filas.flatMap((p) => p.productVariants.map((v) => v.id)));
+      const portadas = await this.archivos.portadas(tx, tiendaId, filas.map((p) => p.id));
       return enPagina(filas.map(({ productVariants: variants, description: _descripcion, ...p }) => {
         const importes = variants.flatMap((v) => (precios.get(v.id) ?? []).filter((x) => x.currency === tienda.defaultCurrency).map((x) => Number(x.amount)));
-        return { ...p, variants: variants.length, sku: variants.find((v) => v.isDefault)?.sku ?? variants[0]?.sku ?? null, currency: tienda.defaultCurrency,
+        return { ...p, image: portadas.get(p.id) ?? null, variants: variants.length, sku: variants.find((v) => v.isDefault)?.sku ?? variants[0]?.sku ?? null, currency: tienda.defaultCurrency,
           priceFrom: importes.length ? Math.min(...importes).toFixed(2) : null, priceTo: importes.length ? Math.max(...importes).toFixed(2) : null };
       }), pagina);
     });
@@ -232,7 +238,9 @@ export class CatalogoServicio {
     const variantes = await tx.productVariant.findMany({ where: { productId: id, deletedAt: null }, orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }], select: VARIANTE });
     const precios = await this.preciosVigentes(tx, variantes.map((v) => v.id));
     const categorias = await tx.productCategoryLink.findMany({ where: { productId: id }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { categoryId: true } });
-    return { ...p, categoryIds: categorias.map((c) => c.categoryId), variants: variantes.map((v) => this.verVariante(v, precios.get(v.id))) };
+    const descargas = p.delivery === "download" ? await this.archivos.descargasDe(tx, tiendaId, variantes.map((v) => v.id)) : new Map();
+    return { ...p, categoryIds: categorias.map((c) => c.categoryId), images: await this.archivos.fotos(tx, tiendaId, id),
+      variants: variantes.map((v) => ({ ...this.verVariante(v, precios.get(v.id)), ...(p.delivery === "download" ? { digitalFile: descargas.get(v.id) ?? null } : {}) })) };
   }
 
   async ver(quien: Quien, tiendaId: string, id: string) {
@@ -359,6 +367,7 @@ export class CatalogoServicio {
       await tx.product.update({ where: { id }, data: { deletedAt: ahora, updatedAt: ahora, status: "archived", slug: `${antes.slug.slice(0, 40)}--borrado-${id.slice(0, 8)}` } });
       await tx.productVariant.updateMany({ where: { productId: id, deletedAt: null }, data: { deletedAt: ahora, updatedAt: ahora, sku: null, isDefault: false } });
       await tx.productCategoryLink.deleteMany({ where: { productId: id } });
+      await tx.productImage.deleteMany({ where: { productId: id } }); // sus fotos vuelven a quedar libres en la lista de archivos
       await anotar(tx, quien, "producto.borrar", "producto", id, { nombre: antes.title }, tiendaId);
       await anunciar(tx, quien, "producto.borrado", "producto", id, {}, tiendaId);
     });
@@ -374,12 +383,16 @@ export class CatalogoServicio {
       const base = this.base(quien, tiendaId);
       const p = await tx.product.create({ data: { ...base, title, slug, description: o.description, delivery: o.delivery, isBundle: o.isBundle, vendor: o.vendor, taxClassId: o.taxClassId, seoTitle: o.seoTitle, seoDescription: o.seoDescription }, select: { id: true } });
       let alta = Date.now();
+      const nuevas = new Map<string, string>();
       for (const v of o.variants) {
         const nueva = await tx.productVariant.create({ data: { ...base, productId: p.id, title: v.title, barcode: null, position: v.position, isDefault: v.isDefault, weightGrams: v.weightGrams, trackInventory: v.trackInventory, createdAt: new Date(alta++) }, select: { id: true } });
+        nuevas.set(v.id, nueva.id);
         if (v.options.length) await tx.variantAttributeValue.createMany({ data: v.options.map((x) => ({ ...base, variantId: nueva.id, attributeValueId: x.valueId })) });
         for (const precio of v.prices) await tx.productPrice.create({ data: { ...base, variantId: nueva.id, currency: precio.currency, amount: precio.amount, compareAtAmount: precio.compareAtAmount, costAmount: precio.costAmount } });
       }
       if (o.categoryIds.length) await this.fijarCategorias(tx, quien, tiendaId, p.id, o.categoryIds);
+      // Las fotos se comparten (es el mismo archivo); el archivo que se descarga no se copia: se elige en la copia.
+      if (o.images.length) await tx.productImage.createMany({ data: o.images.map((f) => ({ ...base, productId: p.id, assetId: f.assetId, alt: f.alt, position: f.position, variantId: f.variantId ? nuevas.get(f.variantId) ?? null : null })) });
       await anotar(tx, quien, "producto.duplicar", "producto", p.id, { nombre: title, copiaDe: o.title }, tiendaId);
       await anunciar(tx, quien, "producto.creado", "producto", p.id, { copiaDe: id }, tiendaId);
       return this.entero(tx, tiendaId, p.id);

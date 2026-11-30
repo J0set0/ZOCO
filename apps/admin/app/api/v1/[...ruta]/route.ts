@@ -5,8 +5,8 @@ import type { NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const PASAN_DE_IDA = ["cookie", "content-type", "x-zoco-csrf", "user-agent", "accept", "accept-language", "idempotency-key", "authorization"];
-const PASAN_DE_VUELTA = ["content-type", "retry-after", "x-request-id", "cache-control", "content-disposition"];
+const PASAN_DE_IDA = ["cookie", "content-type", "content-length", "if-none-match", "x-zoco-csrf", "user-agent", "accept", "accept-language", "idempotency-key", "authorization"];
+const PASAN_DE_VUELTA = ["content-type", "content-length", "retry-after", "x-request-id", "cache-control", "content-disposition", "etag", "content-security-policy", "x-content-type-options"];
 
 async function pasar(peticion: NextRequest, { params }: { params: Promise<{ ruta: string[] }> }): Promise<Response> {
   const base = process.env.API_URL ?? "http://localhost:4000";
@@ -22,16 +22,23 @@ async function pasar(peticion: NextRequest, { params }: { params: Promise<{ ruta
   if (origen) cabeceras.set("x-forwarded-for", origen);
 
   let respuesta: Response;
+  // Al subir un archivo, su contenido pasa a la API según llega, sin guardarlo entero en memoria, y con tiempo de sobra.
+  const subida = peticion.method === "PUT" && ruta.at(-1) === "content";
+  const reloj = new AbortController();
+  const tope = setTimeout(() => reloj.abort(), subida ? 30 * 60_000 : 30_000);
   try {
     const conCuerpo = !["GET", "HEAD"].includes(peticion.method);
     respuesta = await fetch(destino, {
-      method: peticion.method, headers: cabeceras, body: conCuerpo ? await peticion.arrayBuffer() : undefined,
-      redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(30_000),
-    });
+      method: peticion.method, headers: cabeceras, body: !conCuerpo ? undefined : subida ? peticion.body : await peticion.arrayBuffer(),
+      redirect: "manual", cache: "no-store", signal: reloj.signal, ...(subida ? { duplex: "half" } : {}),
+    } as RequestInit);
   } catch {
+    clearTimeout(tope);
     return new Response(JSON.stringify({ type: "about:blank", status: 503, code: "servicio_no_disponible", title: "ZOCO no responde", detail: "Inténtalo dentro de un momento." }),
       { status: 503, headers: { "content-type": "application/problem+json; charset=utf-8", "cache-control": "no-store" } });
   }
+  // La respuesta ya ha empezado: un archivo grande puede tardar en bajar lo que haga falta.
+  clearTimeout(tope);
   const vuelta = new Headers();
   for (const nombre of PASAN_DE_VUELTA) {
     const valor = respuesta.headers.get(nombre);

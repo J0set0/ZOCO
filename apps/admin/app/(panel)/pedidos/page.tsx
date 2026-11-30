@@ -1,3 +1,4 @@
+import { Exportar } from "../../../componentes/Exportar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BarraDeTienda } from "../../../componentes/BarraDeTienda";
@@ -16,7 +17,7 @@ const VISTAS: Record<string, { nombre: string; filtro: string }> = { abiertos: {
 function Estado({ p }: { p: PedidoEnLista }) {
   if (p.status !== "cancelled" && p.fulfillmentStatus === "returned") return <Pildora punto>Devuelto</Pildora>;
   if (p.status === "cancelled" || p.status === "completed") return <Pildora tono={ESTADOS_DE_PEDIDO[p.status].tono} punto>{ESTADOS_DE_PEDIDO[p.status].nombre}</Pildora>;
-  return <><Pildora tono={COBROS_DE_PEDIDO[p.paymentStatus].tono} punto>{COBROS_DE_PEDIDO[p.paymentStatus].nombre}</Pildora>{p.fulfillmentStatus === "fulfilled" ? <> <Pildora tono="bien">Entregado</Pildora></> : null}</>;
+  return <><Pildora tono={COBROS_DE_PEDIDO[p.paymentStatus].tono} punto>{COBROS_DE_PEDIDO[p.paymentStatus].nombre}</Pildora>{p.fulfillmentStatus === "fulfilled" ? <> <Pildora tono="bien">Entregado</Pildora></> : p.fulfillmentStatus === "partially_fulfilled" ? <> <Pildora tono="info">Salido en parte</Pildora></> : null}</>;
 }
 
 export default async function Pedidos({ searchParams }: { searchParams: Promise<{ tienda?: string; q?: string; ver?: string; cursor?: string }> }) {
@@ -36,7 +37,7 @@ export default async function Pedidos({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <Cabecera titulo="Pedidos">{crear}</Cabecera>
+      <Cabecera titulo="Pedidos">{e.permisos.includes("clientes.exportar") ? <Exportar tiendaId={t.id} tiendaNombre={t.name} que="orders" /> : null}{crear}</Cabecera>
       <BarraDeTienda tiendas={e.tiendas} tienda={t} nombre="Apartados de pedidos" enlaces={[{ ruta: "/pedidos", nombre: "Pedidos" }, { ruta: "/pedidos/facturas", nombre: "Facturas" }]} />
       <form className="barra-f" method="get" action="/pedidos" role="search">
         <input type="hidden" name="tienda" value={t.id} />

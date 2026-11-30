@@ -182,7 +182,7 @@ test("dar salida a un pedido saca su género del almacén como venta; cobrado y 
   assert.deepEqual([await hay(d.M), await hay(d.guantes)], [[2, 2, 0], [9, 0, 9]], "salen las 3 camisetas y el par de guantes; lo apartado para el otro pedido sigue apartado");
   const salida = (await a.nav.get(`${d.T}/inventory/movements?variantId=${d.M}`)).datos.data[0];
   assert.deepEqual([salida.reason, salida.quantity, salida.note, salida.referenceType, salida.referenceId], ["sale", -3, "Pedido #1002", "pedido", d.dos]);
-  for (const [ruta, titulo] of [[`${d.T}/orders/${d.dos}/shipments`, "Ese pedido ya ha salido"], [`${d.T}/orders/${d.dos}/cancel`, "Ese pedido ya ha salido"]]) {
+  for (const [ruta, titulo] of [[`${d.T}/orders/${d.dos}/shipments`, "Ese pedido ya ha salido entero"], [`${d.T}/orders/${d.dos}/cancel`, "Ese pedido ya ha salido"]]) {
     r = await a.nav.post(ruta, {});
     assert.deepEqual([r.status, r.datos.title], [409, titulo], ruta);
   }

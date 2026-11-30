@@ -95,7 +95,7 @@ export function Fila({ titulo, detalle, icono, derecha, plana = false, larga = f
 export function Alerta({ tono = "error", children }: { tono?: "error" | "aviso" | "bien" | "info"; children: ReactNode }) {
   return (
     <div className={`alerta ${tono}`} role={tono === "error" ? "alert" : "status"}>
-      <Icono n={tono === "bien" ? "ok" : "aviso"} />
+      <Icono n={tono === "bien" ? "ok" : tono === "info" ? "info" : "aviso"} />
       <div>{children}</div>
     </div>
   );

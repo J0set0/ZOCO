@@ -2,6 +2,16 @@
 
 ## 0.4.0 · en curso (fase 1)
 
+- Envíos por partes: un pedido puede salir en varios paquetes, cada uno con lo que lleva, su seguimiento y su estado (en camino, entregado o sin entregar). El pedido dice qué falta por salir, y solo se devuelve lo que ya ha salido.
+- Los avisos informativos tienen su propio icono, y «Importar» lleva la flecha de subir para no confundirse con «Exportar».
+- Importar desde CSV: botón «Importar» en Productos y Clientes. Entiende el CSV de ZOCO (también tocado en Excel) y el de Shopify; se comprueba antes sin guardar nada, sigue solo en segundo plano, se puede parar y dice qué filas no se trajeron y por qué. Repetirlo no duplica nada.
+- Exportar a CSV: botón «Exportar» en Productos, Clientes y Pedidos, con formato para Excel en español o estándar. Las fórmulas escritas en un nombre no se ejecutan al abrir el archivo.
+- Fotos de producto: subir varias a la vez (o soltarlas encima), ver el progreso, ordenarlas, describirlas, elegir la variante que enseñan y quitarlas. La primera es la portada y sale en la lista de productos.
+- Productos digitales: el archivo que se descarga al comprar, con su nombre, sus descargas por compra y los días que vale el enlace.
+- Pedidos digitales: enlace de descarga al cobrar, que se descarga sin entrar; contar descargas, sacar un enlace nuevo, dar más descargas o más días, y anularlo al cancelar o devolver el dinero.
+- Almacén de archivos: compatible con S3 o en una carpeta del servidor. Cada archivo se comprueba mirando su contenido.
+- Migración 7: archivos pendientes de subir, un archivo por variante digital y la descarga sin entrar.
+- El aviso breve ya no se queda al cambiar de pantalla.
 - Facturas: datos fiscales de la organización (y de una tienda si los necesita), factura que sale sola al cobrar, rectificativas al devolver dinero, lista de facturas y documento imprimible. Las facturas no se pueden cambiar ni borrar.
 - Migración 6: datos fiscales de la organización y de cada tienda, y motivo de las rectificativas.
 - Pedidos: gastos de envío según la forma de envío de la tienda, y devoluciones de género ya entregado con su dinero.

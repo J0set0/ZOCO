@@ -7,6 +7,7 @@ import { anotar, anunciar, enPagina, trozo, type Pagina } from "../nucleo/comun.
 import { choca, noEncontrado, noValido } from "../nucleo/errores.js";
 import { Bd } from "../nucleo/servicios.js";
 import { ExistenciasServicio } from "../existencias/existencias.servicio.js";
+import { ArchivosServicio } from "../archivos/archivos.servicio.js";
 import { FacturasServicio } from "../facturas/facturas.servicio.js";
 import { PROVEEDORES, TiendasServicio, pais as nombreDePais } from "../tiendas/tiendas.servicio.js";
 
@@ -20,7 +21,8 @@ const PEDIDO = { id: true, number: true, email: true, status: true, paymentStatu
   customerId: true, customerNote: true, shippingMethodName: true, source: true, placedAt: true, paidAt: true, cancelledAt: true, cancelReason: true, customer: { select: { firstName: true, lastName: true, anonymizedAt: true } } } as const;
 const PAGO = { id: true, provider: true, status: true, amount: true, currency: true, capturedAt: true, createdAt: true, paymentMethod: { select: { displayName: true } },
   refunds: { where: { status: "succeeded" }, orderBy: { createdAt: "asc" }, select: { amount: true, reason: true, createdAt: true } } } as const;
-const ENVIO = { id: true, carrier: true, trackingNumber: true, trackingUrl: true, status: true, shippedAt: true, warehouse: { select: { name: true } } } as const;
+const ENVIO = { id: true, carrier: true, trackingNumber: true, trackingUrl: true, status: true, shippedAt: true, deliveredAt: true, warehouse: { select: { name: true } },
+  shipmentItems: { select: { orderItemId: true, quantity: true } } } as const;
 const ABIERTOS = ["pending", "confirmed", "processing"] as const;
 const centimos = (importe: string | Decimal): number => Math.round(Number(typeof importe === "string" ? importe : importe.toFixed(2)) * 100);
 const euros = (c: number): string => (c / 100).toFixed(2);
@@ -29,7 +31,7 @@ type Fila = { id: string; number: bigint; subtotal: Decimal; discountTotal: Deci
 
 @Injectable()
 export class PedidosServicio {
-  constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio, private readonly existencias: ExistenciasServicio, private readonly facturas: FacturasServicio) {}
+  constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio, private readonly existencias: ExistenciasServicio, private readonly facturas: FacturasServicio, private readonly archivos: ArchivosServicio) {}
 
   private ver<P extends Fila>({ customer, number, subtotal, discountTotal, shippingTotal, taxTotal, total, ...p }: P) {
     const nombre = customer && !customer.anonymizedAt ? [customer.firstName, customer.lastName].filter(Boolean).join(" ") : "";
@@ -42,7 +44,7 @@ export class PedidosServicio {
   private async entero(tx: Tx, tiendaId: string, id: string, quien?: Quien) {
     const p = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: PEDIDO });
     if (!p) throw noEncontrado("Ese pedido");
-    const [lineas, direcciones, pagos, apartado, envios, devoluciones, facturacion] = await Promise.all([
+    const [lineas, direcciones, pagos, apartado, envios, devoluciones, facturacion, descargas] = await Promise.all([
       tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, variantId: true, productTitle: true, variantTitle: true, sku: true, delivery: true, quantity: true, unitPrice: true, taxRate: true, taxAmount: true, total: true } }),
       tx.orderAddress.findMany({ where: { orderId: id }, select: { kind: true, name: true, company: true, taxId: true, line1: true, line2: true, city: true, region: true, postalCode: true, country: true, phone: true } }),
       tx.payment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: PAGO }),
@@ -50,14 +52,15 @@ export class PedidosServicio {
       tx.shipment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: ENVIO }),
       tx.return.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, status: true, reason: true, receivedAt: true, returnItems: { select: { orderItemId: true, quantity: true, restock: true } }, refunds: { where: { status: "succeeded" }, select: { amount: true } } } }),
       quien ? this.facturas.resumen(tx, quien, tiendaId, id) : Promise.resolve({ invoices: [], invoicing: null }),
+      this.archivos.enlacesDe(tx, id),
     ]);
     const devuelto = (linea: string) => devoluciones.reduce((n, d) => n + d.returnItems.filter((x) => x.orderItemId === linea).reduce((m, x) => m + x.quantity, 0), 0);
     const direccion = (clase: "shipping" | "billing") => { const d = direcciones.find((x) => x.kind === clase); if (!d) return null; const { kind: _clase, ...resto } = d; return resto; };
     return { ...this.ver(p), items: lineas.map(({ unitPrice, taxRate, taxAmount, total, ...l }) => ({ ...l, unitPrice: unitPrice.toFixed(2), taxRate: taxRate.toFixed(4), taxAmount: taxAmount.toFixed(2), total: total.toFixed(2),
-        returned: devuelto(l.id), reserved: apartado.filter((a) => a.variantId === l.variantId).map((a) => ({ warehouseName: a.warehouse.name, quantity: a.quantity })) })),
+        returned: devuelto(l.id), shipped: envios.reduce((n, e) => n + e.shipmentItems.filter((x) => x.orderItemId === l.id).reduce((m, x) => m + x.quantity, 0), 0), reserved: apartado.filter((a) => a.variantId === l.variantId).map((a) => ({ warehouseName: a.warehouse.name, quantity: a.quantity })) })),
       shippingAddress: direccion("shipping"), billingAddress: direccion("billing"), payments: pagos.map((g) => this.verPago(g)),
-      shipments: envios.map(({ warehouse, ...e }) => ({ ...e, warehouseName: warehouse?.name ?? null })),
-      returns: devoluciones.map(({ returnItems, refunds, ...d }) => ({ ...d, items: returnItems, refunded: refunds.length ? euros(refunds.reduce((n, x) => n + centimos(x.amount), 0)) : null })), ...facturacion };
+      shipments: envios.map(({ warehouse, shipmentItems, ...e }) => ({ ...e, warehouseName: warehouse?.name ?? null, items: shipmentItems })),
+      returns: devoluciones.map(({ returnItems, refunds, ...d }) => ({ ...d, items: returnItems, refunded: refunds.length ? euros(refunds.reduce((n, x) => n + centimos(x.amount), 0)) : null })), downloads: descargas, ...facturacion };
   }
 
   async lista(quien: Quien, tiendaId: string, pagina: Pagina, filtro: { status?: string; q?: string; customerId?: string } = {}) {
@@ -199,6 +202,7 @@ export class PedidosServicio {
       await this.soltar(tx, id);
       await tx.payment.updateMany({ where: { orderId: id, status: "pending" }, data: { status: "cancelled", updatedAt: new Date() } });
       await tx.order.update({ where: { id }, data: { status: "cancelled", cancelledAt: new Date(), cancelReason: motivo, updatedAt: new Date() } });
+      await this.archivos.anularEnlaces(tx, id);
       await this.apuntar(tx, quien, tiendaId, id, antes.status, "cancelled", motivo);
       await anotar(tx, quien, "pedido.cancelar", "pedido", id, { numero: Number(antes.number) }, tiendaId);
       await anunciar(tx, quien, "order.cancelled", "order", id, { number: Number(antes.number) }, tiendaId);
@@ -208,39 +212,88 @@ export class PedidosServicio {
 
   // ───────────── Salida del género ─────────────
   /**
-   * Da salida al pedido entero: lo que tenía apartado sale del almacén como venta y el pedido queda enviado (o entregado en mano).
-   * Si además está cobrado, queda completado. Los envíos por partes llegarán más adelante.
+   * Da salida a un pedido, entero o por partes: cada salida dice cuántas unidades de cada línea van en ese paquete (si no se dice,
+   * todo lo que falta). Lo que sale deja de estar apartado y sale del almacén como venta. Cuando todo ha salido, el pedido queda
+   * enviado; si además está cobrado, completado.
    */
-  async enviar(quien: Quien, tiendaId: string, id: string, datos: { carrier?: string | null; trackingNumber?: string | null; trackingUrl?: string | null }) {
+  async enviar(quien: Quien, tiendaId: string, id: string, datos: { carrier?: string | null; trackingNumber?: string | null; trackingUrl?: string | null; items?: { orderItemId: string; quantity: number }[] }) {
     return this.bd.con(contextoDe(quien), async (tx) => {
       await this.tiendas.abrir(tx, quien, tiendaId, true);
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
       const p = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: { status: true, paymentStatus: true, fulfillmentStatus: true, number: true } });
       if (!p) throw noEncontrado("Ese pedido");
       if (p.status === "cancelled") throw choca("Ese pedido está cancelado");
-      if (p.fulfillmentStatus !== "unfulfilled") throw choca("Ese pedido ya ha salido");
+      if (p.fulfillmentStatus === "fulfilled" || p.fulfillmentStatus === "returned") throw choca("Ese pedido ya ha salido entero");
       if (p.paymentStatus === "refunded") throw choca("A ese pedido se le ha devuelto el dinero", "Cancélalo para que su género vuelva a estar disponible.");
       const base = { organizationId: quien.organizacionId!, storeId: tiendaId }, ahora = new Date(), nombre = "#" + String(p.number);
-      const lineas = await tx.orderItem.findMany({ where: { orderId: id }, select: { id: true, quantity: true } });
-      const apartado = await tx.stockReservation.findMany({ where: { orderId: id, status: "active" }, select: { id: true, warehouseId: true, variantId: true, quantity: true } });
-      for (const a of apartado) {
-        // Primero deja de estar apartado y después sale: así el almacén nunca queda con más apartado que género.
-        await tx.$executeRaw`UPDATE stock_items SET reserved = GREATEST(reserved - ${a.quantity}, 0), updated_at = now() WHERE variant_id = ${a.variantId}::uuid AND warehouse_id = ${a.warehouseId}::uuid`;
-        await this.existencias.mover(tx, quien, { tiendaId, almacenId: a.warehouseId, varianteId: a.variantId, cantidad: -a.quantity, motivo: "sale", nota: "Pedido " + nombre, referencia: { tipo: "pedido", id } });
+      const lineas = await tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, variantId: true, quantity: true, productTitle: true, variantTitle: true,
+        shipmentItems: { select: { quantity: true } } } });
+      const falta = (l: (typeof lineas)[number]) => l.quantity - l.shipmentItems.reduce((n, x) => n + x.quantity, 0);
+      // Qué sale ahora: lo que se diga, o todo lo que falta.
+      const salen = datos.items?.length ? datos.items : lineas.filter((l) => falta(l) > 0).map((l) => ({ orderItemId: l.id, quantity: falta(l) }));
+      const errores = salen.flatMap((d, i) => {
+        const l = lineas.find((x) => x.id === d.orderItemId);
+        if (!l) return [{ field: `items.${i}.orderItemId`, message: "Esa línea no es de este pedido" }];
+        const quedan = falta(l), nombreDeLinea = l.variantTitle ? `${l.productTitle} · ${l.variantTitle}` : l.productTitle;
+        return d.quantity > quedan ? [{ field: `items.${i}.quantity`, message: quedan === 0 ? `«${nombreDeLinea}» ya ha salido entero` : `De «${nombreDeLinea}» solo ${quedan === 1 ? "falta 1 por salir" : `faltan ${quedan} por salir`}` }] : [];
+      });
+      if (errores.length) throw noValido(errores);
+      // Lo apartado de cada variante se va gastando por almacenes, en el orden en que se apartó.
+      const almacenes = new Set<string>();
+      for (const d of salen) {
+        const l = lineas.find((x) => x.id === d.orderItemId)!;
+        if (!l.variantId) continue;
+        let quedan = d.quantity;
+        const apartado = await tx.stockReservation.findMany({ where: { orderId: id, variantId: l.variantId, status: "active" }, orderBy: { createdAt: "asc" }, select: { id: true, warehouseId: true, quantity: true } });
+        for (const a of apartado) {
+          if (quedan <= 0) break;
+          const toma = Math.min(a.quantity, quedan);
+          // Primero deja de estar apartado y después sale: así el almacén nunca queda con más apartado que género.
+          await tx.$executeRaw`UPDATE stock_items SET reserved = GREATEST(reserved - ${toma}, 0), updated_at = now() WHERE variant_id = ${l.variantId}::uuid AND warehouse_id = ${a.warehouseId}::uuid`;
+          await this.existencias.mover(tx, quien, { tiendaId, almacenId: a.warehouseId, varianteId: l.variantId, cantidad: -toma, motivo: "sale", nota: "Pedido " + nombre, referencia: { tipo: "pedido", id } });
+          await tx.stockReservation.update({ where: { id: a.id }, data: toma === a.quantity ? { status: "consumed", updatedAt: ahora } : { quantity: a.quantity - toma, updatedAt: ahora } });
+          almacenes.add(a.warehouseId);
+          quedan -= toma;
+        }
       }
-      if (apartado.length) await tx.stockReservation.updateMany({ where: { id: { in: apartado.map((a) => a.id) } }, data: { status: "consumed", updatedAt: ahora } });
-      const almacenes = [...new Set(apartado.map((a) => a.warehouseId))];
-      const envio = await tx.shipment.create({ data: { ...base, orderId: id, warehouseId: almacenes.length === 1 ? almacenes[0]! : null, carrier: datos.carrier ?? null, trackingNumber: datos.trackingNumber ?? null, trackingUrl: datos.trackingUrl ?? null, status: "shipped", shippedAt: ahora }, select: { id: true } });
-      await tx.shipmentItem.createMany({ data: lineas.map((l) => ({ ...base, shipmentId: envio.id, orderItemId: l.id, quantity: l.quantity })) });
-      const cobrado = p.paymentStatus === "paid";
-      await tx.order.update({ where: { id }, data: { fulfillmentStatus: "fulfilled", ...(cobrado ? { status: "completed" } : {}), updatedAt: ahora } });
-      await this.apuntar(tx, quien, tiendaId, id, p.status, "fulfilled", [datos.carrier, datos.trackingNumber ? `seguimiento ${datos.trackingNumber}` : ""].filter(Boolean).join(" · ") || null, ahora);
-      if (cobrado) await this.apuntar(tx, quien, tiendaId, id, "fulfilled", "completed", null, new Date(ahora.getTime() + 1));
-      await anotar(tx, quien, "pedido.enviar", "pedido", id, { numero: Number(p.number), transportista: datos.carrier ?? null }, tiendaId);
-      await anunciar(tx, quien, "order.fulfilled", "order", id, { number: Number(p.number) }, tiendaId);
+      const envio = await tx.shipment.create({ data: { ...base, orderId: id, warehouseId: almacenes.size === 1 ? [...almacenes][0]! : null, carrier: datos.carrier ?? null, trackingNumber: datos.trackingNumber ?? null,
+        trackingUrl: datos.trackingUrl ?? null, status: "shipped", shippedAt: ahora }, select: { id: true } });
+      await tx.shipmentItem.createMany({ data: salen.map((d) => ({ ...base, shipmentId: envio.id, orderItemId: d.orderItemId, quantity: d.quantity })) });
+      const entero = lineas.every((l) => falta(l) - (salen.filter((d) => d.orderItemId === l.id).reduce((n, d) => n + d.quantity, 0)) <= 0);
+      const cobrado = p.paymentStatus === "paid", estado = entero ? "fulfilled" : "partially_fulfilled";
+      await tx.order.update({ where: { id }, data: { fulfillmentStatus: estado, ...(entero && cobrado ? { status: "completed" } : {}), updatedAt: ahora } });
+      const unidades = salen.reduce((n, d) => n + d.quantity, 0);
+      const nota = [entero ? null : `${unidades === 1 ? "1 unidad" : `${unidades} unidades`} de ${lineas.reduce((n, l) => n + l.quantity, 0)}`, datos.carrier, datos.trackingNumber ? `seguimiento ${datos.trackingNumber}` : ""].filter(Boolean).join(" · ") || null;
+      await this.apuntar(tx, quien, tiendaId, id, p.status, estado, nota, ahora);
+      if (entero && cobrado) await this.apuntar(tx, quien, tiendaId, id, estado, "completed", null, new Date(ahora.getTime() + 1));
+      await anotar(tx, quien, "pedido.enviar", "pedido", id, { numero: Number(p.number), transportista: datos.carrier ?? null, unidades, entero }, tiendaId);
+      await anunciar(tx, quien, entero ? "order.fulfilled" : "order.partially_fulfilled", "order", id, { number: Number(p.number) }, tiendaId);
       return this.entero(tx, tiendaId, id, quien);
     });
   }
+
+  /** Cambiar el seguimiento de un envío o decir que ha llegado (o que no ha podido entregarse). */
+  async cambiarEnvio(quien: Quien, tiendaId: string, pedidoId: string, envioId: string, datos: { status?: "in_transit" | "delivered" | "failed"; carrier?: string | null; trackingNumber?: string | null; trackingUrl?: string | null }) {
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      await this.tiendas.abrir(tx, quien, tiendaId, true);
+      const e = await tx.shipment.findFirst({ where: { id: envioId, orderId: pedidoId, storeId: tiendaId }, select: { id: true, status: true, carrier: true, trackingNumber: true, order: { select: { status: true, number: true } } } });
+      if (!e) throw noEncontrado("Ese envío");
+      if (e.status === "delivered" && datos.status && datos.status !== "delivered") throw choca("Ese envío ya se entregó", "Si el cliente lo devuelve, apunta una devolución.");
+      const ahora = new Date();
+      await tx.shipment.update({ where: { id: envioId }, data: { ...(datos.status ? { status: datos.status, ...(datos.status === "delivered" ? { deliveredAt: ahora } : {}) } : {}),
+        ...(datos.carrier !== undefined ? { carrier: datos.carrier } : {}), ...(datos.trackingNumber !== undefined ? { trackingNumber: datos.trackingNumber } : {}),
+        ...(datos.trackingUrl !== undefined ? { trackingUrl: datos.trackingUrl } : {}), updatedAt: ahora } });
+      // En el historial, cada cambio de un paquete queda como su propio paso, con el paquete del que se trata.
+      if (datos.status && datos.status !== e.status) {
+        const transportista = datos.carrier !== undefined ? datos.carrier : e.carrier, numero = datos.trackingNumber !== undefined ? datos.trackingNumber : e.trackingNumber;
+        await this.apuntar(tx, quien, tiendaId, pedidoId, e.order.status, `shipment_${datos.status}`, [transportista, numero ? `seguimiento ${numero}` : ""].filter(Boolean).join(" · ") || null, ahora);
+      }
+      await anotar(tx, quien, "pedido.envio.cambiar", "pedido", pedidoId, { numero: Number(e.order.number), envio: envioId, estado: datos.status ?? null }, tiendaId);
+      if (datos.status === "delivered") await anunciar(tx, quien, "shipment.delivered", "order", pedidoId, { number: Number(e.order.number) }, tiendaId);
+      return this.entero(tx, tiendaId, pedidoId, quien);
+    });
+  }
+
 
   // ───────────── Cobros ─────────────
   async cobros(quien: Quien, tiendaId: string, id: string) { return { data: (await this.uno(quien, tiendaId, id)).payments }; }
@@ -253,6 +306,8 @@ export class PedidosServicio {
     await anotar(tx, quien, "pedido.cobrar", "pedido", pedido.id, { numero: Number(pedido.number), forma }, tiendaId);
     // La factura sale sola al cobrar. Si faltan los datos fiscales, el pedido queda cobrado sin factura y se emite a mano después.
     await this.facturas.emitir(tx, quien, tiendaId, pedido.id);
+    // Lo que se descarga queda listo para entregar: un enlace por cada producto digital comprado.
+    await this.archivos.darEnlaces(tx, quien, tiendaId, pedido.id);
     await anunciar(tx, quien, "order.paid", "order", pedido.id, { number: Number(pedido.number) }, tiendaId);
   }
   /**
@@ -315,6 +370,7 @@ export class PedidosServicio {
         await tx.order.update({ where: { id: g.orderId }, data: { paymentStatus: "refunded", updatedAt: new Date() } });
         await this.apuntar(tx, quien, tiendaId, g.orderId, pedido!.status, "refunded", motivo);
         await this.facturas.rectificar(tx, quien, tiendaId, g.orderId, { todo: true }, motivo);
+        await this.archivos.anularEnlaces(tx, g.orderId);
         await anotar(tx, quien, "pedido.devolver", "pedido", g.orderId, { numero: Number(pedido!.number), forma: g.paymentMethod?.displayName ?? g.provider }, tiendaId);
         await anunciar(tx, quien, "order.refunded", "order", g.orderId, { number: Number(pedido!.number) }, tiendaId);
       }
@@ -334,11 +390,15 @@ export class PedidosServicio {
       if (!p) throw noEncontrado("Ese pedido");
       if (p.fulfillmentStatus === "unfulfilled") throw choca("Ese pedido todavía no ha salido", "Si no sigue adelante, devuelve el dinero y cancélalo.");
       const lineas = await tx.orderItem.findMany({ where: { orderId: id }, select: { id: true, variantId: true, quantity: true, total: true, productTitle: true, variantTitle: true, delivery: true,
-        variant: { select: { trackInventory: true, deletedAt: true } }, returnItems: { select: { quantity: true } } } });
+        variant: { select: { trackInventory: true, deletedAt: true } }, returnItems: { select: { quantity: true } }, shipmentItems: { select: { quantity: true } } } });
       const errores = datos.items.flatMap((d, i) => {
         const l = lineas.find((x) => x.id === d.orderItemId);
         if (!l) return [{ field: `items.${i}.orderItemId`, message: "Esa línea no es de este pedido" }];
-        const quedan = l.quantity - l.returnItems.reduce((n, x) => n + x.quantity, 0), nombre = l.variantTitle ? `${l.productTitle} · ${l.variantTitle}` : l.productTitle;
+        // Solo se puede devolver lo que ya ha salido (con envíos por partes, puede ser menos de lo pedido).
+        const salido = l.shipmentItems.reduce((n, x) => n + x.quantity, 0), devuelto = l.returnItems.reduce((n, x) => n + x.quantity, 0);
+        const quedan = salido - devuelto, nombre = l.variantTitle ? `${l.productTitle} · ${l.variantTitle}` : l.productTitle;
+        if (d.quantity > quedan && salido < l.quantity && devuelto + d.quantity <= l.quantity)
+          return [{ field: `items.${i}.quantity`, message: quedan === 0 ? `De «${nombre}» todavía no ha salido nada` : `De «${nombre}» solo ${quedan === 1 ? "ha salido 1 unidad que se pueda devolver" : `han salido ${quedan} unidades que se puedan devolver`}` }];
         return d.quantity > quedan ? [{ field: `items.${i}.quantity`, message: quedan === 0 ? `De «${nombre}» ya se ha devuelto todo` : `De «${nombre}» solo ${quedan === 1 ? "queda 1 por devolver" : `quedan ${quedan} por devolver`}` }] : [];
       });
       if (errores.length) throw noValido(errores);

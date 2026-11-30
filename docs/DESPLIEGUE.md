@@ -40,6 +40,7 @@ Todos escuchan solo en el propio ordenador, no en internet.
 No está preparado todavía: es la fase 8. Lo que ya se sabe que hará falta:
 
 - Un servidor o servicio en la nube con Docker, y un dominio para el panel.
-- PostgreSQL con dos usuarios: el dueño, que aplica las migraciones, y `zoco_app`, que usa la aplicación y no puede saltarse la separación entre organizaciones. Desde la fase 1, un tercero, `zoco_acceso`, para la entrada al programa.
-- Certificados https automáticos y copias de seguridad cifradas fuera del servidor, con la restauración probada.
+- PostgreSQL con dos usuarios: el dueño, que aplica las migraciones, y `zoco_app`, que usa la aplicación y no puede saltarse la separación entre organizaciones. Desde la fase 1, un tercero, `zoco_acceso`, para la entrada al programa, y un cuarto, `zoco_descargas`, para las descargas de productos digitales sin entrar. Los dos últimos no inician sesión: solo son dueños de sus operaciones.
+- Certificados https automáticos y copias de seguridad cifradas fuera del servidor, con la restauración probada. Las copias tienen que incluir también el almacén de archivos (fotos y descargas), no solo la base de datos.
+- Para las fotos y los archivos: un almacén compatible con S3 (`S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, y `S3_REGION` si el proveedor lo pide), o, en un servidor pequeño, una carpeta propia (`ZOCO_ALMACEN=local` y `ZOCO_CARPETA_DE_ARCHIVOS`) fuera de cualquier carpeta pública. El almacén S3 se ha probado contra un servidor S3 de pruebas, no contra MinIO ni un proveedor real.
 - Las claves de los proveedores (pagos, correo, IA) guardadas como secretos del servidor, nunca en el repositorio.

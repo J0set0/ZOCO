@@ -15,6 +15,14 @@ process.env.ZOCO_SECRETO = "secreto-de-pruebas-con-mas-de-treinta-y-dos-caracter
 process.env.ZOCO_CODIGO_INSTALACION = CODIGO;
 process.env.ZOCO_URL_PANEL = "http://localhost:3000";
 delete process.env.SMTP_URL;
+// Los archivos de las pruebas van a una carpeta temporal nueva en cada pasada.
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+delete process.env.S3_ENDPOINT;
+process.env.ZOCO_ALMACEN = "local";
+export const CARPETA_DE_ARCHIVOS = mkdtempSync(join(tmpdir(), "zoco-archivos-"));
+process.env.ZOCO_CARPETA_DE_ARCHIVOS = CARPETA_DE_ARCHIVOS;
 
 export async function arrancar() {
   const { crearApi } = await import("../dist/arranque.js");
@@ -57,6 +65,21 @@ export class Navegador {
     let datos = null;
     try { datos = texto ? JSON.parse(texto) : null; } catch { datos = texto; }
     return { status: r.status, datos, tipo: r.headers.get("content-type") ?? "", cabeceras: r.headers, texto };
+  }
+  /** Sube el contenido de un archivo tal cual, como hace el panel. */
+  async subir(ruta, bytes, tipo = "application/octet-stream") {
+    const cabeceras = { "content-type": tipo, cookie: [...this.cookies].map(([n, v]) => `${n}=${v}`).join("; ") };
+    if (this.cookies.has("zoco_csrf")) cabeceras["x-zoco-csrf"] = decodeURIComponent(this.cookies.get("zoco_csrf"));
+    const r = await fetch(this.base + "/api/v1" + ruta, { method: "PUT", headers: cabeceras, body: bytes });
+    const texto = await r.text();
+    let datos = null;
+    try { datos = texto ? JSON.parse(texto) : null; } catch { datos = texto; }
+    return { status: r.status, datos, texto };
+  }
+  /** Pide algo y devuelve los bytes tal cual (para comprobar archivos). */
+  async bytes(ruta, cabeceras = {}) {
+    const r = await fetch(this.base + "/api/v1" + ruta, { headers: { ...cabeceras, cookie: [...this.cookies].map(([n, v]) => `${n}=${v}`).join("; ") } });
+    return { status: r.status, cabeceras: r.headers, cuerpo: Buffer.from(await r.arrayBuffer()) };
   }
   get(ruta, o) { return this.pedir("GET", ruta, undefined, o); }
   post(ruta, cuerpo = {}, o) { return this.pedir("POST", ruta, cuerpo, o); }

@@ -5,13 +5,15 @@ import { useState, type FormEvent } from "react";
 import { enArbol, ESTADOS_DE_PRODUCTO, rutaDe, type Caracteristica, type Categoria, type Precio, type Producto, type Variante } from "../../../../../componentes/catalogo";
 import { aEuros, aFechaYHora } from "../../../../../componentes/formato";
 import { Icono } from "../../../../../componentes/Icono";
+import { Fotos } from "../../../../../componentes/Fotos";
+import { HojaDeDescarga } from "../../../../../componentes/HojaDeDescarga";
 import { avisar, Hoja } from "../../../../../componentes/Interactivas";
 import { errorDe, pedir, textoDe, type Problema } from "../../../../../componentes/pedir";
 import { Alerta, Area, Campo, Casillas, Fila, Pildora, Seleccion, Tarjeta } from "../../../../../componentes/piezas";
 import { aCampoDeImporte, aImporte, type Tienda } from "../../../../../componentes/tiendas";
 import { useAccion } from "../../../../../componentes/usarAccion";
 
-type Abierta = { tipo: "variante"; antes?: Variante } | { tipo: "precio"; de: Variante; historial: Precio[] | null; moneda: string } | { tipo: "borrar-variante"; de: Variante } | { tipo: "duplicar" } | { tipo: "archivar" } | { tipo: "borrar" } | null;
+type Abierta = { tipo: "variante"; antes?: Variante } | { tipo: "archivo"; de: Variante } | { tipo: "precio"; de: Variante; historial: Precio[] | null; moneda: string } | { tipo: "borrar-variante"; de: Variante } | { tipo: "duplicar" } | { tipo: "archivar" } | { tipo: "borrar" } | null;
 const general = (p: Problema | null) => (p ? textoDe(p) : "");
 
 export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristicas, puedo }: { tienda: Tienda; producto: Producto; impuestos: { id: string; name: string }[]; categorias: Categoria[]; caracteristicas: Caracteristica[]; puedo: boolean }) {
@@ -141,7 +143,11 @@ export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristi
       </div>
 
       <div className="bloque">
-        <Tarjeta titulo={`Variantes y precios (${p.variants.length})`} accion={puedo ? <button type="button" className="btn principal" onClick={() => setHoja({ tipo: "variante" })}><Icono n="mas" />Añadir variante</button> : undefined}>
+        <Fotos tiendaId={tienda.id} productoId={p.id} fotos={p.images} variantes={p.variants} puedo={puedo} />
+      </div>
+
+      <div className="bloque">
+        <Tarjeta titulo={`Variantes y precios (${p.variants.length})`} accion={puedo ? <button type="button" className="btn" onClick={() => setHoja({ tipo: "variante" })}><Icono n="mas" />Añadir variante</button> : undefined}>
           <p className="apagado" style={{ marginBottom: "var(--e3)" }}>Cada variante es una versión del producto que se compra por separado (una talla, un color, un formato), con su precio y su referencia.</p>
           <ul className="lista">
             {p.variants.map((v) => {
@@ -149,11 +155,18 @@ export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristi
               return (
                 <Fila key={v.id} larga titulo={<>{v.title} · <span className="num">{precio ? aEuros(precio.amount, precio.currency) : "Sin precio"}</span>{precio?.compareAtAmount ? <s className="apagado num" style={{ marginLeft: 8, fontWeight: 400 }}>{aEuros(precio.compareAtAmount, precio.currency)}</s> : null}</>}
                   detalle={<>
-                    {[v.sku ? `Ref. ${v.sku}` : "Sin referencia", v.weightGrams !== null ? `${v.weightGrams.toLocaleString("es-ES")} g` : "", ...otros.map((x) => aEuros(x.amount, x.currency))].filter(Boolean).join(" · ")}
+                    {[v.sku ? `Ref. ${v.sku}` : "Sin referencia", v.weightGrams !== null ? `${v.weightGrams.toLocaleString("es-ES")} g` : "", ...otros.map((x) => aEuros(x.amount, x.currency)), v.digitalFile ? `Archivo: ${v.digitalFile.name}` : ""].filter(Boolean).join(" · ")}
+                    {p.delivery === "download" ? (
+                      <span className="extra">{v.digitalFile
+                        ? <Pildora tono="bien">Se descarga</Pildora>
+                        : <Pildora tono="aviso" punto>Falta el archivo que se descarga</Pildora>}
+                        {v.digitalFile ? <Pildora>{[v.digitalFile.downloadLimit ? `${v.digitalFile.downloadLimit} descargas` : "Descargas sin límite", v.digitalFile.expiresDays ? `${v.digitalFile.expiresDays} días` : "no caduca"].join(" · ")}</Pildora> : null}</span>
+                    ) : null}
                     {v.isDefault || v.options.length ? <span className="extra">{v.isDefault ? <Pildora tono="acento">Principal</Pildora> : null}{v.options.map((o) => <Pildora key={o.valueId}>{`${o.attribute}: ${o.value}`}</Pildora>)}</span> : null}
                   </>}
                   derecha={puedo ? (
                     <div className="acc-f">
+                      {p.delivery === "download" ? <button type="button" className="btn mini" onClick={() => setHoja({ tipo: "archivo", de: v })}><Icono n="descarga" />Archivo</button> : null}
                       <button type="button" className="btn mini" onClick={() => void abrirPrecio(v)}>Precio</button>
                       <button type="button" className="btn mini" onClick={() => setHoja({ tipo: "variante", antes: v })}>Cambiar</button>
                       {v.isDefault ? null : <button type="button" className="btn mini" disabled={accion.ocupado} onClick={() => void accion.hacer(() => pedir("PATCH", `${raiz}/variants/${v.id}`, { isDefault: true }), "Variante principal cambiada")}>Hacer principal</button>}
@@ -191,6 +204,8 @@ export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristi
         ) : null}
       </Hoja>
 
+      <HojaDeDescarga tiendaId={tienda.id} productoId={p.id} variante={hoja?.tipo === "archivo" ? hoja.de : null} alCerrar={cerrar} />
+
       <Hoja abierta={hoja?.tipo === "precio"} alCerrar={cerrar} titulo="Precio" sub={hoja?.tipo === "precio" ? `${p.title} · ${hoja.de.title}` : undefined}>
         {hoja?.tipo === "precio" ? (
           <form onSubmit={guardarPrecio} onInput={alEscribir} noValidate>
@@ -226,7 +241,7 @@ export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristi
         </div>
       </Hoja>
 
-      <Hoja abierta={hoja?.tipo === "duplicar"} alCerrar={cerrar} titulo="Duplicar el producto" sub="La copia nace en borrador, con sus variantes, precios y categorías. Las referencias no se copian: no pueden repetirse.">
+      <Hoja abierta={hoja?.tipo === "duplicar"} alCerrar={cerrar} titulo="Duplicar el producto" sub="La copia nace en borrador, con sus variantes, precios, categorías y fotos. Las referencias no se copian: no pueden repetirse.">
         <form onSubmit={duplicar} noValidate>
           {general(accion.problema) ? <Alerta>{general(accion.problema)}</Alerta> : null}
           <Campo id="copia" etiqueta="Nombre de la copia" defaultValue={`Copia de ${p.title}`.slice(0, 200)} error={errorDe(accion.problema, "title")} maxLength={200} autoComplete="off" required />

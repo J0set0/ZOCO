@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { Descargas } from "../../../../../componentes/Descargas";
 import { aEuros, aFechaYHora } from "../../../../../componentes/formato";
 import { Icono } from "../../../../../componentes/Icono";
 import { Hoja } from "../../../../../componentes/Interactivas";
-import { CLASES_DE_FACTURA, ESTADOS_DE_COBRO, PASOS, nombreDeLinea, sinDatos, type DireccionDePedido, type Paso, type Pedido } from "../../../../../componentes/pedidos";
+import { CLASES_DE_FACTURA, ESTADOS_DE_COBRO, ESTADOS_DE_ENVIO, PASOS, nombreDeLinea, sinDatos, type DireccionDePedido, type Envio, type Paso, type Pedido } from "../../../../../componentes/pedidos";
 import { errorDe, pedir, textoDe } from "../../../../../componentes/pedir";
 import { Alerta, Campo, Fila, Pildora, Seleccion, Tarjeta, Vacio } from "../../../../../componentes/piezas";
 import { aPorcentaje, nombreDePais } from "../../../../../componentes/tiendas";
 import { useAccion } from "../../../../../componentes/usarAccion";
 
 export interface FormaDePago { id: string; provider: string; displayName: string; isEnabled: boolean; isTestMode: boolean }
-type Abierta = "cobrar" | "confirmar" | "devolver" | "salida" | "devolucion" | "cancelar" | null;
+type Abierta = "cobrar" | "confirmar" | "devolver" | "salida" | "envio" | "devolucion" | "cancelar" | null;
 
 function Direccion({ d }: { d: DireccionDePedido }) {
   const lineas = d.name === "Datos borrados" ? ["Señas borradas a petición del cliente", `${d.postalCode} ${d.city}`, [d.region, nombreDePais(d.country)].filter(Boolean).join(", ")]
@@ -24,14 +25,22 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
   const { ocupado, problema, limpiar, hacer } = useAccion();
   const [hoja, setHoja] = useState<Abierta>(null);
   const [clave, setClave] = useState("");
+  const [envio, setEnvio] = useState<Envio | null>(null);
+  const [parte, setParte] = useState(false);
   const cerrar = () => { setHoja(null); limpiar(); setMalo(""); };
-  const abrir = (h: Abierta) => { setClave(crypto.randomUUID()); setHoja(h); };
+  const abrir = (h: Abierta) => { setClave(crypto.randomUUID()); setParte(false); setHoja(h); };
   const general = problema ? textoDe(problema) : "", raiz = `/stores/${tiendaId}`, importe = aEuros(p.total, p.currency);
   const cancelado = p.status === "cancelled", sinCobrar = p.paymentStatus === "unpaid" || p.paymentStatus === "failed";
-  const haSalido = p.fulfillmentStatus !== "unfulfilled", porDevolver = p.items.filter((l) => l.returned < l.quantity);
+  // Lo que ya ha salido se puede devolver; lo que falta todavía puede salir en otro paquete.
+  const haSalido = p.fulfillmentStatus !== "unfulfilled", porDevolver = p.items.filter((l) => l.returned < l.shipped);
+  const enParte = p.fulfillmentStatus === "partially_fulfilled", faltan = p.items.filter((l) => l.shipped < l.quantity);
+  const unidadesQueFaltan = faltan.reduce((n, l) => n + l.quantity - l.shipped, 0);
+  const cuantas = (n: number) => (n === 1 ? "1 unidad" : `${n.toLocaleString("es-ES")} unidades`);
   const cobradoAun = (p.payments ?? []).filter((g) => g.status === "captured").reduce((n, g) => n + Number(g.amount) - g.refunds.reduce((m, x) => m + Number(x.amount), 0), 0) > 0.004;
   const [malo, setMalo] = useState("");
   const seEnvia = p.items.some((l) => l.delivery === "shipped");
+  // Un envío se sigue actualizando mientras el pedido siga vivo; devuelto todo, ya no.
+  const actualiza = puedo && seEnvia && p.fulfillmentStatus !== "returned";
   const devuelto = p.paymentStatus === "refunded", cobrado = p.payments?.find((g) => g.status === "captured" && g.refunds.length === 0) ?? null;
   const aLaEspera = p.payments?.find((g) => g.status === "pending") ?? null;
   const misma = p.shippingAddress && p.billingAddress && JSON.stringify(p.shippingAddress) === JSON.stringify(p.billingAddress);
@@ -45,7 +54,7 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
       const texto = String(f.get("vuelve-" + l.id) ?? "").trim();
       if (texto === "" || texto === "0") continue;
       if (!/^\d{1,6}$/.test(texto)) { setMalo(`En «${nombreDeLinea(l)}» escribe un número de unidades, sin decimales`); return; }
-      if (Number(texto) > l.quantity - l.returned) { setMalo(`De «${nombreDeLinea(l)}» solo ${l.quantity - l.returned === 1 ? "queda 1" : `quedan ${l.quantity - l.returned}`} por devolver`); return; }
+      if (Number(texto) > l.shipped - l.returned) { setMalo(`De «${nombreDeLinea(l)}» solo ${l.shipped - l.returned === 1 ? "queda 1" : `quedan ${l.shipped - l.returned}`} por devolver`); return; }
       vuelve.push({ orderItemId: l.id, quantity: Number(texto), restock: alAlmacen });
     }
     if (vuelve.length === 0) { setMalo("Apunta al menos una unidad que haya vuelto"); return; }
@@ -55,7 +64,33 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
   function darSalida(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget), o = (campo: string) => String(f.get(campo) ?? "").trim() || null;
-    void hacer(() => pedir("POST", `${raiz}/orders/${p.id}/shipments`, { carrier: o("carrier"), trackingNumber: o("trackingNumber"), trackingUrl: o("trackingUrl") }, { "idempotency-key": clave }), seEnvia ? "Pedido entregado: su género ha salido del almacén" : "Pedido entregado", cerrar);
+    // Solo una parte: cuántas unidades de cada línea van en este paquete.
+    const salen: { orderItemId: string; quantity: number }[] = [];
+    if (parte) {
+      for (const l of faltan) {
+        const texto = String(f.get("sale-" + l.id) ?? "").trim();
+        if (texto === "" || texto === "0") continue;
+        if (!/^\d{1,6}$/.test(texto)) { setMalo(`En «${nombreDeLinea(l)}» escribe un número de unidades, sin decimales`); return; }
+        if (Number(texto) > l.quantity - l.shipped) { setMalo(`De «${nombreDeLinea(l)}» solo ${l.quantity - l.shipped === 1 ? "falta 1" : `faltan ${l.quantity - l.shipped}`} por salir`); return; }
+        salen.push({ orderItemId: l.id, quantity: Number(texto) });
+      }
+      if (salen.length === 0) { setMalo("Apunta al menos una unidad que salga en este paquete"); return; }
+    }
+    setMalo("");
+    const todo = !parte || salen.reduce((n, x) => n + x.quantity, 0) === unidadesQueFaltan;
+    void hacer(() => pedir("POST", `${raiz}/orders/${p.id}/shipments`, { carrier: o("carrier"), trackingNumber: o("trackingNumber"), trackingUrl: o("trackingUrl"), ...(parte ? { items: salen } : {}) }, { "idempotency-key": clave }),
+      !seEnvia ? "Pedido entregado" : todo ? (enParte ? "Ha salido lo que faltaba del pedido" : "Pedido entregado: su género ha salido del almacén") : "Ha salido una parte del pedido", cerrar);
+  }
+  function cambiarEnvio(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!envio) return;
+    const f = new FormData(e.currentTarget), o = (campo: string) => String(f.get(campo) ?? "").trim() || null, cambios: Record<string, string | null> = {};
+    const estado = String(f.get("status") ?? "");
+    if (estado) cambios.status = estado;
+    for (const campo of ["carrier", "trackingNumber", "trackingUrl"] as const) if (o(campo) !== envio[campo]) cambios[campo] = o(campo);
+    if (Object.keys(cambios).length === 0) { setMalo("No has cambiado nada"); return; }
+    setMalo("");
+    void hacer(() => pedir("PATCH", `${raiz}/orders/${p.id}/shipments/${envio.id}`, cambios), cambios.status === "delivered" ? "Paquete entregado" : "Envío actualizado", cerrar);
   }
   const cancelar = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void hacer(() => pedir("POST", `${raiz}/orders/${p.id}/cancel`, { reason: String(new FormData(e.currentTarget).get("reason") ?? "").trim() || null }, { "idempotency-key": clave }), "Pedido cancelado", cerrar); };
 
@@ -71,7 +106,7 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
                 <Fila key={l.id} plana larga titulo={<>{nombreDeLinea(l)} · <span className="num">{aEuros(l.total, p.currency)}</span></>}
                   detalle={<>
                     {[l.sku ? `Ref. ${l.sku}` : "", `${l.quantity.toLocaleString("es-ES")} × ${aEuros(l.unitPrice, p.currency)}`, Number(l.taxRate) > 0 ? `impuesto del ${aPorcentaje(l.taxRate)}` : "sin impuesto"].filter(Boolean).join(" · ")}
-                    {cancelado ? null : <span className="extra">{l.delivery === "download" ? <Pildora>Se descarga</Pildora> : haSalido ? <>{l.returned < l.quantity ? <Pildora tono="bien">Ha salido del almacén</Pildora> : null}{l.returned > 0 ? <Pildora tono="aviso">{l.returned === l.quantity ? "Devuelto" : `Devueltas ${l.returned} de ${l.quantity}`}</Pildora> : null}</> : l.reserved.length > 0 ? <Pildora tono="info">{`Apartadas en ${l.reserved.map((r) => (l.reserved.length > 1 ? `${r.warehouseName} (${r.quantity})` : r.warehouseName)).join(" y ")}`}</Pildora> : <Pildora>Sin control de existencias</Pildora>}</span>}
+                    {cancelado ? null : <span className="extra">{l.delivery === "download" ? <Pildora>Se descarga</Pildora> : l.shipped > 0 ? <>{l.returned < l.shipped ? <Pildora tono={l.shipped < l.quantity ? "info" : "bien"}>{l.shipped < l.quantity ? `Han salido ${l.shipped} de ${l.quantity}` : "Ha salido del almacén"}</Pildora> : null}{l.returned > 0 ? <Pildora tono="aviso">{l.returned === l.quantity ? "Devuelto" : `Devueltas ${l.returned} de ${l.quantity}`}</Pildora> : null}</> : l.reserved.length > 0 ? <Pildora tono="info">{`Apartadas en ${l.reserved.map((r) => (l.reserved.length > 1 ? `${r.warehouseName} (${r.quantity})` : r.warehouseName)).join(" y ")}`}</Pildora> : <Pildora>Sin control de existencias</Pildora>}</span>}
                   </>} />
               ))}
             </ul>
@@ -108,22 +143,33 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
           </Tarjeta>
 
           {cancelado ? null : (
-            <Tarjeta titulo="Entrega">
-              {haSalido ? (
-                <ul className="lista plana">
-                  {p.shipments.map((x) => (
-                    <Fila key={x.id} plana larga titulo={`Salió el ${aFechaYHora(x.shippedAt ?? p.placedAt)}`}
-                      detalle={[x.carrier, x.trackingNumber ? `seguimiento ${x.trackingNumber}` : "", x.warehouseName ? `desde ${x.warehouseName}` : ""].filter(Boolean).join(" · ") || "Entregado en mano"}
-                      derecha={x.trackingUrl ? <div className="acc-f"><a className="btn mini" href={x.trackingUrl} target="_blank" rel="noopener noreferrer" aria-label="Seguir el envío en la web del transportista">Seguir</a></div> : undefined} />
-                  ))}
+            <Tarjeta titulo={p.shipments.length > 1 ? `Entrega (${p.shipments.length} paquetes)` : "Entrega"}>
+              {p.shipments.length > 0 ? (
+                <ul className="lista plana" style={enParte ? { marginBottom: "var(--e3)" } : undefined}>
+                  {p.shipments.map((x, i) => {
+                    // Qué lleva el paquete: se cuenta cuando el pedido sale en varios, que es cuando no es «todo».
+                    const lleva = p.shipments.length > 1 || enParte ? x.items.map((c) => { const l = p.items.find((y) => y.id === c.orderItemId); return `${c.quantity} × ${l ? nombreDeLinea(l) : "producto"}`; }).join(", ") : "";
+                    const como = [x.carrier, x.trackingNumber ? `seguimiento ${x.trackingNumber}` : "", x.warehouseName ? `desde ${x.warehouseName}` : ""].filter(Boolean).join(" · ") || (seEnvia ? "Entregado en mano" : "");
+                    const cuando = x.status === "delivered" && x.deliveredAt ? `entregado el ${aFechaYHora(x.deliveredAt)}` : "";
+                    return (
+                      <Fila key={x.id} plana larga titulo={`${p.shipments.length > 1 ? `Paquete ${i + 1}: salió` : seEnvia ? "Salió" : "Entregado"} el ${aFechaYHora(x.shippedAt ?? p.placedAt)}`}
+                        detalle={<>{[lleva, como, cuando].filter(Boolean).join(" · ")}{seEnvia ? <span className="extra"><Pildora tono={ESTADOS_DE_ENVIO[x.status].tono}>{ESTADOS_DE_ENVIO[x.status].nombre}</Pildora></span> : null}</>}
+                        derecha={x.trackingUrl || (actualiza && x.status !== "delivered") ? <div className="acc-f">
+                          {x.trackingUrl ? <a className="btn mini" href={x.trackingUrl} target="_blank" rel="noopener noreferrer" aria-label={`Seguir ${p.shipments.length > 1 ? `el paquete ${i + 1}` : "el envío"} en la web del transportista`}><Icono n="enlace" />Seguir</a> : null}
+                          {actualiza && x.status !== "delivered" ? <button type="button" className="btn mini" onClick={() => { setEnvio(x); abrir("envio"); }} aria-label={`Actualizar ${p.shipments.length > 1 ? `el paquete ${i + 1}` : "el envío"}`}><Icono n="editar" />Actualizar</button> : null}
+                        </div> : undefined} />
+                    );
+                  })}
                 </ul>
-              ) : (
+              ) : null}
+              {enParte ? <p className="apagado" style={{ marginBottom: "var(--e3)" }}>{`Falta por salir: ${faltan.map((l) => `${l.quantity - l.shipped} × ${nombreDeLinea(l)}`).join(", ")}.`}</p> : null}
+              {!haSalido ? (
                 <>
-                  {devuelto ? null : <p className="apagado" style={{ marginBottom: "var(--e3)" }}>{seEnvia ? "Todavía no ha salido. Cuando lo entregues en mano o se lo lleve el transportista, dale salida: sus unidades dejarán de estar apartadas y saldrán del almacén." : "Todavía no se ha entregado."}</p>}
+                  {devuelto ? null : <p className="apagado" style={{ marginBottom: "var(--e3)" }}>{seEnvia ? "Todavía no ha salido. Cuando lo entregues en mano o se lo lleve el transportista, dale salida: sus unidades dejarán de estar apartadas y saldrán del almacén. Si sale en varios paquetes, da salida a cada uno con lo que lleva." : p.items.some((l) => l.delivery === "download") ? "Se entrega con su enlace de descarga. Cuando se lo hayas mandado al cliente, dalo por entregado." : "Todavía no se ha entregado."}</p>}
                   {devuelto ? <p className="apagado">Se ha devuelto el dinero: este pedido ya no sale.</p> : null}
-                  {puedo && !devuelto ? <button type="button" className={sinCobrar ? "btn" : "btn principal"} onClick={() => abrir("salida")}><Icono n="camion" />{seEnvia ? "Dar salida al pedido" : "Dar por entregado"}</button> : null}
                 </>
-              )}
+              ) : null}
+              {puedo && !devuelto && (!haSalido || enParte) ? <button type="button" className={sinCobrar ? "btn" : "btn principal"} onClick={() => abrir("salida")}><Icono n="camion" />{enParte ? "Dar salida a lo que falta" : seEnvia ? "Dar salida al pedido" : "Dar por entregado"}</button> : null}
             </Tarjeta>
           )}
 
@@ -144,6 +190,9 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
         </div>
 
         <div className="pila">
+          {p.items.some((l) => l.delivery === "download") ? (
+            <Descargas tiendaId={tiendaId} pedidoId={p.id} descargas={p.downloads} cobrado={p.paymentStatus === "paid" || p.paymentStatus === "partially_refunded"} cancelado={cancelado} puedo={puedo} />
+          ) : null}
           <Tarjeta titulo={p.invoices.length > 1 ? `Facturas (${p.invoices.length})` : "Factura"}>
             {p.invoices.length > 0 ? (
               <ul className="lista plana">
@@ -188,7 +237,7 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
 
           {puedo && !cancelado ? (
             <Tarjeta titulo="Cancelar">
-              {haSalido ? <p className="apagado">Este pedido ya ha salido: no se cancela. Si el cliente lo devuelve, apúntalo en «Devoluciones».</p>
+              {haSalido ? <p className="apagado">{enParte ? "Una parte de este pedido ya ha salido: no se cancela." : "Este pedido ya ha salido: no se cancela."} Si el cliente devuelve algo, apúntalo en «Devoluciones».</p>
                 : sinCobrar || devuelto ? <><p className="apagado" style={{ marginBottom: "var(--e2)" }}>{devuelto ? "Has devuelto el dinero. Cancela el pedido para que su género vuelva a estar disponible." : "Si el pedido no sigue adelante, cancélalo: el género apartado vuelve a estar disponible."}</p><button type="button" className="discreto" onClick={() => abrir("cancelar")}>Cancelar el pedido</button></>
                 : <p className="apagado">Este pedido está cobrado. Para cancelarlo, devuelve antes el dinero desde el apartado «Cobro».</p>}
             </Tarjeta>
@@ -232,11 +281,23 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
         ) : null}
       </Hoja>
 
-      <Hoja abierta={hoja === "salida"} alCerrar={cerrar} titulo={seEnvia ? "Dar salida al pedido" : "Dar por entregado"} sub={seEnvia ? `Las unidades del pedido ${p.name} saldrán del almacén. Esto no se puede deshacer desde aquí.` : `El pedido ${p.name} quedará entregado. Esto no se puede deshacer desde aquí.`}>
+      <Hoja abierta={hoja === "salida"} alCerrar={cerrar} titulo={enParte ? "Dar salida a lo que falta" : seEnvia ? "Dar salida al pedido" : "Dar por entregado"}
+        sub={seEnvia ? `Las unidades que salgan en este paquete del pedido ${p.name} dejarán de estar apartadas y saldrán del almacén. Esto no se puede deshacer desde aquí.` : `El pedido ${p.name} quedará entregado. Esto no se puede deshacer desde aquí.`}>
         {hoja === "salida" ? (
-          <form onSubmit={darSalida} noValidate>
-            {general ? <Alerta>{general}</Alerta> : null}
+          <form onSubmit={darSalida} onInput={() => setMalo("")} noValidate>
+            {malo || general ? <Alerta>{malo || general}</Alerta> : null}
             {sinCobrar ? <Alerta tono="aviso">Este pedido todavía no está cobrado.</Alerta> : null}
+            {seEnvia && unidadesQueFaltan > 1 ? (
+              <div className="campo">
+                <span className="et" id="que-sale">¿Qué sale en este paquete?</span>
+                <div className="seg" role="group" aria-labelledby="que-sale">
+                  <button type="button" aria-pressed={!parte} onClick={() => { setParte(false); setMalo(""); }}>{enParte ? "Todo lo que falta" : "Todo el pedido"}</button>
+                  <button type="button" aria-pressed={parte} onClick={() => setParte(true)}>Solo una parte</button>
+                </div>
+                <div className="ayuda">{parte ? "Escribe cuántas unidades de cada producto van en este paquete. Deja en 0 lo que sale más tarde." : `Salen ${cuantas(unidadesQueFaltan)} en un solo paquete.`}</div>
+              </div>
+            ) : null}
+            {parte ? faltan.map((l) => <Campo key={l.id} id={"sale-" + l.id} etiqueta={`${nombreDeLinea(l)} · ${l.quantity - l.shipped === 1 ? "falta 1" : `faltan ${l.quantity - l.shipped}`}`} defaultValue={String(l.quantity - l.shipped)} inputMode="numeric" autoComplete="off" />) : null}
             <Campo id="carrier" etiqueta="Transportista (opcional)" maxLength={80} autoComplete="off" error={errorDe(problema, "carrier")} placeholder="Correos, SEUR… Vacío si lo entregas en mano" />
             <Campo id="trackingNumber" etiqueta="Número de seguimiento (opcional)" maxLength={80} autoComplete="off" error={errorDe(problema, "trackingNumber")} />
             <Campo id="trackingUrl" etiqueta="Dirección para seguir el envío (opcional)" type="url" inputMode="url" maxLength={500} autoComplete="off" error={errorDe(problema, "trackingUrl")} placeholder="https://…" />
@@ -248,11 +309,28 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
         ) : null}
       </Hoja>
 
+      <Hoja abierta={hoja === "envio" && envio !== null} alCerrar={cerrar} titulo="Actualizar el envío" sub={envio ? `Cómo va ${p.shipments.length > 1 ? `el paquete ${p.shipments.findIndex((x) => x.id === envio.id) + 1}` : "el paquete"} del pedido ${p.name}. Ahora: ${ESTADOS_DE_ENVIO[envio.status].nombre.toLowerCase()}.` : ""}>
+        {hoja === "envio" && envio ? (
+          <form onSubmit={cambiarEnvio} onInput={() => setMalo("")} noValidate>
+            {malo || general ? <Alerta>{malo || general}</Alerta> : null}
+            <Seleccion id="status" etiqueta="¿Cómo va?" error={errorDe(problema, "status")} defaultValue=""
+              opciones={[{ valor: "", nombre: `Igual: ${ESTADOS_DE_ENVIO[envio.status].nombre.toLowerCase()}` }, ...(["in_transit", "delivered", "failed"] as const).filter((x) => x !== envio.status).map((x) => ({ valor: x, nombre: x === "delivered" ? "Ya lo tiene el cliente" : x === "failed" ? "No se pudo entregar" : "En camino" }))]} />
+            <Campo id="carrier" etiqueta="Transportista (opcional)" maxLength={80} autoComplete="off" defaultValue={envio.carrier ?? ""} error={errorDe(problema, "carrier")} />
+            <Campo id="trackingNumber" etiqueta="Número de seguimiento (opcional)" maxLength={80} autoComplete="off" defaultValue={envio.trackingNumber ?? ""} error={errorDe(problema, "trackingNumber")} />
+            <Campo id="trackingUrl" etiqueta="Dirección para seguir el envío (opcional)" type="url" inputMode="url" maxLength={500} autoComplete="off" defaultValue={envio.trackingUrl ?? ""} error={errorDe(problema, "trackingUrl")} placeholder="https://…" />
+            <div className="pie">
+              <button type="button" className="btn" onClick={cerrar}>Cancelar</button>
+              <button type="submit" className="btn principal" disabled={ocupado}>{ocupado ? "Guardando…" : "Guardar"}</button>
+            </div>
+          </form>
+        ) : null}
+      </Hoja>
+
       <Hoja abierta={hoja === "devolucion"} alCerrar={cerrar} titulo="Apuntar una devolución" sub={`Lo que ha vuelto del pedido ${p.name}. Deja en 0 lo que no vuelve. Los gastos de envío no se devuelven.`}>
         {hoja === "devolucion" ? (
           <form onSubmit={apuntarDevolucion} onInput={() => setMalo("")} noValidate>
             {malo || general ? <Alerta>{malo || general}</Alerta> : null}
-            {porDevolver.map((l) => <Campo key={l.id} id={"vuelve-" + l.id} etiqueta={`${nombreDeLinea(l)} · ${l.quantity - l.returned === 1 ? "queda 1" : `quedan ${l.quantity - l.returned}`} por devolver`} defaultValue="0" inputMode="numeric" autoComplete="off" />)}
+            {porDevolver.map((l) => <Campo key={l.id} id={"vuelve-" + l.id} etiqueta={`${nombreDeLinea(l)} · ${l.shipped - l.returned === 1 ? "queda 1" : `quedan ${l.shipped - l.returned}`} por devolver`} defaultValue="0" inputMode="numeric" autoComplete="off" />)}
             <Seleccion id="restock" etiqueta="¿Vuelve al almacén?" opciones={[{ valor: "si", nombre: "Sí, se puede volver a vender" }, { valor: "no", nombre: "No, llega estropeado o no se puede vender" }]} />
             {cobra && cobradoAun ? <Seleccion id="refund" etiqueta="¿Devuelves el dinero de esas unidades?" opciones={[{ valor: "si", nombre: "Sí, lo devuelvo" }, { valor: "no", nombre: "No devuelvo dinero" }]}
               ayuda="ZOCO no mueve el dinero: queda apuntado que lo has devuelto tú." /> : null}

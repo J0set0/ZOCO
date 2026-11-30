@@ -5928,7 +5928,7 @@
   "/stores/{storeId}/products/{productoId}/images": {
    "post": {
     "operationId": "postStoresStoreidProductsProductoidImages",
-    "summary": "Añadir una foto o un vídeo a un producto",
+    "summary": "Añadir una foto a un producto (los vídeos llegarán más adelante)",
     "tags": [
      "Catálogo"
     ],
@@ -6086,6 +6086,92 @@
    }
   },
   "/stores/{storeId}/products/{productoId}/images/{imagenId}": {
+   "patch": {
+    "operationId": "patchStoresStoreidProductsProductoidImagesImagenid",
+    "summary": "Cambiar el texto de una foto o la variante que enseña",
+    "tags": [
+     "Catálogo"
+    ],
+    "x-zoco-permiso": "productos.gestionar",
+    "x-zoco-fase": 1,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "productoId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "imagenId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   },
    "delete": {
     "operationId": "deleteStoresStoreidProductsProductoidImagesImagenid",
     "summary": "Quitar una foto de un producto",
@@ -7211,7 +7297,7 @@
   "/stores/{storeId}/assets": {
    "post": {
     "operationId": "postStoresStoreidAssets",
-    "summary": "Pedir permiso para subir un archivo (devuelve dónde subirlo)",
+    "summary": "Apuntar un archivo para subirlo (devuelve dónde subirlo)",
     "tags": [
      "Archivos"
     ],
@@ -7340,15 +7426,157 @@
     ]
    }
   },
-  "/stores/{storeId}/assets/{archivoId}/complete": {
-   "post": {
-    "operationId": "postStoresStoreidAssetsArchivoidComplete",
-    "summary": "Confirmar que el archivo se ha subido",
+  "/stores/{storeId}/assets/{archivoId}/content": {
+   "put": {
+    "operationId": "putStoresStoreidAssetsArchivoidContent",
+    "summary": "Subir el contenido de un archivo apuntado: se comprueba qué es mirando su contenido",
     "tags": [
      "Archivos"
     ],
     "x-zoco-permiso": "productos.gestionar",
     "x-zoco-fase": 1,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "archivoId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   },
+   "get": {
+    "operationId": "getStoresStoreidAssetsArchivoidContent",
+    "summary": "Ver o descargar un archivo",
+    "tags": [
+     "Archivos"
+    ],
+    "x-zoco-permiso": "productos.ver",
+    "x-zoco-fase": 1,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "archivoId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/stores/{storeId}/assets/{archivoId}/complete": {
+   "post": {
+    "operationId": "postStoresStoreidAssetsArchivoidComplete",
+    "summary": "Confirmar que un archivo subido directamente al almacén ha llegado (subida directa, para archivos muy grandes)",
+    "tags": [
+     "Archivos"
+    ],
+    "x-zoco-permiso": "productos.gestionar",
+    "x-zoco-fase": 2,
     "parameters": [
      {
       "name": "storeId",
@@ -11347,6 +11575,262 @@
     ]
    }
   },
+  "/stores/{storeId}/orders/{pedidoId}/downloads": {
+   "post": {
+    "operationId": "postStoresStoreidOrdersPedidoidDownloads",
+    "summary": "Dar los enlaces de descarga que falten (por ejemplo, si el archivo se subió después de cobrar)",
+    "tags": [
+     "Pedidos"
+    ],
+    "x-zoco-permiso": "pedidos.gestionar",
+    "x-zoco-fase": 1,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "pedidoId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/stores/{storeId}/orders/{pedidoId}/downloads/{descargaId}/link": {
+   "post": {
+    "operationId": "postStoresStoreidOrdersPedidoidDownloadsDescargaidLink",
+    "summary": "Hacer un enlace de descarga nuevo para mandárselo al cliente (el anterior deja de valer)",
+    "tags": [
+     "Pedidos"
+    ],
+    "x-zoco-permiso": "pedidos.gestionar",
+    "x-zoco-fase": 1,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "pedidoId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "descargaId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/stores/{storeId}/orders/{pedidoId}/downloads/{descargaId}/extend": {
+   "post": {
+    "operationId": "postStoresStoreidOrdersPedidoidDownloadsDescargaidExtend",
+    "summary": "Dar más descargas o más días a un enlace de descarga",
+    "tags": [
+     "Pedidos"
+    ],
+    "x-zoco-permiso": "pedidos.gestionar",
+    "x-zoco-fase": 1,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "pedidoId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "descargaId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
   "/stores/{storeId}/invoices": {
    "get": {
     "operationId": "getStoresStoreidInvoices",
@@ -11865,7 +12349,7 @@
   "/stores/{storeId}/imports": {
    "post": {
     "operationId": "postStoresStoreidImports",
-    "summary": "Empezar a traer productos, clientes o pedidos de un archivo CSV",
+    "summary": "Comprobar un CSV de productos o clientes (sin guardar nada) o empezar a importarlo. Entiende el CSV de ZOCO y el de Shopify",
     "tags": [
      "Datos"
     ],
@@ -12217,7 +12701,7 @@
   "/exports": {
    "post": {
     "operationId": "postExports",
-    "summary": "Pedir una exportación de datos a un archivo",
+    "summary": "Exportar productos, clientes o pedidos de una tienda a un archivo CSV (para Excel o estándar)",
     "tags": [
      "Datos"
     ],
@@ -12340,6 +12824,62 @@
    "get": {
     "operationId": "getExportsExportacionid",
     "summary": "Estado de una exportación y enlace de descarga",
+    "tags": [
+     "Datos"
+    ],
+    "x-zoco-permiso": "clientes.exportar",
+    "x-zoco-fase": 1,
+    "parameters": [
+     {
+      "name": "exportacionId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/exports/{exportacionId}/download": {
+   "get": {
+    "operationId": "getExportsExportacionidDownload",
+    "summary": "Descargar el archivo de una exportación (durante 7 días)",
     "tags": [
      "Datos"
     ],
@@ -16394,7 +16934,7 @@
      "Tienda pública"
     ],
     "x-zoco-permiso": "publico",
-    "x-zoco-fase": 2,
+    "x-zoco-fase": 1,
     "parameters": [
      {
       "name": "storeId",
@@ -18591,6 +19131,16 @@
    "cuando": "Se envía o se entrega todo un pedido"
   },
   {
+   "nombre": "order.partially_fulfilled",
+   "fase": 1,
+   "cuando": "Sale una parte de un pedido"
+  },
+  {
+   "nombre": "shipment.delivered",
+   "fase": 1,
+   "cuando": "Llega un paquete a su destino"
+  },
+  {
    "nombre": "order.refunded",
    "fase": 1,
    "cuando": "Se reembolsa un pedido"
@@ -18627,7 +19177,7 @@
   },
   {
    "nombre": "download.granted",
-   "fase": 2,
+   "fase": 1,
    "cuando": "Se entrega un producto digital"
   },
   {

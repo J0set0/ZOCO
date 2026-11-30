@@ -940,6 +940,7 @@ model Asset {
   checksumSha256 String @map("checksum_sha256")
   originalName String @map("original_name")
   isPublic Boolean @default(false) @map("is_public")
+  uploadedAt DateTime? @map("uploaded_at") @db.Timestamptz(6)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
@@ -1252,7 +1253,7 @@ model DigitalFile {
   @@unique([id, storeId])
   @@index([organizationId])
   @@index([storeId])
-  @@index([variantId])
+  @@unique([variantId])
   @@index([assetId])
   @@map("digital_files")
 }
@@ -2064,6 +2065,7 @@ model DownloadGrant {
   customer Customer? @relation("DownloadGrant_customer", fields: [customerId, storeId], references: [id, storeId], onDelete: Restrict)
 
   @@unique([tokenHash])
+  @@unique([orderItemId, digitalFileId])
   @@index([organizationId])
   @@index([storeId])
   @@index([orderItemId])

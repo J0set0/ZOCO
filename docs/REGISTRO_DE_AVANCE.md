@@ -14,6 +14,107 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 1.8d · 30 nov 2026 · Envíos por partes
+
+**Qué funciona**
+
+- **Un pedido puede salir en varios paquetes.** Al darle salida se elige «Todo el pedido» (lo de siempre, un toque) o «Solo una parte», y entonces se escribe cuántas unidades de cada producto van en ese paquete. No deja sacar más de lo que falta.
+- **El pedido sabe lo que falta.** Queda «Salido en parte», cada producto dice cuántas han salido («Han salido 1 de 2»), la tarjeta «Entrega» dice qué falta por salir y ofrece «Dar salida a lo que falta». Cuando sale todo y está cobrado, queda completado.
+- **Las existencias cuadran en cada paquete**: lo que sale deja de estar apartado y sale del almacén como venta en ese momento; lo que falta sigue apartado.
+- **Cada paquete por su cuenta**: con lo que lleva, su transportista y su seguimiento. Con «Actualizar» se dice que va en camino, que ya lo tiene el cliente o que no se pudo entregar, y se corrige el seguimiento. Un paquete entregado ya no cambia. Cada cambio queda en el historial del pedido diciendo de qué paquete se trata.
+- **Devoluciones y cancelar**: solo se devuelve lo que ya ha salido, y un pedido con una parte fuera ya no se cancela.
+- De paso: los avisos informativos tienen su propio icono (antes llevaban el de aviso) y «Importar» lleva la flecha de subir, para no confundirse con «Exportar». Las dos cosas, arregladas en la pieza y añadidas a la página de muestra.
+
+**Pruebas:** 255 de 255 superadas. De esta entrega: 3 en la API y la prueba de pedidos del panel, que ahora da salida en dos paquetes.
+
+**Recorrido con navegador de verdad:** en cada ancho da salida a un pedido de dos unidades en dos paquetes: intenta sacar más de lo que falta, saca una, marca entregado el primer paquete (y comprueba que guardar sin cambiar nada lo dice) y saca el resto. Las cifras están en la entrega 1.5b, porque todas se probaron en la misma pasada.
+
+**Lo que no se ha podido probar**
+
+- El seguimiento automático con un transportista real: el estado de cada paquete se cambia a mano.
+
+**Límites conocidos**
+
+- No se elige todavía de qué almacén sale cada paquete: sale de donde estaba apartado.
+- El cliente no recibe todavía un correo con cada paquete; llegará con los correos de la tienda.
+
+## Entrega 1.9b · 30 nov 2026 · Importar desde CSV
+
+**Qué funciona**
+
+- **Botón «Importar»** en Productos y Clientes. Se elige un CSV y, **antes de guardar nada**, ZOCO lo lee y dice cuántos se crearán, cuántos se cambiarán, qué filas tienen errores (con su número y el motivo) y qué columnas no se usan. Solo entonces se pulsa «Importar».
+- **Entiende dos formatos**: el CSV que exporta ZOCO (también si lo has tocado en Excel, con punto y coma o con comas) y **el que exporta Shopify**, de productos y de clientes. Del de Shopify: las variantes, las opciones (talla, color), el «Type» como categoría, la descripción en HTML pasada a texto, el precio anterior, el coste, el peso, las unidades y el estado. Las filas que solo traen una foto se saltan.
+- **No duplica**: un producto se reconoce por su identificador (el «Handle» de Shopify), una variante por su referencia y un cliente por su correo. Importar dos veces el mismo archivo cambia lo que había.
+- **Completa lo que falta**: crea solas las características, valores y categorías que no existan, y pone las unidades en el almacén principal con un ajuste que dice de qué archivo vienen (si las unidades no cambian, no apunta nada).
+- **Cada fila con las reglas del panel**: si un producto falla (por ejemplo, una referencia que ya usa otro), no se guarda a medias y la importación sigue con los demás. Al terminar se ve qué filas no se trajeron y por qué.
+- **En segundo plano**: se ve el avance, se puede cerrar la pantalla y se puede parar. Si ZOCO se reiniciara a medias, lo dice, y basta con volver a importar el mismo archivo.
+- **Clientes**: con su dirección y su teléfono. Si el archivo dice que aceptan correos, queda apuntado que ese permiso viene de una importación. A quien ya estaba no se le cambia el permiso desde un archivo.
+
+**Pruebas:** 255 de 255 superadas. De esta entrega: 5 en la API (con un CSV de Shopify de verdad y con el que exporta otra tienda) y 1 en el panel.
+
+**Recorrido con navegador de verdad:** en cada ancho importa productos de un CSV de Shopify (con una fila mala a propósito) y clientes de un CSV de Excel (con una dirección a medias), comprueba lo que dice antes y después, y que salen en las listas.
+
+**Lo que no se ha podido probar**
+
+- Un CSV exportado de una tienda de Shopify real y grande (sí con archivos con su mismo formato).
+
+**Límites conocidos**
+
+- Las fotos de Shopify no se traen todavía: hay que subirlas en cada producto. Llegarán con la importación completa de tiendas (fase 4).
+- No se importan todavía pedidos antiguos.
+- Hasta 20.000 filas y 20 MB por archivo.
+- **Para tu gestor:** al borrar los datos de un cliente no queda ni su correo, así que si importas un archivo antiguo donde salía, se le vuelve a dar de alta. El panel avisa de usar archivos recientes. Se podría guardar una huella del correo para impedirlo; está en «Decisiones pendientes».
+
+## Entrega 1.9a · 30 nov 2026 · Exportar a CSV
+
+**Lo que elegiste** (encuesta del 30 nov): importar y exportar por CSV. Lo parto en dos: primero exportar (esta), después importar (1.9b), que leerá el mismo formato.
+
+**Qué funciona**
+
+- **Botón «Exportar»** en Productos, Clientes y Pedidos. Hace al momento un archivo con todo lo de la tienda elegida y lo descarga. Se puede volver a descargar durante 7 días.
+- **Dos formatos**: «Para Excel» (el que viene elegido: punto y coma, coma decimal y fechas como dd/mm/aaaa, y las tildes se ven bien al abrirlo con doble clic) y «Estándar» (comas y punto decimal, para otros programas).
+- **Qué sale**: productos, una fila por variante, con identificador, nombre, descripción, marca, estado, categorías, referencia, peso, opciones, precio, precio anterior, coste y unidades (las que hay y las apartadas); clientes, con su dirección, si aceptan correos y sus grupos (no salen los que pidieron borrar sus datos); y pedidos, uno por fila, con lo que llevan, sus estados e importes.
+- **Seguro**: solo puede exportar quien tiene el permiso «Exportar datos de clientes», queda apuntado quién exportó qué y cuántas filas, y una fórmula escrita en un nombre (por ejemplo «=HIPERVINCULO(…)») sale como texto y no se ejecuta al abrir el archivo.
+
+**Pruebas:** 255 de 255 superadas. De esta entrega: 5 en la API y 1 en el panel.
+
+**Recorrido con navegador de verdad:** en cada ancho exporta los productos y los pedidos, descarga el archivo de verdad, lo abre y comprueba que trae las filas que dice la pantalla. Las cifras del recorrido están en la entrega 1.5b, porque las tres se probaron en la misma pasada.
+
+**Límites conocidos**
+
+- Exportar no tiene todavía filtros (por fechas o por estado): saca todo lo de la tienda.
+- Las fotos no van en el archivo de productos.
+
+## Entrega 1.5b · 30 nov 2026 · Fotos de producto y lo que se descarga
+
+**Lo que elegiste** (encuesta del 30 nov): hacer las cuatro entregas que quedaban de la fase 1. Esta es la primera.
+
+**Qué funciona**
+
+- **Fotos de producto**: en la ficha de cada producto, «Subir fotos» deja elegir varias a la vez (en el ordenador también se pueden soltar encima). Se ve cuánto lleva cada una. Se ordenan con las flechas, se describen (lo leen los buscadores y quien no puede ver la foto), se puede decir qué variante enseña cada una y se quitan. La primera es la portada y sale en la lista de productos.
+- **Comprobadas por dentro**: ZOCO mira el contenido de cada archivo, no su nombre. Un programa con nombre de foto se rechaza y se dice cuál. Fotos de hasta 15 MB en JPEG, PNG, WebP, AVIF o GIF.
+- **Productos digitales**: cada variante tiene su archivo para descargar (PDF, ZIP, EPUB, Office, audio, vídeo, imagen o texto, hasta 500 MB), el nombre con el que se descarga, cuántas descargas da cada compra (5 si no dices otra cosa) y cuántos días vale el enlace (30). Si falta el archivo, la ficha lo avisa.
+- **Enlaces de descarga**: al cobrar un pedido digital sale su enlace. En la ficha del pedido se ve cuántas veces se ha descargado y hasta cuándo vale. «Enlace» hace uno nuevo para mandárselo al cliente (y el anterior deja de valer); «Dar más» le da más descargas o más días. Quien compra descarga sin entrar en ningún sitio. Si se cancela el pedido o se devuelve su dinero, el enlace deja de valer. Si cambias el archivo, quien ya compró se lleva la versión nueva.
+- **Dónde se guardan**: en un almacén compatible con S3 o, en un servidor pequeño, en una carpeta propia del servidor. Quitar una foto la borra si ningún otro producto la usa.
+
+**Pruebas:** 255 de 255 superadas, junto con las entregas 1.9a, 1.9b y 1.8d (17 de plantillas, 64 de base de datos, 144 de API, 2 del trabajador y 28 del panel). De esta entrega: 6 en la API (una contra un servidor S3 de pruebas) y 1 en el panel.
+
+**Recorrido con navegador de verdad** (junto con la 1.9a, la 1.9b y la 1.8d): 1.140 comprobaciones y 1.115 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada. En cada ancho sube tres fotos de verdad desde el navegador, intenta colar un programa disfrazado de foto, cambia la portada, describe una foto y quita otra; pone el archivo a un producto digital; cobra un pedido digital, saca su enlace, descarga el PDF sin entrar y le da más descargas.
+
+**Revisión de las capturas, que corregí antes de dar la entrega por buena:** en un móvil de 360 px cada foto tenía tres filas de botones («Quitar» quedaba suelto en la última): ahora bajo cada foto solo están «Editar» y las flechas, y «Quitar esta foto» está dentro de «Editar», con confirmación. El nombre del archivo de descarga se salía de su píldora en el móvil: ahora la píldora dice solo «Se descarga» y el nombre va en la línea de detalle (apuntado como regla de la pieza en el sistema de diseño). Había tres botones principales en la ficha del producto: ahora solo «Poner a la venta». En un pedido digital, la tarjeta «Entrega» ahora explica que se entrega con el enlace.
+
+**Lo que no se ha podido probar**
+
+- Un móvil real (elegir fotos de la galería o hacerlas con la cámara), un revisor independiente del diseño y el almacén S3 contra MinIO o un proveedor real (sí contra un servidor S3 de pruebas).
+
+**Límites conocidos**
+
+- No se hacen todavía versiones pequeñas de las fotos: el panel enseña la original recortada. Llegarán con la tienda pública, que es donde importan para la velocidad.
+- Todavía no hay vídeos de producto.
+- El enlace de descarga se manda a mano (copiar y pegar); el correo al cliente con su enlace llegará con los correos de la tienda.
+- No hay todavía una pantalla con todos los archivos de la tienda: se gestionan desde cada producto.
+- Devolver parte del dinero de un pedido digital no anula su enlace; devolverlo entero, sí.
+
 ## Entrega 1.8c · 30 nov 2026 · Las facturas
 
 **Lo que elegiste** (encuesta del 30 nov): que las facturas las emita ZOCO, con los mismos datos fiscales para todas las tiendas (y la opción de que una tienda tenga los suyos), y que se emitan solas al cobrar.

@@ -52,6 +52,14 @@ Sin organización fijada, las tablas protegidas no devuelven nada. Las migracion
 
 Además, un dominio o unos ajustes no pueden apuntar a una tienda de otra organización: lo impide una clave compuesta (`store_id`, `organization_id`).
 
+Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas operaciones: `zoco_acceso` (la entrada al programa) y, desde la migración 7, `zoco_descargas` (descargar un producto digital con su enlace, sin haber entrado). La aplicación puede pedir esas operaciones, pero no leer sus tablas por su cuenta.
+
+## Migración 7 · Archivos
+
+- `assets.uploaded_at`: un archivo se apunta antes de subirlo y no se puede usar hasta que llega entero y comprobado.
+- Una variante digital tiene un solo archivo de descarga, y cada producto comprado un solo enlace por archivo.
+- `descarga_gastar(tienda, huella)`: comprueba que el enlace vale, suma la descarga y dice qué archivo servir, o por qué no (anulado, caducado, agotado).
+
 ## Diseño de las fases 1 a 3
 
 El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 10 del principio suman 97. Las 61 de la fase 1 ya están en la base de datos real (migración 3). Las 26 de las fases 2 y 3 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.

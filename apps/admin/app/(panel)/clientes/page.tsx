@@ -1,3 +1,5 @@
+import { Exportar } from "../../../componentes/Exportar";
+import { Importar } from "../../../componentes/Importar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ClienteEnLista, Grupo } from "../../../componentes/clientes";
@@ -30,7 +32,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <Cabecera titulo="Clientes">{puedo ? <NuevoCliente tiendaId={t.id} /> : null}</Cabecera>
+      <Cabecera titulo="Clientes">{e.permisos.includes("datos.importar") && t.status !== "archived" ? <Importar tiendaId={t.id} que="customers" /> : null}{e.permisos.includes("clientes.exportar") ? <Exportar tiendaId={t.id} tiendaNombre={t.name} que="customers" /> : null}{puedo ? <NuevoCliente tiendaId={t.id} /> : null}</Cabecera>
       <BarraDeClientes tiendas={e.tiendas} tienda={t} />
       <form className="barra-f" method="get" action="/clientes" role="search">
         <input type="hidden" name="tienda" value={t.id} />

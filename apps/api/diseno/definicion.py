@@ -105,8 +105,9 @@ ruta("POST", f"{P}/duplicate", "Duplicar un producto", "productos.gestionar", 1,
 V = fichero(f"{P}/variants", "una variante", "variantes de un producto", "productos.ver", "productos.gestionar", 1, G)
 ruta("PUT", f"{V}/prices", "Fijar el precio, el precio anterior y el coste de una variante", "productos.gestionar", 1, G)
 ruta("GET", f"{V}/prices", "Precios de una variante y su historial", "productos.ver", 1, G)
-ruta("POST", f"{P}/images", "Añadir una foto o un vídeo a un producto", "productos.gestionar", 1, G)
+ruta("POST", f"{P}/images", "Añadir una foto a un producto (los vídeos llegarán más adelante)", "productos.gestionar", 1, G)
 ruta("PUT", f"{P}/images/order", "Ordenar las fotos de un producto", "productos.gestionar", 1, G)
+ruta("PATCH", f"{P}/images/{{imagenId}}", "Cambiar el texto de una foto o la variante que enseña", "productos.gestionar", 1, G)
 ruta("DELETE", f"{P}/images/{{imagenId}}", "Quitar una foto de un producto", "productos.gestionar", 1, G)
 ruta("PUT", f"{P}/categories", "Fijar las categorías de un producto", "productos.gestionar", 1, G)
 ruta("PUT", f"{P}/relations", "Fijar los productos relacionados", "productos.gestionar", 1, G)
@@ -118,8 +119,10 @@ ruta("PUT", f"{T}/translations", "Guardar traducciones de productos, categorías
 ruta("GET", f"{T}/translations", "Traducciones guardadas de una ficha", "productos.ver", 2, G)
 
 G = "Archivos"
-ruta("POST", f"{T}/assets", "Pedir permiso para subir un archivo (devuelve dónde subirlo)", "productos.gestionar", 1, G)
-ruta("POST", f"{T}/assets/{{archivoId}}/complete", "Confirmar que el archivo se ha subido", "productos.gestionar", 1, G)
+ruta("POST", f"{T}/assets", "Apuntar un archivo para subirlo (devuelve dónde subirlo)", "productos.gestionar", 1, G)
+ruta("PUT", f"{T}/assets/{{archivoId}}/content", "Subir el contenido de un archivo apuntado: se comprueba qué es mirando su contenido", "productos.gestionar", 1, G)
+ruta("GET", f"{T}/assets/{{archivoId}}/content", "Ver o descargar un archivo", "productos.ver", 1, G)
+ruta("POST", f"{T}/assets/{{archivoId}}/complete", "Confirmar que un archivo subido directamente al almacén ha llegado (subida directa, para archivos muy grandes)", "productos.gestionar", 2, G)
 ruta("GET", f"{T}/assets", "Lista de archivos", "productos.ver", 1, G, "lista")
 ruta("DELETE", f"{T}/assets/{{archivoId}}", "Borrar un archivo", "productos.gestionar", 1, G)
 
@@ -164,6 +167,9 @@ ruta("GET", f"{O}/invoices", "Facturas de un pedido", "pedidos.ver", 1, G)
 ruta("POST", f"{O}/invoices", "Emitir la factura de un pedido", "facturas.emitir", 1, G, "idem")
 ruta("POST", f"{O}/invoices/{{facturaId}}/rectify", "Emitir una factura rectificativa", "facturas.emitir", 1, G, "idem")
 ruta("GET", f"{O}/invoices/{{facturaId}}/pdf", "Descargar una factura en PDF", "pedidos.ver", 1, G)
+ruta("POST", f"{O}/downloads", "Dar los enlaces de descarga que falten (por ejemplo, si el archivo se subió después de cobrar)", "pedidos.gestionar", 1, G)
+ruta("POST", f"{O}/downloads/{{descargaId}}/link", "Hacer un enlace de descarga nuevo para mandárselo al cliente (el anterior deja de valer)", "pedidos.gestionar", 1, G)
+ruta("POST", f"{O}/downloads/{{descargaId}}/extend", "Dar más descargas o más días a un enlace de descarga", "pedidos.gestionar", 1, G)
 ruta("GET", f"{T}/invoices", "Facturas y rectificativas de la tienda", "pedidos.ver", 1, G, "lista")
 ruta("GET", f"{T}/invoices/{{facturaId}}", "Ver una factura", "pedidos.ver", 1, G)
 G = "Pagos"
@@ -175,14 +181,15 @@ ruta("POST", "/payments/webhooks/{provider}", "Aviso del proveedor de pagos. Se 
 
 # ───────────────────────── Traer y sacar datos ─────────────────────────
 G = "Datos"
-ruta("POST", f"{T}/imports", "Empezar a traer productos, clientes o pedidos de un archivo CSV", "datos.importar", 1, G, "idem")
+ruta("POST", f"{T}/imports", "Comprobar un CSV de productos o clientes (sin guardar nada) o empezar a importarlo. Entiende el CSV de ZOCO y el de Shopify", "datos.importar", 1, G, "idem")
 ruta("GET", f"{T}/imports", "Importaciones hechas y en marcha", "datos.importar", 1, G, "lista")
 ruta("GET", f"{T}/imports/{{importacionId}}", "Avance de una importación", "datos.importar", 1, G)
 ruta("GET", f"{T}/imports/{{importacionId}}/errors", "Filas que no se han podido traer, con el motivo", "datos.importar", 1, G, "lista")
 ruta("POST", f"{T}/imports/{{importacionId}}/cancel", "Parar una importación", "datos.importar", 1, G)
-ruta("POST", "/exports", "Pedir una exportación de datos a un archivo", "clientes.exportar", 1, G, "idem")
+ruta("POST", "/exports", "Exportar productos, clientes o pedidos de una tienda a un archivo CSV (para Excel o estándar)", "clientes.exportar", 1, G, "idem")
 ruta("GET", "/exports", "Exportaciones pedidas", "clientes.exportar", 1, G, "lista")
 ruta("GET", "/exports/{exportacionId}", "Estado de una exportación y enlace de descarga", "clientes.exportar", 1, G)
+ruta("GET", "/exports/{exportacionId}/download", "Descargar el archivo de una exportación (durante 7 días)", "clientes.exportar", 1, G)
 
 # ───────────────────────── Descuentos ─────────────────────────
 G = "Descuentos"
@@ -228,7 +235,7 @@ ruta("POST", f"{E}/carts/{{cartToken}}/gift-card", "Usar una tarjeta regalo en e
 ruta("GET", f"{E}/carts/{{cartToken}}/shipping-options", "Formas de envío posibles para una dirección", "publico", 2, G)
 ruta("POST", f"{E}/carts/{{cartToken}}/checkout", "Pasar el carrito a pedido y empezar el pago", "publico", 2, G, "idem")
 ruta("GET", f"{E}/orders/{{orderToken}}", "Ver un pedido con el enlace recibido por correo", "publico", 2, G)
-ruta("GET", f"{E}/downloads/{{downloadToken}}", "Descargar un producto digital comprado", "publico", 2, G)
+ruta("GET", f"{E}/downloads/{{downloadToken}}", "Descargar un producto digital comprado", "publico", 1, G)
 ruta("POST", f"{E}/customers/register", "Crear una cuenta de cliente", "publico", 2, G)
 ruta("POST", f"{E}/customers/login", "Entrar como cliente", "publico", 2, G)
 ruta("POST", f"{E}/customers/logout", "Salir de la cuenta de cliente", "cliente", 2, G)
@@ -268,11 +275,12 @@ SUCESOS = [
     ("inventory.low_stock", 1, "Una variante baja de su mínimo"), ("inventory.out_of_stock", 1, "Una variante se agota"),
     ("customer.created", 1, "Se da de alta un cliente"), ("customer.anonymized", 1, "Se borran los datos personales de un cliente"),
     ("order.created", 1, "Se crea un pedido"), ("order.paid", 1, "Se cobra un pedido"), ("order.cancelled", 1, "Se cancela un pedido"),
-    ("order.fulfilled", 1, "Se envía o se entrega todo un pedido"), ("order.refunded", 1, "Se reembolsa un pedido"),
+    ("order.fulfilled", 1, "Se envía o se entrega todo un pedido"), ("order.partially_fulfilled", 1, "Sale una parte de un pedido"),
+    ("shipment.delivered", 1, "Llega un paquete a su destino"), ("order.refunded", 1, "Se reembolsa un pedido"),
     ("payment.failed", 1, "Falla un cobro"), ("return.requested", 1, "Un cliente pide una devolución"),
     ("import.completed", 1, "Termina una importación"), ("cart.abandoned", 2, "Un carrito se queda sin terminar"),
     ("discount.redeemed", 2, "Un pedido usa un descuento"), ("gift_card.redeemed", 2, "Se gasta una tarjeta regalo"),
-    ("download.granted", 2, "Se entrega un producto digital"), ("alert.raised", 3, "Se levanta una alerta"),
+    ("download.granted", 1, "Se entrega un producto digital"), ("alert.raised", 3, "Se levanta una alerta"),
     ("report.generated", 3, "Se genera un informe"),
 ]
 

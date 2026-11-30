@@ -3,6 +3,9 @@ import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const aqui = fileURLToPath(new URL("..", import.meta.url));
 const api = fileURLToPath(new URL("../../api", import.meta.url));
@@ -14,6 +17,8 @@ const entorno = {
   ...process.env,
   DATABASE_URL_APP: bd.toString(), REDIS_URL: redis.toString(), PUERTO_API: "4101", API_URL: "http://localhost:4101",
   ZOCO_SECRETO: "secreto-de-pruebas-del-panel-de-mas-de-32-caracteres", ZOCO_CODIGO_INSTALACION: CODIGO, ZOCO_URL_PANEL: "http://localhost:3101",
+  // Las fotos y archivos de las pruebas, en una carpeta temporal nueva: nunca dentro del proyecto.
+  ZOCO_ALMACEN: "local", ZOCO_CARPETA_DE_ARCHIVOS: mkdtempSync(join(tmpdir(), "zoco-panel-archivos-")), S3_ENDPOINT: "",
 };
 const PANEL = "http://localhost:3101";
 const procesos = [];
@@ -280,6 +285,7 @@ try {
     assert.equal(fisica.status, 201, fisica.html);
     const id = JSON.parse(fisica.html).id;
     const digital = JSON.parse((await jose.post("/api/v1/stores", { name: "Plantillas Cuadra", kind: "digital" })).html).id;
+    d.digital = digital;
     const lista = await jose.get("/tiendas");
     for (const t of ["Bici Sur", "bici-sur", "Productos físicos", "Plantillas Cuadra", "Productos digitales", "Borrador", "Crear tienda", `href="/tiendas/${id}"`]) assert.ok(lista.html.includes(t), "falta «" + t + "» en la lista");
     const vistas = {
@@ -462,11 +468,16 @@ try {
     for (const t of ["Confirmado", "Cobrado", "Pedido confirmado", "«Cobrado: Transferencia bancaria»", "Este pedido está cobrado. Para cancelarlo, devuelve antes el dinero", "Devolver el dinero"]) assert.ok(cobrada.includes(t), "falta «" + t + "» con el pedido cobrado");
     assert.doesNotMatch(cobrada, /Cobrar 119,80|Cancelar el pedido|Confirmar que ha llegado/, "un pedido cobrado no ofrece ni cobrar ni cancelar");
     for (const t of ["Entrega", "Todavía no ha salido", "Dar salida al pedido"]) assert.ok(cobrada.includes(t), "falta «" + t + "» antes de dar salida");
+    // Sale en dos paquetes: primero una unidad, después la otra.
+    assert.equal((await jose.post(`${T}/orders/${pedido.id}/shipments`, { carrier: "Correos", trackingNumber: "PK1", items: [{ orderItemId: pedido.items[0].id, quantity: 1 }] })).status, 201);
+    const enParte = pantalla((await jose.get(ficha)).html);
+    for (const t of ["Salido en parte", "Han salido 1 de 2", "Falta por salir: 1 × Maillot Sierra Nevada · M", "Dar salida a lo que falta", "Salida de una parte", "«1 unidad de 2 · Correos · seguimiento PK1»",
+      "Una parte de este pedido ya ha salido", "Ha salido", "Actualizar"]) assert.ok(enParte.includes(t), "falta «" + t + "» con el pedido salido en parte");
     assert.equal((await jose.post(`${T}/orders/${pedido.id}/shipments`, { carrier: "Correos", trackingNumber: "PK123456", trackingUrl: "https://www.correos.es/seguimiento" })).status, 201);
     const completada = await jose.get(ficha);
-    for (const t of ["Completado", "Salió el", "Correos · seguimiento PK123456 · desde Almacén principal", 'href="https://www.correos.es/seguimiento"', 'rel="noopener noreferrer"', "Ha salido del almacén", "Salida del género", "Pedido completado", "Este pedido ya ha salido", "Devoluciones (0)", "Apuntar una devolución"])
+    for (const t of ["Completado", "Entrega (2 paquetes)", "Paquete 1: salió el", "Paquete 2: salió el", "Correos · seguimiento PK123456 · desde Almacén principal", 'href="https://www.correos.es/seguimiento"', 'rel="noopener noreferrer"', "Ha salido del almacén", "Salida del género", "Pedido completado", "Este pedido ya ha salido", "Devoluciones (0)", "Apuntar una devolución"])
       assert.ok(completada.html.includes(t), "falta «" + t + "» en el pedido completado");
-    assert.doesNotMatch(pantalla(completada.html), /Cobrar 119|Cancelar el pedido|Dar salida|Apartadas en/, "un pedido completado solo ofrece apuntar una devolución y no tiene género apartado");
+    assert.doesNotMatch(pantalla(completada.html), /Cobrar 119|Cancelar el pedido|Dar salida|Apartadas en|Falta por salir|Salido en parte/, "un pedido completado solo ofrece apuntar una devolución y no tiene género apartado");
     const linea = pedido.items[0].id;
     assert.equal((await jose.post(`${T}/orders/${pedido.id}/returns`, { items: [{ orderItemId: linea, quantity: 1 }], reason: "Talla equivocada", refund: true })).status, 201);
     const conDevolucion = pantalla((await jose.get(ficha)).html);
@@ -534,6 +545,81 @@ try {
     assert.match((await marta.get(`/pedidos/facturas/${d.tienda}/${f.id}`)).html, /Mis Tiendas Online, S\. L\./);
     assert.doesNotMatch(pantalla((await marta.get(ficha)).html), /Emitir la factura/);
     assert.doesNotMatch(pantalla((await marta.get("/configuracion/organizacion")).html), /Guardar los datos fiscales/);
+  });
+
+  await prueba("las fotos de un producto y lo que se descarga: subir a través del panel, ver, portada en la lista y enlace de descarga", async () => {
+    const T = "/api/v1/stores/" + d.tienda;
+    /** Sube un archivo tal cual a través del panel, como hace el navegador. */
+    const subir = async (nav, tienda, nombre, bytes, clase) => {
+      const ap = JSON.parse((await nav.post(`/api/v1/stores/${tienda}/assets`, { name: nombre, kind: clase, byteSize: bytes.length })).html);
+      const r = await fetch(PANEL + "/api/v1" + ap.upload.url, { method: "PUT", body: bytes, headers: { "content-type": "application/octet-stream", cookie: [...nav.cookies].map(([n, v]) => `${n}=${v}`).join("; "), "x-zoco-csrf": decodeURIComponent(nav.cookies.get("zoco_csrf")) } });
+      assert.equal(r.status, 200, nombre + " " + (await r.clone().text()));
+      return r.json();
+    };
+    const png = Buffer.alloc(5000, 9);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 4, 0, 0, 0, 3, 0]).copy(png, 0);
+    const maillot = JSON.parse((await jose.get(T + "/products?q=Maillot")).html).data[0];
+    const ficha = `/productos/${d.tienda}/${maillot.id}`;
+    let vista = pantalla((await jose.get(ficha)).html);
+    for (const t of ["Fotos (0)", "Todavía no tiene fotos", "La primera será la portada del producto", "Subir fotos"]) assert.ok(vista.includes(t), "falta «" + t + "» sin fotos");
+    const foto = await subir(jose, d.tienda, "maillot frontal.png", png, "image");
+    assert.deepEqual([foto.status, foto.width, foto.height], ["ready", 1024, 768]);
+    assert.equal((await jose.post(`${T}/products/${maillot.id}/images`, { assetId: foto.id, alt: "Maillot visto de frente" })).status, 201);
+    vista = pantalla((await jose.get(ficha)).html);
+    for (const t of ["Fotos (1)", "Portada", `src="/api/v1/stores/${d.tienda}/assets/${foto.id}/content"`, 'alt="Maillot visto de frente"', "Editar</button>", 'aria-label="Poner después"']) assert.ok(vista.includes(t), "falta «" + t + "» con una foto");
+    assert.ok(pantalla((await jose.get("/productos?tienda=" + d.tienda)).html).includes(`<img class="miniatura" src="/api/v1/stores/${d.tienda}/assets/${foto.id}/content"`), "la foto es la portada en la lista");
+    const r = await fetch(PANEL + `/api/v1/stores/${d.tienda}/assets/${foto.id}/content`, { headers: { cookie: [...jose.cookies].map(([n, v]) => `${n}=${v}`).join("; ") } });
+    assert.deepEqual([r.status, r.headers.get("content-type"), r.headers.get("x-content-type-options")], [200, "image/png", "nosniff"]);
+    assert.ok(Buffer.from(await r.arrayBuffer()).equals(png), "el panel devuelve la foto tal cual");
+    const otra = await fetch(PANEL + `/api/v1/stores/${d.tienda}/assets/${foto.id}/content`, { headers: { cookie: [...jose.cookies].map(([n, v]) => `${n}=${v}`).join("; "), "if-none-match": r.headers.get("etag") } });
+    assert.equal(otra.status, 304, "el navegador no la vuelve a bajar si ya la tiene");
+    assert.equal((await nadie.get(`/api/v1/stores/${d.tienda}/assets/${foto.id}/content`)).status, 401);
+    // Lo que se descarga, en la tienda digital.
+    const D = "/api/v1/stores/" + d.digital;
+    const plan = JSON.parse((await jose.post(D + "/products", { title: "Control de gastos 2027", variant: { price: { amount: "12.00" } } })).html);
+    const fichaPlan = `/productos/${d.digital}/${plan.id}`;
+    vista = pantalla((await jose.get(fichaPlan)).html);
+    for (const t of ["Falta el archivo que se descarga", ">Archivo</button>"]) assert.ok(vista.includes(t), "falta «" + t + "» sin archivo");
+    const pdf = Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(9000, 65)]);
+    const archivo = await subir(jose, d.digital, "control-gastos-2027.pdf", pdf, "download");
+    assert.equal((await jose.pedir("PUT", `${D}/products/${plan.id}/variants/${plan.variants[0].id}/digital-file`, { assetId: archivo.id })).status, 200);
+    vista = pantalla((await jose.get(fichaPlan)).html);
+    for (const t of ["Se descarga", "Archivo: control-gastos-2027.pdf", "5 descargas · 30 días"]) assert.ok(vista.includes(t), "falta «" + t + "» con el archivo puesto");
+    const prueba = JSON.parse((await jose.get(D + "/payment-methods")).html).data.find((f) => f.provider === "prueba");
+    const venta = JSON.parse((await jose.post(D + "/orders", { email: "compradora@ejemplo.es", items: [{ variantId: plan.variants[0].id, quantity: 1 }] })).html);
+    let pedido = pantalla((await jose.get(`/pedidos/${d.digital}/${venta.id}`)).html);
+    assert.ok(pedido.includes("Los enlaces de descarga salen solos en cuanto el pedido quede cobrado"), "antes de cobrar no hay enlace");
+    assert.equal((await jose.post(`${D}/orders/${venta.id}/payments`, { paymentMethodId: prueba.id })).status, 201);
+    pedido = pantalla((await jose.get(`/pedidos/${d.digital}/${venta.id}`)).html);
+    for (const t of ["Descarga", "control-gastos-2027.pdf", "Descargado 0 de 5 veces", "Vale hasta el", "Activo", ">Enlace</button>", ">Dar más</button>", "el enlace no se guarda"]) assert.ok(pedido.includes(t), "falta «" + t + "» en el pedido cobrado");
+    const grant = JSON.parse((await jose.get(`${D}/orders/${venta.id}`)).html).downloads[0];
+    const { url } = JSON.parse((await jose.post(`${D}/orders/${venta.id}/downloads/${grant.id}/link`)).html);
+    assert.ok(url.startsWith(`${PANEL}/api/v1/storefront/${d.digital}/downloads/`), url);
+    const bajada = await fetch(url);
+    assert.deepEqual([bajada.status, bajada.headers.get("content-type")], [200, "application/pdf"]);
+    assert.match(bajada.headers.get("content-disposition"), /attachment; filename="control-gastos-2027.pdf"/);
+    assert.ok(Buffer.from(await bajada.arrayBuffer()).equals(pdf), "quien compra se lleva el archivo tal cual, a través del panel y sin entrar");
+    assert.ok(pantalla((await jose.get(`/pedidos/${d.digital}/${venta.id}`)).html).includes("Descargado 1 de 5 veces"));
+    // Marta solo lee: ve las fotos y las descargas, sin botones para cambiarlas.
+    assert.doesNotMatch(pantalla((await marta.get(ficha)).html), /Subir fotos|btn mini describir|Poner después/);
+    assert.doesNotMatch(pantalla((await marta.get(`/pedidos/${d.digital}/${venta.id}`)).html), />Enlace<\/button>|>Dar más<\/button>/);
+  });
+
+  await prueba("exportar e importar CSV: los botones en productos, clientes y pedidos, y el archivo que se descarga a través del panel", async () => {
+    for (const [ruta, que] of [["/productos", "products"], ["/clientes", "customers"], ["/pedidos", "orders"]]) {
+      const vista = pantalla((await jose.get(`${ruta}?tienda=${d.tienda}`)).html);
+      assert.ok(vista.includes(">Exportar</button>"), "falta «Exportar» en " + ruta);
+      if (que !== "orders") assert.ok(vista.includes(">Importar</button>"), "falta «Importar» en " + ruta);
+      assert.doesNotMatch(pantalla((await marta.get(`${ruta}?tienda=${d.tienda}`)).html), />Exportar<\/button>|>Importar<\/button>/, "quien solo lee no ve «Exportar» ni «Importar» en " + ruta);
+      const r = await jose.pedir("POST", "/api/v1/exports", { storeId: d.tienda, entity: que });
+      assert.equal(r.status, 201, r.html);
+      const exp = JSON.parse(r.html);
+      const f = await fetch(PANEL + exp.url, { headers: { cookie: [...jose.cookies].map(([n, v]) => `${n}=${v}`).join("; ") } });
+      assert.deepEqual([f.status, f.headers.get("content-type")], [200, "text/csv; charset=utf-8"], ruta);
+      assert.match(f.headers.get("content-disposition"), new RegExp(`attachment; filename="${exp.fileName}"`));
+      const texto = await f.text();
+      assert.ok(texto.startsWith(que === "products" ? "Identificador;Nombre" : que === "customers" ? "Correo;Nombre" : "Número;Fecha"), texto.slice(0, 40));
+    }
   });
 
   await prueba("los clientes: lista, ficha con direcciones y permisos, grupos, y lo que queda al borrar sus datos", async () => {

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 // Lee la configuración de las variables de entorno (ver .env.example en la raíz).
 export interface Configuracion {
   puerto: number;
@@ -16,7 +17,11 @@ export interface Configuracion {
   remitente: string;
   /** Solo para desarrollo y pruebas: archivo donde se apuntan los correos cuando no hay servidor de correo. */
   bandejaDePruebas: string | null;
+  /** Dónde se guardan las fotos y los archivos: en un almacén compatible con S3 o en una carpeta del servidor. */
+  almacen: AlmacenLocal | AlmacenS3;
 }
+export interface AlmacenLocal { tipo: "local"; carpeta: string }
+export interface AlmacenS3 { tipo: "s3"; direccion: string; region: string; cubo: string; clave: string; secreto: string }
 
 export const CONFIGURACION = Symbol("CONFIGURACION");
 const SECRETO_DE_EJEMPLO = "cambia-este-secreto-por-uno-largo-y-al-azar";
@@ -40,7 +45,22 @@ export function leerConfiguracion(entorno: NodeJS.ProcessEnv = process.env): Con
     smtp: entorno.SMTP_URL?.trim() || null,
     remitente: entorno.CORREO_REMITENTE ?? "ZOCO <no-responder@localhost>",
     bandejaDePruebas: entorno.ZOCO_BANDEJA_DE_PRUEBAS?.trim() || null,
+    almacen: leerAlmacen(entorno),
   };
+}
+
+/**
+ * El almacén de archivos. Con ZOCO_ALMACEN=s3 (o, si no se dice, cuando hay S3_ENDPOINT) se usa un almacén compatible con S3:
+ * MinIO en el ordenador, o el que se contrate en producción. Si no, una carpeta del servidor (ZOCO_CARPETA_DE_ARCHIVOS),
+ * fuera de cualquier carpeta que se sirva al público.
+ */
+function leerAlmacen(entorno: NodeJS.ProcessEnv): AlmacenLocal | AlmacenS3 {
+  const tipo = entorno.ZOCO_ALMACEN?.trim() || (entorno.S3_ENDPOINT?.trim() ? "s3" : "local");
+  if (tipo === "local") return { tipo, carpeta: resolve(entorno.ZOCO_CARPETA_DE_ARCHIVOS?.trim() || "datos/archivos") };
+  if (tipo !== "s3") throw new Error("ZOCO_ALMACEN solo puede ser «local» o «s3».");
+  const falta = ["S3_ENDPOINT", "S3_ACCESS_KEY", "S3_SECRET_KEY", "S3_BUCKET"].filter((n) => !entorno[n]?.trim());
+  if (falta.length) throw new Error(`Para guardar los archivos en S3 faltan estas variables: ${falta.join(", ")}.`);
+  return { tipo, direccion: entorno.S3_ENDPOINT!.trim(), region: entorno.S3_REGION?.trim() || "us-east-1", cubo: entorno.S3_BUCKET!.trim(), clave: entorno.S3_ACCESS_KEY!.trim(), secreto: entorno.S3_SECRET_KEY!.trim() };
 }
 
 /** La versión se lee del propio paquete: así es la misma se arranque como se arranque. */

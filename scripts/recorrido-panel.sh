@@ -25,7 +25,7 @@ fi
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
 # «exec» hace que lo que se apaga al terminar sea el propio programa, y no una envoltura que lo deje huérfano.
 (cd apps/api && exec env DATABASE_URL_APP="$BD_APP" REDIS_URL="$ZOCO_PRUEBAS_REDIS_URL" PUERTO_API=4102 ZOCO_URL_PANEL=http://localhost:3102 \
-  ZOCO_SECRETO="secreto-del-recorrido-de-mas-de-treinta-y-dos-caracteres" node dist/main.js >/tmp/zoco-recorrido-api.log 2>&1) &
+  ZOCO_SECRETO="secreto-del-recorrido-de-mas-de-treinta-y-dos-caracteres" ZOCO_ALMACEN=local ZOCO_CARPETA_DE_ARCHIVOS="$(mktemp -d)" S3_ENDPOINT= node dist/main.js >/tmp/zoco-recorrido-api.log 2>&1) &
 (cd apps/admin && exec env API_URL=http://localhost:4102 node node_modules/next/dist/bin/next start -p 3102 >/tmp/zoco-recorrido-panel.log 2>&1) &
 for i in $(seq 1 60); do curl -sf http://localhost:4102/api/v1/salud >/dev/null && curl -sf -o /dev/null http://localhost:3102/entrar && break; sleep 0.5; done
 

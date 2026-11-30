@@ -39,6 +39,21 @@ Probado sobre PostgreSQL. Falta la parte de la API, que llega con las entregas d
 
 **Pendiente para internet (fase 8):** un servidor intermedio que fije la dirección de quien llama, cabeceras de seguridad del panel (política de contenido) y https.
 
+## Archivos y descargas (entrega 1.5b, construida y probada)
+
+- Lo que se sube se comprueba mirando su contenido mientras llega, no por su nombre ni por lo que diga el navegador. Nunca se aceptan programas (Windows, Linux, Mac, guiones), ni disfrazados; tampoco SVG ni HTML.
+- Tope de tamaño (15 MB por foto, 500 MB por archivo de descarga). Si llega más de lo anunciado o llega a medias, se corta y no se guarda nada.
+- La dirección interna de cada archivo la pone ZOCO (organización, tienda y un identificador al azar); la base de datos rechaza cualquier otra. En la carpeta del servidor, los archivos solo los puede leer el programa.
+- Cada archivo se sirve con su tipo real, `nosniff` y una política de contenido que no deja ejecutar nada (`sandbox`). Las descargas, siempre como archivo adjunto.
+- Cada organización solo ve y usa sus archivos (probado con dos organizaciones).
+- Enlaces de descarga: clave al azar de 256 bits, de la que solo se guarda la huella. Valen para su tienda, con límite de descargas y caducidad, y se anulan al cancelar o devolver el dinero. La descarga sin entrar pasa por una operación de la base de datos con su propio usuario (`zoco_descargas`), que solo puede leer los enlaces y sumar descargas.
+
+## Exportar datos (entrega 1.9a, construida y probada)
+
+- Exportar exige el permiso «Exportar datos de clientes», solo da datos de la propia organización y queda apuntado quién exportó qué y cuántas filas.
+- Ninguna celda de texto empieza por =, +, -, @ ni tabulador (se le pone un apóstrofo): una fórmula escrita en un nombre no se ejecuta al abrir el archivo en Excel.
+- El archivo se puede descargar durante 7 días; después, la API responde que ha caducado.
+
 ## Lo que entra en cada fase
 
 | Fase | Medida |
