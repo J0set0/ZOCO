@@ -9,9 +9,9 @@
 - **Las plantillas no pueden llevar código**: el validador rechaza scripts y manejadores de eventos, también escondidos en listas u objetos anidados, y archivos fuera de la carpeta `assets/`.
 - **El panel no se deja indexar** por buscadores.
 
-## Lo que ya está diseñado y probado para la fase 1
+## Lo que ya está en la base de datos real desde la migración 3
 
-Probado sobre una base de datos real con el diseño aplicado; falta pasarlo a migraciones y a la API.
+Probado sobre PostgreSQL. Falta la parte de la API, que llega con las entregas de la fase 1.
 
 - **La aplicación no puede leer contraseñas, ni el secreto del doble paso, ni las claves de sesión**, ni crear personas por su cuenta. Se entra por cuatro funciones de acceso.
 - **Una sesión deja de valer** al caducar, al cerrarla o al desactivar a la persona.

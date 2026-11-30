@@ -1,5 +1,44 @@
 # Registro de avance
 
+## Entrega 1.1 · 30 nov 2026 · La base de datos de la fase 1, de verdad
+
+**Qué queda hecho**
+
+- **Migración 3**: las 61 tablas de la fase 1 pasan del diseño a la base de datos real, con sus reglas de separación, sus comprobaciones y la entrada al programa por funciones de acceso. La base de datos tiene ahora 71 tablas.
+- **Cliente con tipos**: la aplicación ya puede leer y escribir con el cliente de Prisma, siempre dentro de una transacción con la organización y la persona fijadas (`conContexto`). Nunca devuelve contraseñas.
+- **Copia y restauración probadas de verdad**: se saca una copia, se restaura en una base de datos vacía y se comprueba que vuelven los datos, los importes exactos y también las reglas de separación.
+- El diseño de las fases 2 y 3 (26 tablas) sigue aparte y se sigue probando encima de la base de datos real.
+
+**Pruebas:** 90 de 90 superadas (17 de plantillas, 52 de base de datos, 12 de API, 2 del trabajador y 7 del panel). De la base de datos: 16 de separación, 5 de copia y restauración, 4 del cliente con tipos y 27 del diseño.
+
+**Límite conocido:** la migración 3 cambia el dueño de cuatro funciones a `zoco_acceso`. En un PostgreSQL gestionado donde quien migra no sea administrador habrá que dar ese permiso antes; se resolverá en la fase 8.
+
+**Siguiente:** entrega 1.2, la entrada al programa (API y pantallas).
+
+## Revisión de cierre de la fase 0 · 30 nov 2026
+
+Quien dirige el proyecto delegó las aprobaciones durante la noche del 30 de noviembre («aprueba todo lo que creas que está bien y revísalo antes de pasar a la siguiente fase»). Esta es la revisión de la fase 0 contra lo que pide el documento.
+
+| Lo que pide la fase 0 | Dónde está | Comprobado |
+| --- | --- | --- |
+| Inspeccionar el entorno | DECISIONES.md, «Versiones instaladas» | Sí |
+| Analizar los requisitos | REQUISITOS.md, con los 26 puntos del primer producto y su fase | Sí |
+| Definir la arquitectura | ARQUITECTURA.md y ARQUITECTURA_IA.md | El esqueleto arranca y se prueba; la de IA es diseño |
+| Crear la documentación | 15 documentos en `docs/` | Sí |
+| Definir la base de datos | BASE_DE_DATOS.md y BASE_DE_DATOS_FASES_1_3.md | 27 pruebas sobre PostgreSQL real |
+| Definir la seguridad | SEGURIDAD.md | Separación y entrada probadas en la base de datos |
+| Diseñar el sistema | SISTEMA_DE_DISENO.md, la maqueta y la página de muestra del panel | Control de diseño sin fallos |
+| Contrato del formato de plantillas (el documento pide no dejarlo para el final) | SISTEMA_DE_PLANTILLAS.md y `packages/template-core` | 17 pruebas |
+| Diseño de la API | API.md y el contrato OpenAPI | 8 pruebas |
+
+**Aprobado por delegación:** el diseño de la base de datos, el de la API, el reparto por fases de lo tomado de Amboras y la maqueta 0.6 con el asistente. Si al verlo quieres cambiar algo, se cambia: nada de esto es irreversible.
+
+**Lo que la fase 0 deja sin probar** (y por qué): el arranque con Docker y los servicios OpenSearch, ClickHouse y almacén de archivos (no se puede usar Docker en el entorno de trabajo); un móvil real; un revisor independiente del diseño.
+
+**No hecho a propósito:** el tema oscuro (queda para la fase 8, ver SISTEMA_DE_DISENO.md).
+
+**Fase 0: cerrada.**
+
 ## Entrega 0.6 · 30 nov 2026
 
 **Qué queda hecho**

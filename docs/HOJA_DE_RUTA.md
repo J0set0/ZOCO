@@ -2,8 +2,8 @@
 
 | Fase | Contenido | Estado |
 | --- | --- | --- |
-| 0 | Descubrimiento y arquitectura | En curso |
-| 1 | Comercio básico: acceso, organizaciones, tiendas, productos, existencias, clientes, pedidos y pagos. Importar y exportar datos por CSV | Pendiente |
+| 0 | Descubrimiento y arquitectura | Cerrada el 30 nov 2026 |
+| 1 | Comercio básico: acceso, organizaciones, tiendas, productos, existencias, clientes, pedidos y pagos. Importar y exportar datos por CSV | En curso |
 | 2 | Tienda pública: motor, temas, constructor visual, formato de plantillas, dominios y publicación. Cupones, packs, tarjetas regalo y traducciones | Pendiente |
 | 3 | Centro de mando: panel global, analítica, comparativas y alertas | Pendiente |
 | 4 | Plantillas inteligentes: biblioteca, importadores, conversión, versiones y asignación. Traer una tienda entera desde Shopify, WooCommerce o PrestaShop | Pendiente |
@@ -22,3 +22,17 @@
 | 0.4 | Maqueta rehecha como réplica de la imagen de referencia | Hecha, pendiente de tu visto bueno |
 | 0.5 | Sistema de diseño (piezas comunes) en el panel real y tipo de producto de cada tienda en la base de datos | Hecha |
 | 0.6 | Diseño completo de la base de datos de las fases 1 a 3 y de la API, con lo tomado de Amboras. Asistente de IA en la maqueta | Hecha |
+
+## Fase 1, por entregas
+
+| Entrega | Contenido | Estado |
+| --- | --- | --- |
+| 1.1 | Las tablas de la fase 1 en la base de datos real, cliente con tipos y copia y restauración probadas | Hecha |
+| 1.2 | Entrada al programa: contraseñas, sesiones, doble paso, límite de intentos y pantallas de entrada | Pendiente |
+| 1.3 | Organización: personas, invitaciones, roles, claves de la API y registro de actividad | Pendiente |
+| 1.4 | Tiendas: crear, cambiar, duplicar, archivar y configurar (impuestos, pagos, envíos) | Pendiente |
+| 1.5 | Catálogo: productos, variantes, precios, categorías y archivos | Pendiente |
+| 1.6 | Existencias y compras | Pendiente |
+| 1.7 | Clientes | Pendiente |
+| 1.8 | Pedidos, pagos de prueba y facturas | Pendiente |
+| 1.9 | Importar y exportar datos por CSV | Pendiente |

@@ -54,7 +54,7 @@ Además, un dominio o unos ajustes no pueden apuntar a una tienda de otra organi
 
 ## Diseño de las fases 1 a 3
 
-El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 10 actuales suman 97. El diseño no está todavía en la base de datos real: vive en `packages/database/diseno` y pasa a migraciones cuando se construye cada parte.
+El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 10 del principio suman 97. Las 61 de la fase 1 ya están en la base de datos real (migración 3). Las 26 de las fases 2 y 3 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.
 
 **Cómo se ha comprobado.** Las pruebas crean una base de datos aparte, le aplican las migraciones reales, después el paso que lleva del esquema actual al diseñado y después las reglas. Sobre esa base de datos comprueban, con 27 pruebas:
 
@@ -73,7 +73,7 @@ El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 
 
 ## Pendiente conocido
 
-- La tabla `users` es común y la aplicación puede leerla entera. El diseño de la fase 1 ya lo corrige y está probado (funciones de acceso); falta pasarlo a una migración real.
+- (Resuelto en la migración 3) La tabla `users` ya no se puede leer entera: cada persona ve a quienes comparten su organización y nunca las contraseñas.
 - La contraseña de los clientes de las tiendas (`customers.password_hash`) tendrá el mismo trato que la de las personas del panel cuando se construya la cuenta de cliente (fase 2).
 - La tabla de sucesos de analítica (`diseno/eventos-clickhouse.sql`) no se ha podido ejecutar: en el entorno de trabajo no hay ClickHouse.
 - La extensión `pgvector` se activa en la fase 5, con las tablas de memoria de la IA.

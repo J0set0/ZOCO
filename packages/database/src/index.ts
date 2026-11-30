@@ -37,3 +37,38 @@ export async function conOrganizacion<T>(
     cliente.release();
   }
 }
+
+// ───────────────────────── Cliente con tipos (Prisma) ─────────────────────────
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "./generado/prisma/client.js";
+
+export * as Modelos from "./generado/prisma/client.js";
+
+/**
+ * Crea el cliente de la aplicación. Nunca devuelve contraseñas, secretos del doble paso ni huellas de claves:
+ * esas columnas se omiten siempre (y además el usuario de la base de datos no tiene permiso para leerlas).
+ */
+export function crearCliente(url: string, maximo = 10) {
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url, max: maximo }),
+    omit: {
+      user: { passwordHash: true, mfaSecret: true },
+      session: { tokenHash: true },
+    },
+  });
+}
+
+export type Cliente = ReturnType<typeof crearCliente>;
+/** El cliente dentro de una transacción con la organización y la persona ya fijadas. */
+export type Tx = Parameters<Parameters<Cliente["$transaction"]>[0]>[0];
+
+/**
+ * Ejecuta una tarea dentro de una transacción con la organización y la persona fijadas.
+ * Es la única puerta de la aplicación a los datos: sin organización, las tablas protegidas no devuelven nada.
+ */
+export function conContexto<T>(cliente: Cliente, contexto: Contexto, tarea: (tx: Tx) => Promise<T>): Promise<T> {
+  return cliente.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT set_config('app.organization_id', ${contexto.organizationId ?? ""}, true), set_config('app.user_id', ${contexto.userId ?? ""}, true)`;
+    return tarea(tx);
+  });
+}

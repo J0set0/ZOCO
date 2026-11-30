@@ -5,13 +5,13 @@ Se pasan todas con `pnpm probar`. Necesitan PostgreSQL y Redis arrancados (`pnpm
 | Parte | Qué comprueba | Pruebas |
 | --- | --- | --- |
 | Formato de plantillas | Validación, valores por defecto, enlaces, archivos, código escondido | 17 |
-| Base de datos | Separación entre organizaciones, auditoría, roles y tipo de producto de la tienda, contra PostgreSQL real | 15 |
-| Diseño de la base de datos (fases 1 a 3) | Normas de todo el diseño, una compra completa, cupones, packs, tarjetas regalo, importaciones y entrada al programa, contra PostgreSQL real | 27 |
+| Base de datos | Separación entre organizaciones, auditoría, roles y tipo de producto de la tienda; que la base de datos coincide con el esquema; copia y restauración reales; cliente con tipos. Contra PostgreSQL real | 25 |
+| Diseño de la base de datos (lo que falta de las fases 2 y 3, sobre la base de datos real) | Normas de todo el diseño, una compra completa, cupones, packs, tarjetas regalo, importaciones y entrada al programa, contra PostgreSQL real | 27 |
 | API | Estado con servicios arrancados y caídos, documentación, direcciones inexistentes | 4 |
 | Diseño de la API (fases 1 a 3) | Contrato válido, permisos que existen, qué es público, operaciones que no se repiten, listas por páginas | 8 |
 | Trabajador | Un trabajo se procesa; uno que falla se reintenta y se guarda | 2 |
 | Panel | Lo que ve una persona con todo arrancado y con la API caída, las diez secciones, la página de muestra, la dirección inexistente, las tipografías propias y que ningún enlace del menú esté muerto | 7 |
-| **Total** | | **80** |
+| **Total** | | **90** |
 
 Para usar otra base de datos u otro Redis en las pruebas:
 

@@ -1,4 +1,4 @@
-// ZOCO · DISEÑO de la base de datos de las fases 1 a 3. Archivo generado: no se edita a mano.
+// ZOCO · DISEÑO de la base de datos de las fases que faltan. Archivo generado: no se edita a mano.
 // Se cambia diseno/definicion.py y se vuelve a generar con «python3 diseno/generar.py».
 // Las reglas de separación entre organizaciones (RLS) no se pueden expresar aquí:
 // viven en el SQL de cada migración y se comprueban en pruebas/aislamiento.test.mjs.
@@ -53,7 +53,6 @@ model Organization {
   storeSettings StoreSettings[]
   auditLogs     AuditLog[]
 
-  // Añadido por el diseño de las fases 1 a 3
   sessions Session[] @relation("Session_activeOrganization")
   invitations Invitation[]
   apiKeys ApiKey[]
@@ -81,7 +80,6 @@ model Organization {
   productPrices ProductPrice[]
   productRelations ProductRelation[]
   digitalFiles DigitalFile[]
-  bundleItems BundleItem[]
   warehouses Warehouse[]
   storeWarehouses StoreWarehouse[]
   stockItems StockItem[]
@@ -114,6 +112,8 @@ model Organization {
   importJobErrors ImportJobError[]
   importMappings ImportMapping[]
   exportJobs ExportJob[]
+
+  bundleItems BundleItem[]
   discounts Discount[]
   discountTargets DiscountTarget[]
   coupons Coupon[]
@@ -156,7 +156,6 @@ model User {
   memberships Membership[]
   auditLogs   AuditLog[]
 
-  // Añadido por el diseño de las fases 1 a 3
   emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
   lastLoginAt DateTime? @map("last_login_at") @db.Timestamptz(6)
   mfaEnabledAt DateTime? @map("mfa_enabled_at") @db.Timestamptz(6)
@@ -173,6 +172,7 @@ model User {
   refunds Refund[] @relation("Refund_createdBy")
   importJobs ImportJob[] @relation("ImportJob_createdBy")
   exportJobs ExportJob[] @relation("ExportJob_createdBy")
+
   pageVersions PageVersion[] @relation("PageVersion_createdBy")
   storePublications StorePublication[] @relation("StorePublication_publishedBy")
   reports Report[] @relation("Report_createdBy")
@@ -193,7 +193,6 @@ model Role {
   permissions  RolePermission[]
   memberships  Membership[]
 
-  // Añadido por el diseño de las fases 1 a 3
   invitations Invitation[] @relation("Invitation_role")
 
   @@unique([organizationId, key])
@@ -217,7 +216,6 @@ model RolePermission {
   role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
   permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
 
-  // Añadido por el diseño de las fases 1 a 3
   @@index([permissionId])
 
   @@id([roleId, permissionId])
@@ -237,7 +235,6 @@ model Membership {
   role         Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
   store        Store?       @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Cascade)
 
-  // Añadido por el diseño de las fases 1 a 3
   @@index([roleId])
   @@index([storeId])
 
@@ -265,7 +262,6 @@ model Store {
   memberships  Membership[]
   auditLogs    AuditLog[]
 
-  // Añadido por el diseño de las fases 1 a 3
   country String @default("ES") @db.Char(2)
   timezone String @default("Europe/Madrid")
   pricesIncludeTax Boolean @default(true) @map("prices_include_tax")
@@ -297,7 +293,6 @@ model Store {
   productPrices ProductPrice[]
   productRelations ProductRelation[]
   digitalFiles DigitalFile[]
-  bundleItems BundleItem[]
   storeWarehouses StoreWarehouse[]
   stockItems StockItem[]
   stockMovements StockMovement[]
@@ -326,6 +321,8 @@ model Store {
   importJobErrors ImportJobError[]
   importMappings ImportMapping[]
   exportJobs ExportJob[]
+
+  bundleItems BundleItem[]
   discounts Discount[]
   discountTargets DiscountTarget[]
   coupons Coupon[]
@@ -368,7 +365,6 @@ model StoreDomain {
   // La tienda y su organización van juntas: un dominio no puede apuntar a una tienda de otra organización.
   store        Store        @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Cascade)
 
-  // Añadido por el diseño de las fases 1 a 3
   verificationToken String? @map("verification_token")
   verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
   sslIssuedAt DateTime? @map("ssl_issued_at") @db.Timestamptz(6)
@@ -412,7 +408,6 @@ model AuditLog {
   store        Store?       @relation(fields: [storeId], references: [id], onDelete: SetNull)
   actor        User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
 
-  // Añadido por el diseño de las fases 1 a 3
   @@index([actorUserId])
 
   @@index([organizationId, createdAt])
@@ -599,53 +594,6 @@ enum AddressKind {
   @@map("address_kind")
 }
 
-enum PageKind {
-  home
-  product
-  category
-  cart
-  checkout
-  account
-  legal
-  custom
-  not_found
-
-  @@map("page_kind")
-}
-
-enum PageStatus {
-  draft
-  published
-
-  @@map("page_status")
-}
-
-enum LinkKind {
-  page
-  product
-  category
-  url
-
-  @@map("link_kind")
-}
-
-enum ReportRunStatus {
-  queued
-  running
-  done
-  failed
-
-  @@map("report_run_status")
-}
-
-enum AlertStatus {
-  open
-  acknowledged
-  resolved
-
-  @@map("alert_status")
-}
-
 enum JobStatus {
   queued
   running
@@ -654,15 +602,6 @@ enum JobStatus {
   cancelled
 
   @@map("job_status")
-}
-
-enum DiscountKind {
-  percentage
-  fixed_amount
-  free_shipping
-  buy_x_get_y
-
-  @@map("discount_kind")
 }
 
 // Fase 1 · Sesiones abiertas de cada persona. Se guarda la huella de la clave de sesión, nunca la clave.
@@ -1063,6 +1002,7 @@ model Asset {
   digitalFiles DigitalFile[] @relation("DigitalFile_asset")
   importJobs ImportJob[] @relation("ImportJob_asset")
   exportJobs ExportJob[] @relation("ExportJob_asset")
+
   reportRuns ReportRun[] @relation("ReportRun_asset")
 
   @@unique([storageKey])
@@ -1095,6 +1035,7 @@ model ProductCategory {
   image Asset? @relation("ProductCategory_image", fields: [imageId, organizationId], references: [id, organizationId], onDelete: Restrict)
   productCategoriesAsParent ProductCategory[] @relation("ProductCategory_parent")
   productCategoryLinks ProductCategoryLink[] @relation("ProductCategoryLink_category")
+
   discountTargets DiscountTarget[] @relation("DiscountTarget_category")
   navigationItems NavigationItem[] @relation("NavigationItem_category")
 
@@ -1134,6 +1075,7 @@ model Product {
   productImages ProductImage[] @relation("ProductImage_product")
   productRelationsAsProduct ProductRelation[] @relation("ProductRelation_product")
   productRelationsAsRelatedProduct ProductRelation[] @relation("ProductRelation_relatedProduct")
+
   discountTargets DiscountTarget[] @relation("DiscountTarget_product")
   navigationItems NavigationItem[] @relation("NavigationItem_product")
   dailyProductMetrics DailyProductMetric[] @relation("DailyProductMetric_product")
@@ -1236,8 +1178,6 @@ model ProductVariant {
   productImages ProductImage[] @relation("ProductImage_variant")
   productPrices ProductPrice[] @relation("ProductPrice_variant")
   digitalFiles DigitalFile[] @relation("DigitalFile_variant")
-  bundleItemsAsBundleVariant BundleItem[] @relation("BundleItem_bundleVariant")
-  bundleItemsAsComponentVariant BundleItem[] @relation("BundleItem_componentVariant")
   stockItems StockItem[] @relation("StockItem_variant")
   stockMovements StockMovement[] @relation("StockMovement_variant")
   supplierProducts SupplierProduct[] @relation("SupplierProduct_variant")
@@ -1245,6 +1185,9 @@ model ProductVariant {
   cartItems CartItem[] @relation("CartItem_variant")
   orderItems OrderItem[] @relation("OrderItem_variant")
   stockReservations StockReservation[] @relation("StockReservation_variant")
+
+  bundleItemsAsBundleVariant BundleItem[] @relation("BundleItem_bundleVariant")
+  bundleItemsAsComponentVariant BundleItem[] @relation("BundleItem_componentVariant")
   dailyProductMetrics DailyProductMetric[] @relation("DailyProductMetric_variant")
 
   @@unique([storeId, sku])
@@ -1375,29 +1318,6 @@ model DigitalFile {
   @@index([variantId])
   @@index([assetId])
   @@map("digital_files")
-}
-
-// Fase 2 · De qué variantes se compone un pack y cuántas unidades lleva de cada una.
-model BundleItem {
-  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String @map("organization_id") @db.Uuid
-  storeId String @map("store_id") @db.Uuid
-  bundleVariantId String @map("bundle_variant_id") @db.Uuid
-  componentVariantId String @map("component_variant_id") @db.Uuid
-  quantity Int @default(1)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  bundleVariant ProductVariant @relation("BundleItem_bundleVariant", fields: [bundleVariantId, storeId], references: [id, storeId], onDelete: Cascade)
-  componentVariant ProductVariant @relation("BundleItem_componentVariant", fields: [componentVariantId, storeId], references: [id, storeId], onDelete: Restrict)
-
-  @@unique([bundleVariantId, componentVariantId])
-  @@index([organizationId])
-  @@index([storeId])
-  @@index([componentVariantId])
-  @@map("bundle_items")
 }
 
 // Fase 1 · Almacenes de la organización.
@@ -1632,6 +1552,7 @@ model Customer {
   carts Cart[] @relation("Cart_customer")
   orders Order[] @relation("Order_customer")
   downloadGrants DownloadGrant[] @relation("DownloadGrant_customer")
+
   discountRedemptions DiscountRedemption[] @relation("DiscountRedemption_customer")
   giftCards GiftCard[] @relation("GiftCard_customer")
   customerSessions CustomerSession[] @relation("CustomerSession_customer")
@@ -1836,6 +1757,7 @@ model Order {
   refunds Refund[] @relation("Refund_order")
   shipments Shipment[] @relation("Shipment_order")
   invoices Invoice[] @relation("Invoice_order")
+
   discountRedemptions DiscountRedemption[] @relation("DiscountRedemption_order")
   giftCardTransactions GiftCardTransaction[] @relation("GiftCardTransaction_order")
 
@@ -1877,6 +1799,7 @@ model OrderItem {
   returnItems ReturnItem[] @relation("ReturnItem_orderItem")
   shipmentItems ShipmentItem[] @relation("ShipmentItem_orderItem")
   downloadGrants DownloadGrant[] @relation("DownloadGrant_orderItem")
+
   giftCards GiftCard[] @relation("GiftCard_orderItem")
 
   @@unique([id, storeId])
@@ -2323,6 +2246,85 @@ model ExportJob {
   @@index([assetId])
   @@index([createdById])
   @@map("export_jobs")
+}
+
+enum PageKind {
+  home
+  product
+  category
+  cart
+  checkout
+  account
+  legal
+  custom
+  not_found
+
+  @@map("page_kind")
+}
+
+enum PageStatus {
+  draft
+  published
+
+  @@map("page_status")
+}
+
+enum LinkKind {
+  page
+  product
+  category
+  url
+
+  @@map("link_kind")
+}
+
+enum ReportRunStatus {
+  queued
+  running
+  done
+  failed
+
+  @@map("report_run_status")
+}
+
+enum AlertStatus {
+  open
+  acknowledged
+  resolved
+
+  @@map("alert_status")
+}
+
+enum DiscountKind {
+  percentage
+  fixed_amount
+  free_shipping
+  buy_x_get_y
+
+  @@map("discount_kind")
+}
+
+// Fase 2 · De qué variantes se compone un pack y cuántas unidades lleva de cada una.
+model BundleItem {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  bundleVariantId String @map("bundle_variant_id") @db.Uuid
+  componentVariantId String @map("component_variant_id") @db.Uuid
+  quantity Int @default(1)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  bundleVariant ProductVariant @relation("BundleItem_bundleVariant", fields: [bundleVariantId, storeId], references: [id, storeId], onDelete: Cascade)
+  componentVariant ProductVariant @relation("BundleItem_componentVariant", fields: [componentVariantId, storeId], references: [id, storeId], onDelete: Restrict)
+
+  @@unique([bundleVariantId, componentVariantId])
+  @@index([organizationId])
+  @@index([storeId])
+  @@index([componentVariantId])
+  @@map("bundle_items")
 }
 
 // Fase 2 · Descuentos: porcentaje, importe fijo, envío gratis o «lleva X y paga Y». Automáticos o con cupón.

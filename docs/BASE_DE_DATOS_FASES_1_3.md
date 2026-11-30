@@ -4,109 +4,111 @@ Documento generado a partir de `packages/database/diseno/definicion.py`. Para ca
 
 **87 tablas nuevas** (61 en la fase 1, 19 en la fase 2, 7 en la fase 3), **27 listas cerradas** y **23 permisos nuevos**. Las 10 tablas que ya existen se mantienen; a tres se les añaden columnas.
 
+**Construidas:** 61 de 87 (las de la fase 1 están en la base de datos real desde la migración 3). El resto sigue como diseño.
+
 Las normas comunes (identificadores, fechas, dinero, separación) y cómo se ha comprobado están en `BASE_DE_DATOS.md`.
 
 ## Fase 1 · Comercio básico
 
-| Tabla | Para qué sirve | De quién es | Borrado | Cambios |
-| --- | --- | --- | --- | --- |
-| `sessions` | Sesiones abiertas de cada persona. Se guarda la huella de la clave de sesión, nunca la clave | De cada persona | Se borra | Sí |
-| `user_tokens` | Enlaces de un solo uso para cambiar la contraseña o confirmar el correo | Reservada: solo por funciones de acceso | Se borra | Sí |
-| `mfa_recovery_codes` | Códigos de rescate del doble paso, por si se pierde el móvil | De cada persona | Se borra | Sí |
-| `invitations` | Invitaciones a entrar en la organización, con el rol que tendrá la persona | De la organización o de una tienda | Se borra | Sí |
-| `api_keys` | Claves para conectar otros programas. Se guarda su huella y el principio, para reconocerla | De la organización o de una tienda | Se borra | Sí |
-| `security_events` | Sucesos de seguridad: entradas fallidas, bloqueos, cambios de contraseña, avisos falsos de pago | De la organización, o de nadie | No se borra | Solo se añade |
-| `idempotency_keys` | Recuerda las peticiones ya atendidas para que repetir una (un cobro, un pedido) no la haga dos veces | De la organización | Se borra | Sí |
-| `domain_events` | Lo que ha pasado (pedido pagado, producto creado) pendiente de avisar al resto del sistema | De la organización o de una tienda | Se borra | Sí |
-| `webhook_events` | Avisos recibidos del proveedor de pagos, para comprobar su firma y no atender dos veces el mismo | De la organización o de una tienda | Se borra | Sí |
-| `store_counters` | Contadores correlativos de cada tienda: número de pedido y de factura | De una tienda | Se borra | Sí |
-| `store_languages` | Idiomas de cada tienda | De una tienda | Se borra | Sí |
-| `store_currencies` | Monedas en las que vende cada tienda | De una tienda | Se borra | Sí |
-| `tax_classes` | Tipos de impuesto de la tienda: general, reducido, superreducido, exento | De una tienda | Se borra | Sí |
-| `tax_rates` | Porcentaje de cada tipo de impuesto según el país y la región de entrega | De una tienda | Se borra | Sí |
-| `payment_methods` | Formas de pago activadas. Las claves del proveedor no se guardan aquí: solo dónde están | De una tienda | Se borra | Sí |
-| `shipping_zones` | Zonas de envío: a qué países se envía | De una tienda | Se borra | Sí |
-| `shipping_methods` | Formas de envío de cada zona, con su precio y su plazo | De una tienda | Se borra | Sí |
-| `assets` | Archivos subidos: fotos, vídeos y lo que se descarga. Cada organización tiene su carpeta | De la organización o de una tienda | Se marca como borrado | Sí |
-| `product_categories` | Categorías de productos, que pueden ir unas dentro de otras | De una tienda | Se borra | Sí |
-| `products` | Los productos. Cada uno se envía o se descarga | De una tienda | Se marca como borrado | Sí |
-| `product_category_links` | En qué categorías está cada producto | De una tienda | Se borra | Sí |
-| `product_attributes` | Características que diferencian variantes: talla, color, formato | De una tienda | Se borra | Sí |
-| `product_attribute_values` | Valores de cada característica: M, L, rojo, PDF | De una tienda | Se borra | Sí |
-| `product_variants` | Variantes de cada producto: lo que de verdad se vende, con su referencia y su código de barras | De una tienda | Se marca como borrado | Sí |
-| `variant_attribute_values` | Qué valores tiene cada variante (talla M, color rojo) | De una tienda | Se borra | Sí |
-| `product_images` | Fotos y vídeos de cada producto, en su orden | De una tienda | Se borra | Sí |
-| `product_prices` | Precio, precio anterior y coste de cada variante en cada moneda, con su fecha de entrada en vigor | De una tienda | Se borra | Sí |
-| `product_relations` | Productos relacionados y sugerencias de venta | De una tienda | Se borra | Sí |
-| `digital_files` | El archivo que recibe quien compra una variante digital | De una tienda | Se borra | Sí |
-| `warehouses` | Almacenes de la organización | De la organización | Se marca como borrado | Sí |
-| `store_warehouses` | Qué almacenes usa cada tienda. Compartir existencias exige apuntarlo aquí | De una tienda | Se borra | Sí |
-| `stock_items` | Cuánto hay de cada variante en cada almacén, y cuánto está apartado | De una tienda | Se borra | Sí |
-| `stock_movements` | Cada entrada y salida de existencias, con su motivo | De una tienda | No se borra | Solo se añade |
-| `suppliers` | Proveedores, incluidos los de dropshipping | De la organización | Se marca como borrado | Sí |
-| `supplier_products` | Qué proveedor sirve cada variante, con su referencia y su coste | De una tienda | Se borra | Sí |
-| `purchase_orders` | Pedidos de compra a proveedores | De la organización | Se borra | Sí |
-| `purchase_order_items` | Líneas de cada pedido de compra | De la organización | Se borra | Sí |
-| `customers` | Clientes de cada tienda. Cada tienda guarda los suyos por separado | De una tienda | Se marca como borrado | Sí |
-| `customer_addresses` | Direcciones de envío y de facturación de cada cliente | De una tienda | Se borra | Sí |
-| `customer_segments` | Grupos de clientes, hechos a mano o con reglas | De una tienda | Se borra | Sí |
-| `customer_segment_members` | Qué clientes están en cada grupo | De una tienda | Se borra | Sí |
-| `customer_consents` | Cada permiso que da o retira un cliente (publicidad, condiciones), con su fecha y su origen | De una tienda | No se borra | Solo se añade |
-| `carts` | Carritos, también los de quien no ha entrado con su cuenta | De una tienda | Se borra | Sí |
-| `cart_items` | Lo que hay en cada carrito | De una tienda | Se borra | Sí |
-| `orders` | Los pedidos, con sus importes congelados en el momento de la compra | De una tienda | No se borra | Sí, pero no se borra |
-| `order_items` | Líneas de cada pedido, con el nombre, el precio y el coste de ese momento | De una tienda | Se borra | Sí |
-| `order_addresses` | Dirección de envío y de facturación de cada pedido, tal como eran al comprar | De una tienda | Se borra | Sí |
-| `order_status_history` | Cada cambio de estado de un pedido: quién lo hizo y cuándo | De una tienda | No se borra | Solo se añade |
-| `stock_reservations` | Existencias apartadas para un carrito o un pedido mientras se paga | De una tienda | Se borra | Sí |
-| `payments` | Cobros. Solo la referencia del proveedor y los cuatro últimos números: nunca la tarjeta ni su código | De una tienda | No se borra | Sí, pero no se borra |
-| `returns` | Devoluciones pedidas por los clientes | De una tienda | No se borra | Sí, pero no se borra |
-| `return_items` | Qué líneas del pedido se devuelven y si vuelven al almacén | De una tienda | Se borra | Sí |
-| `refunds` | Reembolsos de un cobro | De una tienda | No se borra | Sí, pero no se borra |
-| `shipments` | Envíos de cada pedido, desde un almacén propio o desde el proveedor de dropshipping | De una tienda | Se borra | Sí |
-| `shipment_items` | Qué líneas del pedido van en cada envío | De una tienda | Se borra | Sí |
-| `invoices` | Facturas y facturas rectificativas, con numeración correlativa. Una vez emitidas no se tocan | De una tienda | No se borra | Solo se añade |
-| `download_grants` | Permiso de descarga que recibe quien compra un producto digital | De una tienda | Se borra | Sí |
-| `import_jobs` | Cada importación de productos, clientes o pedidos desde un archivo o desde otra tienda, con su avance | De una tienda | Se borra | Sí |
-| `import_job_errors` | Las filas de una importación que no se han podido traer, con el motivo | De una tienda | Se borra | Sí |
-| `import_mappings` | Qué ficha de ZOCO corresponde a cada ficha de la tienda de origen, para no duplicar al repetir una importación | De una tienda | Se borra | Sí |
-| `export_jobs` | Cada exportación de datos a un archivo, que caduca a los pocos días | De la organización o de una tienda | Se borra | Sí |
+| Tabla | Para qué sirve | De quién es | Borrado | Cambios | Estado |
+| --- | --- | --- | --- | --- | --- |
+| `sessions` | Sesiones abiertas de cada persona. Se guarda la huella de la clave de sesión, nunca la clave | De cada persona | Se borra | Sí | En la base de datos |
+| `user_tokens` | Enlaces de un solo uso para cambiar la contraseña o confirmar el correo | Reservada: solo por funciones de acceso | Se borra | Sí | En la base de datos |
+| `mfa_recovery_codes` | Códigos de rescate del doble paso, por si se pierde el móvil | De cada persona | Se borra | Sí | En la base de datos |
+| `invitations` | Invitaciones a entrar en la organización, con el rol que tendrá la persona | De la organización o de una tienda | Se borra | Sí | En la base de datos |
+| `api_keys` | Claves para conectar otros programas. Se guarda su huella y el principio, para reconocerla | De la organización o de una tienda | Se borra | Sí | En la base de datos |
+| `security_events` | Sucesos de seguridad: entradas fallidas, bloqueos, cambios de contraseña, avisos falsos de pago | De la organización, o de nadie | No se borra | Solo se añade | En la base de datos |
+| `idempotency_keys` | Recuerda las peticiones ya atendidas para que repetir una (un cobro, un pedido) no la haga dos veces | De la organización | Se borra | Sí | En la base de datos |
+| `domain_events` | Lo que ha pasado (pedido pagado, producto creado) pendiente de avisar al resto del sistema | De la organización o de una tienda | Se borra | Sí | En la base de datos |
+| `webhook_events` | Avisos recibidos del proveedor de pagos, para comprobar su firma y no atender dos veces el mismo | De la organización o de una tienda | Se borra | Sí | En la base de datos |
+| `store_counters` | Contadores correlativos de cada tienda: número de pedido y de factura | De una tienda | Se borra | Sí | En la base de datos |
+| `store_languages` | Idiomas de cada tienda | De una tienda | Se borra | Sí | En la base de datos |
+| `store_currencies` | Monedas en las que vende cada tienda | De una tienda | Se borra | Sí | En la base de datos |
+| `tax_classes` | Tipos de impuesto de la tienda: general, reducido, superreducido, exento | De una tienda | Se borra | Sí | En la base de datos |
+| `tax_rates` | Porcentaje de cada tipo de impuesto según el país y la región de entrega | De una tienda | Se borra | Sí | En la base de datos |
+| `payment_methods` | Formas de pago activadas. Las claves del proveedor no se guardan aquí: solo dónde están | De una tienda | Se borra | Sí | En la base de datos |
+| `shipping_zones` | Zonas de envío: a qué países se envía | De una tienda | Se borra | Sí | En la base de datos |
+| `shipping_methods` | Formas de envío de cada zona, con su precio y su plazo | De una tienda | Se borra | Sí | En la base de datos |
+| `assets` | Archivos subidos: fotos, vídeos y lo que se descarga. Cada organización tiene su carpeta | De la organización o de una tienda | Se marca como borrado | Sí | En la base de datos |
+| `product_categories` | Categorías de productos, que pueden ir unas dentro de otras | De una tienda | Se borra | Sí | En la base de datos |
+| `products` | Los productos. Cada uno se envía o se descarga | De una tienda | Se marca como borrado | Sí | En la base de datos |
+| `product_category_links` | En qué categorías está cada producto | De una tienda | Se borra | Sí | En la base de datos |
+| `product_attributes` | Características que diferencian variantes: talla, color, formato | De una tienda | Se borra | Sí | En la base de datos |
+| `product_attribute_values` | Valores de cada característica: M, L, rojo, PDF | De una tienda | Se borra | Sí | En la base de datos |
+| `product_variants` | Variantes de cada producto: lo que de verdad se vende, con su referencia y su código de barras | De una tienda | Se marca como borrado | Sí | En la base de datos |
+| `variant_attribute_values` | Qué valores tiene cada variante (talla M, color rojo) | De una tienda | Se borra | Sí | En la base de datos |
+| `product_images` | Fotos y vídeos de cada producto, en su orden | De una tienda | Se borra | Sí | En la base de datos |
+| `product_prices` | Precio, precio anterior y coste de cada variante en cada moneda, con su fecha de entrada en vigor | De una tienda | Se borra | Sí | En la base de datos |
+| `product_relations` | Productos relacionados y sugerencias de venta | De una tienda | Se borra | Sí | En la base de datos |
+| `digital_files` | El archivo que recibe quien compra una variante digital | De una tienda | Se borra | Sí | En la base de datos |
+| `warehouses` | Almacenes de la organización | De la organización | Se marca como borrado | Sí | En la base de datos |
+| `store_warehouses` | Qué almacenes usa cada tienda. Compartir existencias exige apuntarlo aquí | De una tienda | Se borra | Sí | En la base de datos |
+| `stock_items` | Cuánto hay de cada variante en cada almacén, y cuánto está apartado | De una tienda | Se borra | Sí | En la base de datos |
+| `stock_movements` | Cada entrada y salida de existencias, con su motivo | De una tienda | No se borra | Solo se añade | En la base de datos |
+| `suppliers` | Proveedores, incluidos los de dropshipping | De la organización | Se marca como borrado | Sí | En la base de datos |
+| `supplier_products` | Qué proveedor sirve cada variante, con su referencia y su coste | De una tienda | Se borra | Sí | En la base de datos |
+| `purchase_orders` | Pedidos de compra a proveedores | De la organización | Se borra | Sí | En la base de datos |
+| `purchase_order_items` | Líneas de cada pedido de compra | De la organización | Se borra | Sí | En la base de datos |
+| `customers` | Clientes de cada tienda. Cada tienda guarda los suyos por separado | De una tienda | Se marca como borrado | Sí | En la base de datos |
+| `customer_addresses` | Direcciones de envío y de facturación de cada cliente | De una tienda | Se borra | Sí | En la base de datos |
+| `customer_segments` | Grupos de clientes, hechos a mano o con reglas | De una tienda | Se borra | Sí | En la base de datos |
+| `customer_segment_members` | Qué clientes están en cada grupo | De una tienda | Se borra | Sí | En la base de datos |
+| `customer_consents` | Cada permiso que da o retira un cliente (publicidad, condiciones), con su fecha y su origen | De una tienda | No se borra | Solo se añade | En la base de datos |
+| `carts` | Carritos, también los de quien no ha entrado con su cuenta | De una tienda | Se borra | Sí | En la base de datos |
+| `cart_items` | Lo que hay en cada carrito | De una tienda | Se borra | Sí | En la base de datos |
+| `orders` | Los pedidos, con sus importes congelados en el momento de la compra | De una tienda | No se borra | Sí, pero no se borra | En la base de datos |
+| `order_items` | Líneas de cada pedido, con el nombre, el precio y el coste de ese momento | De una tienda | Se borra | Sí | En la base de datos |
+| `order_addresses` | Dirección de envío y de facturación de cada pedido, tal como eran al comprar | De una tienda | Se borra | Sí | En la base de datos |
+| `order_status_history` | Cada cambio de estado de un pedido: quién lo hizo y cuándo | De una tienda | No se borra | Solo se añade | En la base de datos |
+| `stock_reservations` | Existencias apartadas para un carrito o un pedido mientras se paga | De una tienda | Se borra | Sí | En la base de datos |
+| `payments` | Cobros. Solo la referencia del proveedor y los cuatro últimos números: nunca la tarjeta ni su código | De una tienda | No se borra | Sí, pero no se borra | En la base de datos |
+| `returns` | Devoluciones pedidas por los clientes | De una tienda | No se borra | Sí, pero no se borra | En la base de datos |
+| `return_items` | Qué líneas del pedido se devuelven y si vuelven al almacén | De una tienda | Se borra | Sí | En la base de datos |
+| `refunds` | Reembolsos de un cobro | De una tienda | No se borra | Sí, pero no se borra | En la base de datos |
+| `shipments` | Envíos de cada pedido, desde un almacén propio o desde el proveedor de dropshipping | De una tienda | Se borra | Sí | En la base de datos |
+| `shipment_items` | Qué líneas del pedido van en cada envío | De una tienda | Se borra | Sí | En la base de datos |
+| `invoices` | Facturas y facturas rectificativas, con numeración correlativa. Una vez emitidas no se tocan | De una tienda | No se borra | Solo se añade | En la base de datos |
+| `download_grants` | Permiso de descarga que recibe quien compra un producto digital | De una tienda | Se borra | Sí | En la base de datos |
+| `import_jobs` | Cada importación de productos, clientes o pedidos desde un archivo o desde otra tienda, con su avance | De una tienda | Se borra | Sí | En la base de datos |
+| `import_job_errors` | Las filas de una importación que no se han podido traer, con el motivo | De una tienda | Se borra | Sí | En la base de datos |
+| `import_mappings` | Qué ficha de ZOCO corresponde a cada ficha de la tienda de origen, para no duplicar al repetir una importación | De una tienda | Se borra | Sí | En la base de datos |
+| `export_jobs` | Cada exportación de datos a un archivo, que caduca a los pocos días | De la organización o de una tienda | Se borra | Sí | En la base de datos |
 
 ## Fase 2 · Tienda pública
 
-| Tabla | Para qué sirve | De quién es | Borrado | Cambios |
-| --- | --- | --- | --- | --- |
-| `bundle_items` | De qué variantes se compone un pack y cuántas unidades lleva de cada una | De una tienda | Se borra | Sí |
-| `discounts` | Descuentos: porcentaje, importe fijo, envío gratis o «lleva X y paga Y». Automáticos o con cupón | De una tienda | Se marca como borrado | Sí |
-| `discount_targets` | A qué productos o categorías se aplica un descuento. Sin filas, se aplica a todo el pedido | De una tienda | Se borra | Sí |
-| `coupons` | Códigos de cupón de un descuento | De una tienda | Se borra | Sí |
-| `discount_redemptions` | Cada vez que un pedido usa un descuento, con lo que ahorró | De una tienda | No se borra | Solo se añade |
-| `gift_cards` | Tarjetas regalo. Se guarda la huella del código y sus cuatro últimos caracteres, nunca el código | De una tienda | No se borra | Sí, pero no se borra |
-| `gift_card_transactions` | Cada carga y cada gasto de una tarjeta regalo | De una tienda | No se borra | Solo se añade |
-| `translations` | Traducciones de los textos de la tienda (productos, categorías, páginas), hechas por IA o a mano | De una tienda | Se borra | Sí |
-| `themes` | Temas de cada tienda: colores, tipografías y medidas. Solo uno está activo | De una tienda | Se borra | Sí |
-| `components` | Catálogo de piezas con las que se montan las páginas. Las de sistema las ven todas las organizaciones | De sistema y de cada organización | Se borra | Sí |
-| `sections` | Secciones guardadas para reutilizar, como la cabecera y el pie | De una tienda | Se borra | Sí |
-| `pages` | Páginas de cada tienda: portada, producto, categoría, carrito, pago, legales y las propias | De una tienda | Se marca como borrado | Sí |
-| `page_versions` | Cada versión guardada de una página, en el formato propio de plantillas. No se cambian: se crea otra | De una tienda | Se borra con su página | Solo se añade |
-| `navigation_menus` | Menús de la tienda: el principal y el del pie | De una tienda | Se borra | Sí |
-| `navigation_items` | Enlaces de cada menú, que pueden ir unos dentro de otros | De una tienda | Se borra | Sí |
-| `store_publications` | Cada publicación de la tienda. Permite volver a una anterior | De una tienda | No se borra | Solo se añade |
-| `publication_pages` | Qué versión de cada página salió en cada publicación | De una tienda | No se borra | Solo se añade |
-| `redirects` | Redirecciones de direcciones antiguas a nuevas | De una tienda | Se borra | Sí |
-| `customer_sessions` | Sesiones de los clientes en la tienda pública | De una tienda | Se borra | Sí |
+| Tabla | Para qué sirve | De quién es | Borrado | Cambios | Estado |
+| --- | --- | --- | --- | --- | --- |
+| `bundle_items` | De qué variantes se compone un pack y cuántas unidades lleva de cada una | De una tienda | Se borra | Sí | Diseñada |
+| `discounts` | Descuentos: porcentaje, importe fijo, envío gratis o «lleva X y paga Y». Automáticos o con cupón | De una tienda | Se marca como borrado | Sí | Diseñada |
+| `discount_targets` | A qué productos o categorías se aplica un descuento. Sin filas, se aplica a todo el pedido | De una tienda | Se borra | Sí | Diseñada |
+| `coupons` | Códigos de cupón de un descuento | De una tienda | Se borra | Sí | Diseñada |
+| `discount_redemptions` | Cada vez que un pedido usa un descuento, con lo que ahorró | De una tienda | No se borra | Solo se añade | Diseñada |
+| `gift_cards` | Tarjetas regalo. Se guarda la huella del código y sus cuatro últimos caracteres, nunca el código | De una tienda | No se borra | Sí, pero no se borra | Diseñada |
+| `gift_card_transactions` | Cada carga y cada gasto de una tarjeta regalo | De una tienda | No se borra | Solo se añade | Diseñada |
+| `translations` | Traducciones de los textos de la tienda (productos, categorías, páginas), hechas por IA o a mano | De una tienda | Se borra | Sí | Diseñada |
+| `themes` | Temas de cada tienda: colores, tipografías y medidas. Solo uno está activo | De una tienda | Se borra | Sí | Diseñada |
+| `components` | Catálogo de piezas con las que se montan las páginas. Las de sistema las ven todas las organizaciones | De sistema y de cada organización | Se borra | Sí | Diseñada |
+| `sections` | Secciones guardadas para reutilizar, como la cabecera y el pie | De una tienda | Se borra | Sí | Diseñada |
+| `pages` | Páginas de cada tienda: portada, producto, categoría, carrito, pago, legales y las propias | De una tienda | Se marca como borrado | Sí | Diseñada |
+| `page_versions` | Cada versión guardada de una página, en el formato propio de plantillas. No se cambian: se crea otra | De una tienda | Se borra con su página | Solo se añade | Diseñada |
+| `navigation_menus` | Menús de la tienda: el principal y el del pie | De una tienda | Se borra | Sí | Diseñada |
+| `navigation_items` | Enlaces de cada menú, que pueden ir unos dentro de otros | De una tienda | Se borra | Sí | Diseñada |
+| `store_publications` | Cada publicación de la tienda. Permite volver a una anterior | De una tienda | No se borra | Solo se añade | Diseñada |
+| `publication_pages` | Qué versión de cada página salió en cada publicación | De una tienda | No se borra | Solo se añade | Diseñada |
+| `redirects` | Redirecciones de direcciones antiguas a nuevas | De una tienda | Se borra | Sí | Diseñada |
+| `customer_sessions` | Sesiones de los clientes en la tienda pública | De una tienda | Se borra | Sí | Diseñada |
 
 ## Fase 3 · Centro de mando
 
-| Tabla | Para qué sirve | De quién es | Borrado | Cambios |
-| --- | --- | --- | --- | --- |
-| `daily_store_metrics` | Resumen diario de cada tienda. Separa lo vendido, lo cobrado y el coste | De una tienda | Se borra | Sí |
-| `daily_product_metrics` | Resumen diario de cada variante: visitas, carritos, unidades, ingresos y coste | De una tienda | Se borra | Sí |
-| `reports` | Informes guardados, con su programación y a quién se envían | De la organización o de una tienda | Se borra | Sí |
-| `report_runs` | Cada vez que se genera un informe, con su archivo | De la organización | Se borra | Sí |
-| `alert_rules` | Reglas de alerta: qué cifra vigilar y cuándo avisar | De la organización o de una tienda | Se borra | Sí |
-| `alerts` | Alertas levantadas: pocas existencias, pagos que fallan, un servicio caído | De la organización o de una tienda | Se borra | Sí |
-| `notifications` | Avisos para cada persona dentro del panel | De la organización | Se borra | Sí |
+| Tabla | Para qué sirve | De quién es | Borrado | Cambios | Estado |
+| --- | --- | --- | --- | --- | --- |
+| `daily_store_metrics` | Resumen diario de cada tienda. Separa lo vendido, lo cobrado y el coste | De una tienda | Se borra | Sí | Diseñada |
+| `daily_product_metrics` | Resumen diario de cada variante: visitas, carritos, unidades, ingresos y coste | De una tienda | Se borra | Sí | Diseñada |
+| `reports` | Informes guardados, con su programación y a quién se envían | De la organización o de una tienda | Se borra | Sí | Diseñada |
+| `report_runs` | Cada vez que se genera un informe, con su archivo | De la organización | Se borra | Sí | Diseñada |
+| `alert_rules` | Reglas de alerta: qué cifra vigilar y cuándo avisar | De la organización o de una tienda | Se borra | Sí | Diseñada |
+| `alerts` | Alertas levantadas: pocas existencias, pagos que fallan, un servicio caído | De la organización o de una tienda | Se borra | Sí | Diseñada |
+| `notifications` | Avisos para cada persona dentro del panel | De la organización | Se borra | Sí | Diseñada |
 
 ## Columnas que se añaden a tablas que ya existen
 

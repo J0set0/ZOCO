@@ -66,7 +66,7 @@ Son los 26 puntos del documento. La columna «Estado» se actualiza al cerrar ca
 | 23 | Adaptación de plantillas por IA | 5 | Pendiente |
 | 24 | Acciones de IA auditables | 5 | La auditoría ya admite agentes como autores; falta lo demás |
 | 25 | Control de permisos | 1 | Roles y permisos en la base de datos; falta comprobarlos en la API |
-| 26 | Copia y restauración probadas | 1 | Pendiente |
+| 26 | Copia y restauración probadas | 1 | Probado sobre PostgreSQL real (5 pruebas). Falta la copia automática de cada noche (fase 8) |
 
 ## Normas que no se negocian
 

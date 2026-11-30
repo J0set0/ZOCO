@@ -1,6 +1,7 @@
 // Pruebas de separación entre organizaciones contra una base de datos PostgreSQL real.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import pg from "pg";
 import { crearConexion, conOrganizacion } from "../dist/index.js";
 
@@ -26,6 +27,12 @@ before(async () => {
   await raiz.query("INSERT INTO audit_logs (organization_id, action, entity_type) VALUES ($1,'crear','tienda'),($2,'crear','tienda')", [d.orgA, d.orgB]);
 });
 after(async () => { await conexion.end(); await raiz.end(); });
+
+test("la base de datos, con todas las migraciones aplicadas, coincide exactamente con el esquema", () => {
+  const r = spawnSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema.prisma", "--exit-code"],
+    { env: { ...process.env, DATABASE_URL: admin.toString() }, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
 
 test("el usuario de la aplicación no puede saltarse las reglas", async () => {
   const r = await raiz.query("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname='zoco_app'");
