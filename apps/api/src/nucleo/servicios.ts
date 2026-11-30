@@ -36,7 +36,8 @@ export interface Tope { nombre: string; maximo: number; segundos: number; /** Si
 export const TOPES = {
   entrada: { nombre: "entrada", maximo: 5, segundos: 60, siFalla: "cerrar" },
   publico: { nombre: "publico", maximo: 120, segundos: 60, siFalla: "abrir" },
-  panel: { nombre: "panel", maximo: 300, segundos: 60, siFalla: "abrir" },
+  // Por persona. Una pantalla del panel hace varias lecturas, y el navegador adelanta las de los enlaces a la vista: 300 se quedaba corto.
+  panel: { nombre: "panel", maximo: 600, segundos: 60, siFalla: "abrir" },
   claves: { nombre: "claves", maximo: 600, segundos: 60, siFalla: "abrir" },
 } as const satisfies Record<string, Tope>;
 

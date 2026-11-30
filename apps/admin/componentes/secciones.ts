@@ -7,10 +7,12 @@ export interface Seccion {
   vacio: string;
   detalle: string;
   fase: number;
+  /** Ya tiene su pantalla de verdad: no pasa por la de «se conecta en la fase N». */
+  hecha?: boolean;
 }
 
 export const SECCIONES: Seccion[] = [
-  { ruta: "tiendas", nombre: "Tiendas", icono: "tienda", titulo: "Tiendas", vacio: "Aún no tienes tiendas", detalle: "Aquí crearás cada tienda y elegirás si vende productos físicos, digitales o los dos.", fase: 1 },
+  { ruta: "tiendas", nombre: "Tiendas", icono: "tienda", titulo: "Tiendas", vacio: "Aún no tienes tiendas", detalle: "Aquí crearás cada tienda y elegirás si vende productos físicos, digitales o los dos.", fase: 1, hecha: true },
   { ruta: "productos", nombre: "Productos", icono: "producto", titulo: "Productos", vacio: "Aún no hay productos", detalle: "Aquí darás de alta lo que se envía y lo que se descarga, con sus precios y existencias.", fase: 1 },
   { ruta: "pedidos", nombre: "Pedidos", icono: "pedido", titulo: "Pedidos", vacio: "Aún no hay pedidos", detalle: "Aquí verás los pedidos de todas tus tiendas y su estado.", fase: 1 },
   { ruta: "clientes", nombre: "Clientes", icono: "cliente", titulo: "Clientes", vacio: "Aún no hay clientes", detalle: "Cada tienda guardará sus clientes por separado.", fase: 1 },

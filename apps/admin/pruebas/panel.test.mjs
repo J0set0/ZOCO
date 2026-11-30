@@ -23,6 +23,8 @@ const esperar = async (url) => {
   throw new Error("No arrancó a tiempo: " + url);
 };
 const veces = (texto, trozo) => texto.split(trozo).length - 1;
+/** Solo el contenido de la pantalla, sin el menú ni el armazón. */
+const pantalla = (html) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
 
 /** Un navegador de mentira: guarda cookies, no sigue redirecciones y añade el sello en los cambios. */
 class Navegador {
@@ -49,6 +51,7 @@ const prueba = async (nombre, tarea) => {
   try { await tarea(); console.log("ok - " + nombre); } catch (e) { fallos++; console.log("not ok - " + nombre + "\n  " + String(e.message).split("\n").slice(0, 6).join("\n  ")); }
 };
 const jose = new Navegador(), nadie = new Navegador();
+const d = {};
 
 try {
   // La base de datos se crea de cero en cada pasada; la zona de Redis de estas pruebas también debe empezar vacía,
@@ -116,7 +119,7 @@ try {
   });
 
   await prueba("cada sección del menú abre con su título y su estado vacío", async () => {
-    const secciones = { tiendas: "Tiendas", productos: "Productos", pedidos: "Pedidos", clientes: "Clientes", marketing: "Marketing IA", automatizaciones: "Automatizaciones IA", analisis: "Analítica IA", plantillas: "Plantillas", apps: "Apps e integraciones" };
+    const secciones = { productos: "Productos", pedidos: "Pedidos", clientes: "Clientes", marketing: "Marketing IA", automatizaciones: "Automatizaciones IA", analisis: "Analítica IA", plantillas: "Plantillas", apps: "Apps e integraciones" };
     for (const [ruta, titulo] of Object.entries(secciones)) {
       const r = await jose.get("/" + ruta);
       assert.equal(r.status, 200, ruta);
@@ -125,6 +128,13 @@ try {
       assert.match(r.html, /class="vacio"/, ruta);
       assert.match(r.html, /aria-current="page"/, ruta);
     }
+  });
+
+  await prueba("sin tiendas, la pantalla de tiendas invita a crear la primera", async () => {
+    const r = await jose.get("/tiendas");
+    assert.equal(r.status, 200);
+    for (const t of ["<h1>Tiendas</h1>", "<title>Tiendas · ZOCO</title>", "Aún no tienes tiendas", 'href="/tiendas/nueva"', "Crear tienda"]) assert.ok(r.html.includes(t), "falta «" + t + "»");
+    assert.match((await jose.get("/")).html, /Mis tiendas \(0\)/);
   });
 
   await prueba("la configuración enseña la cuenta, la contraseña, el doble paso y las sesiones abiertas", async () => {
@@ -262,6 +272,61 @@ try {
     }
     assert.equal((await marta.get("/api/v1/members")).status, 403);
     assert.equal((await marta.post("/api/v1/invitations", { email: "x@ejemplo.es", roleId: "00000000-0000-4000-8000-000000000000" })).status, 403);
+  });
+
+  await prueba("las tiendas: lista, asistente, y cada apartado de una tienda con sus datos de partida", async () => {
+    assert.match((await jose.get("/tiendas/nueva")).html, /Tu negocio/);
+    const fisica = await jose.post("/api/v1/stores", { name: "Bici Sur", kind: "physical", shipping: { price: "4.95", freeOver: "60", minDays: 2, maxDays: 4 } });
+    assert.equal(fisica.status, 201, fisica.html);
+    const id = JSON.parse(fisica.html).id;
+    const digital = JSON.parse((await jose.post("/api/v1/stores", { name: "Plantillas Cuadra", kind: "digital" })).html).id;
+    const lista = await jose.get("/tiendas");
+    for (const t of ["Bici Sur", "bici-sur", "Productos físicos", "Plantillas Cuadra", "Productos digitales", "Borrador", "Crear tienda", `href="/tiendas/${id}"`]) assert.ok(lista.html.includes(t), "falta «" + t + "» en la lista");
+    const vistas = {
+      "": ["<h1>Bici Sur</h1>", "<title>Bici Sur · ZOCO</title>", "Datos de la tienda", 'value="bici-sur"', "Idiomas y monedas", "Guardar los datos", "Duplicar", "Archivar"],
+      "/impuestos": ["Tipos de impuesto (3)", "IVA general", "21 %", "IVA reducido", "10 %", "IVA superreducido", "4 %", "con impuestos incluidos"],
+      "/pagos": ["Formas de pago (3)", "Pago de prueba", "Solo pruebas", "Transferencia bancaria", "Contra reembolso", "Sin activar"],
+      "/envios": ["Zonas de envío (1)", "España", "Envío estándar", "4,95", "gratis desde 60,00", "2 a 4 días"],
+    };
+    for (const [apartado, trozos] of Object.entries(vistas)) {
+      const r = await jose.get(`/tiendas/${id}${apartado}`);
+      assert.equal(r.status, 200, apartado);
+      for (const t of trozos) assert.ok(r.html.includes(t), `falta «${t}» en ${apartado || "General"}`);
+      assert.doesNotMatch(r.html, /credentialsRef/, apartado);
+    }
+    const sinEnvios = await jose.get(`/tiendas/${digital}/envios`);
+    assert.match(sinEnvios.html, /Esta tienda no envía paquetes/);
+    assert.doesNotMatch(sinEnvios.html, /Crear zona/);
+    assert.doesNotMatch((await jose.get(`/tiendas/${digital}/pagos`)).html, /Contra reembolso/);
+    for (const mala of ["/tiendas/00000000-0000-4000-8000-000000000000", "/tiendas/no-es-una-tienda", `/tiendas/${id}/no-existe`]) assert.equal((await jose.get(mala)).status, 404, mala);
+    const portada = await jose.get("/");
+    assert.match(portada.html, /Mis tiendas \(2\)/);
+    assert.match(portada.html, /Tiendas publicadas/);
+    d.tienda = id;
+  });
+
+  await prueba("una tienda archivada se consulta pero no se cambia, y quien solo puede leer no encuentra botones para cambiar nada", async () => {
+    const copia = await jose.pedir("POST", `/api/v1/stores/${d.tienda}/duplicate`, { name: "Bici Sur Outlet" });
+    assert.equal(copia.status, 201, copia.html);
+    const id = JSON.parse(copia.html).id;
+    assert.equal((await jose.post(`/api/v1/stores/${id}/archive`)).status, 200);
+    const general = await jose.get("/tiendas/" + id);
+    assert.match(general.html, /Esta tienda está archivada/);
+    assert.match(general.html, /Recuperar la tienda/);
+    assert.doesNotMatch(general.html, /Guardar los datos|>Archivar<|>Duplicar</);
+    assert.match(general.html, /<fieldset[^>]*disabled/);
+    for (const apartado of ["/impuestos", "/pagos", "/envios"]) assert.doesNotMatch(pantalla((await jose.get(`/tiendas/${id}${apartado}`)).html), /<button/, "quedan botones en " + apartado);
+    assert.match((await jose.get("/tiendas")).html, /Archivadas \(1\)/);
+    // Marta solo puede leer: ve las tiendas, pero ni crea ni encuentra con qué cambiar.
+    const lista = await marta.get("/tiendas");
+    assert.match(lista.html, /Bici Sur/);
+    assert.doesNotMatch(lista.html, /Crear tienda/);
+    assert.match((await marta.get("/tiendas/nueva")).html, /No tienes permiso para ver esto/);
+    const suya = await marta.get("/tiendas/" + d.tienda);
+    assert.match(suya.html, /value="bici-sur"/);
+    assert.doesNotMatch(suya.html, /Guardar los datos|>Archivar<|>Duplicar</);
+    for (const apartado of ["/impuestos", "/pagos", "/envios"]) assert.doesNotMatch(pantalla((await marta.get(`/tiendas/${d.tienda}${apartado}`)).html), /<button/, "Marta ve botones en " + apartado);
+    assert.equal((await marta.pedir("PATCH", "/api/v1/stores/" + d.tienda, { name: "Truco" })).status, 403);
   });
 
   await prueba("al salir, el panel vuelve a pedir la entrada", async () => {

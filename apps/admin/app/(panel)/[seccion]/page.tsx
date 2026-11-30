@@ -6,7 +6,7 @@ import { SECCIONES } from "../../../componentes/secciones";
 // Solo existen las secciones de la lista: cualquier otra dirección da «no encontrado».
 export const dynamicParams = false;
 export function generateStaticParams() {
-  return SECCIONES.map((s) => ({ seccion: s.ruta }));
+  return SECCIONES.filter((s) => !s.hecha).map((s) => ({ seccion: s.ruta }));
 }
 
 type Props = { params: Promise<{ seccion: string }> };
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PaginaDeSeccion({ params }: Props) {
   const { seccion } = await params;
-  const s = SECCIONES.find((x) => x.ruta === seccion);
+  const s = SECCIONES.find((x) => x.ruta === seccion && !x.hecha);
   if (!s) notFound();
   return (
     <>

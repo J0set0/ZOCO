@@ -1,7 +1,10 @@
 # Cambios
 
-## En curso · fase 1
+## 0.4.0 · en curso (fase 1)
 
+- Tiendas: asistente de creación en cuatro pasos adaptado a lo que vende cada tienda; lista con buscador y archivadas; datos, idiomas y monedas, contacto, impuestos, formas de pago y envíos de cada tienda; duplicar, archivar y recuperar.
+- La portada enseña las tiendas que hay y cuántas están publicadas.
+- El panel hace menos peticiones a la API por pantalla.
 - Migraciones 3, 4 y 5: las 61 tablas de la fase 1, la entrada al programa, las invitaciones y las claves de la API. La base de datos tiene 71 tablas.
 - Entrada al programa: instalación inicial con código, contraseñas, sesiones, doble paso con códigos de rescate, límite de intentos y recuperación por correo.
 - Organización: cambiar su nombre, crear más y pasar de una a otra; personas e invitaciones; roles propios; claves de la API; registro de actividad.

@@ -1,5 +1,5 @@
 // ZOCO · Piezas comunes del panel. Las pantallas se montan solo con estas piezas.
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { Icono } from "./Icono";
 
 export type Tono = "bien" | "aviso" | "error" | "info" | "acento" | "";
@@ -111,6 +111,18 @@ export function Alerta({ tono = "error", children }: { tono?: "error" | "aviso" 
   );
 }
 
+/** Campo de varias líneas con su etiqueta encima. */
+export function Area({ id, etiqueta, error, ayuda, ...resto }: { id: string; etiqueta: string; error?: string; ayuda?: string } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <div className="campo">
+      <label htmlFor={id}>{etiqueta}</label>
+      <textarea id={id} name={id} aria-invalid={error ? true : undefined} {...resto} />
+      {ayuda ? <div className="ayuda">{ayuda}</div> : null}
+      {error ? <div className="err" role="alert">{error}</div> : null}
+    </div>
+  );
+}
+
 /** Lista desplegable con su etiqueta encima. Para elegir entre más de seis opciones o cuando no cabe una selección rápida. */
 export function Seleccion({ id, etiqueta, error, ayuda, opciones, ...resto }: { id: string; etiqueta: string; error?: string; ayuda?: string; opciones: { valor: string; nombre: string }[] } & SelectHTMLAttributes<HTMLSelectElement>) {
   return (
@@ -126,9 +138,9 @@ export function Seleccion({ id, etiqueta, error, ayuda, opciones, ...resto }: { 
 }
 
 /** Grupo de casillas para marcar varias opciones, cada una con su explicación. */
-export function Casillas({ nombre, etiqueta, opciones, marcadas, error }: { nombre: string; etiqueta: string; opciones: { valor: string; nombre: string; detalle?: string; fija?: boolean }[]; marcadas?: string[]; error?: string }) {
+export function Casillas({ nombre, etiqueta, opciones, marcadas, error, compactas = false }: { nombre: string; etiqueta: string; opciones: { valor: string; nombre: string; detalle?: string; fija?: boolean }[]; marcadas?: string[]; error?: string; compactas?: boolean }) {
   return (
-    <fieldset className="casillas">
+    <fieldset className={compactas ? "casillas compactas" : "casillas"}>
       <legend>{etiqueta}</legend>
       {opciones.map((o) => (
         <label key={o.valor} className="casilla">

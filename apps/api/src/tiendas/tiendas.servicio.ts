@@ -37,6 +37,11 @@ const IVA_DE_ESPANA = [
 const TIENDA = { id: true, name: true, slug: true, status: true, kind: true, country: true, timezone: true, defaultLanguage: true, defaultCurrency: true,
   pricesIncludeTax: true, publishedAt: true, duplicatedFromStoreId: true, createdAt: true, updatedAt: true } as const;
 type Decimal = { toFixed(n: number): string };
+/**
+ * Fechas de alta que siempre crecen, una por llamada. Lo que se crea de golpe (al sembrar o duplicar una tienda) saldría con la misma
+ * fecha, y las listas —que se ordenan por fecha de alta— cambiarían de orden de una vez a otra.
+ */
+const enOrden = () => { let t = Date.now(); return () => ({ createdAt: new Date(t++) }); };
 const importe = (d: Decimal | null): string | null => (d === null ? null : d.toFixed(2));
 
 export interface DatosDeTienda { name: string; kind: TipoDeTienda; country: string; timezone: string; defaultLanguage: string; defaultCurrency: string; pricesIncludeTax: boolean;
@@ -66,21 +71,21 @@ export class TiendasServicio {
 
   /** Lo que una tienda nueva necesita para no empezar en blanco, según el país y lo que vende. */
   private async sembrar(tx: Tx, quien: Quien, t: { id: string; kind: TipoDeTienda; country: string; defaultLanguage: string; defaultCurrency: string }, envio: DatosDeTienda["shipping"]): Promise<void> {
-    const base = this.base(quien, t.id);
+    const base = this.base(quien, t.id), alta = enOrden();
     await tx.storeSettings.create({ data: base });
     await tx.storeLanguage.create({ data: { ...base, language: t.defaultLanguage, isDefault: true } });
     await tx.storeCurrency.create({ data: { ...base, currency: t.defaultCurrency, isDefault: true } });
     if (t.country === "ES") {
       for (const iva of IVA_DE_ESPANA) {
-        const clase = await tx.taxClass.create({ data: { ...base, key: iva.key, name: iva.name }, select: { id: true } });
-        await tx.taxRate.create({ data: { ...base, taxClassId: clase.id, country: "ES", name: iva.name, rate: iva.rate } });
+        const clase = await tx.taxClass.create({ data: { ...base, ...alta(), key: iva.key, name: iva.name }, select: { id: true } });
+        await tx.taxRate.create({ data: { ...base, ...alta(), taxClassId: clase.id, country: "ES", name: iva.name, rate: iva.rate } });
       }
     } else {
       await tx.taxClass.create({ data: { ...base, key: "general", name: "Impuesto general" } });
     }
     for (const [clave, p] of Object.entries(PROVEEDORES)) {
       if (p.conEnvio && (t.kind === "digital" || t.kind === "dropshipping")) continue; // sin paquete propio no hay contra reembolso
-      await tx.paymentMethod.create({ data: { ...base, provider: clave, displayName: p.nombre, isEnabled: p.soloPruebas, isTestMode: p.soloPruebas } });
+      await tx.paymentMethod.create({ data: { ...base, ...alta(), provider: clave, displayName: p.nombre, isEnabled: p.soloPruebas, isTestMode: p.soloPruebas } });
     }
     if (envia(t.kind) && envio) {
       const zona = await tx.shippingZone.create({ data: { ...base, name: pais(t.country) ?? t.country, countries: [t.country] }, select: { id: true } });
@@ -187,22 +192,22 @@ export class TiendasServicio {
           defaultCurrency: original.defaultCurrency, pricesIncludeTax: original.pricesIncludeTax, duplicatedFromStoreId: original.id },
         select: TIENDA,
       });
-      const base = this.base(quien, t.id);
+      const base = this.base(quien, t.id), alta = enOrden(), orden = { orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }] };
       const ajustes = await tx.storeSettings.findUnique({ where: { storeId: id } });
       await tx.storeSettings.create({ data: { ...base, branding: (ajustes?.branding ?? {}) as object, seo: (ajustes?.seo ?? {}) as object, ai: (ajustes?.ai ?? {}) as object } });
       for (const i of await tx.storeLanguage.findMany({ where: { storeId: id } })) await tx.storeLanguage.create({ data: { ...base, language: i.language, isDefault: i.isDefault } });
       for (const m of await tx.storeCurrency.findMany({ where: { storeId: id } })) await tx.storeCurrency.create({ data: { ...base, currency: m.currency, isDefault: m.isDefault } });
-      for (const c of await tx.taxClass.findMany({ where: { storeId: id }, include: { taxRates: true } })) {
-        const clase = await tx.taxClass.create({ data: { ...base, key: c.key, name: c.name }, select: { id: true } });
-        for (const p of c.taxRates) await tx.taxRate.create({ data: { ...base, taxClassId: clase.id, country: p.country, region: p.region, name: p.name, rate: p.rate } });
+      for (const c of await tx.taxClass.findMany({ where: { storeId: id }, ...orden, include: { taxRates: orden } })) {
+        const clase = await tx.taxClass.create({ data: { ...base, ...alta(), key: c.key, name: c.name }, select: { id: true } });
+        for (const p of c.taxRates) await tx.taxRate.create({ data: { ...base, ...alta(), taxClassId: clase.id, country: p.country, region: p.region, name: p.name, rate: p.rate } });
       }
       // Las formas de pago se copian sin sus credenciales: cada tienda conecta las suyas.
-      for (const f of await tx.paymentMethod.findMany({ where: { storeId: id } }))
-        await tx.paymentMethod.create({ data: { ...base, provider: f.provider, displayName: f.displayName, isEnabled: f.isEnabled && !f.credentialsRef, isTestMode: f.isTestMode, config: f.config as object } });
-      for (const z of await tx.shippingZone.findMany({ where: { storeId: id }, include: { shippingMethods: true } })) {
-        const zona = await tx.shippingZone.create({ data: { ...base, name: z.name, countries: z.countries }, select: { id: true } });
+      for (const f of await tx.paymentMethod.findMany({ where: { storeId: id }, ...orden }))
+        await tx.paymentMethod.create({ data: { ...base, ...alta(), provider: f.provider, displayName: f.displayName, isEnabled: f.isEnabled && !f.credentialsRef, isTestMode: f.isTestMode, config: f.config as object } });
+      for (const z of await tx.shippingZone.findMany({ where: { storeId: id }, ...orden, include: { shippingMethods: orden } })) {
+        const zona = await tx.shippingZone.create({ data: { ...base, ...alta(), name: z.name, countries: z.countries }, select: { id: true } });
         for (const e of z.shippingMethods)
-          await tx.shippingMethod.create({ data: { ...base, zoneId: zona.id, name: e.name, carrier: e.carrier, price: e.price, freeOver: e.freeOver, minOrderAmount: e.minOrderAmount, maxOrderAmount: e.maxOrderAmount,
+          await tx.shippingMethod.create({ data: { ...base, ...alta(), zoneId: zona.id, name: e.name, carrier: e.carrier, price: e.price, freeOver: e.freeOver, minOrderAmount: e.minOrderAmount, maxOrderAmount: e.maxOrderAmount,
             minWeightGrams: e.minWeightGrams, maxWeightGrams: e.maxWeightGrams, minDays: e.minDays, maxDays: e.maxDays, isEnabled: e.isEnabled, position: e.position } });
       }
       await anotar(tx, quien, "tienda.duplicar", "tienda", t.id, { nombre: t.name, copiaDe: original.name }, t.id);

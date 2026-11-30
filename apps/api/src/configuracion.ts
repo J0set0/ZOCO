@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // Lee la configuración de las variables de entorno (ver .env.example en la raíz).
 export interface Configuracion {
   puerto: number;
@@ -32,7 +33,7 @@ export function leerConfiguracion(entorno: NodeJS.ProcessEnv = process.env): Con
     puerto: Number(entorno.PUERTO_API ?? 4000),
     baseDeDatos,
     redis: entorno.REDIS_URL ?? "redis://localhost:6379",
-    version: entorno.npm_package_version ?? "0.1.0",
+    version: versionDelPaquete(),
     secreto,
     urlPanel,
     codigoDeInstalacion: entorno.ZOCO_CODIGO_INSTALACION?.trim() || null,
@@ -40,4 +41,9 @@ export function leerConfiguracion(entorno: NodeJS.ProcessEnv = process.env): Con
     remitente: entorno.CORREO_REMITENTE ?? "ZOCO <no-responder@localhost>",
     bandejaDePruebas: entorno.ZOCO_BANDEJA_DE_PRUEBAS?.trim() || null,
   };
+}
+
+/** La versión se lee del propio paquete: así es la misma se arranque como se arranque. */
+function versionDelPaquete(): string {
+  try { return (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version; } catch { return "desconocida"; }
 }

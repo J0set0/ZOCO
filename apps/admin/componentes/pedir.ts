@@ -7,8 +7,8 @@ function sello(): string | null {
   return c ? decodeURIComponent(c.slice("zoco_csrf=".length)) : null;
 }
 
-export async function pedir<T = unknown>(metodo: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", ruta: string, cuerpo?: unknown): Promise<Resultado<T>> {
-  const cabeceras: Record<string, string> = {};
+export async function pedir<T = unknown>(metodo: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", ruta: string, cuerpo?: unknown, extra: Record<string, string> = {}): Promise<Resultado<T>> {
+  const cabeceras: Record<string, string> = { ...extra };
   if (cuerpo !== undefined) cabeceras["content-type"] = "application/json";
   const s = sello();
   if (s && metodo !== "GET") cabeceras["x-zoco-csrf"] = s;

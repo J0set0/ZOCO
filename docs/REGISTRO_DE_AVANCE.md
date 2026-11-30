@@ -1,5 +1,54 @@
 # Registro de avance
 
+## Entrega 1.4 · 30 nov 2026 · Las tiendas
+
+**Qué funciona**
+
+- **Asistente de crear tienda**, en cuatro pasos: tu negocio (nombre y qué vendes: productos físicos, digitales, los dos o dropshipping), país y moneda, envíos —o «entrega» si la tienda es digital— y resumen. Antes de crear enseña lo que va a preparar.
+- **Cada tienda nace adaptada a lo que vende**:
+  - En España, con el IVA general (21 %), reducido (10 %) y superreducido (4 %).
+  - Con el pago de prueba activo, y transferencia y contra reembolso preparados sin activar.
+  - Si envía paquetes, con la zona de su país y el envío estándar que indiques (precio, gratis a partir de cierto importe y plazo).
+  - Si es digital, sin envíos ni contra reembolso: se entrega por descarga.
+- **Lista de tiendas** con buscador y pestaña de archivadas; la portada enseña las tiendas que hay.
+- **Cada tienda tiene cuatro apartados**: General (nombre, dirección interna, tipo, país, zona horaria, precios con o sin impuestos, idiomas, monedas y datos de atención al cliente), Impuestos (tipos y porcentajes por país y región), Pagos (activar, renombrar, instrucciones de la transferencia, recargo del contra reembolso) y Envíos (zonas por países y formas de envío con precio, envío gratis y plazo).
+- **Duplicar** una tienda con toda su configuración, **archivar** (no borra nada) y **recuperar**.
+- **Permisos**: quien solo puede leer ve las tiendas pero no encuentra ningún botón para cambiarlas; quien tiene acceso a una sola tienda no ve las demás; otra organización no ve nada.
+- Todo cambio queda en el registro de actividad, que ahora filtra también por impuestos, pagos y envíos.
+
+**Pruebas:** 179 de 179 superadas (17 de plantillas, 64 de base de datos, 76 de API, 2 del trabajador y 20 del panel). De las tiendas: 14 en la API y 3 en el panel.
+
+**Recorrido con navegador de verdad:** 298 comprobaciones y 473 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada. En cada ancho crea una tienda física y una digital con el asistente, cambia sus datos, impuestos, pagos y envíos, la duplica, archiva la copia, la recupera y comprueba que lo guardado sigue ahí. Capturas miradas a ojo: unas treinta, en móvil y en ordenador.
+
+**Fallos encontrados por el camino y corregidos**
+
+- **El panel se quedaba sin peticiones.** Al recorrerlo deprisa, la API cortaba por el tope de 300 peticiones por minuto y la pantalla decía «No tienes permiso» a la propietaria. Tres arreglos: el panel pregunta cada dato una sola vez por pantalla, ya no adelanta la carga de todos los enlaces del menú, y el tope sube a 600. Además, si la API corta, el panel ya no lo confunde con no tener permiso.
+- «ZZ», «EU» y «UN» se aceptaban como países. Ya no.
+- Los impuestos y las formas de pago de una tienda recién creada podían salir en distinto orden de una vez a otra, porque se daban de alta en el mismo instante. Ahora llevan un orden fijo. Lo destapó una prueba que falló una de cada varias pasadas.
+- En el asistente, el aviso de error de un campo seguía en rojo después de corregirlo.
+- En ordenador, la columna «País» partía «España» en dos líneas, y los nombres largos de monedas se cortaban a media palabra.
+- El botón «Cambiar el nombre» ocupaba todo el ancho de la tarjeta, y el icono de los países quedaba solo en una línea.
+- La portada enseñaba la versión 0.1.0: cada paquete llevaba un número distinto. Ahora todos van a la par (0.4.0).
+
+**Lo que no se ha podido probar**
+
+- Un móvil real, el teclado del móvil abierto y un revisor independiente del diseño: las capturas las he repasado yo en frío.
+
+**Límites conocidos**
+
+- Las tiendas son todavía borradores: publicarlas en internet llega con la tienda pública (fase 2).
+- El nombre público y los datos de atención al cliente se guardan, pero aún no se usan en ningún sitio: se usarán en la tienda pública, los correos y las facturas.
+- En los envíos, los tramos por peso y por importe del pedido ya están en la API; en el panel llegarán con el catálogo, cuando los productos tengan peso.
+- El color de la marca, el SEO y el tono de la IA de cada tienda ya se guardan por la API; sus pantallas llegan con el editor de la tienda (fase 2) y con la IA (fase 5).
+- El asistente no tiene el paso «Activar IA» de la maqueta: la IA llega en la fase 5 (decisión 49).
+- El documento del diseño de la API no marca todavía qué direcciones están ya construidas; la lista de las construidas está en `/api/docs`.
+
+**Aprobado por delegación:** las decisiones 43 a 51 de `DECISIONES.md`.
+
+**Para ti:** nada todavía.
+
+**Siguiente:** entrega 1.5, el catálogo (productos, variantes, precios, categorías y archivos).
+
 ## Entrega 1.3 · 30 nov 2026 · La organización
 
 **Qué funciona**

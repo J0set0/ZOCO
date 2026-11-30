@@ -46,6 +46,15 @@ Cada decisión importante se anota aquí con su motivo.
 | 40 | 30 nov 2026 | Al invitar, el enlace se enseña una vez para copiarlo, haya o no correo configurado. Vale siete días y solo puede haber una invitación viva por correo | ZOCO funciona sin servidor de correo, y no promete envíos que no ha hecho |
 | 41 | 30 nov 2026 | Quien no tiene permiso para un apartado no lo ve en el menú; si escribe la dirección, se le dice «No tienes permiso» y no se le enseña ningún dato. La comprobación que cuenta es la del servidor | Esconder botones no es seguridad |
 | 42 | 30 nov 2026 | Al abrirse una hoja emergente se retira el aviso breve que hubiera a la vista | El aviso tapaba el botón de cancelar de la hoja |
+| 43 | 30 nov 2026 | Una tienda nueva no nace en blanco: según el país y lo que vende, se le preparan los impuestos, las formas de pago y, si envía paquetes, el envío que se indique en el asistente | Es lo que pidió quien dirige: que cada tienda salga adaptada a su producto |
+| 44 | 30 nov 2026 | Solo se preparan solos los impuestos de España (IVA del 21, 10 y 4 %). En otro país se crea un tipo general sin porcentaje, para que lo ponga quien lleva la tienda | No se inventan porcentajes de impuestos de otros países |
+| 45 | 30 nov 2026 | Formas de pago disponibles hoy: pago de prueba, transferencia y contra reembolso (este, solo si la tienda envía paquetes propios). Stripe, PayPal y Redsys llegan con las integraciones (fase 7) | No se simulan pasarelas sin sus credenciales |
+| 46 | 30 nov 2026 | Archivar una tienda no borra nada: deja de aparecer entre las que están en uso y no se puede cambiar hasta recuperarla. Recuperada vuelve como borrador | Archivar tiene vuelta atrás; borrar no |
+| 47 | 30 nov 2026 | Duplicar copia la configuración (marca, idiomas, monedas, impuestos, formas de pago y envíos), no las credenciales. Repetir la misma petición no crea dos tiendas | Cada tienda conecta sus propias cuentas de cobro |
+| 48 | 30 nov 2026 | Un país solo puede estar en una zona de envío de la tienda, y en un tipo de impuesto no puede haber dos porcentajes para el mismo país y región | Si hubiera dos, no se sabría cuál aplicar |
+| 49 | 30 nov 2026 | En el asistente de crear tienda no aparece el paso «Activar IA» de la maqueta hasta que la IA funcione (fase 5). Los cuatro pasos reales son: tu negocio, país y moneda, envíos o entrega, y resumen | Decisión 27: no se dibuja nada que no haga algo |
+| 50 | 30 nov 2026 | El panel pregunta cada dato a la API una sola vez por pantalla y no adelanta la carga de los enlaces del menú. El tope de peticiones por persona sube de 300 a 600 por minuto | Al recorrer el panel deprisa, el tope cortaba la sesión y la pantalla decía «No tienes permiso» |
+| 51 | 30 nov 2026 | Todos los paquetes del proyecto llevan el mismo número de versión, y la API lo lee de su propio paquete | La portada enseñaba 0.1.0 cuando el proyecto iba por otra |
 
 ## Decisiones pendientes de quien dirige
 

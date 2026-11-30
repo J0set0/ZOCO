@@ -40,18 +40,18 @@ export function Armazon({ children, persona, organizacion }: { children: ReactNo
               <span>{persona}</span>
             </span>
           </div>
-          <Link href="/" {...marca("/")}>
+          <Link prefetch={false} href="/" {...marca("/")}>
             <Icono n="inicio" />
             Inicio
           </Link>
           {SECCIONES.map((s) => (
-            <Link key={s.ruta} href={`/${s.ruta}`} {...marca(`/${s.ruta}`)}>
+            <Link prefetch={false} key={s.ruta} href={`/${s.ruta}`} {...marca(`/${s.ruta}`)}>
               <Icono n={s.icono} />
               {s.nombre}
             </Link>
           ))}
           <div className="fin">
-            <Link href="/configuracion" {...marca("/configuracion")}>
+            <Link prefetch={false} href="/configuracion" {...marca("/configuracion")}>
               <Icono n="config" />
               Configuración
             </Link>
@@ -65,15 +65,15 @@ export function Armazon({ children, persona, organizacion }: { children: ReactNo
         <main className="cuerpo">{children}</main>
 
         <nav className="inferior" aria-label="Menú principal" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
-          <Link href="/" {...marca("/")}>
+          <Link prefetch={false} href="/" {...marca("/")}>
             <Icono n="inicio" />
             Inicio
           </Link>
-          <Link href="/tiendas" {...marca("/tiendas")}>
+          <Link prefetch={false} href="/tiendas" {...marca("/tiendas")}>
             <Icono n="tienda" />
             Tiendas
           </Link>
-          <Link href="/pedidos" {...marca("/pedidos")}>
+          <Link prefetch={false} href="/pedidos" {...marca("/pedidos")}>
             <Icono n="pedido" />
             Pedidos
           </Link>
@@ -87,7 +87,7 @@ export function Armazon({ children, persona, organizacion }: { children: ReactNo
       <Hoja abierta={menu} alCerrar={cerrar} titulo="Más" sub={`${organizacion} · ${persona}`}>
         <div className="opciones">
           {[...SECCIONES.filter((s) => s.ruta !== "tiendas" && s.ruta !== "pedidos"), { ruta: "configuracion", nombre: "Configuración", icono: "config" }].map((s) => (
-            <Link key={s.ruta} className="opcion" href={`/${s.ruta}`}>
+            <Link prefetch={false} key={s.ruta} className="opcion" href={`/${s.ruta}`}>
               <Icono n={s.icono} />
               <div className="tx">
                 <b>{s.nombre}</b>

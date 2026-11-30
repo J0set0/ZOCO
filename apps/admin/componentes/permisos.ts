@@ -15,11 +15,15 @@ const ACCIONES: Record<string, string> = {
   "rol.crear": "Creó un rol", "rol.cambiar": "Cambió un rol", "rol.borrar": "Borró un rol",
   "clave_api.crear": "Creó una clave de la API", "clave_api.anular": "Anuló una clave de la API",
   "tienda.crear": "Creó una tienda", "tienda.cambiar": "Cambió una tienda", "tienda.duplicar": "Duplicó una tienda", "tienda.archivar": "Archivó una tienda", "tienda.recuperar": "Recuperó una tienda",
+  "tienda.configurar": "Cambió la configuración de una tienda",
+  "impuesto.crear": "Añadió un impuesto", "impuesto.cambiar": "Cambió un impuesto", "impuesto.borrar": "Borró un impuesto",
+  "forma_de_pago.crear": "Añadió una forma de pago", "forma_de_pago.cambiar": "Cambió una forma de pago", "forma_de_pago.borrar": "Quitó una forma de pago",
+  "envio.crear": "Añadió un envío", "envio.cambiar": "Cambió un envío", "envio.borrar": "Borró un envío",
 };
 /** Una acción del registro contada como una frase. Si no se conoce, se enseña tal cual: mejor eso que esconderla. */
 export const aFrase = (accion: string): string => ACCIONES[accion] ?? accion;
 
 export const GRUPOS_DE_ACCIONES: { valor: string; nombre: string }[] = [
   { valor: "", nombre: "Toda la actividad" }, { valor: "persona.", nombre: "Personas" }, { valor: "invitacion.", nombre: "Invitaciones" },
-  { valor: "rol.", nombre: "Roles" }, { valor: "clave_api.", nombre: "Claves de la API" }, { valor: "organizacion.", nombre: "Organización" }, { valor: "tienda.", nombre: "Tiendas" },
+  { valor: "rol.", nombre: "Roles" }, { valor: "clave_api.", nombre: "Claves de la API" }, { valor: "organizacion.", nombre: "Organización" }, { valor: "tienda.", nombre: "Tiendas" }, { valor: "impuesto.", nombre: "Impuestos" }, { valor: "forma_de_pago.", nombre: "Pagos" }, { valor: "envio.", nombre: "Envíos" },
 ];

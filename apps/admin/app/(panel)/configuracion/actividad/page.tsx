@@ -31,7 +31,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
     <Tarjeta titulo="Registro de actividad">
       <p className="apagado" style={{ marginBottom: "var(--e3)" }}>Quién hizo qué y cuándo. No se puede modificar ni borrar.</p>
       <nav className="pestanas" aria-label="Filtrar la actividad">
-        {GRUPOS_DE_ACCIONES.map((g) => <Link key={g.valor} href={g.valor ? `/configuracion/actividad?accion=${g.valor}` : "/configuracion/actividad"} aria-current={g.valor === grupo ? "page" : undefined}>{g.nombre}</Link>)}
+        {GRUPOS_DE_ACCIONES.map((g) => <Link prefetch={false} key={g.valor} href={g.valor ? `/configuracion/actividad?accion=${g.valor}` : "/configuracion/actividad"} aria-current={g.valor === grupo ? "page" : undefined}>{g.nombre}</Link>)}
       </nav>
       {apuntes.length === 0 ? (
         <Vacio titulo="No hay actividad que enseñar" icono="buscar">{grupo ? "Prueba con otro filtro." : "Aquí aparecerá cada cambio que se haga en la organización."}</Vacio>
@@ -46,8 +46,8 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
       )}
       {cursor || pagina?.nextCursor ? (
         <div className="acciones" style={{ marginTop: "var(--e4)" }}>
-          {cursor ? <Link className="btn" href={con({})}>Volver a lo más reciente</Link> : null}
-          {pagina?.nextCursor ? <Link className="btn" href={con({ cursor: pagina.nextCursor })}>Ver actividad más antigua</Link> : null}
+          {cursor ? <Link prefetch={false} className="btn" href={con({})}>Volver a lo más reciente</Link> : null}
+          {pagina?.nextCursor ? <Link prefetch={false} className="btn" href={con({ cursor: pagina.nextCursor })}>Ver actividad más antigua</Link> : null}
         </div>
       ) : null}
     </Tarjeta>

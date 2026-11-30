@@ -1,3 +1,4 @@
+import { CONFIGURACION, type Configuracion } from "./configuracion.js";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { NestFactory } from "@nestjs/core";
@@ -23,7 +24,7 @@ export async function crearApi(): Promise<NestExpressApplication> {
   });
   const documento = SwaggerModule.createDocument(
     api,
-    new DocumentBuilder().setTitle("ZOCO · API").setDescription("API de la plataforma ZOCO").setVersion("0.1.0").build(),
+    new DocumentBuilder().setTitle("ZOCO · API").setDescription("API de la plataforma ZOCO").setVersion(api.get<Configuracion>(CONFIGURACION).version).build(),
   );
   SwaggerModule.setup("api/docs", api, documento);
   return api;

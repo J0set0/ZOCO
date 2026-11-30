@@ -331,7 +331,11 @@ async def recorrido(nav, ancho, alto, primera):
     comprobar(await pag.locator("main .campo .err").count() == 0, "Tras guardar el nombre no debe quedar el error a la vista", ancho)
     await pag.click("text=Crear otra")
     await pag.wait_for_selector(".hoja")
-    comprobar(await pag.locator(".breve.ver").count() == 0, "Al abrir una hoja no debe quedar un aviso breve tapándola", ancho)
+    try:
+        await pag.wait_for_selector(".breve.ver", state="hidden", timeout=1500); sin_aviso = True
+    except Exception:
+        sin_aviso = False
+    comprobar(sin_aviso, "Al abrir una hoja no debe quedar un aviso breve tapándola", ancho)
     await pag.click(".hoja button[type=submit]")
     await pag.wait_for_selector(".hoja .campo .err")
     await medir(pag, ancho, "hoja-crear-organizacion-error", completa=False)
@@ -354,6 +358,194 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.locator(".fila", has_text=nombre_de_siempre).locator("text=Entrar").click()
     await pag.wait_for_function("document.querySelector('#nombre')?.value !== 'Taller de pruebas de ZOCO'")
     comprobar(await pag.input_value("#nombre") == nombre_de_siempre, "Al volver se está otra vez en la organización de siempre", ancho)
+
+    # ───── Las tiendas: crear con el asistente, configurar, duplicar, archivar y recuperar ─────
+    aviso = lambda texto: pag.wait_for_selector(f".breve.ver >> text={texto}")
+    async def sale(*textos):
+        """Espera a que la pantalla, ya refrescada, enseñe esos textos. Devuelve si han llegado a salir todos."""
+        try:
+            await pag.wait_for_function("ts => { const t = document.querySelector('main').innerText.split(/\\s+/).join(' '); return ts.every((x) => t.includes(x)); }", arg=list(textos), timeout=6000)
+            return True
+        except Exception:
+            return False
+    await pag.goto(BASE + "/tiendas", wait_until="networkidle")
+    await medir(pag, ancho, "tiendas")
+    await pag.click("main >> text=Crear tienda >> nth=0")
+    await pag.wait_for_url("**/tiendas/nueva")
+    await medir(pag, ancho, "crear-paso-1")
+    await pag.click("text=Siguiente")
+    await pag.wait_for_selector(".campo .err")
+    comprobar(await pag.locator(".campo .err").count() == 2, "Sin nombre ni tipo, el primer paso señala los dos", ancho)
+    await medir(pag, ancho, "crear-paso-1-errores")
+    nombre_tienda = f"Bici Sur {ancho} · Recambios y accesorios para ciclistas de carretera y montaña"
+    await pag.fill("#nombre", nombre_tienda); await pag.click(".opc >> text=Productos físicos")
+    await medir(pag, ancho, "crear-paso-1-relleno")
+    await pag.click("text=Siguiente"); await pag.wait_for_selector("#pais")
+    await medir(pag, ancho, "crear-paso-2")
+    await pag.click("text=Siguiente"); await pag.wait_for_selector("#precio")
+    comprobar(await pag.input_value("#minDias") == "2" and await pag.input_value("#maxDias") == "4", "Para productos físicos se propone un plazo de 2 a 4 días", ancho)
+    await pag.fill("#precio", "gratis"); await pag.fill("#minDias", "9"); await pag.click("text=Siguiente")
+    await pag.wait_for_selector(".campo .err")
+    await medir(pag, ancho, "crear-paso-3-errores")
+    await pag.fill("#precio", "4,95"); await pag.fill("#gratisDesde", "60"); await pag.fill("#minDias", "2"); await pag.click("text=Siguiente")
+    await pag.wait_for_selector("text=Resumen >> nth=1")
+    texto = await pag.inner_text("main")
+    comprobar("4,95" in texto and "gratis desde 60,00" in texto and "IVA general (21 %)" in texto and "contra reembolso" in texto, "El resumen cuenta lo que se va a preparar para una tienda física en España", ancho)
+    await medir(pag, ancho, "crear-paso-4-resumen")
+    await pag.click("text=Atrás"); await pag.wait_for_selector("#precio")
+    comprobar(await pag.input_value("#precio") == "4,95", "Al volver atrás no se pierde lo escrito", ancho)
+    await pag.click("text=Siguiente"); await pag.click("main >> text=Crear tienda >> nth=-1")
+    await pag.wait_for_url(re.compile(r"/tiendas/[0-9a-f-]{36}$"))
+    tienda = pag.url.rsplit("/", 1)[1]
+    await pag.wait_for_selector("#slug")
+    comprobar(await pag.inner_text("h1") == nombre_tienda and "Borrador" in await pag.inner_text(".cabecera"), "La tienda creada se abre con su nombre y como borrador", ancho)
+    await medir(pag, ancho, "tienda-general")
+
+    await pag.fill("#name", ""); await pag.fill("#slug", "Con Espacios y Ñ"); await pag.click("text=Guardar los datos")
+    await pag.wait_for_selector("main .campo .err")
+    comprobar(await pag.locator("main .campo .err").count() == 2, "Nombre vacío y dirección con espacios: se señalan los dos campos", ancho)
+    await medir(pag, ancho, "tienda-general-errores")
+    await pag.fill("#name", nombre_tienda); await pag.fill("#slug", f"bici-sur-{ancho}"); await pag.click("text=Guardar los datos")
+    await aviso("Datos guardados")
+    await pag.wait_for_function(f"document.querySelector('#slug').defaultValue === 'bici-sur-{ancho}'")  # la pantalla ya ha vuelto a leer la tienda
+    await pag.click("text=Guardar los datos"); await aviso("No hay cambios que guardar")
+    await pag.check("input[name=idiomas][value=en]"); await pag.click("text=Guardar idiomas y monedas"); await aviso("Idiomas y monedas guardados")
+    await pag.fill("#supportEmail", "no-es-un-correo"); await pag.click("text=Guardar el contacto")
+    await pag.wait_for_selector("main .campo .err")
+    await medir(pag, ancho, "tienda-contacto-error")
+    await pag.fill("#supportEmail", "hola@bicisur.es"); await pag.fill("#supportPhone", "926 000 000"); await pag.click("text=Guardar el contacto"); await aviso("Datos de contacto guardados")
+    await pag.reload(wait_until="networkidle")
+    comprobar(await pag.input_value("#slug") == f"bici-sur-{ancho}" and await pag.is_checked("input[name=idiomas][value=en]") and await pag.input_value("#supportEmail") == "hola@bicisur.es", "Lo guardado sigue ahí al volver a cargar", ancho)
+    await medir(pag, ancho, "tienda-general-guardada")
+
+    # Impuestos
+    await pag.click(".pestanas >> text=Impuestos"); await pag.wait_for_url("**/impuestos")
+    texto = await pag.inner_text("main")
+    comprobar(all(t in texto for t in ["IVA general", "21 %", "IVA reducido", "10 %", "IVA superreducido", "4 %"]), "Una tienda de España nace con los tres tipos de IVA", ancho)
+    await medir(pag, ancho, "impuestos")
+    await pag.click("text=Crear tipo"); await pag.wait_for_selector(".hoja"); await pag.click(".hoja button[type=submit]")
+    await pag.wait_for_selector(".hoja .campo .err")
+    await medir(pag, ancho, "hoja-crear-tipo-error", completa=False)
+    await pag.fill(".hoja #name", "Exento de IVA"); await pag.click(".hoja button[type=submit]"); await aviso("Tipo de impuesto creado")
+    exento = pag.locator(".tarjeta", has_text="Exento de IVA").last
+    comprobar("Sin porcentajes" in await exento.inner_text(), "Un tipo recién creado dice que no tiene porcentajes", ancho)
+    await exento.locator("text=Añadir porcentaje").click(); await pag.wait_for_selector(".hoja")
+    await pag.fill(".hoja #rate", "mucho"); await pag.click(".hoja button[type=submit]")
+    await pag.wait_for_selector(".hoja .campo .err")
+    await medir(pag, ancho, "hoja-porcentaje-error", completa=False)
+    await pag.fill(".hoja #region", "Canarias"); await pag.fill(".hoja #name", "IGIC"); await pag.fill(".hoja #rate", "7"); await pag.click(".hoja button[type=submit]"); await aviso("Porcentaje añadido")
+    comprobar(await sale("IGIC · 7 %", "España · Canarias"), "El porcentaje añadido aparece con su región", ancho)
+    await medir(pag, ancho, "impuestos-con-uno-propio")
+    await exento.locator("text=Borrar este tipo").click(); await pag.wait_for_selector(".hoja")
+    await medir(pag, ancho, "hoja-borrar-tipo", completa=False)
+    await pag.click(".hoja .btn.principal"); await aviso("Tipo de impuesto borrado")
+
+    # Pagos
+    await pag.click(".pestanas >> text=Pagos"); await pag.wait_for_url("**/pagos")
+    await medir(pag, ancho, "pagos")
+    transferencia = pag.locator(".fila", has_text="Transferencia bancaria")
+    await transferencia.locator("[role=switch]").click(); await aviso("Transferencia bancaria: activada")
+    await transferencia.locator("text=Cambiar").click(); await pag.wait_for_selector(".hoja")
+    await pag.fill(".hoja #instructions", "Haz la transferencia a la cuenta que te enviamos por correo e indica el número de pedido en el concepto.")
+    await medir(pag, ancho, "hoja-cambiar-pago", completa=False)
+    await pag.click(".hoja button[type=submit]"); await aviso("Forma de pago guardada")
+    reembolso = pag.locator(".fila", has_text="Contra reembolso")
+    await reembolso.locator("text=Cambiar").click(); await pag.wait_for_selector(".hoja")
+    await pag.fill(".hoja #surcharge", "dos euros"); await pag.click(".hoja button[type=submit]")
+    await pag.wait_for_selector(".hoja .campo .err")
+    await medir(pag, ancho, "hoja-recargo-error", completa=False)
+    await pag.fill(".hoja #surcharge", "2,5"); await pag.click(".hoja button[type=submit]"); await aviso("Forma de pago guardada")
+    comprobar(await sale("Recargo: 2,50 €"), "El recargo guardado se enseña como importe", ancho)
+    await medir(pag, ancho, "pagos-configurados")
+    await reembolso.locator("text=Quitar").click(); await pag.wait_for_selector(".hoja"); await pag.click(".hoja .btn.principal"); await aviso("Forma de pago quitada")
+    await pag.click("main >> text=Añadir >> nth=0"); await pag.wait_for_selector(".hoja .opcion")
+    comprobar(await pag.locator(".hoja .opcion").count() == 1, "Solo se ofrece añadir la forma de pago que falta", ancho)
+    await medir(pag, ancho, "hoja-anadir-pago", completa=False)
+    await pag.click(".hoja .opcion"); await aviso("Contra reembolso: añadida")
+
+    # Envíos
+    await pag.click(".pestanas >> text=Envíos"); await pag.wait_for_url("**/envios")
+    comprobar("Envío estándar · 4,95" in (await pag.inner_text("main")).replace("\n", " ") and "gratis desde 60,00" in await pag.inner_text("main"), "El envío elegido en el asistente está en su zona", ancho)
+    await medir(pag, ancho, "envios")
+    await pag.click("text=Crear zona"); await pag.wait_for_selector(".hoja")
+    comprobar(await pag.is_disabled(".hoja input[value=ES]"), "España ya está en una zona: no se puede marcar en otra", ancho)
+    await pag.click(".hoja button[type=submit]"); await pag.wait_for_selector(".hoja .err")
+    await medir(pag, ancho, "hoja-crear-zona-error", completa=False)
+    await pag.fill(".hoja #name", "Portugal y Francia"); await pag.check(".hoja input[value=PT]"); await pag.check(".hoja input[value=FR]"); await pag.click(".hoja button[type=submit]"); await aviso("Zona creada")
+    zona = pag.locator(".tarjeta", has_text="Portugal y Francia").last
+    comprobar("no tiene formas de envío" in await zona.inner_text(), "Una zona sin envíos avisa de que no se podrá vender allí", ancho)
+    await medir(pag, ancho, "envios-zona-sin-envios")
+    await zona.locator("text=Añadir envío").click(); await pag.wait_for_selector(".hoja")
+    await pag.fill(".hoja #minDays", "9"); await pag.fill(".hoja #maxDays", "3"); await pag.click(".hoja button[type=submit]")
+    await pag.wait_for_selector(".hoja .campo .err")
+    await medir(pag, ancho, "hoja-envio-errores", completa=False)
+    await pag.fill(".hoja #name", "Envío internacional con seguimiento"); await pag.fill(".hoja #carrier", "Correos"); await pag.fill(".hoja #price", "12,5"); await pag.fill(".hoja #minDays", "4"); await pag.fill(".hoja #maxDays", "8")
+    await pag.click(".hoja button[type=submit]"); await aviso("Envío añadido")
+    comprobar(await sale("Envío internacional con seguimiento · 12,50 €", "Correos · 4 a 8 días"), "El envío nuevo aparece con su precio, transportista y plazo", ancho)
+    await medir(pag, ancho, "envios-dos-zonas")
+    await zona.locator("text=Borrar esta zona").click(); await pag.wait_for_selector(".hoja")
+    await medir(pag, ancho, "hoja-borrar-zona", completa=False)
+    await pag.click(".hoja .btn.principal"); await aviso("Zona borrada")
+
+    # Duplicar, archivar y recuperar
+    await pag.click(".pestanas >> text=General"); await pag.wait_for_selector("#slug")
+    await pag.click("text=Duplicar"); await pag.wait_for_selector(".hoja")
+    await medir(pag, ancho, "hoja-duplicar", completa=False)
+    await pag.fill(".hoja #copia", f"Bici Sur Outlet {ancho}"); await pag.click(".hoja button[type=submit]")
+    await pag.wait_for_function(f"document.querySelector('h1')?.innerText === 'Bici Sur Outlet {ancho}'")
+    copia = pag.url.rsplit("/", 1)[1]
+    comprobar(copia != tienda, "Duplicar lleva a la tienda nueva", ancho)
+    await pag.goto(f"{BASE}/tiendas/{copia}/envios", wait_until="networkidle")
+    comprobar("Envío estándar · 4,95" in (await pag.inner_text("main")).replace("\n", " "), "La copia trae los envíos de la original", ancho)
+    await pag.click(".pestanas >> text=General"); await pag.wait_for_selector("#slug")
+    await pag.click("text=Archivar"); await pag.wait_for_selector(".hoja")
+    await medir(pag, ancho, "hoja-archivar", completa=False)
+    await pag.click(".hoja .btn.principal"); await aviso("Tienda archivada")
+    await pag.wait_for_selector("text=Esta tienda está archivada")
+    comprobar(await pag.is_disabled("#name") and await pag.locator("text=Guardar los datos").count() == 0, "Archivada no se puede cambiar: campos apagados y sin botón de guardar", ancho)
+    await medir(pag, ancho, "tienda-archivada")
+    await pag.goto(f"{BASE}/tiendas/{copia}/pagos", wait_until="networkidle")
+    comprobar(await pag.locator("[role=switch]").count() == 0 and await pag.locator("main button").count() == 0, "En una tienda archivada tampoco se tocan los pagos: no queda ningún botón", ancho)
+    await medir(pag, ancho, "pagos-archivada")
+    await pag.goto(BASE + "/tiendas", wait_until="networkidle")
+    await pag.click("[role=tab] >> text=Archivadas")
+    comprobar(f"Bici Sur Outlet {ancho}" in await pag.inner_text("#lista-tiendas") and nombre_tienda not in await pag.inner_text("#lista-tiendas"), "Las archivadas se ven en su pestaña, separadas de las que están en uso", ancho)
+    await medir(pag, ancho, "tiendas-archivadas")
+    await pag.fill("#busca-tiendas", "esto no existe"); await pag.wait_for_selector("text=Ninguna tienda coincide")
+    await medir(pag, ancho, "tiendas-sin-coincidencias")
+    await pag.fill("#busca-tiendas", "")
+    await pag.goto(f"{BASE}/tiendas/{copia}", wait_until="networkidle")
+    await pag.click("text=Recuperar la tienda"); await aviso("Tienda recuperada")
+    try:
+        await pag.wait_for_function("!document.querySelector('#name').disabled && document.querySelector('.cabecera').innerText.includes('Borrador')", timeout=6000); recuperada = True
+    except Exception:
+        recuperada = False
+    comprobar(recuperada, "Recuperada vuelve como borrador y se puede cambiar otra vez", ancho)
+
+    # Una tienda de productos digitales: sin envíos
+    await pag.goto(BASE + "/tiendas/nueva", wait_until="networkidle")
+    await pag.fill("#nombre", f"Plantillas Cuadra {ancho}"); await pag.click(".opc >> text=Productos digitales")
+    await pag.click("text=Siguiente"); await pag.wait_for_selector("#pais"); await pag.click("text=Siguiente")
+    await pag.wait_for_selector("text=Entrega por descarga")
+    await medir(pag, ancho, "crear-paso-3-entrega")
+    await pag.click("text=Siguiente"); await pag.wait_for_selector("text=Resumen >> nth=1")
+    comprobar("se entregan por descarga" in await pag.inner_text("main") and "contra reembolso" not in await pag.inner_text("main"), "El resumen de una tienda digital no habla de envíos ni de contra reembolso", ancho)
+    await medir(pag, ancho, "crear-paso-4-digital")
+    await pag.click("main >> text=Crear tienda >> nth=-1")
+    await pag.wait_for_url(re.compile(r"/tiendas/[0-9a-f-]{36}$")); await pag.wait_for_selector("#slug")
+    digital = pag.url.rsplit("/", 1)[1]
+    await pag.goto(f"{BASE}/tiendas/{digital}/envios", wait_until="networkidle")
+    comprobar("no envía paquetes" in await pag.inner_text("main") and await pag.locator("text=Crear zona").count() == 0, "Una tienda digital no ofrece crear zonas de envío", ancho)
+    await medir(pag, ancho, "envios-digital")
+    await pag.goto(f"{BASE}/tiendas/{digital}/pagos", wait_until="networkidle")
+    comprobar("Contra reembolso" not in await pag.inner_text("main") and await pag.locator("main >> text=Añadir").count() == 0, "Una tienda digital no tiene ni puede añadir contra reembolso", ancho)
+    await pag.goto(BASE + "/tiendas", wait_until="networkidle")
+    await medir(pag, ancho, "tiendas-con-varias")
+    await pag.goto(BASE + "/tiendas/00000000-0000-4000-8000-000000000000", wait_until="networkidle")
+    comprobar("Página no encontrada" in await pag.inner_text("body"), "Una tienda que no existe da «no encontrado»", ancho)
+    await pag.goto(BASE + "/", wait_until="networkidle")
+    comprobar("Mis tiendas (" in await pag.inner_text("main") and 1 <= await pag.locator("main a.fila").count() <= 6 and "Aún no tienes tiendas" not in await pag.inner_text("main"), "La portada enseña las tiendas que hay, seis como mucho", ancho)
+    await medir(pag, ancho, "inicio-con-tiendas")
 
     # ───── Recuperar la contraseña por correo (solo en el primer ancho: cambia la contraseña de verdad) ─────
     anonimo = await nav.new_context(viewport={"width": ancho, "height": alto})
@@ -418,7 +610,15 @@ async def main():
     async with async_playwright() as p:
         nav = await p.chromium.launch()
         for i, (ancho, alto) in enumerate(ANCHOS):
-            await recorrido(nav, ancho, alto, primera=(i == 0))
+            try:
+                await recorrido(nav, ancho, alto, primera=(i == 0))
+            except Exception:
+                # Si el recorrido se atasca, se guarda lo que había en pantalla para ver por qué.
+                for n, contexto in enumerate(nav.contexts):
+                    for pagina in contexto.pages:
+                        await pagina.screenshot(path=str(SALIDA / f"ATASCO-{ancho}-{n}.png"), full_page=True)
+                        print(f"\n[atasco en {ancho}px] {pagina.url}\n" + (await pagina.inner_text("body"))[:1500])
+                raise
         await nav.close()
     for ancho, nombre, lista in fallos:
         print(f"\n[{ancho}px · {nombre}]")

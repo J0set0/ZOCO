@@ -375,3 +375,17 @@ button.fila:hover,a.fila:hover{border-color:var(--linea-2);background:#FBFAFF}
 .fila .acc-f{display:flex;gap:var(--e2);flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
 .fila .txt .extra{display:flex;gap:var(--e2);flex-wrap:wrap;margin-top:6px}
 .hoja-larga{max-height:52vh;overflow:auto;margin-bottom:var(--e2);padding-right:2px}
+
+/* Asistente de creación y formularios de dos columnas */
+.tit-paso{font-size:24px}
+.sub-paso{margin:6px 0 var(--e5)}
+.par{display:grid;gap:0 var(--e3)}
+@media(min-width:620px){.par{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bloque+.bloque{margin-top:var(--e4)}
+fieldset.sin-marco{border:0;padding:0;margin:0;min-width:0}
+.casillas.compactas{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--e2)}
+.con-icono{display:flex;align-items:center;gap:var(--e2)}
+.con-icono .ico{flex:0 0 auto}
+/* Acciones que no se estiran: un botón normal y, a su derecha, la acción destructiva como enlace discreto */
+.acciones.sueltas{align-items:center;justify-content:space-between}
+.acciones.sueltas .btn{flex:0 1 auto}
