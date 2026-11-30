@@ -9,21 +9,26 @@
     "@nestjs/swagger": "^12.1.3",
     "@zoco/database": "workspace:*",
     "ioredis": "^6.1.0",
+    "nodemailer": "^10.6.1",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@seriousme/openapi-schema-validator": "^2.12.0",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
+    "@types/smtp-server": "^3.5.13",
+    "smtp-server": "^3.21.7",
     "typescript": "^7.0.2"
   },
   "type": "module",
   "scripts": {
     "compilar": "tsc -p tsconfig.json",
     "iniciar": "node dist/main.js",
-    "probar": "tsc -p tsconfig.json && node --test pruebas/*.test.mjs"
+    "probar": "tsc -p tsconfig.json && node pruebas/preparar.mjs && node --test --test-concurrency=1 pruebas/*.test.mjs"
   }
 }

@@ -3,9 +3,10 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 
 const admin = new URL(process.env.ZOCO_PRUEBAS_ADMIN_URL ?? "postgresql://zoco:zoco@localhost:5432/postgres");
-admin.username = "zoco_app"; admin.password = "zoco_app_pruebas"; admin.pathname = "/zoco_prueba";
+admin.username = "zoco_app"; admin.password = "zoco_app_pruebas"; admin.pathname = "/zoco_api";
 process.env.DATABASE_URL_APP = admin.toString();
 process.env.REDIS_URL = process.env.ZOCO_PRUEBAS_REDIS_URL ?? "redis://localhost:6379";
+process.env.ZOCO_SECRETO = "secreto-de-pruebas-con-mas-de-treinta-y-dos-caracteres";
 const { crearApi } = await import("../dist/arranque.js");
 
 const api = await crearApi();

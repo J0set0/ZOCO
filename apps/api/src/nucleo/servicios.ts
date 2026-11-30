@@ -1,0 +1,91 @@
+// ZOCO · Servicios comunes de la API: base de datos, memoria rápida (Redis), límite de peticiones y correo.
+import { Inject, Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
+import { Redis } from "ioredis";
+import nodemailer, { type Transporter } from "nodemailer";
+import { conContexto, crearCliente, type Cliente, type Contexto, type Tx } from "@zoco/database";
+import { CONFIGURACION, type Configuracion } from "../configuracion.js";
+import { demasiadas, sinServicio } from "./errores.js";
+
+@Injectable()
+export class Bd implements OnModuleDestroy {
+  readonly cliente: Cliente;
+  constructor(@Inject(CONFIGURACION) cfg: Configuracion) { this.cliente = crearCliente(cfg.baseDeDatos, 10); }
+  /** Trabaja dentro de una transacción con la organización y la persona fijadas. */
+  con<T>(contexto: Contexto, tarea: (tx: Tx) => Promise<T>): Promise<T> { return conContexto(this.cliente, contexto, tarea); }
+  async onModuleDestroy(): Promise<void> { await this.cliente.$disconnect(); }
+}
+
+@Injectable()
+export class Memoria implements OnModuleDestroy {
+  readonly redis: Redis;
+  constructor(@Inject(CONFIGURACION) cfg: Configuracion) {
+    this.redis = new Redis(cfg.redis, { lazyConnect: true, maxRetriesPerRequest: 1, connectTimeout: 2000, enableOfflineQueue: false });
+    this.redis.on("error", () => undefined);
+  }
+  /** Devuelve la conexión lista para usar, o falla si Redis no responde. */
+  async lista(): Promise<Redis> {
+    if (this.redis.status === "wait" || this.redis.status === "end") await this.redis.connect();
+    if (this.redis.status !== "ready") await new Promise<void>((bien, mal) => { this.redis.once("ready", () => bien()); this.redis.once("error", mal); setTimeout(() => mal(new Error("Redis no responde")), 2000); });
+    return this.redis;
+  }
+  onModuleDestroy(): void { this.redis.disconnect(); }
+}
+
+export interface Tope { nombre: string; maximo: number; segundos: number; /** Si Redis no responde: «cerrar» rechaza la petición, «abrir» la deja pasar. */ siFalla: "cerrar" | "abrir" }
+export const TOPES = {
+  entrada: { nombre: "entrada", maximo: 5, segundos: 60, siFalla: "cerrar" },
+  publico: { nombre: "publico", maximo: 120, segundos: 60, siFalla: "abrir" },
+  panel: { nombre: "panel", maximo: 300, segundos: 60, siFalla: "abrir" },
+} as const satisfies Record<string, Tope>;
+
+@Injectable()
+export class Limites {
+  constructor(private readonly memoria: Memoria) {}
+
+  /** Cuenta una petición. Si se pasa del tope, responde 429 diciendo cuánto esperar. */
+  async gastar(tope: Tope, quien: string): Promise<void> {
+    let cuenta: number, espera: number;
+    try {
+      const redis = await this.memoria.lista();
+      const clave = `zoco:tope:${tope.nombre}:${quien}`;
+      const r = await redis.multi().incr(clave).expire(clave, tope.segundos, "NX").ttl(clave).exec();
+      cuenta = Number(r?.[0]?.[1] ?? 0);
+      espera = Math.max(1, Number(r?.[2]?.[1] ?? tope.segundos));
+    } catch {
+      if (tope.siFalla === "abrir") return;
+      throw sinServicio("No se puede comprobar el límite de intentos. Inténtalo dentro de un momento.");
+    }
+    if (cuenta > tope.maximo) throw demasiadas(espera);
+  }
+
+  async olvidar(tope: Tope, quien: string): Promise<void> {
+    try { await (await this.memoria.lista()).del(`zoco:tope:${tope.nombre}:${quien}`); } catch { /* si Redis no responde, caduca solo */ }
+  }
+}
+
+export interface Mensaje { para: string; asunto: string; texto: string }
+
+/**
+ * Correo saliente. Con SMTP_URL configurado, envía de verdad. Sin él, guarda los mensajes en una bandeja
+ * en memoria (para desarrollo y pruebas) y avisa en el registro: nunca finge haber enviado.
+ */
+@Injectable()
+export class Correo {
+  private readonly registro = new Logger("Correo");
+  private readonly transporte: Transporter | null;
+  readonly bandejaDePruebas: Mensaje[] = [];
+  constructor(@Inject(CONFIGURACION) private readonly cfg: Configuracion) {
+    this.transporte = cfg.smtp ? nodemailer.createTransport(cfg.smtp) : null;
+  }
+  get configurado(): boolean { return this.transporte !== null; }
+
+  async enviar(mensaje: Mensaje): Promise<void> {
+    if (!this.transporte) {
+      this.bandejaDePruebas.push(mensaje);
+      if (this.bandejaDePruebas.length > 50) this.bandejaDePruebas.shift();
+      this.registro.warn(`Correo NO enviado a ${mensaje.para} («${mensaje.asunto}»): falta configurar SMTP_URL.`);
+      return;
+    }
+    await this.transporte.sendMail({ from: this.cfg.remitente, to: mensaje.para, subject: mensaje.asunto, text: mensaje.texto });
+  }
+}

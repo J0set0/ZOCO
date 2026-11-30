@@ -38,6 +38,8 @@ ruta("GET", "/salud", "Estado de la API, la base de datos y las colas", "publico
 
 # ───────────────────────── Acceso ─────────────────────────
 G = "Acceso"
+ruta("GET", "/auth/setup", "Si falta hacer la instalación inicial", "publico", 1, G)
+ruta("POST", "/auth/setup", "Instalación inicial: crea la primera cuenta y su organización. Exige el código de instalación", "publico", 1, G)
 ruta("POST", "/auth/login", "Entrar con correo y contraseña", "publico", 1, G)
 ruta("POST", "/auth/mfa/verify", "Segundo paso: comprobar el código del móvil o uno de rescate", "publico", 1, G)
 ruta("POST", "/auth/logout", "Salir", "sesion", 1, G)
@@ -277,6 +279,7 @@ ERRORES = [
     (400, "peticion.invalida", "La petición no se entiende"),
     (401, "acceso.requerido", "Hay que entrar"),
     (401, "acceso.sesion_caducada", "La sesión ha caducado"),
+    (401, "acceso.datos_incorrectos", "El correo, la contraseña o el código no son correctos"),
     (403, "acceso.sin_permiso", "No tienes permiso para hacer esto"),
     (403, "acceso.doble_paso_requerido", "Hace falta el segundo paso"),
     (404, "no_encontrado", "No existe, o no es de tu organización"),

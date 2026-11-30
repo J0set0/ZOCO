@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**280 direcciones**: 1 ya construida, 170 de la fase 1, 83 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**282 direcciones**: 1 ya construida, 172 de la fase 1, 83 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -11,8 +11,9 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 - **Organización y tienda:** la organización sale de la sesión o de la clave, nunca de lo que envía quien llama. La tienda va en la dirección (`/stores/{storeId}/…`).
 - **Permisos:** se comprueban siempre en el servidor. Además, la base de datos impide ver datos de otra organización aunque la API se equivocara.
 - **No repetir operaciones:** lo que mueve dinero o crea pedidos exige la cabecera `Idempotency-Key`. Repetir la petición con la misma clave devuelve la misma respuesta sin hacerla dos veces.
-- **Listas por páginas:** `?limit=50&cursor=…`. La respuesta trae `data` y `next_cursor`. Se filtra con parámetros (`status`, `q`, `created_from`…) y se ordena con `sort` (`-created_at`).
+- **Listas por páginas:** `?limit=50&cursor=…`. La respuesta trae `data` y `nextCursor`. Se filtra con parámetros (`status`, `q`, `created_from`…) y se ordena con `sort` (`-created_at`).
 - **Fechas e importes:** fechas en formato ISO 8601 y en UTC. Los importes viajan como texto decimal (`"49.90"`) con su moneda, nunca como número con coma flotante.
+- **Nombres de los datos:** en inglés y sin guiones (`createdAt`, `storeId`), como en la base de datos. Los textos que lee una persona (títulos y explicaciones de los errores) van en español.
 - **Errores:** todos con la misma forma (`application/problem+json`): código, título en español, qué se puede hacer, los campos que fallan y un identificador para localizarlo.
 - **Avisos del proveedor de pagos:** se comprueba la firma, se apunta cada aviso y uno repetido no se atiende dos veces.
 
@@ -26,6 +27,8 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 
 | Método | Dirección | Qué hace | Quién puede | Fase | Notas |
 | --- | --- | --- | --- | --- | --- |
+| GET | `/auth/setup` | Si falta hacer la instalación inicial | Cualquiera | 1 |  |
+| POST | `/auth/setup` | Instalación inicial: crea la primera cuenta y su organización. Exige el código de instalación | Cualquiera | 1 |  |
 | POST | `/auth/login` | Entrar con correo y contraseña | Cualquiera | 1 |  |
 | POST | `/auth/mfa/verify` | Segundo paso: comprobar el código del móvil o uno de rescate | Cualquiera | 1 |  |
 | POST | `/auth/logout` | Salir | Quien haya entrado | 1 |  |
@@ -393,6 +396,7 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | 400 | `peticion.invalida` | La petición no se entiende |
 | 401 | `acceso.requerido` | Hay que entrar |
 | 401 | `acceso.sesion_caducada` | La sesión ha caducado |
+| 401 | `acceso.datos_incorrectos` | El correo, la contraseña o el código no son correctos |
 | 403 | `acceso.sin_permiso` | No tienes permiso para hacer esto |
 | 403 | `acceso.doble_paso_requerido` | Hace falta el segundo paso |
 | 404 | `no_encontrado` | No existe, o no es de tu organización |

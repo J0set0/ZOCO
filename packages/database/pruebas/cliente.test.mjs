@@ -8,6 +8,11 @@ const admin = new URL(process.env.ZOCO_PRUEBAS_ADMIN_URL ?? "postgresql://zoco:z
 admin.pathname = "/zoco_prueba";
 const app = new URL(admin); app.username = "zoco_app"; app.password = "zoco_app_pruebas";
 const raiz = new pg.Client({ connectionString: admin.toString() });
+// La base de datos se pone a propósito en otra zona horaria: el cliente debe ser inmune.
+const previo = new pg.Client({ connectionString: admin.toString() });
+await previo.connect();
+await previo.query("ALTER DATABASE zoco_prueba SET timezone TO 'Asia/Tokyo'");
+await previo.end();
 const cliente = crearCliente(app.toString(), 3);
 const d = {};
 
@@ -20,7 +25,7 @@ before(async () => {
   d.rol = await uno("SELECT id FROM roles WHERE key='propietario' AND organization_id IS NULL");
   await raiz.query("INSERT INTO memberships (organization_id, user_id, role_id) VALUES ($1,$2,$3)", [d.orgA, d.eva, d.rol]);
 });
-after(async () => { await cliente.$disconnect(); await raiz.end(); });
+after(async () => { await cliente.$disconnect(); await raiz.query("ALTER DATABASE zoco_prueba RESET timezone"); await raiz.end(); });
 
 test("con el cliente con tipos, cada organización crea y ve solo sus tiendas", async () => {
   const tienda = await conContexto(cliente, { organizationId: d.orgA }, (tx) =>
@@ -58,4 +63,17 @@ test("el dinero vuelve como decimal exacto, no como número con coma flotante", 
     return tx.productPrice.create({ data: { organizationId: d.orgA, storeId: t.id, variantId: v.id, currency: "EUR", amount: "0.10" } });
   });
   assert.equal(precio.amount.plus("0.20").toFixed(2), "0.30");
+});
+
+test("las fechas no se desplazan aunque la base de datos esté en otra zona horaria", async () => {
+  const cuando = new Date("2026-12-31T23:30:00.000Z");
+  // Como dato suelto de una consulta…
+  const suelta = await cliente.$queryRaw`SELECT ${cuando}::timestamptz = '2026-12-31T23:30:00Z'::timestamptz AS igual, current_setting('TimeZone') AS zona`;
+  assert.deepEqual(suelta, [{ igual: true, zona: "UTC" }]);
+  // …y guardada en una tabla y leída de vuelta, por el cliente y por otro programa.
+  const tienda = await conContexto(cliente, { organizationId: d.orgA }, (tx) =>
+    tx.store.create({ data: { organizationId: d.orgA, name: "Con fecha", slug: "con-fecha", publishedAt: cuando } }));
+  assert.equal(tienda.publishedAt.toISOString(), "2026-12-31T23:30:00.000Z");
+  const directa = await raiz.query("SELECT published_at = '2026-12-31T23:30:00Z'::timestamptz AS igual FROM stores WHERE id = $1", [tienda.id]);
+  assert.equal(directa.rows[0].igual, true);
 });

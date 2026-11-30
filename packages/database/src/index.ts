@@ -11,7 +11,7 @@ export interface Contexto {
 }
 
 export function crearConexion(url: string, maximo = 10): pg.Pool {
-  return new pg.Pool({ connectionString: url, max: maximo });
+  return new pg.Pool({ connectionString: url, max: maximo, options: "-c TimeZone=UTC" });
 }
 
 export async function conOrganizacion<T>(
@@ -50,7 +50,9 @@ export * as Modelos from "./generado/prisma/client.js";
  */
 export function crearCliente(url: string, maximo = 10) {
   return new PrismaClient({
-    adapter: new PrismaPg({ connectionString: url, max: maximo }),
+    // La sesión de la base de datos va siempre en UTC: así una fecha enviada sin zona no se desplaza
+    // aunque el servidor esté configurado en otra zona horaria.
+    adapter: new PrismaPg({ connectionString: url, max: maximo, options: "-c TimeZone=UTC" }),
     omit: {
       user: { passwordHash: true, mfaSecret: true },
       session: { tokenHash: true },

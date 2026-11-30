@@ -4,10 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [ ! -f .env ]; then
-  cp .env.example .env
-  echo "Se ha creado el archivo .env a partir del ejemplo. Cambia las contraseñas antes de usarlo fuera de tu ordenador."
-fi
+# Crea el archivo .env si falta y rellena el secreto y el código de instalación la primera vez.
+node scripts/preparar-env.mjs
 set -a; . ./.env; set +a
 
 echo "1/5 · Levantando los servicios (base de datos, colas, buscador, analítica y archivos)…"
@@ -37,5 +35,6 @@ echo "ZOCO está en marcha:"
 echo "  Panel ............ http://localhost:3000"
 echo "  API .............. http://localhost:${PUERTO_API:-4000}/api/v1/salud"
 echo "  Documentación .... http://localhost:${PUERTO_API:-4000}/api/docs"
+echo "Si es la primera vez, abre el panel y crea tu cuenta con este código de instalación: ${ZOCO_CODIGO_INSTALACION:-}"
 echo "Pulsa Ctrl+C para pararlo."
 wait

@@ -97,6 +97,80 @@
     "security": []
    }
   },
+  "/auth/setup": {
+   "get": {
+    "operationId": "getAuthSetup",
+    "summary": "Si falta hacer la instalación inicial",
+    "tags": [
+     "Acceso"
+    ],
+    "x-zoco-permiso": "publico",
+    "x-zoco-fase": 1,
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": []
+   },
+   "post": {
+    "operationId": "postAuthSetup",
+    "summary": "Instalación inicial: crea la primera cuenta y su organización. Exige el código de instalación",
+    "tags": [
+     "Acceso"
+    ],
+    "x-zoco-permiso": "publico",
+    "x-zoco-fase": 1,
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
   "/auth/login": {
    "post": {
     "operationId": "postAuthLogin",
@@ -18225,7 +18299,7 @@
     "schema": {
      "type": "string"
     },
-    "description": "El valor «next_cursor» de la página anterior."
+    "description": "El valor «nextCursor» de la página anterior."
    }
   },
   "schemas": {
@@ -18245,7 +18319,7 @@
        "$ref": "#/components/schemas/Ficha"
       }
      },
-     "next_cursor": {
+     "nextCursor": {
       "type": [
        "string",
        "null"
@@ -18270,6 +18344,7 @@
      "code": {
       "type": "string",
       "enum": [
+       "acceso.datos_incorrectos",
        "acceso.doble_paso_requerido",
        "acceso.requerido",
        "acceso.sesion_caducada",
@@ -18309,7 +18384,7 @@
        }
       }
      },
-     "request_id": {
+     "requestId": {
       "type": "string"
      }
     }

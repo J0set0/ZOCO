@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 process.env.DATABASE_URL_APP = "postgresql://zoco_app@localhost:59999/no_existe";
 process.env.REDIS_URL = "redis://localhost:59998";
+process.env.ZOCO_SECRETO = "secreto-de-pruebas-con-mas-de-treinta-y-dos-caracteres";
 const { crearApi } = await import("../dist/arranque.js");
 
 const api = await crearApi();
