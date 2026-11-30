@@ -2,7 +2,7 @@
 
 Documento generado a partir de `packages/database/diseno/definicion.py`. Para cambiar el diseño se cambia ese archivo y se vuelve a generar.
 
-**75 tablas nuevas** (57 en la fase 1, 11 en la fase 2, 7 en la fase 3), **25 listas cerradas** y **21 permisos nuevos**. Las 10 tablas que ya existen se mantienen; a tres se les añaden columnas.
+**87 tablas nuevas** (61 en la fase 1, 19 en la fase 2, 7 en la fase 3), **27 listas cerradas** y **23 permisos nuevos**. Las 10 tablas que ya existen se mantienen; a tres se les añaden columnas.
 
 Las normas comunes (identificadores, fechas, dinero, separación) y cómo se ha comprobado están en `BASE_DE_DATOS.md`.
 
@@ -67,11 +67,23 @@ Las normas comunes (identificadores, fechas, dinero, separación) y cómo se ha 
 | `shipment_items` | Qué líneas del pedido van en cada envío | De una tienda | Se borra | Sí |
 | `invoices` | Facturas y facturas rectificativas, con numeración correlativa. Una vez emitidas no se tocan | De una tienda | No se borra | Solo se añade |
 | `download_grants` | Permiso de descarga que recibe quien compra un producto digital | De una tienda | Se borra | Sí |
+| `import_jobs` | Cada importación de productos, clientes o pedidos desde un archivo o desde otra tienda, con su avance | De una tienda | Se borra | Sí |
+| `import_job_errors` | Las filas de una importación que no se han podido traer, con el motivo | De una tienda | Se borra | Sí |
+| `import_mappings` | Qué ficha de ZOCO corresponde a cada ficha de la tienda de origen, para no duplicar al repetir una importación | De una tienda | Se borra | Sí |
+| `export_jobs` | Cada exportación de datos a un archivo, que caduca a los pocos días | De la organización o de una tienda | Se borra | Sí |
 
 ## Fase 2 · Tienda pública
 
 | Tabla | Para qué sirve | De quién es | Borrado | Cambios |
 | --- | --- | --- | --- | --- |
+| `bundle_items` | De qué variantes se compone un pack y cuántas unidades lleva de cada una | De una tienda | Se borra | Sí |
+| `discounts` | Descuentos: porcentaje, importe fijo, envío gratis o «lleva X y paga Y». Automáticos o con cupón | De una tienda | Se marca como borrado | Sí |
+| `discount_targets` | A qué productos o categorías se aplica un descuento. Sin filas, se aplica a todo el pedido | De una tienda | Se borra | Sí |
+| `coupons` | Códigos de cupón de un descuento | De una tienda | Se borra | Sí |
+| `discount_redemptions` | Cada vez que un pedido usa un descuento, con lo que ahorró | De una tienda | No se borra | Solo se añade |
+| `gift_cards` | Tarjetas regalo. Se guarda la huella del código y sus cuatro últimos caracteres, nunca el código | De una tienda | No se borra | Sí, pero no se borra |
+| `gift_card_transactions` | Cada carga y cada gasto de una tarjeta regalo | De una tienda | No se borra | Solo se añade |
+| `translations` | Traducciones de los textos de la tienda (productos, categorías, páginas), hechas por IA o a mano | De una tienda | Se borra | Sí |
 | `themes` | Temas de cada tienda: colores, tipografías y medidas. Solo uno está activo | De una tienda | Se borra | Sí |
 | `components` | Catálogo de piezas con las que se montan las páginas. Las de sistema las ven todas las organizaciones | De sistema y de cada organización | Se borra | Sí |
 | `sections` | Secciones guardadas para reutilizar, como la cabecera y el pie | De una tienda | Se borra | Sí |
@@ -133,6 +145,8 @@ Las normas comunes (identificadores, fechas, dinero, separación) y cómo se ha 
 | `analitica.ver` | Ver la analítica y las comparativas | Sí |
 | `informes.gestionar` | Crear y programar informes | No |
 | `alertas.gestionar` | Configurar alertas y atenderlas | No |
+| `datos.importar` | Traer productos, clientes y pedidos de un archivo o de otra tienda | No |
+| `descuentos.gestionar` | Crear descuentos, cupones y tarjetas regalo | No |
 
 El propietario los tiene todos. El administrador, todos menos `organizacion.administrar`.
 
@@ -263,9 +277,9 @@ Zonas de envío: a qué países se envía.
 
 Formas de envío de cada zona, con su precio y su plazo.
 
-- **Datos:** `name`* (texto), `carrier` (texto), `price`* (dinero), `free_over` (dinero), `min_days` (número entero), `max_days` (número entero), `is_enabled`* (sí o no), `position`* (número entero)
+- **Datos:** `name`* (texto), `carrier` (texto), `price`* (dinero), `free_over` (dinero), `min_order_amount` (dinero), `max_order_amount` (dinero), `min_weight_grams` (número entero), `max_weight_grams` (número entero), `min_days` (número entero), `max_days` (número entero), `is_enabled`* (sí o no), `position`* (número entero)
 - **Apunta a:** `zone_id`* → `shipping_zones`
-- **Comprobaciones propias:** 2
+- **Comprobaciones propias:** 6
 
 ### `assets`
 
@@ -288,7 +302,7 @@ Categorías de productos, que pueden ir unas dentro de otras.
 
 Los productos. Cada uno se envía o se descarga.
 
-- **Datos:** `title`* (texto), `slug`* (texto), `description` (texto), `status`* (lista cerrada), `delivery`* (lista cerrada), `vendor` (texto), `seo_title` (texto), `seo_description` (texto), `published_at` (fecha y hora)
+- **Datos:** `title`* (texto), `slug`* (texto), `description` (texto), `status`* (lista cerrada), `delivery`* (lista cerrada), `is_bundle`* (sí o no), `vendor` (texto), `seo_title` (texto), `seo_description` (texto), `published_at` (fecha y hora)
 - **Apunta a:** `tax_class_id` → `tax_classes`
 - **No se puede repetir:** `store_id` + `slug`
 
@@ -362,6 +376,15 @@ El archivo que recibe quien compra una variante digital.
 
 - **Datos:** `name`* (texto), `version`* (texto), `download_limit` (número entero), `expires_days` (número entero)
 - **Apunta a:** `variant_id`* → `product_variants`, `asset_id`* → `assets`
+- **Comprobaciones propias:** 2
+
+### `bundle_items`
+
+De qué variantes se compone un pack y cuántas unidades lleva de cada una.
+
+- **Datos:** `quantity`* (número entero)
+- **Apunta a:** `bundle_variant_id`* → `product_variants`, `component_variant_id`* → `product_variants`
+- **No se puede repetir:** `bundle_variant_id` + `component_variant_id`
 - **Comprobaciones propias:** 2
 
 ### `warehouses`
@@ -585,6 +608,91 @@ Permiso de descarga que recibe quien compra un producto digital.
 - **Apunta a:** `order_item_id`* → `order_items`, `digital_file_id`* → `digital_files`, `customer_id` → `customers`
 - **No se puede repetir:** `token_hash`
 - **Comprobaciones propias:** 2
+
+### `import_jobs`
+
+Cada importación de productos, clientes o pedidos desde un archivo o desde otra tienda, con su avance.
+
+- **Datos:** `source`* (texto), `entity`* (texto), `status`* (lista cerrada), `options`* (datos con forma libre), `total_rows`* (número entero), `processed_rows`* (número entero), `created_rows`* (número entero), `updated_rows`* (número entero), `failed_rows`* (número entero), `error` (texto), `started_at` (fecha y hora), `finished_at` (fecha y hora)
+- **Apunta a:** `asset_id` → `assets`, `created_by_id` → `users`
+- **Comprobaciones propias:** 5
+
+### `import_job_errors`
+
+Las filas de una importación que no se han podido traer, con el motivo.
+
+- **Datos:** `row_number`* (número entero), `message`* (texto), `data`* (datos con forma libre)
+- **Apunta a:** `import_job_id`* → `import_jobs`
+
+### `import_mappings`
+
+Qué ficha de ZOCO corresponde a cada ficha de la tienda de origen, para no duplicar al repetir una importación.
+
+- **Datos:** `source`* (texto), `entity_type`* (texto), `external_id`* (texto), `entity_id`* (identificador)
+- **No se puede repetir:** `store_id` + `source` + `entity_type` + `external_id`
+
+### `export_jobs`
+
+Cada exportación de datos a un archivo, que caduca a los pocos días.
+
+- **Datos:** `entity`* (texto), `format`* (texto), `status`* (lista cerrada), `filters`* (datos con forma libre), `error` (texto), `finished_at` (fecha y hora), `expires_at` (fecha y hora)
+- **Apunta a:** `asset_id` → `assets`, `created_by_id` → `users`
+- **Comprobaciones propias:** 1
+
+### `discounts`
+
+Descuentos: porcentaje, importe fijo, envío gratis o «lleva X y paga Y». Automáticos o con cupón.
+
+- **Datos:** `name`* (texto), `kind`* (lista cerrada), `percent` (porcentaje), `amount` (dinero), `currency` (moneda), `buy_quantity` (número entero), `get_quantity` (número entero), `min_order_amount` (dinero), `is_automatic`* (sí o no), `is_combinable`* (sí o no), `is_enabled`* (sí o no), `usage_limit` (número entero), `usage_limit_per_customer` (número entero), `times_used`* (número entero), `starts_at` (fecha y hora), `ends_at` (fecha y hora)
+- **Comprobaciones propias:** 7
+
+### `discount_targets`
+
+A qué productos o categorías se aplica un descuento. Sin filas, se aplica a todo el pedido.
+
+- **Apunta a:** `discount_id`* → `discounts`, `product_id` → `products`, `category_id` → `product_categories`
+- **Comprobaciones propias:** 1
+
+### `coupons`
+
+Códigos de cupón de un descuento.
+
+- **Datos:** `code`* (código), `usage_limit` (número entero), `times_used`* (número entero), `expires_at` (fecha y hora), `is_enabled`* (sí o no)
+- **Apunta a:** `discount_id`* → `discounts`
+- **No se puede repetir:** `store_id` + `code`
+- **Comprobaciones propias:** 2
+
+### `discount_redemptions`
+
+Cada vez que un pedido usa un descuento, con lo que ahorró.
+
+- **Datos:** `amount`* (dinero)
+- **Apunta a:** `discount_id`* → `discounts`, `coupon_id` → `coupons`, `order_id`* → `orders`, `customer_id` → `customers`
+- **Comprobaciones propias:** 1
+
+### `gift_cards`
+
+Tarjetas regalo. Se guarda la huella del código y sus cuatro últimos caracteres, nunca el código.
+
+- **Datos:** `code_hash`* (texto), `code_last4`* (texto), `currency`* (moneda), `initial_amount`* (dinero), `balance_amount`* (dinero), `expires_at` (fecha y hora), `disabled_at` (fecha y hora)
+- **Apunta a:** `customer_id` → `customers`, `order_item_id` → `order_items`
+- **No se puede repetir:** `code_hash`
+- **Comprobaciones propias:** 2
+
+### `gift_card_transactions`
+
+Cada carga y cada gasto de una tarjeta regalo.
+
+- **Datos:** `amount`* (dinero), `note` (texto)
+- **Apunta a:** `gift_card_id`* → `gift_cards`, `order_id` → `orders`
+- **Comprobaciones propias:** 1
+
+### `translations`
+
+Traducciones de los textos de la tienda (productos, categorías, páginas), hechas por IA o a mano.
+
+- **Datos:** `entity_type`* (texto), `entity_id`* (identificador), `field`* (texto), `language`* (texto), `value`* (texto), `is_machine`* (sí o no), `reviewed_at` (fecha y hora)
+- **No se puede repetir:** `store_id` + `entity_type` + `entity_id` + `field` + `language`
 
 ### `themes`
 

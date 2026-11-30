@@ -24,12 +24,12 @@ TIPOS = {
     "texto": "String", "entero": "Int", "grande": "BigInt", "si_no": "Boolean", "dinero": "Decimal @db.Decimal(14, 2)",
     "tasa": "Decimal @db.Decimal(7, 4)", "numero": "Decimal @db.Decimal(18, 4)", "fecha_hora": "DateTime @db.Timestamptz(6)",
     "fecha": "DateTime @db.Date", "json": "Json", "moneda": "String @db.Char(3)", "pais": "String @db.Char(2)",
-    "correo": "String @db.Citext", "textos": "String[]", "ip": "String @db.Inet", "uuid": "String @db.Uuid",
+    "correo": "String @db.Citext", "codigo": "String @db.Citext", "textos": "String[]", "ip": "String @db.Inet", "uuid": "String @db.Uuid",
 }
 TIPOS_LEER = {
     "texto": "texto", "entero": "número entero", "grande": "número entero largo", "si_no": "sí o no", "dinero": "dinero",
     "tasa": "porcentaje", "numero": "número decimal", "fecha_hora": "fecha y hora", "fecha": "fecha", "json": "datos con forma libre",
-    "moneda": "moneda", "pais": "país", "correo": "correo", "textos": "lista de textos", "ip": "dirección IP", "uuid": "identificador",
+    "moneda": "moneda", "pais": "país", "correo": "correo", "codigo": "código", "textos": "lista de textos", "ip": "dirección IP", "uuid": "identificador",
 }
 
 

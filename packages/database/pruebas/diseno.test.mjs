@@ -102,9 +102,9 @@ test("el diseño aplicado coincide exactamente con el esquema diseñado", () => 
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
-test("hay 85 tablas y todas tienen un identificador UUID", async () => {
+test("hay 97 tablas y todas tienen un identificador UUID", async () => {
   const todas = await nombres(TABLAS);
-  assert.equal(todas.length, 85);
+  assert.equal(todas.length, 97);
   const sin = await nombres(`${TABLAS} AND c.relname NOT IN ('role_permissions','store_settings')
     AND NOT EXISTS (SELECT 1 FROM information_schema.columns k WHERE k.table_schema='public' AND k.table_name=c.relname AND k.column_name='id' AND k.data_type='uuid')`);
   assert.deepEqual(sin, []);
@@ -173,12 +173,12 @@ test("todas las referencias tienen un índice que las cubre", async () => {
 
 test("lo que es historia solo se puede añadir, y lo que es dinero no se puede borrar", async () => {
   const puede = async (tabla, que) => (await raiz.query("SELECT has_table_privilege('zoco_app', $1, $2) AS p", [tabla, que])).rows[0].p;
-  for (const tabla of ["audit_logs", "security_events", "stock_movements", "customer_consents", "order_status_history", "invoices", "page_versions", "store_publications", "publication_pages"]) {
+  for (const tabla of ["audit_logs", "security_events", "stock_movements", "customer_consents", "order_status_history", "invoices", "page_versions", "store_publications", "publication_pages", "discount_redemptions", "gift_card_transactions"]) {
     assert.equal(await puede(tabla, "INSERT"), true, tabla);
     assert.equal(await puede(tabla, "UPDATE"), false, "se puede cambiar " + tabla);
     assert.equal(await puede(tabla, "DELETE"), false, "se puede borrar " + tabla);
   }
-  for (const tabla of ["orders", "payments", "refunds", "returns"]) assert.equal(await puede(tabla, "DELETE"), false, "se puede borrar " + tabla);
+  for (const tabla of ["orders", "payments", "refunds", "returns", "gift_cards"]) assert.equal(await puede(tabla, "DELETE"), false, "se puede borrar " + tabla);
 });
 
 test("no existe ninguna columna donde guardar una tarjeta o su código de seguridad", async () => {
@@ -196,7 +196,7 @@ test("los usuarios de la base de datos de la aplicación no son administradores 
 
 test("los tres roles de partida reciben los permisos nuevos", async () => {
   const r = await raiz.query(`SELECT r.key, count(*)::int AS n FROM roles r JOIN role_permissions rp ON rp.role_id=r.id WHERE r.organization_id IS NULL GROUP BY 1 ORDER BY 1`);
-  assert.deepEqual(r.rows, [{ key: "administrador", n: 24 }, { key: "lector", n: 7 }, { key: "propietario", n: 25 }]);
+  assert.deepEqual(r.rows, [{ key: "administrador", n: 26 }, { key: "lector", n: 7 }, { key: "propietario", n: 27 }]);
 });
 
 // ───────────────────────── Comportamiento, con el usuario de la aplicación ─────────────────────────
@@ -318,6 +318,45 @@ test("cada persona ve solo sus avisos, aunque sean de su misma organización", a
   const deCarmen = await como(d.orgA, d.carmen)((c) => c.query("SELECT title FROM notifications"));
   assert.deepEqual(deCarmen.rows.map((f) => f.title), ["Aviso para Carmen"]);
   assert.equal((await comoB((c) => c.query("SELECT 1 FROM notifications"))).rowCount, 0);
+});
+
+test("cupones, packs y tarjetas regalo: se guardan bien y la base de datos rechaza los datos imposibles", async () => {
+  const t = { organization_id: d.orgA, store_id: d.a1 };
+  const descuento = await comoA((c) => alta(c, "discounts", { ...t, name: "Diez por ciento", kind: "percentage", percent: "0.10" }));
+  await comoA((c) => alta(c, "coupons", { ...t, discount_id: descuento, code: "BIENVENIDA" }));
+  // El código no distingue mayúsculas: «bienvenida» ya existe.
+  await assert.rejects(comoA((c) => alta(c, "coupons", { ...t, discount_id: descuento, code: "bienvenida" })), { code: "23505" });
+  await assert.rejects(comoA((c) => alta(c, "discounts", { ...t, name: "Sin porcentaje", kind: "percentage" })), { code: "23514" });
+  await assert.rejects(comoA((c) => alta(c, "discounts", { ...t, name: "Mil por cien", kind: "percentage", percent: "10" })), { code: "23514" });
+  await assert.rejects(comoA((c) => alta(c, "discount_targets", { ...t, discount_id: descuento })), { code: "23514" });
+  await comoA((c) => alta(c, "discount_targets", { ...t, discount_id: descuento, product_id: d.producto }));
+  await comoA((c) => alta(c, "discount_redemptions", { ...t, discount_id: descuento, order_id: d.pedido, amount: "4.99" }));
+
+  const pack = await comoA((c) => alta(c, "products", { ...t, title: "Pack de dos lámparas", slug: "pack-dos-lamparas", is_bundle: true }));
+  const vPack = await comoA((c) => alta(c, "product_variants", { ...t, product_id: pack, title: "Pack", is_default: true }));
+  await comoA((c) => alta(c, "bundle_items", { ...t, bundle_variant_id: vPack, component_variant_id: d.variante, quantity: 2 }));
+  await assert.rejects(comoA((c) => alta(c, "bundle_items", { ...t, bundle_variant_id: vPack, component_variant_id: vPack })), { code: "23514" });
+
+  const tarjeta = await comoA((c) => alta(c, "gift_cards", { ...t, code_hash: "huella-tarjeta-1", code_last4: "9F2K", currency: "EUR", initial_amount: "50", balance_amount: "50" }));
+  await comoA((c) => alta(c, "gift_card_transactions", { ...t, gift_card_id: tarjeta, order_id: d.pedido, amount: "-20" }));
+  await assert.rejects(comoA((c) => c.query("UPDATE gift_cards SET balance_amount = 80 WHERE id = $1", [tarjeta])), { code: "23514" });
+  await assert.rejects(comoA((c) => c.query("UPDATE gift_cards SET balance_amount = -1 WHERE id = $1", [tarjeta])), { code: "23514" });
+  await assert.rejects(comoA((c) => c.query("UPDATE gift_card_transactions SET amount = 0")), { code: "42501" });
+  for (const tabla of ["discounts", "coupons", "bundle_items", "gift_cards", "gift_card_transactions"])
+    assert.equal((await comoB((c) => c.query(`SELECT 1 FROM "${tabla}"`))).rowCount, 0, tabla);
+});
+
+test("una importación repetida no duplica: cada ficha de origen se apunta una sola vez", async () => {
+  const t = { organization_id: d.orgA, store_id: d.a1 };
+  const trabajo = await comoA((c) => alta(c, "import_jobs", { ...t, source: "woocommerce", entity: "products", total_rows: 2 }));
+  await comoA((c) => alta(c, "import_job_errors", { ...t, import_job_id: trabajo, row_number: 2, message: "Falta el precio" }));
+  const ficha = { ...t, source: "woocommerce", entity_type: "product", external_id: "1001", entity_id: d.producto };
+  await comoA((c) => alta(c, "import_mappings", ficha));
+  await assert.rejects(comoA((c) => alta(c, "import_mappings", ficha)), { code: "23505" });
+  // La misma ficha de origen sí puede existir en otra tienda.
+  await comoA((c) => alta(c, "import_mappings", { ...ficha, store_id: d.a2 }));
+  await assert.rejects(comoA((c) => alta(c, "export_jobs", { organization_id: d.orgA, entity: "customers", format: "exe" })), { code: "23514" });
+  assert.equal((await comoB((c) => c.query("SELECT 1 FROM import_jobs"))).rowCount, 0);
 });
 
 test("los sucesos de seguridad se pueden anotar sin organización, pero no a nombre de otra", async () => {

@@ -1,6 +1,6 @@
 {
   "name": "zoco",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "ZOCO: plataforma privada multi-tienda de comercio electrónico con agentes de IA",
   "packageManager": "pnpm@10.28.0",

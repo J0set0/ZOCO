@@ -11,7 +11,10 @@ PANEL = sys.argv[1].startswith("http")
 ARCHIVO = sys.argv[1].rstrip("/") if PANEL else pathlib.Path(sys.argv[1]).resolve().as_uri()
 RUTAS = sys.argv[3].split(",") if len(sys.argv) > 3 else ["", "tiendas", "productos", "pedidos", "clientes", "marketing", "automatizaciones", "analisis", "plantillas", "apps", "configuracion", "muestra", "no-existe"]
 SALIDA = pathlib.Path(sys.argv[2]); SALIDA.mkdir(parents=True, exist_ok=True)
-ANCHOS = [(360, 740), (390, 844), (768, 1024), (1440, 900)]
+ANCHOS = [(360, 740), (390, 844), (768, 1024), (1100, 800), (1440, 900)]  # 1100: el ordenador más estrecho, donde menos sitio hay
+import os
+if os.environ.get("ZOCO_ANCHOS"):  # para repasar un ancho concreto, por ejemplo ZOCO_ANCHOS=1600x900
+    ANCHOS = [tuple(int(n) for n in par.split("x")) for par in os.environ["ZOCO_ANCHOS"].split(",")]
 PANTALLAS = ["inicio", "tiendas", "crear", "productos", "producto", "pedidos", "clientes", "marketing", "automatizaciones", "analisis", "plantillas", "apps", "configuracion", "editor", "vista"]
 
 MEDIR = r"""() => {
@@ -153,7 +156,14 @@ async def main():
                 ("hoja-config-ia", "location.hash='configuracion'", "Q('[data-accion=cfg-ia]').click()"),
                 ("config-en-pausa", "location.hash='configuracion'", "Q('[data-accion=cfg-ia]').click();Q('[data-accion=parar]').click();Q('[data-accion=confirmar-parar]').click()"),
                 ("editor-movil", "location.hash='editor'", "Q('[data-accion=vista-ed][data-valor=\"1\"]').click()"),
+                ("hoja-asistente-inicio", "location.hash='inicio'", "Q(innerWidth<1000?'#asis-btn':'#asis-lat').click()"),
+                ("hoja-asistente-propuesta", "location.hash='productos'", "Q(innerWidth<1000?'#asis-btn':'#asis-lat').click();Q('[data-accion=as-idea][data-valor=\"2\"]').click()"),
+                ("hoja-asistente-aprobada", "location.hash='pedidos'", "Q(innerWidth<1000?'#asis-btn':'#asis-lat').click();Q('[data-accion=as-idea][data-valor=\"0\"]').click();Q('[data-accion=as-si]').click()"),
+                ("hoja-asistente-respuesta", "location.hash='analisis'", "Q(innerWidth<1000?'#asis-btn':'#asis-lat').click();Q('[data-accion=as-idea][data-valor=\"0\"]').click();Q('#asis-txt').value='Sube todos los precios un diez por ciento y avisa a los clientes por correo electrónico';Q('#f-asis button').click()"),
+                ("hoja-asistente-editor", "location.hash='editor'", "Q(innerWidth<1000?'#asis-btn':'#asis-lat').click();Q('[data-accion=as-idea][data-valor=\"0\"]').click();Q('[data-accion=as-no]').click()"),
             ]
+            # El asistente, abierto en cada pantalla: en ordenador el contenido se aparta y debe seguir cabiendo.
+            pasos += [(f"hoja-asistente-en-{n}", f"location.hash='{n}'", "Q(innerWidth<1000?'#asis-btn':'#asis-lat').click()") for n in PANTALLAS if n != "vista"]
             for paso in pasos:
                 nombre, ir, despues = paso[0], paso[1], paso[2]
                 espera = paso[3] if len(paso) > 3 else 220

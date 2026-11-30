@@ -22,12 +22,23 @@ Cada decisión importante se anota aquí con su motivo.
 | 16 | 30 nov 2026 | El panel se monta solo con las piezas de `apps/admin/componentes`, y todas se ven juntas en `/muestra` | Un fallo de una pieza se arregla una vez y queda arreglado en todas las pantallas |
 | 17 | 30 nov 2026 | Las secciones aún sin conectar enseñan un estado vacío que dice en qué fase llegan; no se dibujan botones que no hacen nada | No aparentar que funciona lo que todavía no existe |
 | 18 | 30 nov 2026 | El tipo de producto de la tienda se guarda como lista cerrada en la base de datos (`store_kind`) | Que ningún error de programación pueda guardar un tipo que no existe |
+| 19 | 30 nov 2026 | Toda referencia entre tablas de datos lleva consigo la tienda o la organización (clave de dos columnas) | Aunque la aplicación se equivocara, la base de datos no deja que un pedido apunte a un producto de otra tienda ni de otra organización |
+| 20 | 30 nov 2026 | La aplicación no puede leer contraseñas ni claves de sesión: se entra por funciones de acceso que pertenecen a otro usuario de la base de datos (`zoco_acceso`) | Un fallo en una consulta de la aplicación no puede exponer contraseñas |
+| 21 | 30 nov 2026 | El diseño de las fases 1 a 3 se guarda aparte (`packages/database/diseno`) y se prueba en una base de datos propia; pasa a migraciones reales cuando se construye cada parte | El diseño se comprueba de verdad sin comprometer la estructura antes de usarla |
+| 22 | 30 nov 2026 | Los sucesos de analítica van a ClickHouse sin datos personales; PostgreSQL guarda solo los resúmenes diarios | El panel va rápido y no se acumulan datos de visitantes |
+| 23 | 30 nov 2026 | Las direcciones de la API siguen el documento (en inglés: `/stores`, `/products`); `/salud` se queda como está | Son nombres técnicos; lo que ve una persona sigue en español |
+| 24 | 30 nov 2026 | Se toma de Amboras: el asistente de IA en cada pantalla y cuatro grupos de funciones (traer datos de otra tienda; cupones, packs y tarjetas regalo; reseñas, fidelización y blog; suscripciones y venta a empresas). El aspecto de ZOCO no cambia | Decisión de quien dirige el proyecto. El reparto por fases está en la hoja de ruta y en REFERENCIAS.md |
+| 25 | 30 nov 2026 | WooCommerce y PrestaShop entran como origen de **datos** (productos, clientes, pedidos). El diseño de esas tiendas no se convierte: se rehace con plantillas de ZOCO | Resuelve la duda pendiente. Convertir temas solo está previsto para Shopify, HTML, React y Next.js |
+| 26 | 30 nov 2026 | El asistente propone y la persona aprueba. Solo actúa por su cuenta en lo que se le autorice expresamente, con límites, y todo queda en el registro de actividad | Coincide con el motor de límites del documento (fase 6) |
+| 27 | 30 nov 2026 | En el panel real el asistente no aparece hasta que funcione (fase 5); en la maqueta sí, simulado | No se dibujan botones que no hacen nada |
+| 28 | 30 nov 2026 | En ordenador el botón del asistente va en el menú lateral; el contenido se aparta al abrirlo solo desde 1.500 px de ancho | Un botón flotante tapaba cifras e interruptores, y en pantallas más estrechas las tablas no caben al lado del asistente |
+| 29 | 30 nov 2026 | Dos columnas en el panel desde 1.300 px de ancho, no desde 1.000 o 1.100 | Al medir en 1.100 px, las cifras y las tarjetas estrechas partían el texto letra a letra |
 
 ## Decisiones pendientes de quien dirige
 
 | Tema | Qué hay que decidir |
 | --- | --- |
-| Importar desde WooCommerce y PrestaShop | La imagen de referencia los enseña y la maqueta los dibuja, pero el plan aprobado solo incluye Shopify, HTML, React y Next.js. No se han añadido al plan. |
+| (ninguna) | La de WooCommerce y PrestaShop quedó resuelta el 30 nov 2026: ver la decisión 25. |
 
 ## Versiones instaladas
 

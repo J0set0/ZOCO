@@ -5,3 +5,4 @@ dist
 *.log
 generated
 __pycache__
+*.rdb

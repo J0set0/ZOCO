@@ -9,6 +9,20 @@
 - **Las plantillas no pueden llevar código**: el validador rechaza scripts y manejadores de eventos, también escondidos en listas u objetos anidados, y archivos fuera de la carpeta `assets/`.
 - **El panel no se deja indexar** por buscadores.
 
+## Lo que ya está diseñado y probado para la fase 1
+
+Probado sobre una base de datos real con el diseño aplicado; falta pasarlo a migraciones y a la API.
+
+- **La aplicación no puede leer contraseñas, ni el secreto del doble paso, ni las claves de sesión**, ni crear personas por su cuenta. Se entra por cuatro funciones de acceso.
+- **Una sesión deja de valer** al caducar, al cerrarla o al desactivar a la persona.
+- **Cada persona ve solo a quienes comparten su organización**, y solo puede cambiar su propio nombre.
+- **Ninguna referencia puede cruzar** de una organización a otra ni de una tienda a otra.
+- **Nunca se guarda una tarjeta**: solo la referencia del proveedor y los cuatro últimos números.
+- **Los archivos de cada organización van en su carpeta**; la base de datos rechaza apuntar uno en la carpeta de otra.
+- **Facturas, movimientos de existencias y permisos de clientes** solo se pueden añadir.
+- **Códigos de tarjetas regalo, claves de la API, enlaces de un solo uso y sesiones**: se guarda su huella, nunca el valor.
+- **La API**: solo es pública la tienda, la entrada, el estado y el aviso de pagos (con firma); todo lo que mueve dinero exige una clave que impide repetirlo.
+
 ## Lo que entra en cada fase
 
 | Fase | Medida |

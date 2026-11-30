@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-/* ZOCO · Maqueta 0.4. Réplica de la imagen de referencia: colores medidos sobre la propia imagen.
+/* ZOCO · Maqueta 0.6. Réplica de la imagen de referencia, más el asistente de IA en cada pantalla. Colores medidos sobre la propia imagen.
    Lateral #18182A, fondo #F6F6FC, tarjetas blancas, violeta #5A48EA→#735BF2, series violeta/azul/verde/rosa. */
 :root{
   --fondo:#F6F6FC; --superficie:#FFFFFF; --superficie-2:#F1EFFB; --linea:#E9E7F5; --linea-2:#D9D6EC;
@@ -42,7 +42,7 @@ svg.ico{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;strok
 /* ── Armazón ── */
 .armazon{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr)}
 .lateral{display:none}
-.cuerpo{min-width:0;padding:var(--e4) var(--e4) calc(var(--barra) + var(--e6) + env(safe-area-inset-bottom,0px))}
+.cuerpo{min-width:0;padding:var(--e4) var(--e4) calc(var(--barra) + var(--e6) + 72px + env(safe-area-inset-bottom,0px))}
 .cabecera{display:flex;align-items:center;justify-content:space-between;gap:var(--e3);min-height:var(--toque);margin-bottom:var(--e5)}
 .cabecera .tit{min-width:0}
 .cabecera .tit p{color:var(--apagado);margin-top:2px}
@@ -104,8 +104,9 @@ svg.ico{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;strok
 .pildora.punto::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px}
 .rejilla{display:grid;gap:var(--e4)}
 .cifras{grid-template-columns:repeat(2,minmax(0,1fr))}
-@media(min-width:1000px){.cifras{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:1300px){.cifras{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .cifra{display:flex;gap:14px;align-items:center;padding:18px 16px}
+.cifra>div{min-width:0}
 .cifra .ic,.ic-l{width:48px;height:48px;border-radius:14px;background:var(--acento-suave);color:var(--acento);display:grid;place-items:center;flex:0 0 auto}
 .cifra .ic svg{width:24px;height:24px;flex-basis:24px}
 .cifra .et{font-size:14px;color:var(--texto);font-weight:500}
@@ -114,7 +115,7 @@ svg.ico{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;strok
 .cifra .val span{font-size:12.5px}
 @media(max-width:999px){.cifra{flex-direction:column;align-items:flex-start;gap:var(--e2);padding:var(--e3) var(--e4)}.cifra .ic{width:40px;height:40px;border-radius:12px}.cifra .val b{font-size:19px}}
 .dos{grid-template-columns:minmax(0,1fr);align-items:start}
-@media(min-width:1100px){.dos{grid-template-columns:minmax(0,2.35fr) minmax(0,1fr);align-items:stretch}.dos.mitad{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}}
+@media(min-width:1300px){.dos{grid-template-columns:minmax(0,2.35fr) minmax(0,1fr);align-items:stretch}.dos.mitad{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}}
 .tres{grid-template-columns:minmax(0,1fr);align-items:start}
 @media(min-width:700px){.tres{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1100px){.tres{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -153,7 +154,7 @@ button.fila:hover,a.fila:hover{border-color:var(--linea-2);background:#FBFAFF}
 .dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--e2) var(--e4);margin:0 0 var(--e4)}
 .dl dt{color:var(--apagado);font-size:14px} .dl dd{margin:0;text-align:right;font-weight:500}
 .tabla{width:100%;border-collapse:separate;border-spacing:0 8px;margin-top:-8px}
-.tabla th{font-size:13.5px;font-weight:500;color:var(--claro);text-align:left;padding:12px var(--e4);background:var(--superficie-2)}
+.tabla th{white-space:nowrap;font-size:13.5px;font-weight:500;color:var(--claro);text-align:left;padding:12px var(--e4);background:var(--superficie-2)}
 .tabla th:first-child{border-radius:12px 0 0 12px}.tabla th:last-child{border-radius:0 12px 12px 0}
 .tabla td{padding:12px var(--e4);vertical-align:middle;background:var(--superficie);border-top:1px solid var(--linea);border-bottom:1px solid var(--linea)}
 .tabla td:first-child{border-left:1px solid var(--linea);border-radius:14px 0 0 14px}.tabla td:last-child{border-right:1px solid var(--linea);border-radius:0 14px 14px 0}
@@ -305,7 +306,7 @@ button.fila:hover,a.fila:hover{border-color:var(--linea-2);background:#FBFAFF}
 .hoja .pie{display:flex;gap:var(--e2);justify-content:flex-end;flex-wrap:wrap;margin-top:var(--e4)}
 .hoja .pie .btn{flex:1 1 140px}
 @media(min-width:1000px){.velo{align-items:center}.hoja{max-width:540px;border-radius:22px;padding:var(--e5)}.hoja .pie .btn{flex:0 0 auto}}
-.breve{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--barra) + var(--e4) + env(safe-area-inset-bottom,0px));z-index:60;background:#18182A;color:#fff;padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;max-width:calc(100vw - 32px);display:none;text-align:center}
+.breve{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--barra) + var(--e4) + 68px + env(safe-area-inset-bottom,0px));z-index:60;background:#18182A;color:#fff;padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;max-width:calc(100vw - 32px);display:none;text-align:center}
 .breve.ver{display:block}
 @media(min-width:1000px){.breve{bottom:var(--e5)}}
 .opciones{display:grid;gap:var(--e2)}
@@ -320,6 +321,52 @@ button.fila:hover,a.fila:hover{border-color:var(--linea-2);background:#FBFAFF}
 .banda{display:flex;align-items:center;justify-content:space-between;gap:var(--e3);flex-wrap:wrap;background:var(--aviso-suave);border:1px solid #E9B47A;border-radius:var(--radio);padding:var(--e3) var(--e4);margin-bottom:var(--e4)}
 .nota-pie{margin-top:var(--e6);font-size:var(--t-mini);color:var(--apagado)}
 @media(prefers-reduced-motion:no-preference){.btn,.lateral a,.opc,.fila{transition:background .12s,border-color .12s}}
+
+/* ───────── Pieza: asistente de IA. Está en todas las pantallas y sabe en cuál estás. Propone; tú apruebas. ───────── */
+.asis-btn{position:fixed;right:var(--e4);bottom:calc(var(--barra) + var(--e4) + env(safe-area-inset-bottom,0px));z-index:35;display:inline-flex;align-items:center;justify-content:center;gap:var(--e2);width:56px;height:56px;border-radius:999px;border:0;background:var(--degradado);color:#fff;font:700 15px/1 var(--letra);cursor:pointer;box-shadow:0 8px 22px rgba(90,72,234,.38)}
+.asis-btn .ico{width:24px;height:24px}
+.asis-btn .tx{display:none}
+.asis-btn.fuera{display:none}
+/* En ordenador el botón vive en el menú lateral, donde no tapa nada. */
+.lateral .asis-lat{display:flex;align-items:center;gap:var(--e3);width:100%;min-height:var(--toque);padding:0 14px;margin-bottom:var(--e2);border:0;border-radius:12px;background:var(--degradado);color:#fff;font:700 15px/1 var(--letra);cursor:pointer;text-align:left}
+.lateral .asis-lat .ico{width:20px;height:20px}
+.asis-fondo{position:fixed;inset:0;z-index:47;background:rgba(15,12,35,.55);display:none}
+.asis-fondo.ver{display:block}
+.asis{position:fixed;left:0;right:0;bottom:0;z-index:48;height:min(86vh,720px);display:none;flex-direction:column;background:var(--superficie);border-top:1px solid var(--linea);border-radius:22px 22px 0 0;box-shadow:0 -12px 40px rgba(24,24,42,.18)}
+.asis.ver{display:flex}
+.asis-cab{display:flex;align-items:center;gap:var(--e3);padding:var(--e4);border-bottom:1px solid var(--linea)}
+.asis-cab .ic-l{width:40px;height:40px;border-radius:12px}
+.asis-cab .tit{flex:1;min-width:0}
+.asis-cab h2{font-size:17px}
+.asis-cab p{color:var(--apagado);font-size:var(--t-mini);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asis-cerrar{flex:0 0 auto;width:var(--toque);height:var(--toque);border-radius:12px;border:1px solid var(--linea-2);background:var(--superficie);color:var(--claro);font-size:22px;line-height:1;cursor:pointer}
+.asis-hilo{flex:1;overflow:auto;padding:var(--e4);display:flex;flex-direction:column;gap:var(--e3)}
+.burbuja{max-width:88%;padding:10px 14px;border-radius:16px;font-size:14.5px;line-height:1.45}
+.burbuja.ia{align-self:flex-start;background:var(--fondo);color:var(--texto);border-bottom-left-radius:6px}
+.burbuja.yo{align-self:flex-end;background:var(--acento);color:#fff;border-bottom-right-radius:6px}
+.propuesta{border:1px solid var(--linea-2);border-radius:14px;padding:var(--e3) var(--e4);display:flex;flex-direction:column;gap:var(--e2);align-items:flex-start}
+.propuesta b{font:700 15px/1.3 var(--titulos)}
+.propuesta ul{margin:0;padding-left:18px;color:var(--claro);font-size:14px}
+.propuesta .acciones{width:100%}
+.propuesta .acciones .btn{flex:1 1 120px}
+.propuesta .nota{color:var(--apagado);font-size:var(--t-mini)}
+.asis-ideas{display:flex;flex-direction:column;gap:var(--e2)}
+.asis-ideas .opcion{min-height:48px;font-size:14.5px}
+.asis-pie{border-top:1px solid var(--linea);padding:var(--e3) var(--e4) calc(var(--e3) + env(safe-area-inset-bottom,0px))}
+.asis-pie form{display:flex;gap:var(--e2)}
+.asis-pie input{flex:1;min-width:0;min-height:var(--toque);padding:0 var(--e3);border:1px solid var(--linea-2);border-radius:var(--radio-ctrl);font:400 16px var(--letra);color:var(--texto);background:var(--superficie)}
+.asis-pie form .btn{flex:0 0 auto;min-width:var(--toque);padding:0 var(--e3)}
+.asis-pie .nota{display:flex;align-items:center;justify-content:space-between;gap:var(--e2);margin-top:var(--e2);color:var(--apagado);font-size:var(--t-mini)}
+.asis-pie .nota span{min-width:0}
+@media(min-width:1000px){
+  .asis-btn{display:none}
+  .asis-fondo.ver{display:none}
+  .asis{left:auto;top:0;width:400px;height:auto;border-radius:0;border-top:0;border-left:1px solid var(--linea);box-shadow:-12px 0 40px rgba(24,24,42,.12)}
+}
+/* En pantallas anchas (1500 px o más) el asistente no tapa nada: el contenido se aparta y sigue entero a su lado.
+   En las más estrechas se pone encima, como en el móvil, porque las tablas no caben a su lado. */
+@media(min-width:1500px){body.con-asis .armazon{margin-right:400px}}
+@media(min-width:1500px) and (max-width:1699px){body.con-asis .cifras{grid-template-columns:repeat(2,minmax(0,1fr))}body.con-asis .dos,body.con-asis .dos.mitad{grid-template-columns:minmax(0,1fr);align-items:start}}
 </style>
 </head>
 <body>
@@ -379,7 +426,7 @@ button.fila:hover,a.fila:hover{border-color:var(--linea-2);background:#FBFAFF}
     <a href="#analisis" data-ir="analisis"><svg class="ico"><use href="#i-analisis"/></svg>Análisis</a>
     <a href="#plantillas" data-ir="plantillas"><svg class="ico"><use href="#i-plantilla"/></svg>Plantillas</a>
     <a href="#apps" data-ir="apps"><svg class="ico"><use href="#i-apps"/></svg>Apps</a>
-    <div class="fin"><a href="#configuracion" data-ir="configuracion"><svg class="ico"><use href="#i-config"/></svg>Configuración</a></div>
+    <div class="fin"><button class="asis-lat" id="asis-lat" aria-haspopup="dialog"><svg class="ico" aria-hidden="true"><use href="#i-ia"/></svg>Asistente de IA</button><a href="#configuracion" data-ir="configuracion"><svg class="ico"><use href="#i-config"/></svg>Configuración</a></div>
   </aside>
   <main class="cuerpo" id="cuerpo"></main>
   <nav class="inferior" aria-label="Menú principal">
@@ -390,6 +437,9 @@ button.fila:hover,a.fila:hover{border-color:var(--linea-2);background:#FBFAFF}
     <button id="b-menu"><svg class="ico"><use href="#i-menu"/></svg>Más</button>
   </nav>
 </div>
+<button class="asis-btn" id="asis-btn" aria-label="Abrir el asistente de IA" aria-haspopup="dialog"><svg class="ico" aria-hidden="true"><use href="#i-ia"/></svg><span class="tx">Asistente</span></button>
+<div class="asis-fondo" id="asis-fondo"></div>
+<aside class="asis" id="asis" role="dialog" aria-labelledby="asis-tit"></aside>
 <div class="velo" id="velo"><div class="hoja" id="hoja" role="dialog" aria-modal="true" aria-labelledby="hoja-tit"></div></div>
 <div class="breve" id="breve" role="status"></div>
 
@@ -799,6 +849,82 @@ function hCfgIa(){abrir('<h2 id="hoja-tit">IA y automatización</h2><p class="su
 function hCfg(t,sub,filas){abrir('<h2 id="hoja-tit">'+t+'</h2><p class="sub">'+sub+'</p><dl class="dl">'+filas.map(function(f){return '<dt>'+f[0]+'</dt><dd>'+f[1]+'</dd>'}).join("")+'</dl><div class="pie"><button class="btn principal" data-cerrar>Cerrar</button></div>')}
 function hParar(){abrir('<h2 id="hoja-tit">¿Parar todos los agentes?</h2><p class="sub">Se detienen las tareas en curso y no se ejecuta nada más hasta que los reanudes. Las propuestas pendientes se conservan.</p><div class="pie"><button class="btn" data-cerrar>Cancelar</button><button class="btn principal" data-accion="confirmar-parar">Sí, parar todo</button></div>')}
 
+/* ───────── Asistente de IA ───────── */
+var P=function(titulo,lineas){return {titulo:titulo,lineas:lineas}};
+var ASIS={
+  inicio:{donde:"Inicio · todas tus tiendas",hola:"Estoy viendo el resumen de tus cuatro tiendas. Puedo explicarte una cifra o preparar un cambio para que lo apruebes.",ideas:[
+    ["¿Por qué ha bajado la conversión de Tienda Home?","La conversión de Tienda Home ha pasado del 3,9 % al 3,1 % esta semana. El cambio coincide con la subida de los gastos de envío del lunes: el 41 % de los carritos se abandona al verlos."],
+    ["Prepara una oferta de fin de semana en Tienda Tech",P("Oferta de fin de semana en Tienda Tech",["10 % de descuento en Auriculares Pro X","Del viernes a las 00:00 al domingo a las 23:59","Aviso por correo a 1.240 clientes que aceptan publicidad"])],
+    ["Envío gratis en Tienda Home a partir de 49 €",P("Envío gratis desde 49 € en Tienda Home",["Hoy el envío cuesta 4,90 € en todos los pedidos","El pedido medio es de 43,20 €: subirlo a 49 € lo cubre","Se probará dos semanas contra la tarifa actual"])]]},
+  tiendas:{donde:"Tiendas",hola:"Aquí tienes tus tiendas. Puedo crear una nueva a partir de una descripción o duplicar una que ya funciona.",ideas:[
+    ["Duplica Tienda Tech para vender en Portugal",P("Nueva tienda: Tienda Tech Portugal",["Copia el diseño y el catálogo de Tienda Tech","Idioma portugués, con textos traducidos por IA para que los revises","Queda en borrador: no se publica sin tu visto bueno"])],
+    ["¿Qué tienda necesita más atención?","Tienda Beauty: lleva 9 días sin productos nuevos y tiene 14 carritos sin recuperar. Las otras tres van por encima de su media."]]},
+  crear:{donde:"Crear tienda",hola:"Cuéntame qué quieres vender y te preparo la tienda: nombre, diseño, páginas y primeros productos.",ideas:[
+    ["Una tienda de láminas y agendas para imprimir en casa",P("Tienda de productos digitales",["Tipo: productos digitales, con entrega por descarga","Plantilla recomendada: Papel, pensada para descargas","Páginas: portada, catálogo, producto, preguntas frecuentes y legales"])],
+    ["Una tienda de accesorios de ciclismo con envío en 24 horas",P("Tienda de productos físicos",["Tipo: productos físicos, con existencias y envíos","Plantilla recomendada: Ruta, con ficha de producto técnica","Envío en 24 horas destacado en la cabecera y en el carrito"])]]},
+  productos:{donde:"Productos",hola:"Estoy viendo tu catálogo. Puedo crear productos, mejorar sus textos o avisarte de lo que se está agotando.",ideas:[
+    ["Mejora los títulos y las descripciones para buscadores",P("Mejorar 12 fichas de producto",["Títulos más claros en 12 productos, sin cambiar el nombre comercial","Descripciones con las características que más se buscan","Podrás ver cada cambio antes y después, y deshacerlo"])],
+    ["¿Qué productos se van a agotar pronto?","Tres productos se quedan sin existencias en menos de una semana al ritmo actual: Auriculares Pro X (quedan 8), Cargador rápido 65 W (quedan 5) y Funda de viaje (quedan 3)."],
+    ["Crea un pack con los dos productos más vendidos",P("Pack: Auriculares Pro X + Funda de viaje",["Precio del pack: 139,00 € (por separado, 152,80 €)","Las existencias se descuentan de cada producto","Queda en borrador hasta que lo apruebes"])]]},
+  producto:{donde:"Análisis de producto",hola:"Estoy viendo el análisis de este producto. Puedo preparar su ficha, su precio o una campaña.",ideas:[
+    ["Prepara la ficha completa de este producto",P("Ficha de Auriculares Pro X",["Título, descripción y cinco ventajas en lenguaje claro","Preguntas frecuentes sacadas de las dudas más habituales","Queda en borrador en Tienda Tech"])],
+    ["¿A qué precio debería venderlo?","Con un coste de 62,00 € y los precios de la competencia entre 119 € y 149 €, un precio de 129,90 € deja un margen del 52 % y queda en el tercio bajo del mercado."]]},
+  pedidos:{donde:"Pedidos",hola:"Estoy viendo tus pedidos. Puedo buscarte uno, preparar un envío o proponerte un reembolso.",ideas:[
+    ["Reembolsa el pedido de Marta Ruiz, llegó dañado",P("Reembolso del pedido de Marta Ruiz",["Importe: 49,90 €, a la misma tarjeta con la que pagó","Las existencias no vuelven al almacén: el producto está dañado","Correo de disculpa con el justificante del reembolso"])],
+    ["¿Qué pedidos llevan más de dos días sin enviar?","Hay 4 pedidos pagados hace más de 48 horas y aún sin enviar, todos de Tienda Home. Tres esperan existencias de «Lámpara de mesa»."]]},
+  clientes:{donde:"Clientes",hola:"Estoy viendo tus clientes. Puedo agruparlos, buscar a los que no vuelven o preparar un mensaje.",ideas:[
+    ["Agrupa a quienes compraron hace más de 90 días",P("Nuevo grupo: clientes por recuperar",["186 clientes con una compra y ninguna en los últimos 90 días","Solo entran quienes aceptan publicidad","El grupo se actualiza solo cada día"])],
+    ["¿Quiénes son mis mejores clientes?","El 8 % de tus clientes hace el 31 % de las ventas. Son 96 personas con tres o más pedidos y un gasto medio de 312 €."]]},
+  marketing:{donde:"Marketing IA",hola:"Estoy viendo tus campañas. Puedo preparar una nueva o decirte cuál está rindiendo peor.",ideas:[
+    ["Prepara un correo para recuperar carritos",P("Correo de carrito sin terminar",["Se envía una hora después de dejar el carrito","Asunto: «Te has dejado algo en el carrito»","Solo a quien ha dado su correo y acepta recibirlos"])],
+    ["¿Qué campaña debería parar?","«Rebajas de otoño» en Tienda Beauty: ha gastado 180 € y ha traído 2 pedidos. Las demás recuperan lo invertido."]]},
+  automatizaciones:{donde:"Automatizaciones IA",hola:"Aquí decides qué hace la plataforma sola. Puedo explicarte cada automatización o proponerte cuál activar.",ideas:[
+    ["¿Cuál me conviene activar primero?","La recuperación de carritos: hay 37 carritos sin terminar esta semana y es la que antes se nota en las ventas."],
+    ["Activa los avisos de pocas existencias",P("Activar avisos de pocas existencias",["Aviso en el panel cuando queden menos de 5 unidades","Solo avisa: no compra nada sin tu permiso","Se puede desactivar aquí mismo cuando quieras"])]]},
+  analisis:{donde:"Analítica IA",hola:"Estoy viendo tus cifras. Pregúntame por qué ha cambiado algo y te lo explico con los datos.",ideas:[
+    ["¿Por qué subieron las ventas la semana pasada?","Subieron un 18 % por dos motivos: la campaña de correo del martes trajo 64 pedidos y Auriculares Pro X volvió a tener existencias."],
+    ["Envíame este informe cada lunes",P("Informe semanal por correo",["Ventas, pedidos, conversión y margen de las cuatro tiendas","Cada lunes a las 8:00, a tu correo","Se puede parar desde la sección de informes"])]]},
+  plantillas:{donde:"Plantillas",hola:"Estoy viendo tu biblioteca. Puedo adaptar una plantilla a tu marca o traer tu tienda de otra plataforma.",ideas:[
+    ["Trae mi tienda de WooCommerce",P("Traer una tienda de WooCommerce",["Productos, clientes y pedidos, con sus direcciones antiguas redirigidas","Antes de traer nada verás un informe de lo encontrado","Si se repite, no duplica: cada ficha se trae una sola vez"])],
+    ["Adapta esta plantilla a los colores de Tienda Beauty",P("Adaptar la plantilla a Tienda Beauty",["Colores y tipografías de la marca en todas las páginas","Se guarda como versión nueva: la original no se toca","Vista previa en móvil y ordenador antes de asignarla"])]]},
+  apps:{donde:"Apps e integraciones",hola:"Aquí conectas pagos, envíos y anuncios. Puedo decirte qué falta para empezar a vender.",ideas:[
+    ["¿Qué necesito conectar para cobrar?","Solo una forma de pago. Con Stripe puedes cobrar con tarjeta y Bizum; se conecta en unos minutos y el dinero va directo a tu cuenta."]]},
+  configuracion:{donde:"Configuración",hola:"Aquí están tu cuenta y los límites de la IA. Puedo explicarte qué hago sola y qué te pregunto siempre.",ideas:[
+    ["¿Qué puedes hacer sin preguntarme?","Ahora mismo, nada que cambie tu tienda: todo lo propongo y tú lo apruebas. Si quieres, puedes darme permiso para cosas concretas, como reembolsos por debajo de un importe."],
+    ["Déjame aprobar sola los reembolsos de menos de 20 €",P("Permiso: reembolsos de menos de 20 €",["Podré aprobar reembolsos de hasta 20,00 € sin preguntarte","Como mucho 5 al día; el resto te los sigo proponiendo","Cada uno queda en el registro de actividad"])]]},
+  editor:{donde:"Editor de tienda",hola:"Estoy viendo la página que editas. Dime qué quieres cambiar y te lo enseño antes de guardarlo.",ideas:[
+    ["Haz la portada más limpia y con el botón más visible",P("Rediseñar la portada",["Menos texto en la cabecera y un solo botón principal","Los productos destacados suben por encima de las opiniones","Se guarda como borrador: lo publicado no cambia"])],
+    ["Añade una sección de preguntas frecuentes",P("Nueva sección: preguntas frecuentes",["Seis preguntas sobre envíos, devoluciones y pagos","Debajo de los productos destacados","Podrás editar cada respuesta"])]]}
+};
+var asis={abierto:false,hilo:[],donde:""};
+function asisCtx(){return ASIS[actual()]||ASIS.inicio}
+function asisPendiente(){return asis.hilo.some(function(m){return m.q==="prop"&&m.estado==="pendiente"})}
+function asisPintar(){
+  var c=asisCtx(), h='<div class="asis-cab"><span class="ic-l"><svg class="ico" aria-hidden="true"><use href="#i-ia"/></svg></span><div class="tit"><h2 id="asis-tit">Asistente de IA</h2><p>Estás en: '+esc(c.donde)+'</p></div><button class="asis-cerrar" data-accion="as-cerrar" aria-label="Cerrar el asistente">×</button></div><div class="asis-hilo" id="asis-hilo">';
+  asis.hilo.forEach(function(m,i){
+    if(m.q==="prop"){
+      h+='<div class="propuesta"><span class="pildora '+(m.estado==="aprobada"?"bien":m.estado==="descartada"?"":"acento")+'">'+(m.estado==="aprobada"?"Aprobada":m.estado==="descartada"?"Descartada":"Propuesta")+'</span><b>'+esc(m.titulo)+'</b><ul>'+m.lineas.map(function(l){return '<li>'+esc(l)+'</li>'}).join("")+'</ul>';
+      if(m.estado==="pendiente")h+='<div class="acciones"><button class="btn principal" data-accion="as-si" data-valor="'+i+'"><svg class="ico"><use href="#i-ok"/></svg>Aprobar</button><button class="btn" data-accion="as-no" data-valor="'+i+'">Descartar</button></div>';
+      else h+='<span class="nota">'+(m.estado==="aprobada"?"Hecho. Queda apuntado en el registro de actividad.":"No se ha cambiado nada.")+'</span>';
+      h+='</div>';
+    } else h+='<div class="burbuja '+m.q+'">'+esc(m.t)+'</div>';
+  });
+  if(!asisPendiente())h+='<div class="asis-ideas">'+c.ideas.map(function(x,i){return '<button class="opcion" data-accion="as-idea" data-valor="'+i+'">'+esc(x[0])+'</button>'}).join("")+'</div>';
+  h+='</div><div class="asis-pie"><form id="f-asis" autocomplete="off"><label class="oculto" for="asis-txt">Escribe lo que necesitas</label><input id="asis-txt" placeholder="Escribe lo que necesitas" enterkeyhint="send"><button class="btn principal" type="submit" aria-label="Enviar"><svg class="ico"><use href="#i-flecha"/></svg></button></form><div class="nota"><span>Propone y tú apruebas. Nada cambia sin tu visto bueno.</span></div></div>';
+  $("#asis").innerHTML=h; var hilo=$("#asis-hilo"); hilo.scrollTop=hilo.scrollHeight;
+}
+function asisEmpezar(){var c=asisCtx();asis.donde=actual();asis.hilo=[{q:"ia",t:c.hola}]}
+function asisAbrir(){asis.abierto=true;asisEmpezar();asisPintar();$("#asis").classList.add("ver");$("#asis-fondo").classList.add("ver");$("#asis-btn").classList.add("fuera");document.body.classList.add("con-asis");if(innerWidth<1000)document.body.style.overflow="hidden";$(".asis-cerrar").focus()}
+function asisCerrar(){asis.abierto=false;$("#asis").classList.remove("ver");$("#asis-fondo").classList.remove("ver");$("#asis-btn").classList.remove("fuera");document.body.classList.remove("con-asis");document.body.style.overflow="";$(innerWidth<1000?"#asis-btn":"#asis-lat").focus()}
+function asisIdea(i){var x=asisCtx().ideas[i];asis.hilo.push({q:"yo",t:x[0]});if(typeof x[1]==="string")asis.hilo.push({q:"ia",t:x[1]});else{asis.hilo.push({q:"ia",t:"Esto es lo que haría. Revísalo y decide:"});asis.hilo.push({q:"prop",titulo:x[1].titulo,lineas:x[1].lineas,estado:"pendiente"})}asisPintar()}
+function asisDecidir(i,si){asis.hilo[i].estado=si?"aprobada":"descartada";asisPintar()}
+function asisEscribir(t){asis.hilo.push({q:"yo",t:t});asis.hilo.push({q:"ia",t:asisPendiente()?"Antes de seguir, aprueba o descarta la propuesta que tienes arriba.":"Esto es una maqueta: el asistente de verdad llega con la fase 5 del proyecto. Toca una de las sugerencias para ver cómo propone un cambio y espera tu visto bueno."});asisPintar()}
+$("#asis-btn").addEventListener("click",asisAbrir);
+$("#asis-lat").addEventListener("click",function(){if(asis.abierto)asisCerrar();else asisAbrir()});
+$("#asis-fondo").addEventListener("click",asisCerrar);
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&asis.abierto&&!velo.classList.contains("ver"))asisCerrar()});
+window.addEventListener("hashchange",function(){$("#asis-btn").classList.toggle("fuera",asis.abierto||actual()==="vista");if(asis.abierto){if(innerWidth<1000)asisCerrar();else{asisEmpezar();asisPintar()}}});
+
 /* ───────── Navegación y acciones ───────── */
 var PANT={inicio:pInicio,tiendas:pTiendas,crear:pCrear,productos:pProductos,producto:pProducto,pedidos:pPedidos,clientes:pClientes,marketing:pMarketing,automatizaciones:pAuto,analisis:pAnalisis,plantillas:pPlantillas,apps:pApps,configuracion:pConfig,editor:pEditor,vista:pVista};
 var MARCA={crear:"tiendas",editor:"tiendas",vista:"tiendas",producto:"productos"};
@@ -816,6 +942,9 @@ document.addEventListener("click",function(e){
   if(e.target.closest("#b-menu")){hMenu();return}
   var b=e.target.closest("[data-accion]"); if(!b||b.disabled) return;
   var a=b.dataset.accion, v=b.dataset.valor, x, n=estado.nueva;
+  if(a==="as-cerrar"){asisCerrar();return}
+  if(a==="as-idea"){asisIdea(+v);return}
+  if(a==="as-si"||a==="as-no"){asisDecidir(+v,a==="as-si");return}
   if(a==="empezar-crear"){reiniciarCrear();if(actual()==="crear")pintar()}
   else if(a==="f-prod"){estado.fProd=v;pintar()}
   else if(a==="f-ped"){estado.fPed=v;pintar()}
@@ -894,6 +1023,7 @@ document.addEventListener("change",function(e){
 });
 document.addEventListener("submit",function(e){
   e.preventDefault();
+  if(e.target.id==="f-asis"){var txt=$("#asis-txt").value.trim();if(txt)asisEscribir(txt);var ent=$("#asis-txt");if(ent)ent.focus();return}
   if(e.target.id==="f-prod"){
     var nom=$("#pr-nombre").value.trim(), pr=parseFloat($("#pr-precio").value.replace(",",".")), dig=e.target.dataset.tipo==="digital";
     $("#pr-err").textContent=nom?"":"Escribe el nombre del producto."; $("#pr-err2").textContent=pr>0?"":"Escribe un precio mayor que cero, por ejemplo 19,90.";
@@ -913,6 +1043,7 @@ document.addEventListener("submit",function(e){
   }
 });
 pintar();
+$("#asis-btn").classList.toggle("fuera",actual()==="vista");
 })();
 </script>
 </body>

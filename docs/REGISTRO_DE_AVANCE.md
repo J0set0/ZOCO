@@ -1,5 +1,38 @@
 # Registro de avance
 
+## Entrega 0.6 · 30 nov 2026
+
+**Qué queda hecho**
+
+- **Diseño de la base de datos de las fases 1 a 3** (`BASE_DE_DATOS_FASES_1_3.md`): 87 tablas nuevas, 27 listas cerradas y 23 permisos nuevos. No es solo un documento: se aplica a un PostgreSQL real y se comprueba con 27 pruebas.
+- **Diseño de la API de las fases 1 a 3** (`API.md`): 280 direcciones, con quién puede usar cada una y en qué fase llega. El contrato es un documento OpenAPI 3.1 válido, comprobado con 8 pruebas.
+- **Lo elegido de Amboras** entra en el plan (`REFERENCIAS.md`): asistente de IA en cada pantalla y los cuatro grupos de funciones. El aspecto no cambia.
+- **Maqueta 0.6**: el asistente de IA está en todas las pantallas. Sabe en cuál estás, sugiere qué pedirle, enseña la propuesta y espera a que la apruebes o la descartes. Es una simulación: el de verdad llega en la fase 5.
+
+**Pruebas:** 80 de 80 superadas (17 de plantillas, 42 de base de datos, 12 de API, 2 del trabajador y 7 del panel).
+
+**Control de diseño:** maqueta, 300 vistas (60 estados en 360, 390, 768, 1100 y 1440 px) más 120 en 1500 y 1600 px, sin fallos en la última pasada. Panel real, 73 vistas, sin fallos.
+
+**Fallos que encontró la revisión a ojo y que el medidor no veía** (ya corregidos, en la maqueta y en el panel):
+
+- En ordenadores estrechos (1.100 px) las cuatro cifras en fila y la tarjeta «Ideas de la IA» partían el texto letra a letra. Ahora las dos columnas empiezan en 1.300 px.
+- El botón flotante del asistente tapaba cifras e interruptores en ordenador. Ahora va en el menú lateral.
+- Con el asistente abierto a 1.440 px, las tablas quedaban sin sitio. Ahora el contenido solo se aparta desde 1.500 px; por debajo, el asistente se pone encima.
+- Una cabecera de tabla partida («Pedid-os»).
+- El aviso breve salía encima del asistente.
+
+Por eso el control mide ahora también en 1.100 px.
+
+**Lo que no se ha podido probar**
+
+- La tabla de sucesos de analítica: no hay ClickHouse en el entorno de trabajo.
+- Un móvil real y un revisor independiente (sigue siendo una pasada propia en frío).
+- El asistente con el teclado del móvil abierto.
+
+**Límite conocido de la maqueta:** entre 1.000 y 1.499 px de ancho el asistente tapa la parte derecha del contenido mientras está abierto.
+
+**Siguiente:** revisión de cierre de la fase 0 y comienzo de la fase 1.
+
 ## Entrega 0.5 · 30 nov 2026
 
 **Qué funciona**

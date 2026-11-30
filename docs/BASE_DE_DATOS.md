@@ -52,8 +52,29 @@ Sin organización fijada, las tablas protegidas no devuelven nada. Las migracion
 
 Además, un dominio o unos ajustes no pueden apuntar a una tienda de otra organización: lo impide una clave compuesta (`store_id`, `organization_id`).
 
+## Diseño de las fases 1 a 3
+
+El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 10 actuales suman 97. El diseño no está todavía en la base de datos real: vive en `packages/database/diseno` y pasa a migraciones cuando se construye cada parte.
+
+**Cómo se ha comprobado.** Las pruebas crean una base de datos aparte, le aplican las migraciones reales, después el paso que lleva del esquema actual al diseñado y después las reglas. Sobre esa base de datos comprueban, con 27 pruebas:
+
+- Que lo aplicado coincide exactamente con el esquema diseñado.
+- Que todas las tablas con datos de una organización están protegidas, y que las que no lo están son las siete previstas.
+- Que ninguna referencia puede cruzar de una organización a otra, ni de una tienda a otra.
+- Que el dinero es decimal exacto, las fechas llevan zona horaria y todas las referencias tienen índice.
+- Que la historia (movimientos, facturas, permisos de clientes, auditoría) solo se puede añadir, y que pedidos y cobros no se pueden borrar.
+- Que no existe ninguna columna donde guardar una tarjeta.
+- Que una compra completa, con producto físico y digital, se guarda y otra organización no ve nada de ella.
+- Que la aplicación no puede leer contraseñas y que se entra por las funciones de acceso.
+
+**Lo que aporta al esquema actual.** Tres índices que faltaban en referencias de las tablas actuales, y la relación de `memberships` con su tienda pasa a llevar también la organización.
+
+**Para cambiar el diseño:** se edita `packages/database/diseno/definicion.py` y se ejecuta `pnpm --filter @zoco/database disenar`.
+
 ## Pendiente conocido
 
-- La tabla `users` es común y la aplicación puede leerla entera. En la fase 1 se limita con funciones de acceso (buscar por correo al entrar, y listar solo los miembros de la organización).
+- La tabla `users` es común y la aplicación puede leerla entera. El diseño de la fase 1 ya lo corrige y está probado (funciones de acceso); falta pasarlo a una migración real.
+- La contraseña de los clientes de las tiendas (`customers.password_hash`) tendrá el mismo trato que la de las personas del panel cuando se construya la cuenta de cliente (fase 2).
+- La tabla de sucesos de analítica (`diseno/eventos-clickhouse.sql`) no se ha podido ejecutar: en el entorno de trabajo no hay ClickHouse.
 - La extensión `pgvector` se activa en la fase 5, con las tablas de memoria de la IA.
 - El resto de dominios del documento (catálogo, existencias, clientes, pedidos, plantillas, IA, experimentos, analítica) entran con su fase.

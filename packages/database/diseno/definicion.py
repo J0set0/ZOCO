@@ -26,7 +26,7 @@ def enum(nombre, tabla, valores):
 
 
 def c(nombre, tipo, defecto=None, nulo=False):
-    """Una columna. Tipos: texto, entero, grande, si_no, dinero, tasa, numero, fecha_hora, fecha, json,
+    """Una columna. Tipos: texto, codigo (texto que no distingue mayúsculas), entero, grande, si_no, dinero, tasa, numero, fecha_hora, fecha, json,
     moneda, pais, correo, textos, ip, uuid, o el nombre de una lista cerrada."""
     return {"nombre": nombre, "tipo": tipo, "defecto": defecto, "nulo": nulo}
 
@@ -87,6 +87,8 @@ PERMISOS = {
     "analitica.ver": ("Ver la analítica y las comparativas", True),
     "informes.gestionar": ("Crear y programar informes", False),
     "alertas.gestionar": ("Configurar alertas y atenderlas", False),
+    "datos.importar": ("Traer productos, clientes y pedidos de un archivo o de otra tienda", False),
+    "descuentos.gestionar": ("Crear descuentos, cupones y tarjetas regalo", False),
 }
 
 # ───────────────────────── Listas cerradas ─────────────────────────
@@ -115,6 +117,8 @@ enum("PageStatus", "page_status", "draft published")
 enum("LinkKind", "link_kind", "page product category url")
 enum("ReportRunStatus", "report_run_status", "queued running done failed")
 enum("AlertStatus", "alert_status", "open acknowledged resolved")
+enum("JobStatus", "job_status", "queued running done failed cancelled")
+enum("DiscountKind", "discount_kind", "percentage fixed_amount free_shipping buy_x_get_y")
 
 NO_NEGATIVO = lambda tabla, *cols: [f'ALTER TABLE "{tabla}" ADD CONSTRAINT "{tabla}_{col}_no_negativo" CHECK ("{col}" >= 0);' for col in cols]
 POSITIVO = lambda tabla, col: [f'ALTER TABLE "{tabla}" ADD CONSTRAINT "{tabla}_{col}_positivo" CHECK ("{col}" > 0);']
@@ -179,8 +183,11 @@ t("ShippingZone", "shipping_zones", 1, "tienda", "Zonas de envío: a qué paíse
   [c("name", "texto"), c("countries", "textos")])
 t("ShippingMethod", "shipping_methods", 1, "tienda", "Formas de envío de cada zona, con su precio y su plazo",
   [c("name", "texto"), c("carrier", "texto", nulo=True), c("price", "dinero"), c("free_over", "dinero", nulo=True),
-   c("min_days", "entero", nulo=True), c("max_days", "entero", nulo=True), c("is_enabled", "si_no", True), c("position", "entero", 0)],
-  [r("zone", "shipping_zones", borrar="Cascade")], sql=NO_NEGATIVO("shipping_methods", "price", "free_over"))
+   c("min_order_amount", "dinero", nulo=True), c("max_order_amount", "dinero", nulo=True), c("min_weight_grams", "entero", nulo=True),
+   c("max_weight_grams", "entero", nulo=True), c("min_days", "entero", nulo=True), c("max_days", "entero", nulo=True),
+   c("is_enabled", "si_no", True), c("position", "entero", 0)],
+  [r("zone", "shipping_zones", borrar="Cascade")],
+  sql=NO_NEGATIVO("shipping_methods", "price", "free_over", "min_order_amount", "max_order_amount", "min_weight_grams", "max_weight_grams"))
 
 # ═════════════════════════ FASE 1 · Archivos ═════════════════════════
 t("Asset", "assets", 1, "tienda?", "Archivos subidos: fotos, vídeos y lo que se descarga. Cada organización tiene su carpeta",
@@ -197,7 +204,7 @@ t("ProductCategory", "product_categories", 1, "tienda", "Categorías de producto
   [r("parent", "product_categories", nulo=True), r("image", "assets", nulo=True)], unicos=[["store_id", "slug"]])
 t("Product", "products", 1, "tienda", "Los productos. Cada uno se envía o se descarga",
   [c("title", "texto"), c("slug", "texto"), c("description", "texto", nulo=True), c("status", "ProductStatus", "draft"),
-   c("delivery", "ProductDelivery", "shipped"), c("vendor", "texto", nulo=True), c("seo_title", "texto", nulo=True),
+   c("delivery", "ProductDelivery", "shipped"), c("is_bundle", "si_no", False), c("vendor", "texto", nulo=True), c("seo_title", "texto", nulo=True),
    c("seo_description", "texto", nulo=True), c("published_at", "fecha_hora", nulo=True)],
   [r("tax_class", "tax_classes", nulo=True)], unicos=[["store_id", "slug"]], indices=[["store_id", "status"]], borrado="marcar")
 t("ProductCategoryLink", "product_category_links", 1, "tienda", "En qué categorías está cada producto",
@@ -233,6 +240,12 @@ t("DigitalFile", "digital_files", 1, "tienda", "El archivo que recibe quien comp
   [c("name", "texto"), c("version", "texto", "1"), c("download_limit", "entero", nulo=True), c("expires_days", "entero", nulo=True)],
   [r("variant", "product_variants", borrar="Cascade"), r("asset", "assets")],
   sql=NO_NEGATIVO("digital_files", "download_limit", "expires_days"))
+
+t("BundleItem", "bundle_items", 2, "tienda", "De qué variantes se compone un pack y cuántas unidades lleva de cada una",
+  [c("quantity", "entero", 1)],
+  [r("bundle_variant", "product_variants", borrar="Cascade"), r("component_variant", "product_variants")],
+  unicos=[["bundle_variant_id", "component_variant_id"]],
+  sql=POSITIVO("bundle_items", "quantity") + ['ALTER TABLE "bundle_items" ADD CONSTRAINT "bundle_items_no_consigo_mismo" CHECK ("bundle_variant_id" <> "component_variant_id");'])
 
 # ═════════════════════════ FASE 1 · Existencias ═════════════════════════
 t("Warehouse", "warehouses", 1, "org", "Almacenes de la organización",
@@ -364,7 +377,63 @@ t("DownloadGrant", "download_grants", 1, "tienda", "Permiso de descarga que reci
   [r("order_item", "order_items", borrar="Cascade"), r("digital_file", "digital_files"), r("customer", "customers", nulo=True)],
   unicos=[["token_hash"]], sql=NO_NEGATIVO("download_grants", "downloads_count", "download_limit"))
 
+# ═════════════════════════ FASE 1 · Traer y sacar datos ═════════════════════════
+t("ImportJob", "import_jobs", 1, "tienda", "Cada importación de productos, clientes o pedidos desde un archivo o desde otra tienda, con su avance",
+  [c("source", "texto"), c("entity", "texto"), c("status", "JobStatus", "queued"), c("options", "json", "{}"), c("total_rows", "entero", 0),
+   c("processed_rows", "entero", 0), c("created_rows", "entero", 0), c("updated_rows", "entero", 0), c("failed_rows", "entero", 0),
+   c("error", "texto", nulo=True), c("started_at", "fecha_hora", nulo=True), c("finished_at", "fecha_hora", nulo=True)],
+  [r("asset", "assets", nulo=True), r("created_by", "users", nulo=True, borrar="SetNull")], indices=[["store_id", "created_at"]],
+  sql=NO_NEGATIVO("import_jobs", "total_rows", "processed_rows", "created_rows", "updated_rows", "failed_rows"))
+t("ImportJobError", "import_job_errors", 1, "tienda", "Las filas de una importación que no se han podido traer, con el motivo",
+  [c("row_number", "entero"), c("message", "texto"), c("data", "json", "{}")], [r("import_job", "import_jobs", borrar="Cascade")],
+  sin_actualizar=True)
+t("ImportMapping", "import_mappings", 1, "tienda", "Qué ficha de ZOCO corresponde a cada ficha de la tienda de origen, para no duplicar al repetir una importación",
+  [c("source", "texto"), c("entity_type", "texto"), c("external_id", "texto"), c("entity_id", "uuid")],
+  unicos=[["store_id", "source", "entity_type", "external_id"]], indices=[["entity_id"]], sin_actualizar=True)
+t("ExportJob", "export_jobs", 1, "tienda?", "Cada exportación de datos a un archivo, que caduca a los pocos días",
+  [c("entity", "texto"), c("format", "texto", "csv"), c("status", "JobStatus", "queued"), c("filters", "json", "{}"),
+   c("error", "texto", nulo=True), c("finished_at", "fecha_hora", nulo=True), c("expires_at", "fecha_hora", nulo=True)],
+  [r("asset", "assets", nulo=True), r("created_by", "users", nulo=True, borrar="SetNull")],
+  sql=['ALTER TABLE "export_jobs" ADD CONSTRAINT "export_jobs_formato_valido" CHECK ("format" IN (\'csv\', \'json\', \'zip\'));'])
+
+# ═════════════════════════ FASE 2 · Descuentos, cupones y tarjetas regalo ═════════════════════════
+t("Discount", "discounts", 2, "tienda", "Descuentos: porcentaje, importe fijo, envío gratis o «lleva X y paga Y». Automáticos o con cupón",
+  [c("name", "texto"), c("kind", "DiscountKind"), c("percent", "tasa", nulo=True), c("amount", "dinero", nulo=True), c("currency", "moneda", nulo=True),
+   c("buy_quantity", "entero", nulo=True), c("get_quantity", "entero", nulo=True), c("min_order_amount", "dinero", nulo=True),
+   c("is_automatic", "si_no", False), c("is_combinable", "si_no", False), c("is_enabled", "si_no", True), c("usage_limit", "entero", nulo=True),
+   c("usage_limit_per_customer", "entero", nulo=True), c("times_used", "entero", 0), c("starts_at", "fecha_hora", nulo=True),
+   c("ends_at", "fecha_hora", nulo=True)],
+  borrado="marcar",
+  sql=NO_NEGATIVO("discounts", "amount", "min_order_amount", "times_used", "usage_limit", "usage_limit_per_customer") + [
+      'ALTER TABLE "discounts" ADD CONSTRAINT "discounts_percent_entre_0_y_1" CHECK ("percent" IS NULL OR ("percent" > 0 AND "percent" <= 1));',
+      'ALTER TABLE "discounts" ADD CONSTRAINT "discounts_datos_segun_tipo" CHECK (("kind" = \'percentage\' AND "percent" IS NOT NULL) OR ("kind" = \'fixed_amount\' AND "amount" IS NOT NULL AND "currency" IS NOT NULL) OR ("kind" = \'free_shipping\') OR ("kind" = \'buy_x_get_y\' AND "buy_quantity" > 0 AND "get_quantity" > 0));'])
+t("DiscountTarget", "discount_targets", 2, "tienda", "A qué productos o categorías se aplica un descuento. Sin filas, se aplica a todo el pedido",
+  [], [r("discount", "discounts", borrar="Cascade"), r("product", "products", nulo=True, borrar="Cascade"),
+       r("category", "product_categories", nulo=True, borrar="Cascade")], sin_actualizar=True,
+  sql=['ALTER TABLE "discount_targets" ADD CONSTRAINT "discount_targets_uno_u_otro" CHECK (("product_id" IS NULL) <> ("category_id" IS NULL));'])
+t("Coupon", "coupons", 2, "tienda", "Códigos de cupón de un descuento",
+  [c("code", "codigo"), c("usage_limit", "entero", nulo=True), c("times_used", "entero", 0), c("expires_at", "fecha_hora", nulo=True),
+   c("is_enabled", "si_no", True)],
+  [r("discount", "discounts", borrar="Cascade")], unicos=[["store_id", "code"]], sql=NO_NEGATIVO("coupons", "usage_limit", "times_used"))
+t("DiscountRedemption", "discount_redemptions", 2, "tienda", "Cada vez que un pedido usa un descuento, con lo que ahorró",
+  [c("amount", "dinero")], [r("discount", "discounts"), r("coupon", "coupons", nulo=True), r("order", "orders", borrar="Cascade"),
+                            r("customer", "customers", nulo=True)],
+  borrado="nunca", solo_anadir=True, sql=NO_NEGATIVO("discount_redemptions", "amount"))
+t("GiftCard", "gift_cards", 2, "tienda", "Tarjetas regalo. Se guarda la huella del código y sus cuatro últimos caracteres, nunca el código",
+  [c("code_hash", "texto"), c("code_last4", "texto"), c("currency", "moneda"), c("initial_amount", "dinero"), c("balance_amount", "dinero"),
+   c("expires_at", "fecha_hora", nulo=True), c("disabled_at", "fecha_hora", nulo=True)],
+  [r("customer", "customers", nulo=True), r("order_item", "order_items", nulo=True)], unicos=[["code_hash"]], borrado="nunca", sin_borrar=True,
+  sql=POSITIVO("gift_cards", "initial_amount") + ['ALTER TABLE "gift_cards" ADD CONSTRAINT "gift_cards_saldo_valido" CHECK ("balance_amount" >= 0 AND "balance_amount" <= "initial_amount");'])
+t("GiftCardTransaction", "gift_card_transactions", 2, "tienda", "Cada carga y cada gasto de una tarjeta regalo",
+  [c("amount", "dinero"), c("note", "texto", nulo=True)], [r("gift_card", "gift_cards"), r("order", "orders", nulo=True)],
+  borrado="nunca", solo_anadir=True,
+  sql=['ALTER TABLE "gift_card_transactions" ADD CONSTRAINT "gift_card_transactions_amount_no_cero" CHECK ("amount" <> 0);'])
+
 # ═════════════════════════ FASE 2 · Tienda pública ═════════════════════════
+t("Translation", "translations", 2, "tienda", "Traducciones de los textos de la tienda (productos, categorías, páginas), hechas por IA o a mano",
+  [c("entity_type", "texto"), c("entity_id", "uuid"), c("field", "texto"), c("language", "texto"), c("value", "texto"),
+   c("is_machine", "si_no", False), c("reviewed_at", "fecha_hora", nulo=True)],
+  unicos=[["store_id", "entity_type", "entity_id", "field", "language"]])
 t("Theme", "themes", 2, "tienda", "Temas de cada tienda: colores, tipografías y medidas. Solo uno está activo",
   [c("name", "texto"), c("design_tokens", "json", "{}"), c("is_active", "si_no", False)],
   sql=UNO_POR("themes", "un_tema_activo", '"store_id"', '"is_active"'))
