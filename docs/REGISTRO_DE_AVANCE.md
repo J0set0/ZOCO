@@ -14,6 +14,15 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Maqueta de las plantillas de la tienda · 30 nov 2026
+
+Con la fase 1 hecha (salvo VeriFactu, que pasa a octubre de 2028), está lista la maqueta navegable que pediste para elegir el aspecto de la tienda pública: **Lujo sereno, Vende rápido, Gran catálogo y Moda editorial**. Cada una con portada, colección, ficha de producto y cesta, en ordenador y en móvil (32 pantallas más la de entrada), enlazadas entre sí para recorrerlas tocando.
+
+- Cada plantilla con una tienda inventada de su sector: Casa Albar (piel), Voltio (pequeño electrodoméstico), Almacenes Mancha (de todo para la casa) y Lino Sur (ropa).
+- Revisada en el navegador en 360, 390, 768 y 1440 px: nada se sale a lo ancho, ningún texto se corta y todo lo que se toca mide al menos 44 px. Las cuentas de cada cesta cuadran.
+- **Lo que no es todavía:** los productos son dibujos en lugar de fotos; en el navegador de revisión no cargaban las letras de Google, así que el tamaño exacto de algún texto puede variar un poco en el lienzo; no la ha visto un revisor independiente.
+- Espera tu visto bueno antes de construir el motor de plantillas (fase 2).
+
 ## Entrega 1.8d · 30 nov 2026 · Envíos por partes
 
 **Qué funciona**
