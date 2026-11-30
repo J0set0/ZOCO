@@ -1,5 +1,52 @@
 # Registro de avance
 
+## Entrega 1.8a · 30 nov 2026 · Los pedidos (primera parte: apuntar, cobrar, dar salida y cancelar)
+
+**Qué funciona**
+
+- **Apuntar un pedido a mano** (una venta por teléfono o en el mostrador): eliges al cliente o escribes su correo, su dirección de envío si la tiene guardada, y los productos con sus unidades. El precio sale del catálogo y lo puedes cambiar en cada línea.
+- **Cuentas del pedido**: cada pedido coge su número dentro de su tienda (#1001, #1002…) y calcula los impuestos con el tipo de cada producto, tanto si la tienda trabaja con impuestos incluidos como si los suma aparte.
+- **Género apartado**: al guardar el pedido, sus unidades quedan apartadas en los almacenes de la tienda y dejan de estar disponibles para otros. Si no hay bastante de algo, el pedido no se guarda y dice de qué falta.
+- **Cobro**: con el «pago de prueba» el pedido queda cobrado al momento, sin mover dinero. Con transferencia (o contra reembolso) queda a la espera hasta que confirmas que el dinero ha llegado.
+- **Dar salida**: cuando entregas el pedido en mano o se lo lleva el transportista, le das salida. Sus unidades dejan de estar apartadas y salen del almacén como venta, con el número del pedido. Puedes apuntar el transportista, el número de seguimiento y la dirección para seguirlo. Un pedido cobrado y entregado queda **completado**. También se puede dar salida a uno sin cobrar (contra reembolso): avisa de que no está cobrado y queda completado al cobrarlo.
+- **Cancelar**: un pedido sin cobrar se cancela con su motivo; lo apartado vuelve a estar disponible y el cobro que estuviera a la espera se anula.
+- **Pantallas**: la sección Pedidos deja de estar vacía. Lista con buscador por número o correo y pestañas (en marcha, todos, cancelados); formulario de pedido; ficha con las líneas, los importes, el cobro, la entrega, quién compra y el historial de cambios.
+- **Clientes**: su ficha cuenta sus pedidos y lleva a verlos; la copia de sus datos los incluye; y si pide que se borren sus datos, sus pedidos se quedan con los importes pero sin su correo, su nombre, su calle, su teléfono ni su nota.
+- **Permisos**: quien solo puede leer ve los pedidos sin botones; los cobros solo los ve quien tiene permiso para ver pagos; otra tienda y otra organización no ven nada.
+
+**Pruebas:** 225 de 225 superadas (17 de plantillas, 64 de base de datos, 117 de API, 2 del trabajador y 25 del panel). De los pedidos: 8 en la API y 1 en el panel.
+
+**Recorrido con navegador de verdad:** 823 comprobaciones y 953 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada. En cada ancho apunta un pedido equivocándose a propósito (sin cliente, sin productos, con una línea a medias, con un producto sin existencias, con un correo mal escrito), lo cobra por transferencia y confirma el dinero, le da salida con su seguimiento (equivocándose antes con la dirección), comprueba que las unidades han salido del almacén, apunta otro y lo cancela, busca por número, llega a los pedidos desde la ficha del cliente, descarga sus datos (comprueba que traen el pedido) y, tras borrar sus datos, comprueba que el pedido ya no enseña nada suyo. Capturas miradas a ojo una a una: unas treinta, en móvil, pantalla mediana y ordenador.
+
+**Fallos encontrados por el camino y corregidos**
+
+- Tras borrar los datos de un cliente, sus pedidos enseñaban un correo de relleno larguísimo en vez de decir «Cliente sin datos». Corregido en la lista y en la ficha.
+- En el móvil, el botón de cobrar quedaba al final de la ficha, después del historial. Ahora el cobro va justo después de lo que lleva el pedido.
+- En el móvil, la cabecera del pedido repetía el nombre de la tienda y ocupaba ocho líneas. Ahora dice solo de quién es.
+- Dos cobros de pedidos distintos podían chocar si un programa de fuera mandaba la misma clave de «no repetir» en los dos. Corregido antes de que pudiera pasar, y probado.
+
+**Lo que no se ha podido probar**
+
+- Un móvil real, el teclado del móvil abierto y un revisor independiente del diseño.
+- El contra reembolso por pantalla (sigue el mismo camino que la transferencia, que sí está probada).
+
+**Límites conocidos (lo que falta de los pedidos)**
+
+- **Envíos por partes y gastos de envío**: la salida es de todo el pedido a la vez, y los pedidos a mano no llevan gastos de envío todavía (1.8b).
+- **Devoluciones**: un pedido cobrado o ya entregado no se puede cancelar, reembolsar ni devolver todavía (1.8b).
+- **Productos digitales**: se pueden vender y dar por entregados, pero el archivo no se manda solo: eso llega con los archivos de descarga (1.5b).
+- **Facturas**: no se emiten todavía (1.8c).
+- **Cobro con tarjeta**: no hay ningún proveedor conectado (Stripe, Redsys…). No se simula: lo que hay es el pago de prueba y los pagos que confirmas tú.
+- Sin descuentos ni cupones, y en la moneda principal de la tienda.
+- El formulario ofrece los 100 primeros clientes y solo las direcciones que el cliente ya tiene guardadas.
+- No se manda ningún correo al cliente.
+
+**Aprobado por delegación:** las decisiones 81 a 89 de `DECISIONES.md`.
+
+**Para ti (sin prisa, no bloquea nada):** dos decisiones tocan temas de asesoría y conviene que las vea tu gestor antes de vender de verdad: la 83 (qué impuesto se aplica al vender a otro país) y la 87 (qué se conserva de un pedido cuando el cliente pide que se borren sus datos).
+
+**Siguiente:** entrega 1.8b, gastos de envío, envíos por partes y devoluciones. Después la 1.8c (facturas), la 1.5b (fotos y archivos de descarga) y la 1.9 (CSV).
+
 ## Entrega 1.6b · 30 nov 2026 · Las compras a proveedor
 
 **Qué funciona**

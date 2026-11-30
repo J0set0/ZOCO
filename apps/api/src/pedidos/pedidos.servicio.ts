@@ -6,6 +6,7 @@ import { contextoDe, type Quien } from "../nucleo/acceso.js";
 import { anotar, anunciar, enPagina, trozo, type Pagina } from "../nucleo/comun.js";
 import { choca, noEncontrado, noValido } from "../nucleo/errores.js";
 import { Bd } from "../nucleo/servicios.js";
+import { ExistenciasServicio } from "../existencias/existencias.servicio.js";
 import { PROVEEDORES, TiendasServicio } from "../tiendas/tiendas.servicio.js";
 
 type Decimal = { toFixed(n: number): string };
@@ -17,6 +18,7 @@ export interface DatosDePedido {
 const PEDIDO = { id: true, number: true, email: true, status: true, paymentStatus: true, fulfillmentStatus: true, currency: true, pricesIncludeTax: true, subtotal: true, discountTotal: true, shippingTotal: true, taxTotal: true, total: true,
   customerId: true, customerNote: true, source: true, placedAt: true, paidAt: true, cancelledAt: true, cancelReason: true, customer: { select: { firstName: true, lastName: true, anonymizedAt: true } } } as const;
 const PAGO = { id: true, provider: true, status: true, amount: true, currency: true, capturedAt: true, createdAt: true, paymentMethod: { select: { displayName: true } } } as const;
+const ENVIO = { id: true, carrier: true, trackingNumber: true, trackingUrl: true, status: true, shippedAt: true, warehouse: { select: { name: true } } } as const;
 const ABIERTOS = ["pending", "confirmed", "processing"] as const;
 const centimos = (importe: string | Decimal): number => Math.round(Number(typeof importe === "string" ? importe : importe.toFixed(2)) * 100);
 const euros = (c: number): string => (c / 100).toFixed(2);
@@ -25,7 +27,7 @@ type Fila = { id: string; number: bigint; subtotal: Decimal; discountTotal: Deci
 
 @Injectable()
 export class PedidosServicio {
-  constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio) {}
+  constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio, private readonly existencias: ExistenciasServicio) {}
 
   private ver<P extends Fila>({ customer, number, subtotal, discountTotal, shippingTotal, taxTotal, total, ...p }: P) {
     const nombre = customer && !customer.anonymizedAt ? [customer.firstName, customer.lastName].filter(Boolean).join(" ") : "";
@@ -38,16 +40,18 @@ export class PedidosServicio {
   private async entero(tx: Tx, tiendaId: string, id: string) {
     const p = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: PEDIDO });
     if (!p) throw noEncontrado("Ese pedido");
-    const [lineas, direcciones, pagos, apartado] = await Promise.all([
+    const [lineas, direcciones, pagos, apartado, envios] = await Promise.all([
       tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, variantId: true, productTitle: true, variantTitle: true, sku: true, delivery: true, quantity: true, unitPrice: true, taxRate: true, taxAmount: true, total: true } }),
       tx.orderAddress.findMany({ where: { orderId: id }, select: { kind: true, name: true, company: true, taxId: true, line1: true, line2: true, city: true, region: true, postalCode: true, country: true, phone: true } }),
       tx.payment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: PAGO }),
       tx.stockReservation.findMany({ where: { orderId: id, status: "active" }, select: { variantId: true, quantity: true, warehouse: { select: { name: true } } } }),
+      tx.shipment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: ENVIO }),
     ]);
     const direccion = (clase: "shipping" | "billing") => { const d = direcciones.find((x) => x.kind === clase); if (!d) return null; const { kind: _clase, ...resto } = d; return resto; };
     return { ...this.ver(p), items: lineas.map(({ unitPrice, taxRate, taxAmount, total, ...l }) => ({ ...l, unitPrice: unitPrice.toFixed(2), taxRate: taxRate.toFixed(4), taxAmount: taxAmount.toFixed(2), total: total.toFixed(2),
         reserved: apartado.filter((a) => a.variantId === l.variantId).map((a) => ({ warehouseName: a.warehouse.name, quantity: a.quantity })) })),
-      shippingAddress: direccion("shipping"), billingAddress: direccion("billing"), payments: pagos.map((g) => this.verPago(g)) };
+      shippingAddress: direccion("shipping"), billingAddress: direccion("billing"), payments: pagos.map((g) => this.verPago(g)),
+      shipments: envios.map(({ warehouse, ...e }) => ({ ...e, warehouseName: warehouse?.name ?? null })) };
   }
 
   async lista(quien: Quien, tiendaId: string, pagina: Pagina, filtro: { status?: string; q?: string; customerId?: string } = {}) {
@@ -159,7 +163,7 @@ export class PedidosServicio {
       const antes = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: { status: true, paymentStatus: true, fulfillmentStatus: true, number: true } });
       if (!antes) throw noEncontrado("Ese pedido");
       if (antes.status === "cancelled") return this.entero(tx, tiendaId, id);
-      if (antes.fulfillmentStatus !== "unfulfilled") throw choca("Ese pedido ya ha salido", "Lo que ya se ha enviado se gestiona como una devolución.");
+      if (antes.fulfillmentStatus !== "unfulfilled") throw choca("Ese pedido ya ha salido", "Lo que ya se ha entregado se gestiona como una devolución.");
       if (antes.paymentStatus !== "unpaid" && antes.paymentStatus !== "failed") throw choca("Ese pedido está cobrado", "Devuelve antes el dinero al cliente.");
       await this.soltar(tx, id);
       await tx.payment.updateMany({ where: { orderId: id, status: "pending" }, data: { status: "cancelled", updatedAt: new Date() } });
@@ -171,12 +175,49 @@ export class PedidosServicio {
     });
   }
 
+  // ───────────── Salida del género ─────────────
+  /**
+   * Da salida al pedido entero: lo que tenía apartado sale del almacén como venta y el pedido queda enviado (o entregado en mano).
+   * Si además está cobrado, queda completado. Los envíos por partes llegarán más adelante.
+   */
+  async enviar(quien: Quien, tiendaId: string, id: string, datos: { carrier?: string | null; trackingNumber?: string | null; trackingUrl?: string | null }) {
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      await this.tiendas.abrir(tx, quien, tiendaId, true);
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
+      const p = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: { status: true, paymentStatus: true, fulfillmentStatus: true, number: true } });
+      if (!p) throw noEncontrado("Ese pedido");
+      if (p.status === "cancelled") throw choca("Ese pedido está cancelado");
+      if (p.fulfillmentStatus !== "unfulfilled") throw choca("Ese pedido ya ha salido");
+      const base = { organizationId: quien.organizacionId!, storeId: tiendaId }, ahora = new Date(), nombre = "#" + String(p.number);
+      const lineas = await tx.orderItem.findMany({ where: { orderId: id }, select: { id: true, quantity: true } });
+      const apartado = await tx.stockReservation.findMany({ where: { orderId: id, status: "active" }, select: { id: true, warehouseId: true, variantId: true, quantity: true } });
+      for (const a of apartado) {
+        // Primero deja de estar apartado y después sale: así el almacén nunca queda con más apartado que género.
+        await tx.$executeRaw`UPDATE stock_items SET reserved = GREATEST(reserved - ${a.quantity}, 0), updated_at = now() WHERE variant_id = ${a.variantId}::uuid AND warehouse_id = ${a.warehouseId}::uuid`;
+        await this.existencias.mover(tx, quien, { tiendaId, almacenId: a.warehouseId, varianteId: a.variantId, cantidad: -a.quantity, motivo: "sale", nota: "Pedido " + nombre, referencia: { tipo: "pedido", id } });
+      }
+      if (apartado.length) await tx.stockReservation.updateMany({ where: { id: { in: apartado.map((a) => a.id) } }, data: { status: "consumed", updatedAt: ahora } });
+      const almacenes = [...new Set(apartado.map((a) => a.warehouseId))];
+      const envio = await tx.shipment.create({ data: { ...base, orderId: id, warehouseId: almacenes.length === 1 ? almacenes[0]! : null, carrier: datos.carrier ?? null, trackingNumber: datos.trackingNumber ?? null, trackingUrl: datos.trackingUrl ?? null, status: "shipped", shippedAt: ahora }, select: { id: true } });
+      await tx.shipmentItem.createMany({ data: lineas.map((l) => ({ ...base, shipmentId: envio.id, orderItemId: l.id, quantity: l.quantity })) });
+      const cobrado = p.paymentStatus === "paid";
+      await tx.order.update({ where: { id }, data: { fulfillmentStatus: "fulfilled", ...(cobrado ? { status: "completed" } : {}), updatedAt: ahora } });
+      await this.apuntar(tx, quien, tiendaId, id, p.status, "fulfilled", [datos.carrier, datos.trackingNumber ? `seguimiento ${datos.trackingNumber}` : ""].filter(Boolean).join(" · ") || null, ahora);
+      if (cobrado) await this.apuntar(tx, quien, tiendaId, id, "fulfilled", "completed", null, new Date(ahora.getTime() + 1));
+      await anotar(tx, quien, "pedido.enviar", "pedido", id, { numero: Number(p.number), transportista: datos.carrier ?? null }, tiendaId);
+      await anunciar(tx, quien, "order.fulfilled", "order", id, { number: Number(p.number) }, tiendaId);
+      return this.entero(tx, tiendaId, id);
+    });
+  }
+
   // ───────────── Cobros ─────────────
   async cobros(quien: Quien, tiendaId: string, id: string) { return { data: (await this.uno(quien, tiendaId, id)).payments }; }
 
-  private async darPorCobrado(tx: Tx, quien: Quien, tiendaId: string, pedido: { id: string; status: string; number: bigint }, forma: string): Promise<void> {
-    await tx.order.update({ where: { id: pedido.id }, data: { paymentStatus: "paid", paidAt: new Date(), status: pedido.status === "pending" ? "confirmed" : (pedido.status as "confirmed"), updatedAt: new Date() } });
-    if (pedido.status === "pending") await this.apuntar(tx, quien, tiendaId, pedido.id, "pending", "confirmed", `Cobrado: ${forma}`);
+  private async darPorCobrado(tx: Tx, quien: Quien, tiendaId: string, pedido: { id: string; status: string; fulfillmentStatus: string; number: bigint }, forma: string): Promise<void> {
+    // Cobrado y ya entregado, el pedido está completo. Cobrado y sin salir, queda confirmado.
+    const destino = pedido.fulfillmentStatus === "fulfilled" ? "completed" : pedido.status === "pending" ? "confirmed" : pedido.status;
+    await tx.order.update({ where: { id: pedido.id }, data: { paymentStatus: "paid", paidAt: new Date(), status: destino as "confirmed", updatedAt: new Date() } });
+    if (destino !== pedido.status) await this.apuntar(tx, quien, tiendaId, pedido.id, pedido.status, destino, `Cobrado: ${forma}`);
     await anotar(tx, quien, "pedido.cobrar", "pedido", pedido.id, { numero: Number(pedido.number), forma }, tiendaId);
     await anunciar(tx, quien, "order.paid", "order", pedido.id, { number: Number(pedido.number) }, tiendaId);
   }
@@ -188,7 +229,7 @@ export class PedidosServicio {
     return this.bd.con(contextoDe(quien), async (tx) => {
       await this.tiendas.abrir(tx, quien, tiendaId, true);
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
-      const pedido = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: { id: true, status: true, paymentStatus: true, number: true, total: true, currency: true } });
+      const pedido = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: { id: true, status: true, paymentStatus: true, fulfillmentStatus: true, number: true, total: true, currency: true } });
       if (!pedido) throw noEncontrado("Ese pedido");
       if (pedido.status === "cancelled") throw choca("Ese pedido está cancelado");
       if (pedido.paymentStatus !== "unpaid" && pedido.paymentStatus !== "failed") throw choca("Ese pedido ya está cobrado");
@@ -199,7 +240,7 @@ export class PedidosServicio {
       if (!PROVEEDORES[forma.provider]) throw noValido([{ field: "paymentMethodId", message: `«${forma.displayName}» todavía no está conectada: no se puede cobrar con ella` }]);
       const alMomento = forma.provider === "prueba", ahora = new Date();
       const g = await tx.payment.create({ data: { organizationId: quien.organizacionId!, storeId: tiendaId, orderId: id, paymentMethodId: forma.id, provider: forma.provider, methodType: forma.provider, amount: pedido.total, currency: pedido.currency,
-        idempotencyKey: clave ?? randomUUID(), status: alMomento ? "captured" : "pending", ...(alMomento ? { authorizedAt: ahora, capturedAt: ahora } : {}) }, select: PAGO });
+        idempotencyKey: clave ? `${id}:${clave}` : randomUUID(), status: alMomento ? "captured" : "pending", ...(alMomento ? { authorizedAt: ahora, capturedAt: ahora } : {}) }, select: PAGO });
       if (alMomento) await this.darPorCobrado(tx, quien, tiendaId, pedido, forma.displayName);
       return this.verPago(g);
     });
@@ -213,7 +254,7 @@ export class PedidosServicio {
       if (!g) throw noEncontrado("Ese cobro");
       if (g.status === "captured") { const { orderId: _pedido, ...igual } = g; return this.verPago(igual); }
       if (g.status !== "pending") throw choca("Ese cobro ya no está a la espera", g.status === "cancelled" ? "Se anuló al cancelar el pedido." : undefined);
-      const pedido = await tx.order.findFirst({ where: { id: g.orderId }, select: { id: true, status: true, number: true } });
+      const pedido = await tx.order.findFirst({ where: { id: g.orderId }, select: { id: true, status: true, fulfillmentStatus: true, number: true } });
       const ahora = new Date();
       const { orderId: _pedido, ...hecho } = await tx.payment.update({ where: { id: pagoId }, data: { status: "captured", authorizedAt: ahora, capturedAt: ahora, updatedAt: ahora }, select: { ...PAGO, orderId: true } });
       await this.darPorCobrado(tx, quien, tiendaId, pedido!, g.paymentMethod?.displayName ?? g.provider);

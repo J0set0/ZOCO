@@ -106,8 +106,8 @@ test("el pago de prueba cobra al momento; la transferencia espera a que confirme
     r = await a.nav.post(`${d.T}/orders/${d.dos}/payments`, { paymentMethodId: forma });
     assert.equal(r.status, 422); assert.match(r.datos.errors[0].message, mensaje);
   }
-  r = await a.nav.post(`${d.T}/orders/${d.dos}/payments`, { paymentMethodId: d.transferencia });
-  assert.deepEqual([r.status, r.datos.status, r.datos.amount, r.datos.methodName, r.datos.capturedAt], [201, "pending", "169.95", "Transferencia bancaria", null]);
+  r = await a.nav.post(`${d.T}/orders/${d.dos}/payments`, { paymentMethodId: d.transferencia }, { cabeceras: { "idempotency-key": "cobro-del-1001" } });
+  assert.deepEqual([r.status, r.datos.status, r.datos.amount, r.datos.methodName, r.datos.capturedAt], [201, "pending", "169.95", "Transferencia bancaria", null], "la misma clave en otro pedido es otro cobro: no choca con el primero");
   const pago = r.datos.id;
   assert.deepEqual([(await a.nav.get(`${d.T}/orders/${d.dos}`)).datos.paymentStatus, (await a.nav.post(`${d.T}/orders/${d.dos}/payments`, { paymentMethodId: d.prueba })).status], ["unpaid", 409], "con un cobro a la espera no se empieza otro");
   r = await a.nav.post(`${d.T}/payments/${pago}/capture`);
@@ -158,7 +158,65 @@ test("la lista se filtra por estado, número y correo; cada cliente tiene sus pe
   for (const ruta of [d.T + "/orders", `${d.T}/orders/${d.uno}`, `${d.T}/orders/${d.uno}/history`, `${d.T}/customers/${d.lucia}/orders`]) assert.equal((await marta.get(ruta)).status, 200, ruta);
   for (const [ruta, cuerpo] of [[d.T + "/orders", { email: "x@ejemplo.es", items: [{ variantId: d.guantes, quantity: 1, unitPrice: "1" }] }], [`${d.T}/orders/${d.dos}/cancel`, {}], [`${d.T}/orders/${d.dos}/payments`, { paymentMethodId: d.prueba }]])
     assert.equal((await marta.post(ruta, cuerpo)).status, 403, ruta);
+  assert.ok(Array.isArray((await marta.get(`${d.T}/orders/${d.uno}`)).datos.payments) === ((await marta.get(`${d.T}/orders/${d.uno}/payments`)).status === 200), "los cobros se ven dentro del pedido solo si se pueden ver los pagos");
+  const soloPedidos = await a.nav.post("/roles", { name: "Atención al cliente", permissions: ["tiendas.ver", "pedidos.ver"] });
+  assert.equal(soloPedidos.status, 201, soloPedidos.texto);
+  const j = await a.nav.post("/invitations", { email: "pepe-pedidos@ejemplo.es", roleId: soloPedidos.datos.id });
+  await e.olvidarTopes();
+  await new Navegador(e.base).post(`/auth/invitations/${j.datos.link.match(/clave=([\w-]+)/)[1]}/accept`, { name: "Pepe Soto", password: CLAVE });
+  const pepe = await entrarComo(e, "pepe-pedidos@ejemplo.es", CLAVE);
+  const dePepe = await pepe.get(`${d.T}/orders/${d.uno}`);
+  assert.deepEqual([dePepe.status, dePepe.datos.name, dePepe.datos.payments, (await pepe.get(`${d.T}/orders/${d.uno}/payments`)).status], [200, "#1001", null, 403], "sin permiso para ver pagos, el pedido llega sin sus cobros");
   const registro = (await a.nav.get("/audit-logs?limit=20&action=pedido.")).datos.data;
   assert.deepEqual([...new Set(registro.map((x) => x.action))].sort(), ["pedido.cancelar", "pedido.cobrar", "pedido.crear"]);
   assert.doesNotMatch(JSON.stringify(registro), /lucia@|mostrador@|Calle Ancha/, "el registro de actividad no guarda datos personales del cliente");
+});
+
+test("dar salida a un pedido saca su género del almacén como venta; cobrado y entregado, queda completado", async () => {
+  const clave = { cabeceras: { "idempotency-key": "salida-del-1002" } }, cuerpo = { carrier: "Correos", trackingNumber: "PK123456", trackingUrl: "https://www.correos.es/seguimiento?n=PK123456" };
+  let r = await a.nav.post(`${d.T}/orders/${d.dos}/shipments`, cuerpo, clave);
+  assert.equal(r.status, 201, r.texto);
+  assert.deepEqual([r.datos.status, r.datos.paymentStatus, r.datos.fulfillmentStatus, r.datos.items.map((l) => l.reserved)], ["completed", "paid", "fulfilled", [[], []]]);
+  assert.deepEqual(r.datos.shipments.map((x) => [x.carrier, x.trackingNumber, x.trackingUrl, x.status, x.warehouseName, x.shippedAt !== null]), [["Correos", "PK123456", cuerpo.trackingUrl, "shipped", "Almacén principal", true]]);
+  assert.equal((await a.nav.post(`${d.T}/orders/${d.dos}/shipments`, cuerpo, clave)).datos.shipments.length, 1, "la misma petición repetida no saca el género dos veces");
+  assert.deepEqual([await hay(d.M), await hay(d.guantes)], [[2, 2, 0], [9, 0, 9]], "salen las 3 camisetas y el par de guantes; lo apartado para el otro pedido sigue apartado");
+  const salida = (await a.nav.get(`${d.T}/inventory/movements?variantId=${d.M}`)).datos.data[0];
+  assert.deepEqual([salida.reason, salida.quantity, salida.note, salida.referenceType, salida.referenceId], ["sale", -3, "Pedido #1002", "pedido", d.dos]);
+  for (const [ruta, titulo] of [[`${d.T}/orders/${d.dos}/shipments`, "Ese pedido ya ha salido"], [`${d.T}/orders/${d.dos}/cancel`, "Ese pedido ya ha salido"]]) {
+    r = await a.nav.post(ruta, {});
+    assert.deepEqual([r.status, r.datos.title], [409, titulo], ruta);
+  }
+  assert.deepEqual((await a.nav.get(`${d.T}/orders/${d.dos}/history`)).datos.data.slice(-2).map((x) => [x.fromStatus, x.toStatus, x.note]), [["confirmed", "fulfilled", "Correos · seguimiento PK123456"], ["fulfilled", "completed", null]]);
+
+  // Contra reembolso al revés: primero sale y después se cobra.
+  const p = await crear(a.nav, d.T + "/orders", { email: "reparto@ejemplo.es", items: [{ variantId: d.guantes, quantity: 2, unitPrice: "19.95" }] });
+  r = await a.nav.post(`${d.T}/orders/${p.id}/shipments`);
+  assert.deepEqual([r.status, r.datos.status, r.datos.paymentStatus, r.datos.fulfillmentStatus, r.datos.shipments[0].carrier], [201, "pending", "unpaid", "fulfilled", null], "sin cobrar, sale pero no queda completado");
+  assert.deepEqual(await hay(d.guantes), [7, 0, 7]);
+  await crear(a.nav, `${d.T}/orders/${p.id}/payments`, { paymentMethodId: d.prueba });
+  assert.deepEqual([(await a.nav.get(`${d.T}/orders/${p.id}`)).datos.status, (await a.nav.get(`${d.T}/orders/${p.id}/history`)).datos.data.at(-1).toStatus], ["completed", "completed"]);
+
+  r = await a.nav.post(`${d.T}/orders/${d.uno}/shipments`, { trackingUrl: "seguimiento del paquete" });
+  assert.deepEqual([r.status, r.datos.errors[0].field], [422, "trackingUrl"]);
+  const cancelado = (await a.nav.get(d.T + "/orders?status=cancelled")).datos.data[0].id;
+  r = await a.nav.post(`${d.T}/orders/${cancelado}/shipments`, {});
+  assert.deepEqual([r.status, r.datos.title], [409, "Ese pedido está cancelado"]);
+  assert.equal((await b.nav.post(`${d.T}/orders/${d.uno}/shipments`, {})).status, 404);
+  assert.deepEqual((await a.nav.get(d.T + "/orders?status=open")).datos.data.map((x) => x.name), ["#1001"], "los completados dejan de estar en marcha");
+  assert.deepEqual((await a.nav.get(d.T + "/orders?status=completed")).datos.data.map((x) => x.name), ["#1004", "#1002"]);
+  assert.ok((await a.nav.get("/audit-logs?limit=5&action=pedido.enviar")).datos.data.length === 2);
+});
+
+test("los pedidos de un cliente salen en la copia de sus datos y, si pide que se borren, se quedan sin su correo ni sus señas", async () => {
+  let r = await a.nav.get(`${d.T}/customers/${d.lucia}/export`);
+  assert.equal(r.status, 200, r.texto);
+  assert.deepEqual(r.datos.orders.map((p) => [p.number, p.status, p.total, p.items.map((l) => [l.productTitle, l.quantity, l.total]), p.addresses.map((x) => [x.kind, x.line1]).sort()]),
+    [[1001, "confirmed", "119.80", [["Maillot Sierra Nevada", 2, "119.80"]], [["billing", "Calle Ancha, 12"], ["shipping", "Calle Ancha, 12"]]], [1003, "cancelled", "79.80", [["Guantes de invierno", 4, "79.80"]], []]]);
+  assert.equal((await a.nav.post(`${d.T}/customers/${d.lucia}/anonymize`)).status, 200);
+  const p = (await a.nav.get(`${d.T}/orders/${d.uno}`)).datos;
+  assert.deepEqual([p.email, p.customerName, p.customerNote, p.total, p.items.length], [`borrado-${d.lucia}@cliente.invalid`, null, null, "119.80", 1], "el pedido sigue con sus importes, sin datos de la persona");
+  assert.deepEqual([p.shippingAddress.name, p.shippingAddress.line1, p.shippingAddress.phone, p.shippingAddress.city, p.shippingAddress.postalCode, p.shippingAddress.country], ["Datos borrados", "—", null, "Valdepeñas", "13300", "ES"]);
+  assert.doesNotMatch(JSON.stringify((await a.nav.get(d.T + "/orders")).datos) + JSON.stringify(p), /lucia@|Lucía|Calle Ancha|600 111 222|Llamar antes/);
+  assert.deepEqual((await a.nav.get(d.T + "/orders?q=lucia")).datos.data, [], "ya no se le encuentra por su correo");
+  assert.equal((await a.nav.post(d.T + "/orders", { customerId: d.lucia, items: [{ variantId: d.guantes, quantity: 1, unitPrice: "1" }] })).status, 422, "a un cliente sin datos no se le apuntan pedidos nuevos");
 });

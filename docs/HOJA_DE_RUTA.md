@@ -36,5 +36,7 @@
 | 1.6 | Existencias: almacenes, ajustes, traspasos, movimientos y aviso de pocas unidades | Hecha |
 | 1.6b | Compras: proveedores y pedidos de compra que dan entrada al género | Hecha |
 | 1.7 | Clientes: datos, direcciones, grupos, permisos, llevarse sus datos y derecho al olvido | Hecha |
-| 1.8 | Pedidos, pagos de prueba y facturas | Pendiente |
+| 1.8a | Pedidos a mano: apuntarlos, apartar el género, cobrar (de prueba o confirmando una transferencia), darles salida y cancelar | Hecha |
+| 1.8b | Gastos de envío, envíos por partes y devoluciones de dinero y de género | Pendiente |
+| 1.8c | Facturas | Pendiente |
 | 1.9 | Importar y exportar datos por CSV | Pendiente |

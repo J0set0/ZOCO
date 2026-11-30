@@ -190,9 +190,13 @@ export class ClientesServicio {
       const tienda = await this.tiendas.abrir(tx, quien, tiendaId);
       const c = await this.entero(tx, tiendaId, id);
       const historial = await tx.customerConsent.findMany({ where: { customerId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: PERMISO });
+      const pedidos = await tx.order.findMany({ where: { customerId: id, storeId: tiendaId }, orderBy: [{ placedAt: "asc" }, { id: "asc" }], select: { number: true, placedAt: true, status: true, paymentStatus: true, total: true, currency: true, customerNote: true,
+        orderItems: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { productTitle: true, variantTitle: true, quantity: true, unitPrice: true, total: true } },
+        orderAddresses: { select: { kind: true, name: true, company: true, taxId: true, line1: true, line2: true, city: true, region: true, postalCode: true, country: true, phone: true } } } });
       await anotar(tx, quien, "cliente.exportar", "cliente", id, {}, tiendaId);
       return { exportedAt: new Date(), store: { id: tienda.id, name: tienda.name }, customer: { id: c.id, email: c.email, firstName: c.firstName, lastName: c.lastName, phone: c.phone, locale: c.locale, notes: c.notes, createdAt: c.createdAt },
-        addresses: c.addresses, segments: c.segments.map((s) => s.name), consents: historial.map(({ id: _id, ...p }) => p), orders: [] as unknown[] };
+        addresses: c.addresses, segments: c.segments.map((s) => s.name), consents: historial.map(({ id: _id, ...p }) => p),
+        orders: pedidos.map(({ number, total, orderItems, orderAddresses, ...p }) => ({ ...p, number: Number(number), total: total.toFixed(2), items: orderItems.map(({ unitPrice, total: suma, ...l }) => ({ ...l, unitPrice: unitPrice.toFixed(2), total: suma.toFixed(2) })), addresses: orderAddresses })) };
     });
   }
 
@@ -207,6 +211,13 @@ export class ClientesServicio {
         for (const [purpose, dado] of Object.entries(permisos)) if (dado) await tx.customerConsent.create({ data: { ...this.base(quien, tiendaId), customerId: id, purpose: purpose as Finalidad, granted: false, source: "olvido", createdAt: await this.trasElUltimo(tx, id) } });
         await tx.customerAddress.deleteMany({ where: { customerId: id } });
         await tx.customerSegmentMember.deleteMany({ where: { customerId: id } });
+        // Sus pedidos se quedan (las cuentas tienen que seguir cuadrando), pero sin su correo, su nota ni las señas de quien recibe.
+        // Se conservan la localidad, el código postal y el país, que no identifican a nadie y dicen dónde se vendió. Las facturas, cuando existan, guardan su propia copia de lo que la ley obliga a conservar.
+        const suyos = (await tx.order.findMany({ where: { customerId: id, storeId: tiendaId }, select: { id: true } })).map((p) => p.id);
+        if (suyos.length) {
+          await tx.order.updateMany({ where: { id: { in: suyos } }, data: { email: `borrado-${id}@cliente.invalid`, customerNote: null, ip: null, updatedAt: new Date() } });
+          await tx.orderAddress.updateMany({ where: { orderId: { in: suyos } }, data: { name: "Datos borrados", company: null, taxId: null, line1: "—", line2: null, phone: null, updatedAt: new Date() } });
+        }
         await tx.customer.update({ where: { id }, data: { email: `borrado-${id}@cliente.invalid`, firstName: null, lastName: null, phone: null, locale: null, notes: null, passwordHash: null, anonymizedAt: new Date(), updatedAt: new Date() } });
         await anotar(tx, quien, "cliente.olvidar", "cliente", id, {}, tiendaId);
         await anunciar(tx, quien, "cliente.olvidado", "cliente", id, {}, tiendaId);

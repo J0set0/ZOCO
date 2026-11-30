@@ -47,11 +47,11 @@ Son los 26 puntos del documento. La columna «Estado» se actualiza al cerrar ca
 | 4 | Dominios separados | 2 | Pendiente |
 | 5 | Gestión de productos | 1 | Hecho y probado (entrega 1.5): crear, cambiar, poner a la venta, duplicar, archivar y borrar, con categorías y buscador. Faltan las fotos y los archivos de descarga (entrega 1.5b) |
 | 6 | Gestión de variantes | 1 | Hecho y probado (entrega 1.5): variantes con talla, color u otras características, referencia, peso y precio con historial |
-| 7 | Existencias | 1 | Hecho y probado (entrega 1.6): por variante y almacén, con ajustes, traspasos, movimientos que no se borran y aviso de pocas unidades. Las compras a proveedor dan entrada al género (entrega 1.6b). Falta que los pedidos aparten y descuenten género (entrega 1.8) |
+| 7 | Existencias | 1 | Hecho y probado (entrega 1.6): por variante y almacén, con ajustes, traspasos, movimientos que no se borran y aviso de pocas unidades. Las compras a proveedor dan entrada al género (entrega 1.6b). Los pedidos apartan el género y lo descuentan al darles salida (entrega 1.8a) |
 | 8 | Publicar una tienda | 2 | Pendiente |
-| 9 | Pago de prueba que funciona | 1 y 2 | Pendiente |
-| 10 | Gestión de pedidos | 1 | Pendiente |
-| 11 | Gestión de clientes | 1 | Hecho y probado (entrega 1.7): alta, datos, direcciones, grupos, permisos con historial, copia de sus datos y borrado a petición. Falta enlazar sus pedidos (entrega 1.8) |
+| 9 | Pago de prueba que funciona | 1 y 2 | Hecho y probado en el panel (entrega 1.8a): cobra un pedido al momento sin mover dinero. Falta en la tienda pública (fase 2) |
+| 10 | Gestión de pedidos | 1 | En curso. Hecho y probado (entrega 1.8a): apuntar pedidos, apartar género, cobrar, dar salida y cancelar. Faltan gastos de envío, envíos por partes y devoluciones (1.8b) y facturas (1.8c) |
+| 11 | Gestión de clientes | 1 | Hecho y probado (entrega 1.7): alta, datos, direcciones, grupos, permisos con historial, copia de sus datos y borrado a petición. Su ficha lleva a sus pedidos y la copia de sus datos los incluye (entrega 1.8a) |
 | 12 | Analítica con datos reales | 3 | Pendiente |
 | 13 | Centro de mando de IA | 5 | Pendiente |
 | 14 | Investigación de producto | 5 | Pendiente |

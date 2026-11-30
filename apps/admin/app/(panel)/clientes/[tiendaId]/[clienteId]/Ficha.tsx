@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { FINALIDADES, ORIGENES, type Cliente, type Direccion, type Grupo, type Permiso } from "../../../../../componentes/clientes";
@@ -15,6 +16,7 @@ type Abierta = { tipo: "direccion"; antes?: Direccion } | { tipo: "borrar-direcc
 const general = (p: Problema | null) => (p ? textoDe(p) : "");
 
 export function FichaDeCliente({ tiendaId, cliente: c, grupos, historial, puedo, puedeExportar }: { tiendaId: string; cliente: Cliente; grupos: Grupo[]; historial: Permiso[]; puedo: boolean; puedeExportar: boolean }) {
+  const susPedidos = `/pedidos?tienda=${tiendaId}&q=${encodeURIComponent(c.email)}`;
   const router = useRouter();
   const datos = useAccion(), deGrupos = useAccion(), accion = useAccion();
   const [hoja, setHoja] = useState<Abierta>(null);
@@ -65,7 +67,7 @@ export function FichaDeCliente({ tiendaId, cliente: c, grupos, historial, puedo,
       <div className="pila doble">
         <Tarjeta titulo="Datos del cliente">
           {borrado ? (
-            <ul className="lista plana"><Fila plana titulo="Alta" detalle={`El ${aFecha(c.createdAt)}`} /><Fila plana titulo="Pedidos" detalle={c.orders === 1 ? "1 pedido" : `${c.orders} pedidos`} /></ul>
+            <ul className="lista plana"><Fila plana titulo="Alta" detalle={`El ${aFecha(c.createdAt)}`} /><Fila plana titulo="Pedidos" detalle={c.orders === 1 ? "1 pedido" : `${c.orders} pedidos`} derecha={c.orders > 0 ? <div className="acc-f"><Link prefetch={false} className="btn mini" href={susPedidos} aria-label="Ver sus pedidos">Ver</Link></div> : undefined} /></ul>
           ) : (
             <form onSubmit={guardarDatos} noValidate key={c.updatedAt}>
               <fieldset className="sin-marco" disabled={!puedo}>
@@ -78,6 +80,7 @@ export function FichaDeCliente({ tiendaId, cliente: c, grupos, historial, puedo,
                 <Campo id="phone" etiqueta="Teléfono" type="tel" defaultValue={c.phone ?? ""} error={errorDe(datos.problema, "phone")} maxLength={30} autoComplete="off" inputMode="tel" />
                 <Area id="notes" etiqueta="Notas internas" defaultValue={c.notes ?? ""} error={errorDe(datos.problema, "notes")} maxLength={2000} rows={3} ayuda="Solo las ve tu equipo. El cliente puede pedir una copia de todo lo que guardas de él, también de esto." />
                 <p className="apagado mini" style={{ marginBottom: "var(--e3)" }}>{`Cliente desde el ${aFecha(c.createdAt)} · ${c.orders === 1 ? "1 pedido" : `${c.orders} pedidos`}`}</p>
+                {c.orders > 0 ? <div className="acciones sueltas" style={{ marginBottom: "var(--e3)" }}><Link prefetch={false} className="btn" href={susPedidos}><Icono n="pedido" />Ver sus pedidos</Link></div> : null}
                 {puedo ? <button type="submit" className="btn suave" disabled={datos.ocupado}>{datos.ocupado ? "Guardando…" : "Guardar el cliente"}</button> : null}
               </fieldset>
             </form>
