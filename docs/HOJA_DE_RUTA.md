@@ -40,6 +40,6 @@
 | 1.8b | Gastos de envío en los pedidos y devoluciones de lo ya entregado (género y dinero) | Hecha |
 | 1.8c | Facturas: datos fiscales, factura al cobrar, rectificativas y documento imprimible | Hecha |
 | 1.8d | Envíos por partes: cada paquete con lo suyo, su seguimiento y su estado | Hecha |
-| 1.8e | VeriFactu: firma, código QR y envío de las facturas a Hacienda (antes de la fecha obligatoria) | Pendiente |
+| 1.8e | VeriFactu: firma, código QR y envío de las facturas a Hacienda (obligatorio desde el 6 de octubre de 2028, según el Real Decreto-ley 43/2026) | Más adelante |
 | 1.9a | Exportar productos, clientes y pedidos a CSV (para Excel o estándar) | Hecha |
 | 1.9b | Importar productos y clientes desde CSV (también desde un CSV de Shopify) | Hecha |

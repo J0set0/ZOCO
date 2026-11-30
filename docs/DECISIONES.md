@@ -130,6 +130,7 @@ Cada decisión importante se anota aquí con su motivo.
 | 124 | 30 nov 2026 | Lo apartado se va gastando según sale, en el orden en que se apartó. Un pedido salido en parte ya no se cancela, y solo se devuelve lo que ya ha salido | Las existencias cuadran en cada paquete, no solo al final |
 | 125 | 30 nov 2026 | Cada paquete lleva su transportista, su seguimiento y su estado (ha salido, en camino, entregado, sin entregar). Un paquete entregado ya no cambia de estado. Cada cambio queda en el historial del pedido, diciendo de qué paquete se trata | Se sabe dónde está cada cosa sin mezclar paquetes |
 | 126 | 30 nov 2026 | El pedido queda completado cuando ha salido todo y está cobrado, sin esperar a que se marque entregado | Muchas veces no se sabe cuándo llega; marcarlo es opcional |
+| 127 | 30 nov 2026 | VeriFactu (1.8e) se deja para más adelante y se pasa a las plantillas de la tienda. El Real Decreto-ley 43/2026 (BOE del 25 de noviembre de 2026) lo lleva al 6 de octubre de 2028 para sociedades y autónomos; las facturas de ZOCO ya son correlativas y no se pueden tocar ni borrar | Lo urgente es tener tienda pública; queda tiempo de sobra para VeriFactu. Un real decreto-ley tiene que convalidarlo el Congreso: si no lo hiciera, se vuelve a mirar la fecha |
 
 ## Decisiones pendientes de quien dirige
 
