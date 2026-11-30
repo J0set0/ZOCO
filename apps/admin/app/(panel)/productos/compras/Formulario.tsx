@@ -93,7 +93,7 @@ export function Formulario({ tienda, proveedores, almacenes, disponibles, antes 
               {puestas.map((p) => (
                 <Fila key={p.variantId} plana larga titulo={<>{p.nombre} · <span className="num">{aEuros((centimos(p.coste) * p.unidades / 100).toFixed(2), moneda)}</span></>}
                   detalle={[p.sku ? `Ref. ${p.sku}` : "", `${p.unidades.toLocaleString("es-ES")} × ${aEuros(p.coste, moneda)}`].filter(Boolean).join(" · ")}
-                  derecha={<div className="acc-f"><button type="button" className="btn mini" aria-label={`Quitar ${p.nombre}`} onClick={() => { setPuestas((l) => l.filter((x) => x.variantId !== p.variantId)); sin("items"); }}>Quitar</button></div>} />
+                  derecha={<div className="acc-f"><button type="button" className="btn mini" aria-label={`Quitar ${p.nombre}`} onClick={() => { setPuestas((l) => l.filter((x) => x.variantId !== p.variantId)); sin("items"); setProblema(null); }}>Quitar</button></div>} />
               ))}
               <Fila plana titulo="Total del pedido" derecha={<b className="num" id="total-compra">{aEuros((total / 100).toFixed(2), moneda)}</b>} />
             </ul>

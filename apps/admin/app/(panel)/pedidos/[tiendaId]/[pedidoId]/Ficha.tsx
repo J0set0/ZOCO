@@ -12,7 +12,7 @@ import { aPorcentaje, nombreDePais } from "../../../../../componentes/tiendas";
 import { useAccion } from "../../../../../componentes/usarAccion";
 
 export interface FormaDePago { id: string; provider: string; displayName: string; isEnabled: boolean; isTestMode: boolean }
-type Abierta = "cobrar" | "confirmar" | "devolver" | "salida" | "cancelar" | null;
+type Abierta = "cobrar" | "confirmar" | "devolver" | "salida" | "devolucion" | "cancelar" | null;
 
 function Direccion({ d }: { d: DireccionDePedido }) {
   const lineas = d.name === "Datos borrados" ? ["Señas borradas a petición del cliente", `${d.postalCode} ${d.city}`, [d.region, nombreDePais(d.country)].filter(Boolean).join(", ")]
@@ -24,17 +24,34 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
   const { ocupado, problema, limpiar, hacer } = useAccion();
   const [hoja, setHoja] = useState<Abierta>(null);
   const [clave, setClave] = useState("");
-  const cerrar = () => { setHoja(null); limpiar(); };
+  const cerrar = () => { setHoja(null); limpiar(); setMalo(""); };
   const abrir = (h: Abierta) => { setClave(crypto.randomUUID()); setHoja(h); };
   const general = problema ? textoDe(problema) : "", raiz = `/stores/${tiendaId}`, importe = aEuros(p.total, p.currency);
   const cancelado = p.status === "cancelled", sinCobrar = p.paymentStatus === "unpaid" || p.paymentStatus === "failed";
-  const haSalido = p.fulfillmentStatus === "fulfilled", seEnvia = p.items.some((l) => l.delivery === "shipped");
+  const haSalido = p.fulfillmentStatus !== "unfulfilled", porDevolver = p.items.filter((l) => l.returned < l.quantity);
+  const cobradoAun = (p.payments ?? []).filter((g) => g.status === "captured").reduce((n, g) => n + Number(g.amount) - g.refunds.reduce((m, x) => m + Number(x.amount), 0), 0) > 0.004;
+  const [malo, setMalo] = useState("");
+  const seEnvia = p.items.some((l) => l.delivery === "shipped");
   const devuelto = p.paymentStatus === "refunded", cobrado = p.payments?.find((g) => g.status === "captured" && g.refunds.length === 0) ?? null;
   const aLaEspera = p.payments?.find((g) => g.status === "pending") ?? null;
   const misma = p.shippingAddress && p.billingAddress && JSON.stringify(p.shippingAddress) === JSON.stringify(p.billingAddress);
 
   const cobrar = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void hacer(() => pedir("POST", `${raiz}/orders/${p.id}/payments`, { paymentMethodId: String(new FormData(e.currentTarget).get("paymentMethodId") ?? "") }, { "idempotency-key": clave }), "Cobro apuntado", cerrar); };
   const devolver = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); if (cobrado) void hacer(() => pedir("POST", `${raiz}/payments/${cobrado.id}/refunds`, { reason: String(new FormData(e.currentTarget).get("reason") ?? "").trim() || null }, { "idempotency-key": clave }), "Devolución apuntada", cerrar); };
+  function apuntarDevolucion(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget), vuelve: { orderItemId: string; quantity: number; restock: boolean }[] = [], alAlmacen = f.get("restock") !== "no";
+    for (const l of porDevolver) {
+      const texto = String(f.get("vuelve-" + l.id) ?? "").trim();
+      if (texto === "" || texto === "0") continue;
+      if (!/^\d{1,6}$/.test(texto)) { setMalo(`En «${nombreDeLinea(l)}» escribe un número de unidades, sin decimales`); return; }
+      if (Number(texto) > l.quantity - l.returned) { setMalo(`De «${nombreDeLinea(l)}» solo ${l.quantity - l.returned === 1 ? "queda 1" : `quedan ${l.quantity - l.returned}`} por devolver`); return; }
+      vuelve.push({ orderItemId: l.id, quantity: Number(texto), restock: alAlmacen });
+    }
+    if (vuelve.length === 0) { setMalo("Apunta al menos una unidad que haya vuelto"); return; }
+    setMalo("");
+    void hacer(() => pedir("POST", `${raiz}/orders/${p.id}/returns`, { items: vuelve, reason: String(f.get("reason") ?? "").trim() || null, refund: f.get("refund") === "si" }, { "idempotency-key": clave }), "Devolución apuntada", cerrar);
+  }
   function darSalida(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget), o = (campo: string) => String(f.get(campo) ?? "").trim() || null;
@@ -54,13 +71,14 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
                 <Fila key={l.id} plana larga titulo={<>{nombreDeLinea(l)} · <span className="num">{aEuros(l.total, p.currency)}</span></>}
                   detalle={<>
                     {[l.sku ? `Ref. ${l.sku}` : "", `${l.quantity.toLocaleString("es-ES")} × ${aEuros(l.unitPrice, p.currency)}`, Number(l.taxRate) > 0 ? `impuesto del ${aPorcentaje(l.taxRate)}` : "sin impuesto"].filter(Boolean).join(" · ")}
-                    {cancelado ? null : <span className="extra">{l.delivery === "download" ? <Pildora>Se descarga</Pildora> : haSalido ? <Pildora tono="bien">Ha salido del almacén</Pildora> : l.reserved.length > 0 ? <Pildora tono="info">{`Apartadas en ${l.reserved.map((r) => (l.reserved.length > 1 ? `${r.warehouseName} (${r.quantity})` : r.warehouseName)).join(" y ")}`}</Pildora> : <Pildora>Sin control de existencias</Pildora>}</span>}
+                    {cancelado ? null : <span className="extra">{l.delivery === "download" ? <Pildora>Se descarga</Pildora> : haSalido ? <>{l.returned < l.quantity ? <Pildora tono="bien">Ha salido del almacén</Pildora> : null}{l.returned > 0 ? <Pildora tono="aviso">{l.returned === l.quantity ? "Devuelto" : `Devueltas ${l.returned} de ${l.quantity}`}</Pildora> : null}</> : l.reserved.length > 0 ? <Pildora tono="info">{`Apartadas en ${l.reserved.map((r) => (l.reserved.length > 1 ? `${r.warehouseName} (${r.quantity})` : r.warehouseName)).join(" y ")}`}</Pildora> : <Pildora>Sin control de existencias</Pildora>}</span>}
                   </>} />
               ))}
             </ul>
             <dl className="dl" style={{ marginTop: "var(--e4)", marginBottom: 0 }}>
               <dt>{p.pricesIncludeTax ? "Productos, impuestos incluidos" : "Productos, sin impuestos"}</dt><dd className="num">{aEuros(p.subtotal, p.currency)}</dd>
-              <dt>{p.pricesIncludeTax ? "De ellos, impuestos" : "Impuestos"}</dt><dd className="num">{aEuros(p.taxTotal, p.currency)}</dd>
+              {p.shippingMethodName ? <><dt>{`Envío: ${p.shippingMethodName}`}</dt><dd className="num">{Number(p.shippingTotal) > 0 ? aEuros(p.shippingTotal, p.currency) : "Gratis"}</dd></> : null}
+              <dt>{p.pricesIncludeTax ? "De todo ello, impuestos" : "Impuestos"}</dt><dd className="num">{aEuros(p.taxTotal, p.currency)}</dd>
               <dt>Total</dt><dd className="num"><b id="total-pedido">{importe}</b></dd>
             </dl>
           </Tarjeta>
@@ -108,6 +126,21 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
               )}
             </Tarjeta>
           )}
+
+          {haSalido && !cancelado ? (
+            <Tarjeta titulo={`Devoluciones (${p.returns.length})`}>
+              {p.returns.length === 0 ? <p className="apagado" style={{ marginBottom: "var(--e3)" }}>Si el cliente devuelve algo de este pedido, apúntalo aquí: el género vuelve al almacén y queda constancia del dinero devuelto.</p> : (
+                <ul className="lista plana" style={{ marginBottom: "var(--e3)" }}>
+                  {p.returns.map((x) => (
+                    <Fila key={x.id} plana larga titulo={`Devolución del ${aFechaYHora(x.receivedAt ?? p.placedAt)}`}
+                      detalle={[x.items.map((i) => { const l = p.items.find((y) => y.id === i.orderItemId); return `${i.quantity} × ${l ? nombreDeLinea(l) : "producto"}${i.restock ? "" : " (no vuelve al almacén)"}`; }).join(", "), x.reason ? `«${x.reason}»` : "",
+                        x.refunded ? `dinero devuelto: ${aEuros(x.refunded, p.currency)}` : "sin devolver dinero"].filter(Boolean).join(" · ")} />
+                  ))}
+                </ul>
+              )}
+              {puedo && porDevolver.length > 0 ? <button type="button" className="btn" onClick={() => abrir("devolucion")}><Icono n="archivar" />Apuntar una devolución</button> : null}
+            </Tarjeta>
+          ) : null}
         </div>
 
         <div className="pila">
@@ -133,7 +166,7 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
 
           {puedo && !cancelado ? (
             <Tarjeta titulo="Cancelar">
-              {haSalido ? <p className="apagado">Este pedido ya ha salido. Deshacerlo es una devolución, y eso todavía no se puede hacer desde ZOCO.</p>
+              {haSalido ? <p className="apagado">Este pedido ya ha salido: no se cancela. Si el cliente lo devuelve, apúntalo en «Devoluciones».</p>
                 : sinCobrar || devuelto ? <><p className="apagado" style={{ marginBottom: "var(--e2)" }}>{devuelto ? "Has devuelto el dinero. Cancela el pedido para que su género vuelva a estar disponible." : "Si el pedido no sigue adelante, cancélalo: el género apartado vuelve a estar disponible."}</p><button type="button" className="discreto" onClick={() => abrir("cancelar")}>Cancelar el pedido</button></>
                 : <p className="apagado">Este pedido está cobrado. Para cancelarlo, devuelve antes el dinero desde el apartado «Cobro».</p>}
             </Tarjeta>
@@ -188,6 +221,23 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
             <div className="pie">
               <button type="button" className="btn" onClick={cerrar}>Cancelar</button>
               <button type="submit" className="btn principal" disabled={ocupado}>{ocupado ? "Guardando…" : seEnvia ? "Dar salida" : "Dar por entregado"}</button>
+            </div>
+          </form>
+        ) : null}
+      </Hoja>
+
+      <Hoja abierta={hoja === "devolucion"} alCerrar={cerrar} titulo="Apuntar una devolución" sub={`Lo que ha vuelto del pedido ${p.name}. Deja en 0 lo que no vuelve. Los gastos de envío no se devuelven.`}>
+        {hoja === "devolucion" ? (
+          <form onSubmit={apuntarDevolucion} onInput={() => setMalo("")} noValidate>
+            {malo || general ? <Alerta>{malo || general}</Alerta> : null}
+            {porDevolver.map((l) => <Campo key={l.id} id={"vuelve-" + l.id} etiqueta={`${nombreDeLinea(l)} · ${l.quantity - l.returned === 1 ? "queda 1" : `quedan ${l.quantity - l.returned}`} por devolver`} defaultValue="0" inputMode="numeric" autoComplete="off" />)}
+            <Seleccion id="restock" etiqueta="¿Vuelve al almacén?" opciones={[{ valor: "si", nombre: "Sí, se puede volver a vender" }, { valor: "no", nombre: "No, llega estropeado o no se puede vender" }]} />
+            {cobra && cobradoAun ? <Seleccion id="refund" etiqueta="¿Devuelves el dinero de esas unidades?" opciones={[{ valor: "si", nombre: "Sí, lo devuelvo" }, { valor: "no", nombre: "No devuelvo dinero" }]}
+              ayuda="ZOCO no mueve el dinero: queda apuntado que lo has devuelto tú." /> : null}
+            <Campo id="reason" etiqueta="Motivo (opcional)" maxLength={300} autoComplete="off" error={errorDe(problema, "reason")} placeholder="Por ejemplo: talla equivocada" />
+            <div className="pie">
+              <button type="button" className="btn" onClick={cerrar}>Cancelar</button>
+              <button type="submit" className="btn principal" disabled={ocupado}>{ocupado ? "Guardando…" : "Apuntar la devolución"}</button>
             </div>
           </form>
         ) : null}

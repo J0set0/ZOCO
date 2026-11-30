@@ -99,7 +99,7 @@ export function Existencias({ tienda, lineas, siguiente, deLaTienda, almacenes, 
             {lineas.map((l) => (
               <Fila key={l.id} larga titulo={<>{nombreDe(l)} · <span className="num">{uds(l.available)}</span></>}
                 detalle={<>
-                  {[l.sku ? `Ref. ${l.sku}` : "", ...(deLaTienda.length > 1 ? l.warehouses.map((w) => `${w.onHand.toLocaleString("es-ES")} en ${w.name}`) : []), l.reserved ? `${uds(l.reserved)} apartadas para pedidos` : "", l.lowStockThreshold !== null ? `aviso con ${l.lowStockThreshold}` : ""].filter(Boolean).join(" · ") || "Disponibles para vender"}
+                  {[l.sku ? `Ref. ${l.sku}` : "", ...(deLaTienda.length > 1 ? l.warehouses.map((w) => `${w.onHand.toLocaleString("es-ES")} en ${w.name}`) : []), l.reserved ? (l.reserved === 1 ? "1 unidad apartada para pedidos" : `${uds(l.reserved)} apartadas para pedidos`) : "", l.lowStockThreshold !== null ? `aviso con ${l.lowStockThreshold}` : ""].filter(Boolean).join(" · ") || "Disponibles para vender"}
                   {l.low || l.available === 0 ? <span className="extra">{l.available === 0 ? <Pildora tono="error">Agotado</Pildora> : <Pildora tono="aviso">Quedan pocas</Pildora>}</span> : null}
                 </>}
                 derecha={puedo && deLaTienda.length > 0 ? (

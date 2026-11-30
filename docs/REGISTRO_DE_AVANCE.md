@@ -12,6 +12,48 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 - **Lo que falta de la fase 1:** fotos de producto y archivos de descarga (1.5b), gastos de envío, envíos por partes y devoluciones de lo ya entregado (1.8b), facturas (1.8c) e importar y exportar por CSV (1.9). La fase 1 no está cerrada.
 - **Para ti:** nada urgente ni nada que instalar. Cuando puedas: (1) la maqueta sigue esperando tu visto bueno; (2) dos decisiones conviene que las vea tu gestor antes de vender de verdad: la 83 (impuestos al vender a otro país) y la 87 (qué se conserva de un pedido cuando el cliente pide que se borren sus datos).
 
+*Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
+
+## Entrega 1.8b · 30 nov 2026 · Gastos de envío y devoluciones de lo ya entregado
+
+**Qué funciona**
+
+- **Gastos de envío en los pedidos a mano**: al elegir la dirección del cliente, el formulario ofrece las formas de envío de la tienda que llegan a ese país, con su precio y desde qué importe salen gratis. El total se actualiza al momento y la cuenta definitiva la hace el servidor al guardar.
+- **Impuesto del envío**: el envío lleva el mismo impuesto que los productos del pedido. Si hay productos con tipos distintos, se reparte en proporción.
+- **Reglas de cada forma de envío**: no deja usar una que esté desactivada, que no llegue al país de la dirección o que sea para pedidos de otro importe o peso, y dice por qué.
+- **Devoluciones de género**: en un pedido que ya ha salido se apunta lo que vuelve, línea a línea. Lo que se puede volver a vender entra otra vez en el almacén (como «devolución», con el número del pedido); lo que llega estropeado, no.
+- **Dinero de la devolución**: si se indica, queda apuntado que se ha devuelto el importe de esas unidades (los gastos de envío no se devuelven). El pedido pasa a «devuelto en parte» o «dinero devuelto», y a «devuelto» cuando ha vuelto todo. ZOCO no mueve el dinero.
+- **Permisos**: quien lleva pedidos pero no puede devolver dinero puede apuntar que el género ha vuelto, sin tocar el dinero.
+
+**Pruebas:** 228 de 228 superadas (17 de plantillas, 64 de base de datos, 120 de API, 2 del trabajador y 25 del panel). De esta entrega: 2 en la API y comprobaciones nuevas en la del panel.
+
+**Recorrido con navegador de verdad:** 868 comprobaciones y 983 vistas medidas en cinco anchos de pantalla, sin fallos en la última pasada. En cada ancho elige el envío del cliente, comprueba que con 66 € sale gratis y que al bajar a 50 € cuesta 4,95 €, cobra el total con el envío, da salida, apunta una devolución equivocándose a propósito (sin unidades y con más de las que se llevó) y comprueba que la unidad ha vuelto al almacén.
+
+**Fallos encontrados por el camino y corregidos**
+
+- En Existencias ponía «1 unidad apartadas para pedidos». Ahora dice «1 unidad apartada».
+- En los formularios de pedido y de compra, el aviso de «no queda ninguna disponible» seguía en pantalla después de quitar esa línea. Ahora se va al quitarla.
+- En el móvil, la cabecera de un pedido con dos píldoras («Género devuelto», «Dinero devuelto en parte») estrujaba el título letra a letra. Lo encontró el control de diseño. Ahora las píldoras bajan a la línea siguiente; está arreglado en la pieza de la cabecera, así que vale para todas las pantallas.
+- Las etiquetas «Devuelto» y «Devuelto en parte» se confundían entre el género y el dinero. Ahora dicen «Género devuelto» y «Dinero devuelto en parte».
+
+**Lo que no se ha podido probar**
+
+- Un móvil real, el teclado del móvil abierto y un revisor independiente del diseño.
+- Formas de envío por tramos de peso desde la pantalla (la regla está probada en la API con importes; por peso solo por dentro).
+
+**Límites conocidos**
+
+- **Envíos por partes**: la salida sigue siendo de todo el pedido a la vez.
+- Las devoluciones se apuntan cuando el género ya ha vuelto. Que el cliente la pida desde la tienda y haya que aprobarla llega con la tienda pública (fase 2).
+- Los gastos de envío no se devuelven en una devolución, y no hay etiquetas ni recogidas con el transportista.
+- Al apuntar un pedido a mano, el envío solo se ofrece para direcciones guardadas del cliente.
+
+**Aprobado por delegación:** las decisiones 91 a 93 de `DECISIONES.md`.
+
+**Para ti (sin prisa):** la decisión 91 (qué impuesto lleva el envío) es otra que conviene enseñar a tu gestor, junto con la 83 y la 87.
+
+**Siguiente:** entrega 1.8c, facturas. Después la 1.5b (fotos y archivos de descarga) y la 1.9 (CSV). Los envíos por partes quedan apuntados como 1.8d.
+
 ## Entrega 1.8a · 30 nov 2026 · Los pedidos (primera parte: apuntar, cobrar, dar salida, devolver el dinero y cancelar)
 
 **Qué funciona**
@@ -47,8 +89,8 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 **Límites conocidos (lo que falta de los pedidos)**
 
-- **Envíos por partes y gastos de envío**: la salida es de todo el pedido a la vez, y los pedidos a mano no llevan gastos de envío todavía (1.8b).
-- **Devoluciones de lo ya entregado**: un pedido que ya ha salido no se puede deshacer todavía (ni el género ni el dinero), y el dinero se devuelve entero, no por partes (1.8b).
+- **Envíos por partes y gastos de envío**: la salida es de todo el pedido a la vez, y los pedidos a mano no llevan gastos de envío todavía. *(Los gastos de envío quedaron hechos en la 1.8b.)*
+- **Devoluciones de lo ya entregado**: un pedido que ya ha salido no se puede deshacer todavía (ni el género ni el dinero), y el dinero se devuelve entero, no por partes. *(Quedó hecho en la 1.8b.)*
 - **Productos digitales**: se pueden vender y dar por entregados, pero el archivo no se manda solo: eso llega con los archivos de descarga (1.5b).
 - **Facturas**: no se emiten todavía (1.8c).
 - **Cobro con tarjeta**: no hay ningún proveedor conectado (Stripe, Redsys…). No se simula: lo que hay es el pago de prueba y los pagos que confirmas tú.

@@ -7,16 +7,16 @@ import { anotar, anunciar, enPagina, trozo, type Pagina } from "../nucleo/comun.
 import { choca, noEncontrado, noValido } from "../nucleo/errores.js";
 import { Bd } from "../nucleo/servicios.js";
 import { ExistenciasServicio } from "../existencias/existencias.servicio.js";
-import { PROVEEDORES, TiendasServicio } from "../tiendas/tiendas.servicio.js";
+import { PROVEEDORES, TiendasServicio, pais as nombreDePais } from "../tiendas/tiendas.servicio.js";
 
 type Decimal = { toFixed(n: number): string };
 export interface DireccionDePedido { name: string; company?: string | null; taxId?: string | null; line1: string; line2?: string | null; city: string; region?: string | null; postalCode: string; country: string; phone?: string | null }
 export interface DatosDePedido {
   customerId?: string; email?: string; items: { variantId: string; quantity: number; unitPrice?: string }[];
-  shippingAddress?: DireccionDePedido; billingAddress?: DireccionDePedido; customerNote?: string | null;
+  shippingAddress?: DireccionDePedido; billingAddress?: DireccionDePedido; customerNote?: string | null; shippingMethodId?: string;
 }
 const PEDIDO = { id: true, number: true, email: true, status: true, paymentStatus: true, fulfillmentStatus: true, currency: true, pricesIncludeTax: true, subtotal: true, discountTotal: true, shippingTotal: true, taxTotal: true, total: true,
-  customerId: true, customerNote: true, source: true, placedAt: true, paidAt: true, cancelledAt: true, cancelReason: true, customer: { select: { firstName: true, lastName: true, anonymizedAt: true } } } as const;
+  customerId: true, customerNote: true, shippingMethodName: true, source: true, placedAt: true, paidAt: true, cancelledAt: true, cancelReason: true, customer: { select: { firstName: true, lastName: true, anonymizedAt: true } } } as const;
 const PAGO = { id: true, provider: true, status: true, amount: true, currency: true, capturedAt: true, createdAt: true, paymentMethod: { select: { displayName: true } },
   refunds: { where: { status: "succeeded" }, orderBy: { createdAt: "asc" }, select: { amount: true, reason: true, createdAt: true } } } as const;
 const ENVIO = { id: true, carrier: true, trackingNumber: true, trackingUrl: true, status: true, shippedAt: true, warehouse: { select: { name: true } } } as const;
@@ -41,18 +41,21 @@ export class PedidosServicio {
   private async entero(tx: Tx, tiendaId: string, id: string) {
     const p = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: PEDIDO });
     if (!p) throw noEncontrado("Ese pedido");
-    const [lineas, direcciones, pagos, apartado, envios] = await Promise.all([
+    const [lineas, direcciones, pagos, apartado, envios, devoluciones] = await Promise.all([
       tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, variantId: true, productTitle: true, variantTitle: true, sku: true, delivery: true, quantity: true, unitPrice: true, taxRate: true, taxAmount: true, total: true } }),
       tx.orderAddress.findMany({ where: { orderId: id }, select: { kind: true, name: true, company: true, taxId: true, line1: true, line2: true, city: true, region: true, postalCode: true, country: true, phone: true } }),
       tx.payment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: PAGO }),
       tx.stockReservation.findMany({ where: { orderId: id, status: "active" }, select: { variantId: true, quantity: true, warehouse: { select: { name: true } } } }),
       tx.shipment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: ENVIO }),
+      tx.return.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, status: true, reason: true, receivedAt: true, returnItems: { select: { orderItemId: true, quantity: true, restock: true } }, refunds: { where: { status: "succeeded" }, select: { amount: true } } } }),
     ]);
+    const devuelto = (linea: string) => devoluciones.reduce((n, d) => n + d.returnItems.filter((x) => x.orderItemId === linea).reduce((m, x) => m + x.quantity, 0), 0);
     const direccion = (clase: "shipping" | "billing") => { const d = direcciones.find((x) => x.kind === clase); if (!d) return null; const { kind: _clase, ...resto } = d; return resto; };
     return { ...this.ver(p), items: lineas.map(({ unitPrice, taxRate, taxAmount, total, ...l }) => ({ ...l, unitPrice: unitPrice.toFixed(2), taxRate: taxRate.toFixed(4), taxAmount: taxAmount.toFixed(2), total: total.toFixed(2),
-        reserved: apartado.filter((a) => a.variantId === l.variantId).map((a) => ({ warehouseName: a.warehouse.name, quantity: a.quantity })) })),
+        returned: devuelto(l.id), reserved: apartado.filter((a) => a.variantId === l.variantId).map((a) => ({ warehouseName: a.warehouse.name, quantity: a.quantity })) })),
       shippingAddress: direccion("shipping"), billingAddress: direccion("billing"), payments: pagos.map((g) => this.verPago(g)),
-      shipments: envios.map(({ warehouse, ...e }) => ({ ...e, warehouseName: warehouse?.name ?? null })) };
+      shipments: envios.map(({ warehouse, ...e }) => ({ ...e, warehouseName: warehouse?.name ?? null })),
+      returns: devoluciones.map(({ returnItems, refunds, ...d }) => ({ ...d, items: returnItems, refunded: refunds.length ? euros(refunds.reduce((n, x) => n + centimos(x.amount), 0)) : null })) };
   }
 
   async lista(quien: Quien, tiendaId: string, pagina: Pagina, filtro: { status?: string; q?: string; customerId?: string } = {}) {
@@ -117,7 +120,7 @@ export class PedidosServicio {
       } else if (!correo) throw noValido([{ field: "email", message: "Elige un cliente o escribe el correo de quien compra" }]);
 
       const variantes = await tx.productVariant.findMany({ where: { storeId: tiendaId, id: { in: datos.items.map((l) => l.variantId) }, deletedAt: null, product: { deletedAt: null } },
-        select: { id: true, title: true, sku: true, trackInventory: true, product: { select: { title: true, status: true, delivery: true, taxClassId: true } } } });
+        select: { id: true, title: true, sku: true, trackInventory: true, weightGrams: true, product: { select: { title: true, status: true, delivery: true, taxClassId: true } } } });
       const precios = await tx.productPrice.findMany({ where: { variantId: { in: variantes.map((v) => v.id) }, currency: tienda.defaultCurrency, validFrom: { lte: new Date() } }, orderBy: [{ validFrom: "desc" }, { createdAt: "desc" }], select: { variantId: true, amount: true, costAmount: true } });
       const pais = datos.shippingAddress?.country ?? datos.billingAddress?.country ?? tienda.country;
       const clases = [...new Set(variantes.map((v) => v.product.taxClassId).filter((c): c is string => c !== null))];
@@ -136,24 +139,49 @@ export class PedidosServicio {
         return [{ i, v, nombre, unidad, bruto, tipo, impuesto, total: tienda.pricesIncludeTax ? bruto : bruto + impuesto, coste: precio?.costAmount ?? null, cantidad: l.quantity }];
       });
       if (errores.length) throw noValido(errores);
+      const envio = datos.shippingMethodId ? await this.gastosDeEnvio(tx, tiendaId, datos.shippingMethodId, datos.shippingAddress?.country, lineas, tienda.pricesIncludeTax) : null;
 
       // Los números van seguidos dentro de la tienda: se pide turno para que dos pedidos a la vez no cojan el mismo.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"zoco.pedido." + tiendaId}))`;
       const ultimo = await tx.order.findFirst({ where: { storeId: tiendaId }, orderBy: { number: "desc" }, select: { number: true } });
       const numero = (ultimo?.number ?? 1000n) + 1n, base = { organizationId: quien.organizacionId!, storeId: tiendaId }, alta = enOrden();
-      const suma = (campo: "bruto" | "impuesto" | "total") => euros(lineas.reduce((n, l) => n + l[campo], 0));
+      const suma = (campo: "bruto" | "impuesto" | "total") => lineas.reduce((n, l) => n + l[campo], 0);
+      const total = euros(suma("total") + (envio ? envio.importe + (tienda.pricesIncludeTax ? 0 : envio.impuesto) : 0));
       const p = await tx.order.create({ data: { ...base, customerId: datos.customerId ?? null, number: numero, email: correo, currency: tienda.defaultCurrency, pricesIncludeTax: tienda.pricesIncludeTax,
-        subtotal: suma("bruto"), taxTotal: suma("impuesto"), total: suma("total"), customerNote: datos.customerNote ?? null, source: "manual" }, select: { id: true } });
+        subtotal: euros(suma("bruto")), taxTotal: euros(suma("impuesto") + (envio?.impuesto ?? 0)), shippingTotal: euros(envio?.importe ?? 0), shippingMethodName: envio?.nombre ?? null, total,
+        customerNote: datos.customerNote ?? null, source: "manual" }, select: { id: true } });
       await tx.orderItem.createMany({ data: lineas.map((l) => ({ ...base, orderId: p.id, variantId: l.v.id, productTitle: l.v.product.title, variantTitle: l.v.title === "Única" ? null : l.v.title, sku: l.v.sku, delivery: l.v.product.delivery,
         quantity: l.cantidad, unitPrice: euros(l.unidad), unitCost: l.coste, taxRate: l.tipo.toFixed(4), taxAmount: euros(l.impuesto), total: euros(l.total), createdAt: alta() })) });
       for (const [clase, d] of [["shipping", datos.shippingAddress], ["billing", datos.billingAddress ?? datos.shippingAddress]] as const)
         if (d) await tx.orderAddress.create({ data: { ...base, orderId: p.id, kind: clase, name: d.name, company: d.company ?? null, taxId: d.taxId ?? null, line1: d.line1, line2: d.line2 ?? null, city: d.city, region: d.region ?? null, postalCode: d.postalCode, country: d.country, phone: d.phone ?? null } });
       for (const l of lineas) if (l.v.trackInventory) await this.apartar(tx, quien, tiendaId, p.id, l.i, l.v.id, l.cantidad, l.nombre);
       await this.apuntar(tx, quien, tiendaId, p.id, null, "pending", "Pedido creado a mano desde el panel");
-      await anotar(tx, quien, "pedido.crear", "pedido", p.id, { numero: Number(numero), total: suma("total") }, tiendaId);
+      await anotar(tx, quien, "pedido.crear", "pedido", p.id, { numero: Number(numero), total }, tiendaId);
       await anunciar(tx, quien, "order.created", "order", p.id, { number: Number(numero) }, tiendaId);
       return this.entero(tx, tiendaId, p.id);
     });
+  }
+
+  /**
+   * Lo que cuesta mandar un pedido con una forma de envío de la tienda, y el impuesto que lleva ese importe.
+   * El envío sigue al género: lleva el mismo impuesto que los productos y, si los hay con tipos distintos, se reparte en proporción a lo que pesa cada uno en el pedido.
+   */
+  private async gastosDeEnvio(tx: Tx, tiendaId: string, formaId: string, pais: string | undefined, lineas: { bruto: number; tipo: number; cantidad: number; v: { weightGrams: number | null; product: { delivery: string } } }[], conImpuestos: boolean) {
+    const mal = (message: string) => noValido([{ field: "shippingMethodId", message }]);
+    const f = await tx.shippingMethod.findFirst({ where: { id: formaId, storeId: tiendaId }, select: { name: true, price: true, freeOver: true, minOrderAmount: true, maxOrderAmount: true, minWeightGrams: true, maxWeightGrams: true, isEnabled: true, zone: { select: { countries: true } } } });
+    if (!f) throw mal("Esa forma de envío no existe en esta tienda");
+    if (!f.isEnabled) throw mal(`«${f.name}» está desactivada en esta tienda`);
+    if (!pais) throw mal("Para cobrar un envío hace falta la dirección adonde va");
+    if (!f.zone.countries.includes(pais)) throw mal(`«${f.name}» no llega a ${nombreDePais(pais) ?? pais}`);
+    const queSeEnvia = lineas.filter((l) => l.v.product.delivery === "shipped");
+    if (queSeEnvia.length === 0) throw mal("Este pedido no lleva nada que se envíe");
+    const productos = lineas.reduce((n, l) => n + l.bruto, 0), gramos = queSeEnvia.reduce((n, l) => n + (l.v.weightGrams ?? 0) * l.cantidad, 0);
+    const [min, max] = [f.minOrderAmount ? centimos(f.minOrderAmount) : null, f.maxOrderAmount ? centimos(f.maxOrderAmount) : null];
+    if ((min !== null && productos < min) || (max !== null && productos > max)) throw mal(`«${f.name}» es para pedidos ${min !== null && max !== null ? `de entre ${euros(min)} y ${euros(max)}` : min !== null ? `desde ${euros(min)}` : `de hasta ${euros(max!)}`}`.replaceAll(".", ","));
+    if ((f.minWeightGrams !== null && gramos < f.minWeightGrams) || (f.maxWeightGrams !== null && gramos > f.maxWeightGrams)) throw mal(`«${f.name}» no admite un paquete de ${gramos.toLocaleString("es-ES")} g`);
+    const importe = f.freeOver && productos >= centimos(f.freeOver) ? 0 : centimos(f.price);
+    const impuesto = productos === 0 ? 0 : Math.round(lineas.reduce((n, l) => { const parte = importe * (l.bruto / productos); return n + (conImpuestos ? parte - parte / (1 + l.tipo) : parte * l.tipo); }, 0));
+    return { nombre: f.name, importe, impuesto };
   }
 
   /** Cancelar suelta el género apartado. Un pedido cobrado no se cancela sin devolver antes el dinero. */
@@ -286,6 +314,61 @@ export class PedidosServicio {
         await anunciar(tx, quien, "order.refunded", "order", g.orderId, { number: Number(pedido!.number) }, tiendaId);
       }
       return this.verPago((await tx.payment.findFirst({ where: { id: pagoId }, select: PAGO }))!);
+    });
+  }
+
+  /**
+   * Apunta una devolución de género ya entregado: lo que vuelve entra otra vez en el almacén (si está para venderse) y, si se pide,
+   * queda apuntado que se ha devuelto al cliente el importe de esas unidades. Los gastos de envío no se devuelven. ZOCO no mueve el dinero.
+   */
+  async devolverGenero(quien: Quien, tiendaId: string, id: string, datos: { items: { orderItemId: string; quantity: number; restock?: boolean }[]; reason?: string | null; refund: boolean }, clave: string | undefined) {
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      await this.tiendas.abrir(tx, quien, tiendaId, true);
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
+      const p = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: { status: true, paymentStatus: true, fulfillmentStatus: true, number: true, currency: true } });
+      if (!p) throw noEncontrado("Ese pedido");
+      if (p.fulfillmentStatus === "unfulfilled") throw choca("Ese pedido todavía no ha salido", "Si no sigue adelante, devuelve el dinero y cancélalo.");
+      const lineas = await tx.orderItem.findMany({ where: { orderId: id }, select: { id: true, variantId: true, quantity: true, total: true, productTitle: true, variantTitle: true, delivery: true,
+        variant: { select: { trackInventory: true, deletedAt: true } }, returnItems: { select: { quantity: true } } } });
+      const errores = datos.items.flatMap((d, i) => {
+        const l = lineas.find((x) => x.id === d.orderItemId);
+        if (!l) return [{ field: `items.${i}.orderItemId`, message: "Esa línea no es de este pedido" }];
+        const quedan = l.quantity - l.returnItems.reduce((n, x) => n + x.quantity, 0), nombre = l.variantTitle ? `${l.productTitle} · ${l.variantTitle}` : l.productTitle;
+        return d.quantity > quedan ? [{ field: `items.${i}.quantity`, message: quedan === 0 ? `De «${nombre}» ya se ha devuelto todo` : `De «${nombre}» solo ${quedan === 1 ? "queda 1 por devolver" : `quedan ${quedan} por devolver`}` }] : [];
+      });
+      if (errores.length) throw noValido(errores);
+      const base = { organizationId: quien.organizacionId!, storeId: tiendaId }, ahora = new Date(), nombre = "#" + String(p.number);
+      const dev = await tx.return.create({ data: { ...base, orderId: id, status: "received", reason: datos.reason ?? null, receivedAt: ahora }, select: { id: true } });
+      await tx.returnItem.createMany({ data: datos.items.map((d) => ({ ...base, returnId: dev.id, orderItemId: d.orderItemId, quantity: d.quantity, restock: d.restock !== false })) });
+
+      // Lo que vuelve para venderse entra en el almacén del que salió (o en el primero de la tienda).
+      const salida = await tx.shipment.findFirst({ where: { orderId: id, warehouseId: { not: null } }, orderBy: { createdAt: "asc" }, select: { warehouseId: true } });
+      const almacen = salida?.warehouseId ?? (await tx.storeWarehouse.findFirst({ where: { storeId: tiendaId }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }], select: { warehouseId: true } }))?.warehouseId ?? null;
+      for (const d of datos.items) {
+        const l = lineas.find((x) => x.id === d.orderItemId)!;
+        if (d.restock === false || l.delivery !== "shipped" || !l.variantId || !l.variant || l.variant.deletedAt || !l.variant.trackInventory || !almacen) continue;
+        await this.existencias.mover(tx, quien, { tiendaId, almacenId: almacen, varianteId: l.variantId, cantidad: d.quantity, motivo: "return", nota: "Devolución del pedido " + nombre, referencia: { tipo: "devolucion", id: dev.id } });
+      }
+
+      // El dinero: el importe de las unidades devueltas, sin pasar nunca de lo que queda cobrado.
+      let devueltoAhora = 0;
+      if (datos.refund) {
+        const cobro = await tx.payment.findFirst({ where: { orderId: id, status: "captured" }, orderBy: { createdAt: "asc" }, select: { id: true, amount: true, refunds: { where: { status: "succeeded" }, select: { amount: true } } } });
+        if (!cobro) throw noValido([{ field: "refund", message: "Este pedido no está cobrado: no hay dinero que devolver" }]);
+        const queda = centimos(cobro.amount) - cobro.refunds.reduce((n, x) => n + centimos(x.amount), 0);
+        devueltoAhora = Math.min(queda, datos.items.reduce((n, d) => { const l = lineas.find((x) => x.id === d.orderItemId)!; return n + Math.round((centimos(l.total) * d.quantity) / l.quantity); }, 0));
+        if (devueltoAhora > 0) {
+          await tx.refund.create({ data: { ...base, paymentId: cobro.id, orderId: id, returnId: dev.id, createdById: quien.usuarioId, amount: euros(devueltoAhora), currency: p.currency, reason: datos.reason ?? null, status: "succeeded", idempotencyKey: clave ? `${dev.id}:${clave}` : randomUUID() } });
+          await tx.return.update({ where: { id: dev.id }, data: { status: "refunded", updatedAt: ahora } });
+          await tx.order.update({ where: { id }, data: { paymentStatus: devueltoAhora === queda ? "refunded" : "partially_refunded", updatedAt: ahora } });
+        }
+      }
+      const todoDevuelto = lineas.every((l) => l.returnItems.reduce((n, x) => n + x.quantity, 0) + (datos.items.find((d) => d.orderItemId === l.id)?.quantity ?? 0) >= l.quantity);
+      if (todoDevuelto) await tx.order.update({ where: { id }, data: { fulfillmentStatus: "returned", updatedAt: ahora } });
+      await this.apuntar(tx, quien, tiendaId, id, p.status, "returned", datos.reason ?? null);
+      await anotar(tx, quien, "pedido.devolucion", "pedido", id, { numero: Number(p.number), unidades: datos.items.reduce((n, d) => n + d.quantity, 0), devuelto: devueltoAhora ? euros(devueltoAhora) : null }, tiendaId);
+      if (devueltoAhora > 0) await anunciar(tx, quien, "order.refunded", "order", id, { number: Number(p.number) }, tiendaId);
+      return this.entero(tx, tiendaId, id);
     });
   }
 }

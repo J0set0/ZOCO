@@ -446,7 +446,7 @@ try {
     for (const t of ["#1001 · mostrador@ejemplo.es", "Apuntado a mano", "Sin cobrar", "119,80\u00a0€", `href="${ficha}"`]) assert.ok(lista.includes(t), "falta «" + t + "» en la lista de pedidos");
     const abierta = await jose.get(ficha);
     for (const t of ["<h1>Pedido #1001</h1>", "<title>Pedido #1001 · ZOCO</title>", "De mostrador@ejemplo.es", "Pendiente", "Sin cobrar", "Maillot Sierra Nevada · M", "Ref. MAI-M · 2 × 59,90\u00a0€ · impuesto del 21 %", "Apartadas en Almacén principal",
-      "De ellos, impuestos", "20,79\u00a0€", "Cobrar 119,80\u00a0€", "Todavía no se ha cobrado", "Cancelar el pedido", "Pedido creado", "Lo recoge el sábado", "Sin dirección de envío"]) assert.ok(abierta.html.includes(t), "falta «" + t + "» en la ficha del pedido");
+      "De todo ello, impuestos", "20,79\u00a0€", "Cobrar 119,80\u00a0€", "Todavía no se ha cobrado", "Cancelar el pedido", "Pedido creado", "Lo recoge el sábado", "Sin dirección de envío"]) assert.ok(abierta.html.includes(t), "falta «" + t + "» en la ficha del pedido");
     const existencias = pantalla((await jose.get("/productos/existencias?tienda=" + d.tienda)).html);
     for (const t of ["35 unidades", "2 unidades apartadas para pedidos"]) assert.ok(existencias.includes(t), "falta «" + t + "» en existencias con un pedido abierto");
     const formas = JSON.parse((await jose.get(T + "/payment-methods")).html).data, transferencia = formas.find((f) => f.provider === "transferencia");
@@ -463,17 +463,28 @@ try {
     for (const t of ["Entrega", "Todavía no ha salido", "Dar salida al pedido"]) assert.ok(cobrada.includes(t), "falta «" + t + "» antes de dar salida");
     assert.equal((await jose.post(`${T}/orders/${pedido.id}/shipments`, { carrier: "Correos", trackingNumber: "PK123456", trackingUrl: "https://www.correos.es/seguimiento" })).status, 201);
     const completada = await jose.get(ficha);
-    for (const t of ["Completado", "Salió el", "Correos · seguimiento PK123456 · desde Almacén principal", 'href="https://www.correos.es/seguimiento"', 'rel="noopener noreferrer"', "Ha salido del almacén", "Salida del género", "Pedido completado", "Este pedido ya ha salido"])
+    for (const t of ["Completado", "Salió el", "Correos · seguimiento PK123456 · desde Almacén principal", 'href="https://www.correos.es/seguimiento"', 'rel="noopener noreferrer"', "Ha salido del almacén", "Salida del género", "Pedido completado", "Este pedido ya ha salido", "Devoluciones (0)", "Apuntar una devolución"])
       assert.ok(completada.html.includes(t), "falta «" + t + "» en el pedido completado");
-    assert.doesNotMatch(pantalla(completada.html), /<button|Apartadas en/, "un pedido completado no ofrece nada ni tiene género apartado");
+    assert.doesNotMatch(pantalla(completada.html), /Cobrar 119|Cancelar el pedido|Dar salida|Apartadas en/, "un pedido completado solo ofrece apuntar una devolución y no tiene género apartado");
+    const linea = pedido.items[0].id;
+    assert.equal((await jose.post(`${T}/orders/${pedido.id}/returns`, { items: [{ orderItemId: linea, quantity: 1 }], reason: "Talla equivocada", refund: true })).status, 201);
+    const conDevolucion = pantalla((await jose.get(ficha)).html);
+    for (const t of ["Dinero devuelto en parte", "Devoluciones (1)", "1 × Maillot Sierra Nevada · M · «Talla equivocada» · dinero devuelto: 59,90\u00a0€", "Devueltas 1 de 2", "Devolución de género"]) assert.ok(conDevolucion.includes(t), "falta «" + t + "» tras la devolución");
     const trasLaSalida = pantalla((await jose.get("/productos/existencias?tienda=" + d.tienda)).html);
-    for (const t of ["35 unidades", "Venta", "«Pedido #1001»"]) assert.ok(trasLaSalida.includes(t), "falta «" + t + "» en existencias tras la salida");
+    for (const t of ["36 unidades", "Venta", "«Pedido #1001»", "Devolución", "«Devolución del pedido #1001»"]) assert.ok(trasLaSalida.includes(t), "falta «" + t + "» en existencias tras la salida y la devolución");
     assert.doesNotMatch(trasLaSalida, /apartadas para pedidos/, "tras la salida ya no queda nada apartado");
     const otro = JSON.parse((await jose.post(T + "/orders", { email: "taller@ejemplo.es", items: [{ variantId: M.id, quantity: 1, unitPrice: "50" }] })).html);
     assert.equal((await jose.post(`${T}/orders/${otro.id}/cancel`, { reason: "Se equivocó de talla" })).status, 200);
     const cancelada = pantalla((await jose.get(`/pedidos/${d.tienda}/${otro.id}`)).html);
     for (const t of ["Cancelado", "«Se equivocó de talla»", "El género que tenía apartado ha vuelto a estar disponible", "No llegó a cobrarse", "Pedido cancelado"]) assert.ok(cancelada.includes(t), "falta «" + t + "» en el pedido cancelado");
     assert.doesNotMatch(cancelada, /<button|Apartadas en/, "un pedido cancelado no ofrece nada ni tiene género apartado");
+    const estandar = JSON.parse((await jose.get(T + "/shipping-methods")).html).data.find((f) => f.name === "Envío estándar");
+    const conEnvio = await jose.post(T + "/orders", { email: "envios@ejemplo.es", items: [{ variantId: M.id, quantity: 1, unitPrice: "50" }], shippingMethodId: estandar.id,
+      shippingAddress: { name: "Lucía Ortega", line1: "Calle Ancha, 12", city: "Valdepeñas", postalCode: "13300", country: "ES" } });
+    assert.equal(conEnvio.status, 201, conEnvio.html);
+    const enviada = pantalla((await jose.get(`/pedidos/${d.tienda}/${JSON.parse(conEnvio.html).id}`)).html);
+    for (const t of ["Envío: Envío estándar", "4,95\u00a0€", "Cobrar 54,95\u00a0€", "13300 Valdepeñas"]) assert.ok(enviada.includes(t), "falta «" + t + "» en el pedido con gastos de envío");
+    assert.equal((await jose.post(`${T}/orders/${JSON.parse(conEnvio.html).id}/cancel`, {})).status, 200);
     const vistas = { "": [], "&ver=todos": ["#1002", "#1001"], "&ver=cancelados": ["#1002"], "&q=1002": ["#1002"], "&q=MOSTRADOR": ["#1001"] };
     for (const [consulta, esperados] of Object.entries(vistas)) {
       const html = pantalla((await jose.get(`/pedidos?tienda=${d.tienda}${consulta}`)).html);

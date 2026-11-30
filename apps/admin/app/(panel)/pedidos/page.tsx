@@ -14,6 +14,7 @@ const VISTAS: Record<string, { nombre: string; filtro: string }> = { abiertos: {
 
 /** El estado de un pedido en una o dos píldoras: cancelado o completado mandan; si no, si está cobrado y si ya ha salido. */
 function Estado({ p }: { p: PedidoEnLista }) {
+  if (p.status !== "cancelled" && p.fulfillmentStatus === "returned") return <Pildora punto>Devuelto</Pildora>;
   if (p.status === "cancelled" || p.status === "completed") return <Pildora tono={ESTADOS_DE_PEDIDO[p.status].tono} punto>{ESTADOS_DE_PEDIDO[p.status].nombre}</Pildora>;
   return <><Pildora tono={COBROS_DE_PEDIDO[p.paymentStatus].tono} punto>{COBROS_DE_PEDIDO[p.paymentStatus].nombre}</Pildora>{p.fulfillmentStatus === "fulfilled" ? <> <Pildora tono="bien">Entregado</Pildora></> : null}</>;
 }

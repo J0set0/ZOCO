@@ -239,6 +239,83 @@ test("devolver el dinero de un pedido que aún no ha salido permite cancelarlo; 
   assert.ok((await a.nav.get("/audit-logs?limit=5&action=pedido.devolver")).datos.data.length === 1);
 });
 
+test("los gastos de envío salen de la forma de envío de la tienda, llevan el impuesto del género y se regalan a partir de su importe", async () => {
+  const zona = (await crear(a.nav, d.T + "/shipping-zones", { name: "España", countries: ["ES"] })).id;
+  const forma = async (datos) => (await crear(a.nav, d.T + "/shipping-methods", { zoneId: zona, ...datos })).id;
+  const normal = await forma({ name: "Envío estándar", price: "4.95", freeOver: "60" }), grande = await forma({ name: "Paquete grande", price: "12", minOrderAmount: "100" });
+  const apagada = await forma({ name: "Urgente", price: "9.90", isEnabled: false });
+  const pedir = (cuerpo) => a.nav.post(d.T + "/orders", { email: "envios@ejemplo.es", items: [{ variantId: d.guantes, quantity: 1, unitPrice: "19.95" }], shippingAddress: CASA, ...cuerpo });
+  let r = await pedir({ shippingMethodId: normal });
+  assert.equal(r.status, 201, r.texto);
+  assert.deepEqual([r.datos.subtotal, r.datos.shippingTotal, r.datos.shippingMethodName, r.datos.taxTotal, r.datos.total], ["19.95", "4.95", "Envío estándar", "4.32", "24.90"], "19,95 de guantes y 4,95 de envío, los dos con su 21 % dentro");
+  assert.deepEqual((await crear(a.nav, `${d.T}/orders/${r.datos.id}/payments`, { paymentMethodId: d.prueba })).amount, "24.90", "se cobra el total, con el envío");
+  r = await pedir({ shippingMethodId: normal, items: [{ variantId: d.guantes, quantity: 4, unitPrice: "19.95" }] });
+  assert.deepEqual([r.status, r.datos.shippingTotal, r.datos.shippingMethodName, r.datos.total], [201, "0.00", "Envío estándar", "79.80"], "desde 60 € el envío sale gratis");
+  assert.equal((await a.nav.post(`${d.T}/orders/${r.datos.id}/cancel`, {})).status, 200);
+  for (const [cuerpo, mensaje] of [[{ shippingMethodId: normal, shippingAddress: undefined }, /hace falta la dirección/], [{ shippingMethodId: normal, shippingAddress: { ...CASA, country: "PT", postalCode: "1000-001" } }, /«Envío estándar» no llega a Portugal/],
+    [{ shippingMethodId: apagada }, /«Urgente» está desactivada/], [{ shippingMethodId: grande }, /«Paquete grande» es para pedidos desde 100,00/], [{ shippingMethodId: "00000000-0000-4000-8000-000000000000" }, /no existe en esta tienda/]]) {
+    r = await pedir(cuerpo);
+    assert.equal(r.status, 422, JSON.stringify(cuerpo) + " " + r.texto);
+    assert.deepEqual([r.datos.errors[0].field, mensaje.test(r.datos.errors[0].message)], ["shippingMethodId", true], r.datos.errors[0].message);
+  }
+  // Con precios sin impuestos, el envío también va sin impuestos y se le suma el suyo.
+  const t = "/stores/" + (await crear(a.nav, "/stores", { name: "Bici Sur Mayoristas", kind: "mixed", pricesIncludeTax: false })).id;
+  const v = (await crear(a.nav, t + "/products", { title: "Rodillo", variant: { price: { amount: "100" } } })).variants[0].id;
+  await a.nav.post(t + "/inventory/adjustments", { variantId: v, warehouseId: (await a.nav.get(t + "/inventory")).datos.warehouses[0].id, onHand: 3 });
+  const curso = (await crear(a.nav, t + "/products", { title: "Curso de mecánica", delivery: "download", variant: { price: { amount: "30" } } })).variants[0].id;
+  const mensajeria = (await crear(a.nav, t + "/shipping-methods", { zoneId: (await crear(a.nav, t + "/shipping-zones", { name: "España", countries: ["ES"] })).id, name: "Mensajería", price: "10" })).id;
+  r = await a.nav.post(t + "/orders", { email: "taller@ejemplo.es", items: [{ variantId: v, quantity: 1 }], shippingAddress: CASA, shippingMethodId: mensajeria });
+  assert.deepEqual([r.status, r.datos.subtotal, r.datos.shippingTotal, r.datos.taxTotal, r.datos.total], [201, "100.00", "10.00", "23.10", "133.10"]);
+  r = await a.nav.post(t + "/orders", { email: "taller@ejemplo.es", items: [{ variantId: curso, quantity: 1 }], shippingAddress: CASA, shippingMethodId: mensajeria });
+  assert.deepEqual([r.status, r.datos.errors[0].message], [422, "Este pedido no lleva nada que se envíe"]);
+  assert.equal((await a.nav.post(d.T + "/orders", { email: "x@ejemplo.es", items: [{ variantId: d.guantes, quantity: 1, unitPrice: "1" }], shippingAddress: CASA, shippingMethodId: mensajeria })).status, 422, "la forma de envío de otra tienda no vale");
+});
+
+test("devolver género ya entregado lo mete otra vez en el almacén y apunta el dinero devuelto de esas unidades", async () => {
+  const [M, G] = (await a.nav.get(`${d.T}/orders/${d.dos}`)).datos.items, R = `${d.T}/orders/${d.dos}/returns`, nada = "00000000-0000-4000-8000-000000000000";
+  let r = await a.nav.post(`${d.T}/orders/${d.uno}/returns`, { items: [{ orderItemId: M.id, quantity: 1 }], refund: false });
+  assert.deepEqual([r.status, r.datos.title], [409, "Ese pedido todavía no ha salido"]);
+  const antesM = await hay(d.M), antesG = await hay(d.guantes), clave = { cabeceras: { "idempotency-key": "devolucion-1-del-1002" } };
+  r = await a.nav.post(R, { items: [{ orderItemId: M.id, quantity: 1 }], reason: "Talla equivocada", refund: true }, clave);
+  assert.equal(r.status, 201, r.texto);
+  assert.deepEqual([r.datos.status, r.datos.paymentStatus, r.datos.fulfillmentStatus, r.datos.items.map((l) => l.returned), r.datos.payments[0].refunds.map((x) => x.amount)], ["completed", "partially_refunded", "fulfilled", [1, 0], ["50.00"]]);
+  assert.deepEqual(r.datos.returns.map((x) => [x.status, x.reason, x.refunded, x.items.map((i) => [i.quantity, i.restock])]), [["refunded", "Talla equivocada", "50.00", [[1, true]]]]);
+  assert.equal((await a.nav.post(R, { items: [{ orderItemId: M.id, quantity: 1 }], reason: "Talla equivocada", refund: true }, clave)).datos.returns.length, 1, "la misma petición repetida no devuelve dos veces");
+  assert.deepEqual(await hay(d.M), [antesM[0] + 1, antesM[1], antesM[2] + 1], "la camiseta devuelta vuelve a estar disponible");
+  const entrada = (await a.nav.get(`${d.T}/inventory/movements?variantId=${d.M}`)).datos.data[0];
+  assert.deepEqual([entrada.reason, entrada.quantity, entrada.note, entrada.referenceType], ["return", 1, "Devolución del pedido #1002", "devolucion"]);
+  for (const [malo, campo, mensaje] of [[{ items: [{ orderItemId: M.id, quantity: 3 }], refund: true }, "items.0.quantity", /solo quedan 2 por devolver/], [{ items: [], refund: true }, "items", /qué se devuelve/],
+    [{ items: [{ orderItemId: M.id, quantity: 1 }] }, "refund", /si se devuelve el dinero/], [{ items: [{ orderItemId: nada, quantity: 1 }], refund: false }, "items.0.orderItemId", /no es de este pedido/],
+    [{ items: [{ orderItemId: M.id, quantity: 1 }, { orderItemId: M.id, quantity: 1 }], refund: false }, "items", /repetida/]]) {
+    r = await a.nav.post(R, malo);
+    assert.equal(r.status, 422, JSON.stringify(malo) + " " + r.texto);
+    assert.deepEqual([r.datos.errors[0].field, mensaje.test(r.datos.errors[0].message)], [campo, true], r.datos.errors[0].message);
+  }
+  r = await a.nav.post(R, { items: [{ orderItemId: M.id, quantity: 2 }, { orderItemId: G.id, quantity: 1, restock: false }], reason: "Desiste de la compra", refund: true });
+  assert.equal(r.status, 201, r.texto);
+  assert.deepEqual([r.datos.paymentStatus, r.datos.fulfillmentStatus, r.datos.items.map((l) => l.returned), r.datos.returns.map((x) => x.refunded)], ["refunded", "returned", [3, 1], ["50.00", "119.95"]], "devuelto todo: 169,95 € en dos veces");
+  assert.deepEqual([(await hay(d.M))[0], await hay(d.guantes)], [antesM[0] + 3, antesG], "los guantes vuelven estropeados y no entran en el almacén");
+  r = await a.nav.post(R, { items: [{ orderItemId: M.id, quantity: 1 }], refund: false });
+  assert.deepEqual([r.status, /ya se ha devuelto todo/.test(r.datos.errors[0].message)], [422, true]);
+
+  // Sin devolver dinero, y quien no puede devolver dinero.
+  const cuatro = (await a.nav.get(d.T + "/orders?q=reparto")).datos.data[0].id, linea = (await a.nav.get(`${d.T}/orders/${cuatro}`)).datos.items[0].id;
+  r = await a.nav.post(`${d.T}/orders/${cuatro}/returns`, { items: [{ orderItemId: linea, quantity: 1 }], refund: false });
+  assert.deepEqual([r.status, r.datos.paymentStatus, r.datos.fulfillmentStatus, r.datos.returns[0].status, r.datos.returns[0].refunded], [201, "paid", "fulfilled", "received", null]);
+  const rol = await a.nav.post("/roles", { name: "Almacén y pedidos", permissions: ["tiendas.ver", "pedidos.ver", "pedidos.gestionar"] });
+  const i = await a.nav.post("/invitations", { email: "ana-pedidos@ejemplo.es", roleId: rol.datos.id });
+  await e.olvidarTopes();
+  await new Navegador(e.base).post(`/auth/invitations/${i.datos.link.match(/clave=([\w-]+)/)[1]}/accept`, { name: "Ana Gil", password: CLAVE });
+  const ana = await entrarComo(e, "ana-pedidos@ejemplo.es", CLAVE);
+  r = await ana.post(`${d.T}/orders/${cuatro}/returns`, { items: [{ orderItemId: linea, quantity: 1 }], refund: true });
+  assert.deepEqual([r.status, /no tienes permiso para devolver dinero/.test(r.datos.detail)], [403, true]);
+  r = await ana.post(`${d.T}/orders/${cuatro}/returns`, { items: [{ orderItemId: linea, quantity: 1 }], refund: false });
+  assert.deepEqual([r.status, r.datos.fulfillmentStatus, r.datos.payments], [201, "returned", null], "puede apuntar que el género ha vuelto, y no ve los cobros");
+  assert.equal((await b.nav.post(R, { items: [{ orderItemId: M.id, quantity: 1 }], refund: false })).status, 404);
+  assert.equal((await a.nav.get(`${d.T}/orders/${d.dos}/history`)).datos.data.at(-1).toStatus, "returned");
+  assert.equal((await a.nav.get("/audit-logs?limit=10&action=pedido.devolucion")).datos.data.length, 4);
+});
+
 test("los pedidos de un cliente salen en la copia de sus datos y, si pide que se borren, se quedan sin su correo ni sus señas", async () => {
   let r = await a.nav.get(`${d.T}/customers/${d.lucia}/export`);
   assert.equal(r.status, 200, r.texto);

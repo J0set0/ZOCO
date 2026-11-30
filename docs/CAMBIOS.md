@@ -2,6 +2,7 @@
 
 ## 0.4.0 · en curso (fase 1)
 
+- Pedidos: gastos de envío según la forma de envío de la tienda, y devoluciones de género ya entregado con su dinero.
 - Pedidos: apuntarlos a mano, apartar el género, cobrar con el pago de prueba o confirmando una transferencia, darles salida (el género sale del almacén como venta), apuntar la devolución del dinero, cancelar, y verlos desde la ficha del cliente.
 - Compras: proveedores y pedidos de compra en borrador, enviados, recibidos por partes o cancelados; lo recibido entra en el almacén.
 - El aviso de error de un campo se quita al corregirlo. Las tablas se leen bien en portátiles pequeños.

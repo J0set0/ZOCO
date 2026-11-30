@@ -7,20 +7,22 @@ import type { Cliente, ClienteEnLista, Direccion } from "../../../../componentes
 import { aEuros } from "../../../../componentes/formato";
 import { Icono } from "../../../../componentes/Icono";
 import { avisar } from "../../../../componentes/Interactivas";
-import type { Pedido } from "../../../../componentes/pedidos";
+import type { EnvioDeTienda, Pedido } from "../../../../componentes/pedidos";
 import { errorDe, pedir, textoDe, type Problema } from "../../../../componentes/pedir";
 import { Alerta, Area, Campo, Fila, Seleccion, Tarjeta, Vacio } from "../../../../componentes/piezas";
-import { aCampoDeImporte, aImporte, type Tienda } from "../../../../componentes/tiendas";
+import { aCampoDeImporte, aImporte, nombreDePais, type Tienda } from "../../../../componentes/tiendas";
 
 interface Puesta { variantId: string; nombre: string; sku: string | null; unidades: number; precio: string }
 const centimos = (importe: string) => Math.round(Number(importe) * 100);
 
 /** Un pedido apuntado a mano: quién compra, qué lleva y a qué precio. Al guardarlo aparta el género y queda pendiente de cobro. */
-export function Nuevo({ tienda, productos, clientes }: { tienda: Tienda; productos: ProductoEnLista[]; clientes: ClienteEnLista[] }) {
+export function Nuevo({ tienda, productos, clientes, envios }: { tienda: Tienda; productos: ProductoEnLista[]; clientes: ClienteEnLista[]; envios: EnvioDeTienda[] }) {
   const router = useRouter();
   const moneda = tienda.defaultCurrency, raiz = `/stores/${tienda.id}`;
   const [cliente, setCliente] = useState("");
   const [direcciones, setDirecciones] = useState<Direccion[]>([]);
+  const [direccion, setDireccion] = useState("");
+  const [envio, setEnvio] = useState("");
   const [puestas, setPuestas] = useState<Puesta[]>([]);
   const [opciones, setOpciones] = useState(productos);
   const [busca, setBusca] = useState("");
@@ -37,13 +39,17 @@ export function Nuevo({ tienda, productos, clientes }: { tienda: Tienda; product
   const sin = (campo: string) => setMalos((m) => (m[campo] ? Object.fromEntries(Object.entries(m).filter(([k]) => k !== campo)) : m));
   const libres = producto ? producto.variants.filter((v) => !puestas.some((p) => p.variantId === v.id)) : [];
   const precioDe = (p: Producto, id: string) => aCampoDeImporte(p.variants.find((v) => v.id === id)?.prices.find((x) => x.currency === moneda)?.amount ?? null);
-  const total = puestas.reduce((n, p) => n + centimos(p.precio) * p.unidades, 0);
+  const productosEnTotal = puestas.reduce((n, p) => n + centimos(p.precio) * p.unidades, 0);
+  // El envío se ofrece según el país de la dirección elegida, y sale gratis a partir del importe que diga su forma de envío. La cuenta definitiva la hace el servidor al guardar.
+  const adonde = direcciones.find((x) => x.id === direccion), posibles = adonde ? envios.filter((f) => f.countries.includes(adonde.country)) : [];
+  const forma = posibles.find((f) => f.id === envio), gratis = Boolean(forma?.freeOver && productosEnTotal >= centimos(forma.freeOver));
+  const portes = forma && !gratis ? centimos(forma.price) : 0, total = productosEnTotal + portes;
 
   async function elegirCliente(id: string) {
-    setCliente(id); setDirecciones([]); sin("email");
+    setCliente(id); setDirecciones([]); setDireccion(""); setEnvio(""); sin("email");
     if (!id) return;
     const r = await pedir<Cliente>("GET", `${raiz}/customers/${id}`);
-    if (r.ok) setDirecciones(r.datos.addresses);
+    if (r.ok) { setDirecciones(r.datos.addresses); setDireccion(r.datos.addresses.find((x) => x.isDefaultShipping)?.id ?? ""); }
   }
   async function buscar() {
     setBuscando(true);
@@ -82,9 +88,9 @@ export function Nuevo({ tienda, productos, clientes }: { tienda: Tienda; product
     setMalos(m);
     if (Object.keys(m).length) return;
     setOcupado(true); setProblema(null);
-    const d = direcciones.find((x) => x.id === String(f.get("direccion") ?? ""));
+    const d = adonde;
     const r = await pedir<Pedido>("POST", raiz + "/orders", { ...(cliente ? { customerId: cliente } : { email: correo }), customerNote: nota || null, items: puestas.map((p) => ({ variantId: p.variantId, quantity: p.unidades, unitPrice: p.precio })),
-      ...(d ? { shippingAddress: { name: d.name, company: d.company, taxId: d.taxId, line1: d.line1, line2: d.line2, city: d.city, region: d.region, postalCode: d.postalCode, country: d.country, phone: d.phone } } : {}) }, { "idempotency-key": crypto.randomUUID() });
+      ...(d && forma ? { shippingMethodId: forma.id } : {}), ...(d ? { shippingAddress: { name: d.name, company: d.company, taxId: d.taxId, line1: d.line1, line2: d.line2, city: d.city, region: d.region, postalCode: d.postalCode, country: d.country, phone: d.phone } } : {}) }, { "idempotency-key": crypto.randomUUID() });
     if (!r.ok) { setOcupado(false); setProblema(r.problema); return; }
     avisar(`Pedido ${r.datos.name} creado`);
     router.push(`/pedidos/${tienda.id}/${r.datos.id}`); router.refresh();
@@ -99,9 +105,16 @@ export function Nuevo({ tienda, productos, clientes }: { tienda: Tienda; product
           <Seleccion id="customerId" etiqueta="Cliente" value={cliente} onChange={(e) => void elegirCliente(e.target.value)} error={errorDe(problema, "customerId")}
             opciones={[{ valor: "", nombre: "Sin ficha de cliente: escribo su correo" }, ...clientes.map((c) => ({ valor: c.id, nombre: c.name === c.email ? c.email : `${c.name} · ${c.email}` }))]} />
           {cliente ? (
-            <Seleccion id="direccion" etiqueta="Dirección de envío" key={cliente + direcciones.length} defaultValue={direcciones.find((x) => x.isDefaultShipping)?.id ?? ""}
-              opciones={[{ valor: "", nombre: "Sin dirección: lo recoge o es digital" }, ...direcciones.map((x) => ({ valor: x.id, nombre: `${x.line1} · ${x.postalCode} ${x.city}` }))]}
-              ayuda={direcciones.length === 0 ? "Este cliente no tiene direcciones guardadas. Puedes añadírselas en su ficha." : undefined} />
+            <>
+              <Seleccion id="direccion" etiqueta="Dirección de envío" value={direccion} onChange={(e) => { setDireccion(e.target.value); setEnvio(""); }}
+                opciones={[{ valor: "", nombre: "Sin dirección: lo recoge o es digital" }, ...direcciones.map((x) => ({ valor: x.id, nombre: `${x.line1} · ${x.postalCode} ${x.city}` }))]}
+                ayuda={direcciones.length === 0 ? "Este cliente no tiene direcciones guardadas. Puedes añadírselas en su ficha." : undefined} />
+              {adonde ? (
+                <Seleccion id="envio" etiqueta="Gastos de envío" value={forma ? envio : ""} onChange={(e) => setEnvio(e.target.value)} error={errorDe(problema, "shippingMethodId")}
+                  opciones={[{ valor: "", nombre: "Sin gastos de envío" }, ...posibles.map((f) => ({ valor: f.id, nombre: `${f.name} · ${aEuros(f.price, moneda)}${f.freeOver ? ` · gratis desde ${aEuros(f.freeOver, moneda)}` : ""}` }))]}
+                  ayuda={posibles.length === 0 ? `Esta tienda no tiene formas de envío para ${nombreDePais(adonde.country)}. Se añaden en Tiendas, apartado Envíos.` : undefined} />
+              ) : null}
+            </>
           ) : <Campo id="email" etiqueta="Correo de quien compra" type="email" inputMode="email" autoComplete="off" maxLength={254} error={malos.email || errorDe(problema, "email")} onChange={() => sin("email")} placeholder="nombre@ejemplo.es" />}
           <Area id="customerNote" etiqueta="Nota del pedido (opcional)" maxLength={1000} rows={3} error={errorDe(problema, "customerNote")} placeholder="Por ejemplo: llamar antes de entregar." />
           <p className="apagado mini">Al guardarlo, el género queda apartado para este pedido y el pedido queda pendiente de cobro.</p>
@@ -114,8 +127,9 @@ export function Nuevo({ tienda, productos, clientes }: { tienda: Tienda; product
               {puestas.map((p) => (
                 <Fila key={p.variantId} plana larga titulo={<>{p.nombre} · <span className="num">{aEuros((centimos(p.precio) * p.unidades / 100).toFixed(2), moneda)}</span></>}
                   detalle={[p.sku ? `Ref. ${p.sku}` : "", `${p.unidades.toLocaleString("es-ES")} × ${aEuros(p.precio, moneda)}`].filter(Boolean).join(" · ")}
-                  derecha={<div className="acc-f"><button type="button" className="btn mini" aria-label={`Quitar ${p.nombre}`} onClick={() => { setPuestas((l) => l.filter((x) => x.variantId !== p.variantId)); sin("items"); }}>Quitar</button></div>} />
+                  derecha={<div className="acc-f"><button type="button" className="btn mini" aria-label={`Quitar ${p.nombre}`} onClick={() => { setPuestas((l) => l.filter((x) => x.variantId !== p.variantId)); sin("items"); setProblema(null); }}>Quitar</button></div>} />
               ))}
+              {forma ? <Fila plana titulo={`Envío: ${forma.name}`} derecha={<b className="num" id="portes-pedido">{gratis ? "Gratis" : aEuros((portes / 100).toFixed(2), moneda)}</b>} /> : null}
               <Fila plana titulo={tienda.pricesIncludeTax ? "Total, impuestos incluidos" : "Suma, sin impuestos"} detalle={tienda.pricesIncludeTax ? undefined : "Los impuestos se añaden al guardar el pedido."} derecha={<b className="num" id="total-pedido">{aEuros((total / 100).toFixed(2), moneda)}</b>} />
             </ul>
           )}

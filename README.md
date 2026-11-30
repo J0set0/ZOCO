@@ -11,7 +11,7 @@ Plataforma privada para crear, alojar y llevar varias tiendas online desde un so
 - **Catálogo**: productos, variantes, precios con historial, categorías y características.
 - **Existencias y compras**: almacenes, recuentos, traspasos, movimientos, avisos, proveedores y pedidos de compra que dan entrada al género.
 - **Clientes**: fichas, direcciones, grupos, permisos con historial, copia de sus datos y borrado a petición.
-- **Pedidos (primera parte)**: apuntarlos a mano, apartar género, cobrar con el pago de prueba o confirmando una transferencia, darles salida, devolver el dinero y cancelar.
+- **Pedidos (primera parte)**: apuntarlos a mano, apartar género, cobrar con el pago de prueba o confirmando una transferencia, darles salida, cobrar gastos de envío, apuntar devoluciones y cancelar. Faltan las facturas.
 
 ## Qué no hay todavía
 

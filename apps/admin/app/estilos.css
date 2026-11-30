@@ -38,10 +38,11 @@ svg.ico{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;strok
 .armazon{min-height:100%;display:grid;grid-template-columns:minmax(0,1fr)}
 .lateral{display:none}
 .cuerpo{min-width:0;padding:var(--e4) var(--e4) calc(var(--barra) + var(--e6) + env(safe-area-inset-bottom,0px))}
-.cabecera{display:flex;align-items:center;justify-content:space-between;gap:var(--e3);min-height:var(--toque);margin-bottom:var(--e5)}
-.cabecera .tit{min-width:0}
+/* Si las píldoras y los botones no dejan al título al menos 150 px, bajan a la línea siguiente en vez de estrujarlo. */
+.cabecera{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--e3);min-height:var(--toque);margin-bottom:var(--e5)}
+.cabecera .tit{flex:1 1 150px;min-width:min(100%,150px)}
 .cabecera .tit p{color:var(--apagado);margin-top:2px}
-.cabecera .acc{display:flex;gap:var(--e2);flex:0 0 auto;align-items:center}
+.cabecera .acc{display:flex;flex-wrap:wrap;gap:var(--e2);flex:0 1 auto;align-items:center;max-width:100%}
 .marca{font:800 17px/1 var(--titulos);display:flex;align-items:center;gap:10px}
 .marca i,.negocio i{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#8C6CFF,#5A48EA);display:grid;place-items:center;color:#fff;font:800 13px/1 var(--titulos);font-style:normal;flex:0 0 auto}
 .avatar{width:var(--toque);height:var(--toque);border-radius:50%;background:linear-gradient(135deg,#DCD4FF,#C9BEFA);color:#2A1F7A;display:grid;place-items:center;font:700 14px/1 var(--titulos);flex:0 0 auto;text-decoration:none;border:2px solid #fff;box-shadow:var(--sombra)}
