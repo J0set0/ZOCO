@@ -1,34 +1,77 @@
-// La plantilla con la que se pinta la tienda. Es un archivo en el formato de plantillas de ZOCO: si no pasa el validador, la
-// aplicación no arranca. La plantilla solo dice qué secciones van en cada página y con qué textos; cómo se pinta cada sección
-// lo sabe esta aplicación (componentes/secciones), así que una plantilla nunca lleva código.
+// Las plantillas con las que se pintan las tiendas. Son archivos en el formato de plantillas de ZOCO: si alguno no pasa el
+// validador, la aplicación no arranca. Una plantilla solo dice qué secciones van en cada página, con qué textos, colores y letras;
+// cómo se pinta cada sección lo sabe esta aplicación (componentes/secciones), así que una plantilla nunca lleva código.
 import { validarPlantilla, type Plantilla } from "@zoco/template-core";
+import alegre from "../plantillas/alegre-y-de-barrio.json";
+import belleza from "../plantillas/belleza.json";
+import catalogo from "../plantillas/gran-catalogo.json";
+import imagen from "../plantillas/imagen-y-movimiento.json";
 import lujo from "../plantillas/lujo-sereno.json";
+import moda from "../plantillas/moda-editorial.json";
+import tecnologia from "../plantillas/tecnologia.json";
+import rapido from "../plantillas/vende-rapido.json";
 
-const resultado = validarPlantilla(lujo);
-if (!resultado.valida) throw new Error(`La plantilla «Lujo sereno» no es válida: ${resultado.errores.map((e) => `${e.ruta}: ${e.mensaje}`).join("; ")}`);
-export const PLANTILLA: Plantilla = resultado.plantilla;
+const ARCHIVOS: Record<string, unknown> = {
+  "lujo-sereno": lujo, "vende-rapido": rapido, "gran-catalogo": catalogo, "moda-editorial": moda,
+  "imagen-y-movimiento": imagen, belleza, tecnologia, "alegre-y-de-barrio": alegre,
+};
+export const PLANTILLAS: Record<string, Plantilla> = Object.fromEntries(Object.entries(ARCHIVOS).map(([clave, dato]) => {
+  const r = validarPlantilla(dato);
+  if (!r.valida) throw new Error(`La plantilla «${clave}» no es válida: ${r.errores.map((e) => `${e.ruta}: ${e.mensaje}`).join("; ")}`);
+  if (r.plantilla.metadata.id !== clave) throw new Error(`La plantilla «${clave}» dice llamarse «${r.plantilla.metadata.id}»`);
+  return [clave, r.plantilla];
+}));
+export const DE_PARTIDA = "lujo-sereno";
 
+/** La plantilla del tema activo de la tienda; si la tienda pide una que esta aplicación no tiene, la de partida. */
+export const plantillaDe = (clave: string | undefined): Plantilla => PLANTILLAS[clave ?? DE_PARTIDA] ?? PLANTILLAS[DE_PARTIDA]!;
+
+export type { Plantilla };
 export type Pagina = Plantilla["pages"][number];
 export type Seccion = Pagina["sections"][number];
 export type Pieza = Seccion["components"][number];
 
-export function pagina(id: string): Pagina {
-  const p = PLANTILLA.pages.find((x) => x.id === id);
-  if (!p) throw new Error(`La plantilla no tiene la página «${id}»`);
-  return p;
+export function pagina(p: Plantilla, id: string): Pagina {
+  const x = p.pages.find((y) => y.id === id);
+  if (!x) throw new Error(`La plantilla «${p.metadata.id}» no tiene la página «${id}»`);
+  return x;
 }
 
 /** Lee una propiedad de texto, número o sí/no, con su valor por defecto si la plantilla no la trae. */
 export const texto = (props: Record<string, unknown>, clave: string, defecto = ""): string => (typeof props[clave] === "string" ? (props[clave] as string) : defecto);
 export const numero = (props: Record<string, unknown>, clave: string, defecto: number): number => (typeof props[clave] === "number" ? (props[clave] as number) : defecto);
+export const ajuste = (p: Plantilla, clave: string): unknown => (p.theme as Record<string, unknown>)[clave];
 
-/** Los colores de la plantilla como variables de CSS, con el color de la marca de la tienda por encima del acento si lo tiene. */
-export function variables(acentoDeLaTienda: string | null): Record<string, string> {
-  const c = PLANTILLA.designTokens.colors;
+/** Cada letra de las plantillas con las de reserva, por si tarda en llegar. Todas van servidas por la propia tienda. */
+const LETRAS: Record<string, string> = {
+  "Cormorant Garamond": '"Cormorant Garamond",Georgia,serif', Jost: '"Jost Variable",Jost,system-ui,sans-serif',
+  Archivo: '"Archivo Variable",Archivo,system-ui,sans-serif', Manrope: '"Manrope Variable",Manrope,system-ui,sans-serif',
+  "Instrument Serif": '"Instrument Serif",Georgia,serif', "Inter Tight": '"Inter Tight Variable","Inter Tight",system-ui,sans-serif',
+  Anton: 'Anton,Impact,"Arial Narrow",sans-serif', Inter: '"Inter Variable",Inter,system-ui,sans-serif',
+  "DM Serif Display": '"DM Serif Display",Georgia,serif', "DM Sans": '"DM Sans Variable","DM Sans",system-ui,sans-serif',
+  "Space Grotesk": '"Space Grotesk Variable","Space Grotesk",system-ui,sans-serif', "Bricolage Grotesque": '"Bricolage Grotesque Variable","Bricolage Grotesque",system-ui,sans-serif',
+};
+export const letra = (nombre: string): string => LETRAS[nombre] ?? "system-ui,sans-serif";
+
+/** Los ajustes de estilo que una plantilla puede cambiar sin tocar el CSS, y la forma que puede tener su valor. */
+const ESTILO = new Set(["boton-mayus", "boton-espaciado", "boton-letra", "boton-peso", "boton-fondo", "boton-texto", "marca-mayus", "marca-espaciado", "marca-peso", "marca-letra",
+  "marca-letra-ancha", "marca-espaciado-ancho", "marca-letra-grande", "marca-espaciado-grande", "peso-titulos", "espaciado-titulos"]);
+const VALOR_SEGURO = /^[#\w\s.,%()-]{1,60}$/;
+
+/**
+ * Los colores, las letras, las esquinas y los ajustes de estilo de la plantilla como variables de CSS. El color de la marca de la
+ * tienda sustituye al acento solo si se lee bien con letra blanca encima y sobre el fondo (contraste de 4,5 a 1 o más).
+ */
+export function variables(p: Plantilla, acentoDeLaTienda: string | null): Record<string, string> {
   const v: Record<string, string> = {};
-  for (const [nombre, valor] of Object.entries(c)) v[`--${nombre}`] = valor;
-  // El color de la tienda solo se usa si se lee bien con letra blanca encima (contraste de 4,5 a 1 o más).
-  if (acentoDeLaTienda && /^#[0-9a-fA-F]{6}$/.test(acentoDeLaTienda) && contraste(acentoDeLaTienda, "#FFFFFF") >= 4.5) v["--acento"] = acentoDeLaTienda;
+  for (const [nombre, valor] of Object.entries(p.designTokens.colors)) v[`--${nombre}`] = valor;
+  v["--titulos"] = letra(p.designTokens.fonts.headings);
+  v["--letra"] = letra(p.designTokens.fonts.body);
+  for (const [nombre, valor] of Object.entries(p.designTokens.radius ?? {})) v[`--radio-${nombre}`] = `${valor}px`;
+  const estilo = ajuste(p, "estilo");
+  if (estilo && typeof estilo === "object") for (const [clave, valor] of Object.entries(estilo)) if (ESTILO.has(clave) && typeof valor === "string" && VALOR_SEGURO.test(valor)) v[`--${clave}`] = valor;
+  // Y también sobre el fondo de la plantilla: un verde oscuro no vale en una plantilla de fondo negro.
+  if (acentoDeLaTienda && /^#[0-9a-fA-F]{6}$/.test(acentoDeLaTienda) && contraste(acentoDeLaTienda, "#FFFFFF") >= 4.5 && contraste(acentoDeLaTienda, v["--fondo"] ?? "#FFFFFF") >= 4.5) v["--acento"] = acentoDeLaTienda;
   return v;
 }
 function luminancia(hex: string): number {

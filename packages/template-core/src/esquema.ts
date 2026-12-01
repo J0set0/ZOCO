@@ -99,8 +99,8 @@ export const esquemaPlantilla = z.strictObject({
   designTokens: z.strictObject({
     colors: z.record(identificador, colorHex),
     fonts: z.strictObject({ headings: z.string().max(120), body: z.string().max(120) }),
-    radius: z.record(identificador, z.number().min(0).max(64)).optional(),
-    spacing: z.record(identificador, z.number().min(0).max(256)).optional(),
+    radius: z.record(identificador, z.number({ error: "Escribe el radio en píxeles" }).min(0, "El radio no puede ser negativo").max(64, "El radio es como mucho 64 píxeles")).optional(),
+    spacing: z.record(identificador, z.number({ error: "Escribe el espacio en píxeles" }).min(0, "El espacio no puede ser negativo").max(256, "El espacio es como mucho 256 píxeles")).optional(),
   }),
   theme: propiedades.default({}),
   assets: z.array(recurso).max(500).default([]),

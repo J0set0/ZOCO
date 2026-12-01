@@ -7,7 +7,14 @@ import { TemasServicio } from "./temas.servicio.js";
 
 const id = (valor: string) => leer(Identificador, valor);
 const Crear = z.object({ templateKey: z.string({ error: "Elige una plantilla" }).trim().max(64), name: textoCorto("el nombre del tema", 80).optional() });
-const Cambiar = z.object({ name: textoCorto("el nombre del tema", 80) });
+const color = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Escribe el color como #RRGGBB, por ejemplo #8A5A3B");
+const texto = (max: number) => z.string().trim().max(max, `Como mucho ${max} caracteres`).nullable().optional();
+const foto = z.uuid("Esa foto no existe").nullable().optional();
+const Ajustes = z.object({
+  acento: color.nullable().optional(), logo: foto, intro: texto(300), anuncio: z.boolean({ error: "Di si se enseña el aviso de envíos" }).optional(),
+  portada: z.object({ titular: texto(80), boton: texto(30), foto }).strict().optional(),
+}).strict();
+const Cambiar = z.object({ name: textoCorto("el nombre del tema", 80).optional(), designTokens: Ajustes.optional() }).refine((d) => d.name !== undefined || d.designTokens !== undefined, "No hay nada que cambiar");
 const T = "stores/:storeId/themes";
 
 @ApiTags("Diseño")

@@ -1,0 +1,422 @@
+{
+  "format": "zoco.plantilla",
+  "formatVersion": "1.0",
+  "metadata": {
+    "id": "gran-catalogo",
+    "name": "Gran catálogo",
+    "description": "Para tiendas con muchos productos: buscador grande, menú de categorías y fichas densas.",
+    "author": "ZOCO",
+    "license": "Propia de ZOCO. Tipografías Manrope con licencia SIL Open Font License 1.1",
+    "version": "1.0.0",
+    "category": "catalogo",
+    "tags": [
+      "catálogo",
+      "denso",
+      "buscador"
+    ],
+    "origin": "native"
+  },
+  "compatibility": {
+    "minZoco": "0.5.0"
+  },
+  "designTokens": {
+    "colors": {
+      "fondo": "#F7F7F5",
+      "superficie": "#FFFFFF",
+      "texto": "#1B1F23",
+      "apagado": "#57606A",
+      "linea": "#E1E4E8",
+      "acento": "#0B5FCC",
+      "aviso": "#B42318"
+    },
+    "fonts": {
+      "headings": "Manrope",
+      "body": "Manrope"
+    },
+    "radius": {
+      "tarjeta": 10,
+      "boton": 8,
+      "control": 8,
+      "foto": 8
+    },
+    "spacing": {
+      "seccion": 72
+    }
+  },
+  "theme": {
+    "anchoMaximo": 1280,
+    "productosPorPagina": 36,
+    "anuncio": true,
+    "estilo": {
+      "boton-mayus": "none",
+      "boton-espaciado": "0",
+      "boton-letra": "15px",
+      "boton-peso": "700",
+      "boton-fondo": "#0B5FCC",
+      "boton-texto": "#FFFFFF",
+      "marca-mayus": "none",
+      "marca-espaciado": "-0.02em",
+      "marca-peso": "800",
+      "marca-letra": "22px",
+      "marca-letra-ancha": "24px",
+      "marca-espaciado-ancho": "-0.02em",
+      "marca-letra-grande": "24px",
+      "marca-espaciado-grande": "-0.02em",
+      "peso-titulos": "800",
+      "espaciado-titulos": "-0.02em"
+    }
+  },
+  "assets": [],
+  "navigation": {
+    "main": [
+      {
+        "label": "La colección",
+        "to": "/coleccion"
+      }
+    ],
+    "footer": [
+      {
+        "label": "Toda la colección",
+        "to": "/coleccion"
+      },
+      {
+        "label": "Tu cesta",
+        "to": "/cesta"
+      },
+      {
+        "label": "Aviso legal",
+        "to": "/aviso-legal"
+      },
+      {
+        "label": "Privacidad",
+        "to": "/privacidad"
+      }
+    ]
+  },
+  "pages": [
+    {
+      "id": "inicio",
+      "type": "home",
+      "path": "/",
+      "title": "Inicio",
+      "sections": [
+        {
+          "id": "portada",
+          "type": "heroe",
+          "props": {
+            "boton": "Ver todo el catálogo",
+            "to": "/coleccion"
+          },
+          "binding": {
+            "source": "collection",
+            "mode": "fixed",
+            "ref": "destacados"
+          }
+        },
+        {
+          "id": "presentacion",
+          "type": "intro",
+          "props": {},
+          "binding": {
+            "source": "store",
+            "mode": "page"
+          }
+        },
+        {
+          "id": "categorias",
+          "type": "categorias",
+          "props": {
+            "cantidad": 3
+          },
+          "binding": {
+            "source": "store",
+            "mode": "page"
+          }
+        },
+        {
+          "id": "destacados",
+          "type": "rejilla-productos",
+          "props": {
+            "titulo": "Novedades",
+            "enlace": "Ver todas",
+            "cantidad": 8,
+            "columnas": 4
+          },
+          "binding": {
+            "source": "collection",
+            "mode": "fixed",
+            "ref": "destacados"
+          },
+          "responsive": {
+            "mobile": {
+              "columnas": 2
+            }
+          }
+        },
+        {
+          "id": "promesa",
+          "type": "promesa",
+          "props": {
+            "titulo": "Comprar aquí"
+          },
+          "binding": {
+            "source": "store",
+            "mode": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "coleccion",
+      "type": "collection",
+      "path": "/coleccion",
+      "title": "La colección",
+      "sections": [
+        {
+          "id": "lista",
+          "type": "coleccion",
+          "props": {
+            "titulo": "Todo el catálogo",
+            "columnas": 4
+          },
+          "binding": {
+            "source": "collection",
+            "mode": "page"
+          },
+          "responsive": {
+            "mobile": {
+              "columnas": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "categoria",
+      "type": "collection",
+      "path": "/coleccion/:slug",
+      "title": "Categoría",
+      "sections": [
+        {
+          "id": "lista",
+          "type": "coleccion",
+          "props": {
+            "columnas": 4
+          },
+          "binding": {
+            "source": "collection",
+            "mode": "page"
+          },
+          "responsive": {
+            "mobile": {
+              "columnas": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "producto",
+      "type": "product",
+      "path": "/producto/:slug",
+      "title": "Producto",
+      "sections": [
+        {
+          "id": "ficha",
+          "type": "ficha-producto",
+          "props": {},
+          "binding": {
+            "source": "product",
+            "mode": "page"
+          },
+          "components": [
+            {
+              "id": "galeria",
+              "type": "galeria",
+              "props": {
+                "formato": "4:5"
+              }
+            },
+            {
+              "id": "precio",
+              "type": "precio",
+              "props": {}
+            },
+            {
+              "id": "opciones",
+              "type": "opciones",
+              "props": {}
+            },
+            {
+              "id": "comprar",
+              "type": "boton-compra",
+              "props": {
+                "texto": "Añadir a la cesta"
+              }
+            },
+            {
+              "id": "garantias",
+              "type": "garantias",
+              "props": {}
+            },
+            {
+              "id": "descripcion",
+              "type": "detalles",
+              "props": {
+                "titulo": "Descripción"
+              }
+            }
+          ]
+        },
+        {
+          "id": "relacionados",
+          "type": "relacionados",
+          "props": {
+            "titulo": "Productos parecidos",
+            "cantidad": 8
+          },
+          "binding": {
+            "source": "product",
+            "mode": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cesta",
+      "type": "cart",
+      "path": "/cesta",
+      "title": "Tu cesta",
+      "seo": {
+        "noindex": true
+      },
+      "sections": [
+        {
+          "id": "cesta",
+          "type": "cesta",
+          "props": {
+            "titulo": "Tu cesta",
+            "boton": "Tramitar el pedido"
+          },
+          "binding": {
+            "source": "cart",
+            "mode": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pago",
+      "type": "checkout",
+      "path": "/pago",
+      "title": "Hacer el pedido",
+      "seo": {
+        "noindex": true
+      },
+      "sections": [
+        {
+          "id": "pago",
+          "type": "pago",
+          "props": {
+            "titulo": "Hacer el pedido"
+          },
+          "binding": {
+            "source": "cart",
+            "mode": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pedido",
+      "type": "content",
+      "path": "/pedido/:clave",
+      "title": "Tu pedido",
+      "seo": {
+        "noindex": true
+      },
+      "sections": [
+        {
+          "id": "pedido",
+          "type": "pedido",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "id": "pagina",
+      "type": "content",
+      "path": "/pagina/:slug",
+      "title": "Página",
+      "sections": [
+        {
+          "id": "contenido",
+          "type": "pagina-propia",
+          "props": {},
+          "binding": {
+            "source": "store",
+            "mode": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "aviso-legal",
+      "type": "legal",
+      "path": "/aviso-legal",
+      "title": "Aviso legal",
+      "sections": [
+        {
+          "id": "texto",
+          "type": "texto-legal",
+          "props": {
+            "documento": "aviso-legal"
+          },
+          "binding": {
+            "source": "store",
+            "mode": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "privacidad",
+      "type": "legal",
+      "path": "/privacidad",
+      "title": "Privacidad",
+      "sections": [
+        {
+          "id": "texto",
+          "type": "texto-legal",
+          "props": {
+            "documento": "privacidad"
+          },
+          "binding": {
+            "source": "store",
+            "mode": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "no-encontrada",
+      "type": "not-found",
+      "path": "/no-encontrada",
+      "title": "No la encontramos",
+      "seo": {
+        "noindex": true
+      },
+      "sections": [
+        {
+          "id": "aviso",
+          "type": "no-encontrada",
+          "props": {
+            "titulo": "Esta página no existe",
+            "boton": "Ver la colección",
+            "to": "/coleccion"
+          }
+        }
+      ]
+    }
+  ]
+}

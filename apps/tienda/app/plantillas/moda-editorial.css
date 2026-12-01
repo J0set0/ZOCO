@@ -1,0 +1,26 @@
+/* Moda editorial: como una revista. Titulares enormes con serifa, la foto manda y poco más. */
+.p-moda-editorial .aviso{background:var(--fondo);color:var(--texto);border-bottom:1px solid var(--linea);font-weight:500}
+.p-moda-editorial .heroe:not(.sin-foto-heroe) .texto h1{font-size:54px;line-height:.95}
+.p-moda-editorial .heroe h1{letter-spacing:-.02em}
+.p-moda-editorial .heroe .versalitas{font-family:var(--letra);letter-spacing:.2em}
+.p-moda-editorial .intro{max-width:880px}
+.p-moda-editorial .intro p{font-size:30px;line-height:1.2;font-style:italic}
+.p-moda-editorial .titulo-sec h2{font-size:40px;line-height:1}
+.p-moda-editorial .tarjeta .nombre{font-family:var(--letra);font-size:14px;letter-spacing:.06em;text-transform:uppercase;font-weight:500;margin-top:12px}
+.p-moda-editorial .tarjeta .precio{font-size:14px;color:var(--apagado)}
+.p-moda-editorial .categoria b{font-size:28px}
+.p-moda-editorial .cabecera-col h1{font-size:64px;line-height:.95}
+.p-moda-editorial .info h1{font-size:52px;line-height:.95}
+.p-moda-editorial .info .precio{font-family:var(--letra);font-size:18px}
+.p-moda-editorial .promesa b{font-size:26px}
+@media (min-width:760px){
+  .p-moda-editorial .heroe:not(.sin-foto-heroe){grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+  .p-moda-editorial .heroe:not(.sin-foto-heroe) .texto h1{font-size:76px}
+  .p-moda-editorial .cabecera-col h1{font-size:88px}
+}
+@media (min-width:1100px){
+  .p-moda-editorial .heroe:not(.sin-foto-heroe) .texto h1{font-size:104px}
+  .p-moda-editorial .rejilla.c4{grid-template-columns:repeat(4,minmax(0,1fr));gap:56px 20px}
+  .p-moda-editorial .rejilla.c4 .tarjeta:nth-child(4n+2){margin-top:64px}
+  .p-moda-editorial .rejilla.c4 .tarjeta:nth-child(4n+4){margin-top:32px}
+}

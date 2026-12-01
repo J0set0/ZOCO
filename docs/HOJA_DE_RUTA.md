@@ -53,8 +53,8 @@
 | 2.2 | Carrito y compra: carrito sin entrar, envíos, pagar por transferencia o contra reembolso y ver el pedido con su enlace | Hecha |
 | 2.2b | Pago con tarjeta: el proveedor que elijas (Redsys o Stripe), con su adaptador y su configuración | Pendiente de que elijas proveedor |
 | 2.3 | El motor de la tienda: una aplicación aparte que pinta la tienda con su plantilla y datos reales (primera plantilla: Lujo sereno) | Hecha |
-| 2.4 | Las otras siete plantillas en el motor | En curso: elegir plantilla hecho en la API |
-| 2.5 | Temas, páginas, menús, versiones y enlace privado de vista previa, desde el panel | Pendiente |
+| 2.4 | Las otras siete plantillas en el motor, y elegir la plantilla de cada tienda en el panel | Hecha |
+| 2.5 | Temas, páginas, menús, versiones y enlace privado de vista previa, desde el panel | En curso: ajustes del tema (logo, portada, textos, color, aviso) y páginas propias con versiones hechos; faltan los menús y el enlace privado de vista previa |
 | 2.6 | Constructor visual: cambiar secciones, textos, fotos y colores viendo el resultado | Pendiente |
 | 2.7 | Dominios propios con su certificado | Pendiente |
 | 2.8 | Descuentos y cupones | Pendiente |

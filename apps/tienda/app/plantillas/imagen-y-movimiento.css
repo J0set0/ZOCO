@@ -1,0 +1,35 @@
+/* Imagen y movimiento: fondo oscuro, letra estrecha y enorme en mayúsculas, el color ácido para lo que se toca. */
+.p-imagen-y-movimiento .serif{text-transform:uppercase}
+.p-imagen-y-movimiento .aviso{background:var(--acento);color:#0E0F0F;font-weight:600}
+.p-imagen-y-movimiento .cab{border-color:var(--linea)}
+.p-imagen-y-movimiento .menu-movil nav{box-shadow:none}
+.p-imagen-y-movimiento .heroe h1{font-size:64px;line-height:.92}
+.p-imagen-y-movimiento .heroe .versalitas{color:var(--acento)}
+.p-imagen-y-movimiento .intro p{font-family:var(--letra);text-transform:none;font-size:24px;line-height:1.4;font-weight:500;color:var(--apagado)}
+.p-imagen-y-movimiento .titulo-sec h2{font-size:44px;line-height:1}
+.p-imagen-y-movimiento .subrayado{text-decoration-color:var(--acento)}
+.p-imagen-y-movimiento .tarjeta .nombre{font-size:22px;letter-spacing:.01em}
+.p-imagen-y-movimiento .tarjeta .precio{color:var(--acento);font-weight:600}
+.p-imagen-y-movimiento .categoria b{font-size:28px}
+.p-imagen-y-movimiento .categoria b .ico{color:var(--acento)}
+.p-imagen-y-movimiento .promesa li .ico{color:var(--acento)}
+.p-imagen-y-movimiento .promesa b{font-size:26px}
+.p-imagen-y-movimiento .cabecera-col h1{font-size:64px;line-height:.95}
+.p-imagen-y-movimiento .info h1{font-size:56px;line-height:.95}
+.p-imagen-y-movimiento .valor[aria-pressed=true]{background:var(--acento);border-color:var(--acento);color:#0E0F0F}
+.p-imagen-y-movimiento .instrucciones{border-color:var(--acento)}
+.p-imagen-y-movimiento .cuenta-cesta{color:#0E0F0F}
+.p-imagen-y-movimiento .boton.claro{border-color:var(--texto)}
+.p-imagen-y-movimiento .boton.claro:hover{background:var(--texto);color:var(--fondo)}
+.p-imagen-y-movimiento .boton:disabled{background:var(--linea);border-color:var(--linea);color:var(--apagado)}
+@media (min-width:760px){
+  .p-imagen-y-movimiento .heroe h1{font-size:96px}
+  .p-imagen-y-movimiento .cabecera-col h1{font-size:96px}
+}
+@media (min-width:1100px){
+  .p-imagen-y-movimiento .heroe h1{font-size:128px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .p-imagen-y-movimiento .tarjeta .foto img{transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+  .p-imagen-y-movimiento .tarjeta:hover .foto img{transform:scale(1.06)}
+}

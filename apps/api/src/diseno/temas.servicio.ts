@@ -20,6 +20,25 @@ export const PLANTILLAS = {
 } as const;
 export type ClaveDePlantilla = keyof typeof PLANTILLAS;
 export const PLANTILLA_DE_PARTIDA: ClaveDePlantilla = "lujo-sereno";
+/** Lo que una tienda puede ajustar de su plantilla sin tocar su diseño. */
+export interface AjustesDeTema {
+  acento?: string | null; logo?: string | null; intro?: string | null; anuncio?: boolean;
+  portada?: { titular?: string | null; boton?: string | null; foto?: string | null };
+}
+/** Quita lo vacío: un texto en blanco es «lo que diga la plantilla». */
+function limpiar(a: AjustesDeTema): AjustesDeTema {
+  const vacio = (x: string | null | undefined) => (x === undefined || x === null || x.trim() === "" ? undefined : x.trim());
+  const portada = a.portada ? { titular: vacio(a.portada.titular), boton: vacio(a.portada.boton), foto: a.portada.foto ?? undefined } : undefined;
+  const r: AjustesDeTema = { acento: a.acento ? a.acento.toUpperCase() : undefined, logo: a.logo ?? undefined, intro: vacio(a.intro), anuncio: a.anuncio,
+    portada: portada && Object.values(portada).some((x) => x !== undefined) ? JSON.parse(JSON.stringify(portada)) : undefined };
+  return JSON.parse(JSON.stringify(r));
+}
+function luminancia(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+const contraste = (a: string, b: string): number => { const [x, y] = [luminancia(a), luminancia(b)].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); };
+
 const TEMA = { id: true, name: true, templateKey: true, designTokens: true, isActive: true, createdAt: true, updatedAt: true } as const;
 const ver = <T extends { templateKey: string }>(t: T) => ({ ...t, templateName: PLANTILLAS[t.templateKey as ClaveDePlantilla]?.nombre ?? t.templateKey });
 
@@ -59,12 +78,30 @@ export class TemasServicio {
     });
   }
 
-  async cambiar(quien: Quien, tiendaId: string, id: string, datos: { name: string }) {
+  /**
+   * Cambia el nombre del tema o sus ajustes (logo, foto y textos de la portada, presentación, color de acento y aviso de envíos).
+   * Los ajustes se guardan enteros: lo que no venga vuelve a lo que diga la plantilla. Las fotos tienen que ser de esta tienda.
+   */
+  async cambiar(quien: Quien, tiendaId: string, id: string, datos: { name?: string; designTokens?: AjustesDeTema }) {
     return this.bd.con(contextoDe(quien), async (tx) => {
       await this.tiendas.abrir(tx, quien, tiendaId, true);
-      const { count } = await tx.theme.updateMany({ where: { id, storeId: tiendaId }, data: { name: datos.name, updatedAt: new Date() } });
-      if (!count) throw noEncontrado("Ese tema");
-      return ver(await tx.theme.findFirstOrThrow({ where: { id }, select: TEMA }));
+      const t = await tx.theme.findFirst({ where: { id, storeId: tiendaId }, select: { id: true } });
+      if (!t) throw noEncontrado("Ese tema");
+      let ajustes: AjustesDeTema | undefined;
+      if (datos.designTokens) {
+        ajustes = limpiar(datos.designTokens);
+        const errores: { field: string; message: string }[] = [];
+        if (ajustes.acento && contraste(ajustes.acento, "#FFFFFF") < 4.5) errores.push({ field: "designTokens.acento", message: "Ese color no se lee bien con letra blanca encima: elige uno más oscuro" });
+        for (const [campo, archivo] of [["designTokens.logo", ajustes.logo], ["designTokens.portada.foto", ajustes.portada?.foto]] as const) {
+          if (!archivo) continue;
+          const a = await tx.asset.findFirst({ where: { id: archivo, storeId: tiendaId, deletedAt: null }, select: { kind: true, uploadedAt: true } });
+          if (!a || a.kind !== "image" || !a.uploadedAt) errores.push({ field: campo, message: "Esa foto no existe en esta tienda o todavía no ha terminado de subir" });
+        }
+        if (errores.length) throw noValido(errores);
+      }
+      const nuevo = await tx.theme.update({ where: { id }, data: { ...(datos.name ? { name: datos.name } : {}), ...(ajustes ? { designTokens: ajustes as object } : {}), updatedAt: new Date() }, select: TEMA });
+      await anotar(tx, quien, "tema.cambiar", "tema", id, { apartados: Object.keys(datos) }, tiendaId);
+      return ver(nuevo);
     });
   }
 

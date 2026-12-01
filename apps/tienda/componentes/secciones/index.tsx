@@ -6,6 +6,7 @@ import { Coleccion, type Filtros } from "./Coleccion";
 import { Pago, Pedido } from "./Compra";
 import { Categorias, Heroe, Intro, Promesa, Rejilla, type Contexto } from "./Inicio";
 import { NoEncontrada, TextoLegal } from "./Legal";
+import { Propia } from "./Pagina";
 import { Ficha, Relacionados } from "./Producto";
 
 export interface Datos { slug?: string; filtros?: Filtros; clave?: string; nuevo?: boolean }
@@ -23,11 +24,12 @@ const CATALOGO: Record<string, (s: Seccion, c: Contexto, d: Datos) => ReactNode>
   pago: (s, c) => <Pago s={s} c={c} />,
   pedido: (s, c, d) => <Pedido s={s} c={c} clave={d.clave ?? ""} nuevo={d.nuevo ?? false} />,
   "texto-legal": (s, c) => <TextoLegal s={s} c={c} />,
+  "pagina-propia": (s, c, d) => <Propia s={s} c={c} slug={d.slug ?? ""} />,
   "no-encontrada": (s, c) => <NoEncontrada s={s} c={c} />,
 };
 export const TIPOS_CONOCIDOS = Object.keys(CATALOGO);
 
 /** Pinta las secciones de una página de la plantilla, en su orden. */
 export function Pagina({ id, c, d = {} }: { id: string; c: Contexto; d?: Datos }) {
-  return <>{pagina(id).sections.map((s) => { const pinta = CATALOGO[s.type]; return pinta ? <div key={s.id} data-seccion={s.type}>{pinta(s, c, d)}</div> : null; })}</>;
+  return <>{pagina(c.p, id).sections.map((s) => { const pinta = CATALOGO[s.type]; return pinta ? <div key={s.id} data-seccion={s.type}>{pinta(s, c, d)}</div> : null; })}</>;
 }

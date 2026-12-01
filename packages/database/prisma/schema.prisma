@@ -74,6 +74,8 @@ model Organization {
   shippingMethods ShippingMethod[]
   assets Asset[]
   themes Theme[]
+  pages Page[]
+  pageVersions PageVersion[]
   productCategories ProductCategory[]
   products Product[]
   productCategoryLinks ProductCategoryLink[]
@@ -152,6 +154,7 @@ model User {
   exportJobs ExportJob[] @relation("ExportJob_createdBy")
 
   @@map("users")
+  pageVersions PageVersion[] @relation("PageVersion_createdBy")
 }
 
 model Role {
@@ -256,6 +259,8 @@ model Store {
   shippingMethods ShippingMethod[]
   assets Asset[]
   themes Theme[]
+  pages Page[]
+  pageVersions PageVersion[]
   productCategories ProductCategory[]
   products Product[]
   productCategoryLinks ProductCategoryLink[]
@@ -2202,4 +2207,81 @@ model Theme {
   @@index([organizationId])
   @@index([storeId])
   @@map("themes")
+}
+
+// Fase 2 · Las páginas propias de cada tienda («Sobre nosotros», «Envíos y devoluciones»…). El contenido va en versiones.
+model Page {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  publishedVersionId String? @map("published_version_id") @db.Uuid
+  kind PageKind @default(custom)
+  slug String
+  language String @default("es")
+  title String
+  status PageStatus @default(draft)
+  seoTitle String? @map("seo_title")
+  seoDescription String? @map("seo_description")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  publishedVersion PageVersion? @relation("Page_publishedVersion", fields: [publishedVersionId, storeId], references: [id, storeId], onDelete: Restrict)
+  pageVersions PageVersion[] @relation("PageVersion_page")
+
+  @@unique([storeId, language, slug])
+  @@unique([id, storeId])
+  @@index([organizationId])
+  @@index([publishedVersionId])
+  @@map("pages")
+}
+
+// Fase 2 · Cada versión guardada de una página, en el formato propio de plantillas. No se cambian: se crea otra.
+model PageVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  pageId String @map("page_id") @db.Uuid
+  createdById String? @map("created_by_id") @db.Uuid
+  version Int
+  content Json
+  formatVersion String @default("1.0") @map("format_version")
+  note String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  page Page @relation("PageVersion_page", fields: [pageId, storeId], references: [id, storeId], onDelete: Cascade)
+  createdBy User? @relation("PageVersion_createdBy", fields: [createdById], references: [id], onDelete: SetNull)
+  pages Page[] @relation("Page_publishedVersion")
+
+  @@unique([pageId, version])
+  @@unique([id, storeId])
+  @@index([organizationId])
+  @@index([storeId])
+  @@index([createdById])
+  @@map("page_versions")
+}
+
+enum PageKind {
+  home
+  product
+  category
+  cart
+  checkout
+  account
+  legal
+  custom
+  not_found
+
+  @@map("page_kind")
+}
+
+enum PageStatus {
+  draft
+  published
+
+  @@map("page_status")
 }

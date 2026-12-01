@@ -50,7 +50,7 @@ export class EscaparateServicio {
   // ───────────── La tienda ─────────────
   async tienda(tiendaId: string) {
     return this.con(tiendaId, async (tx, t) => {
-      const [ajustes, idiomas, monedas, org, formas, envios, categorias, tema] = await Promise.all([
+      const [ajustes, idiomas, monedas, org, formas, envios, categorias, tema, paginas] = await Promise.all([
         tx.storeSettings.findUnique({ where: { storeId: t.id }, select: { branding: true, seo: true, billing: true } }),
         tx.storeLanguage.findMany({ where: { storeId: t.id }, orderBy: [{ isDefault: "desc" }, { language: "asc" }], select: { language: true } }),
         tx.storeCurrency.findMany({ where: { storeId: t.id }, orderBy: [{ isDefault: "desc" }, { currency: "asc" }], select: { currency: true } }),
@@ -59,6 +59,7 @@ export class EscaparateServicio {
         envia(t.kind) ? tx.shippingZone.findMany({ where: { storeId: t.id }, select: { countries: true, shippingMethods: { where: { isEnabled: true }, select: { freeOver: true, minDays: true, maxDays: true } } } }) : Promise.resolve([]),
         tx.productCategory.count({ where: { storeId: t.id } }),
         tx.theme.findFirst({ where: { storeId: t.id, isActive: true }, select: { templateKey: true, designTokens: true } }),
+        tx.page.findMany({ where: { storeId: t.id, kind: "custom", status: "published", deletedAt: null }, orderBy: [{ title: "asc" }, { id: "asc" }], take: 30, select: { title: true, slug: true } }),
       ]);
       const marca = (ajustes?.branding ?? {}) as { displayName?: string; primaryColor?: string; accentColor?: string; supportEmail?: string; supportPhone?: string };
       const seo = (ajustes?.seo ?? {}) as { title?: string; description?: string };
@@ -83,9 +84,29 @@ export class EscaparateServicio {
         shipsTo: [...new Set(envios.filter((z) => z.shippingMethods.length > 0).flatMap((z) => z.countries))].sort(),
         shipping: promesaDeEnvio(envios.filter((z) => z.countries.includes(t.country)).flatMap((z) => z.shippingMethods), t.pricesIncludeTax),
         hasCategories: categorias > 0,
+        // Las páginas propias publicadas, para el pie de la tienda.
+        pages: paginas,
         // La plantilla con la que se pinta: la del tema activo o, si no hay ninguno, la de partida.
-        theme: { template: tema?.templateKey ?? PLANTILLA_DE_PARTIDA, tokens: (tema?.designTokens ?? {}) as Record<string, unknown> },
+        theme: { template: tema?.templateKey ?? PLANTILLA_DE_PARTIDA, tokens: (tema?.designTokens ?? {}) as Record<string, unknown>, images: await this.fotosDelTema(tx, t.id, tema?.designTokens) },
       };
+    });
+  }
+
+  /** El logo y la foto de portada del tema, con su dirección pública y su tamaño. */
+  private async fotosDelTema(tx: Tx, tiendaId: string, tokens: unknown) {
+    const a = (tokens ?? {}) as { logo?: string; portada?: { foto?: string } };
+    const ids = [a.logo, a.portada?.foto].filter((x): x is string => typeof x === "string");
+    const filas = ids.length ? await tx.asset.findMany({ where: { id: { in: ids }, storeId: tiendaId, kind: "image", deletedAt: null, uploadedAt: { not: null } }, select: { id: true, width: true, height: true } }) : [];
+    const ver = (id?: string) => { const f = filas.find((x) => x.id === id); return f ? { id: f.id, url: `/api/v1/storefront/${tiendaId}/images/${f.id}`, alt: null, width: f.width, height: f.height, variantId: null } : null; };
+    return { logo: ver(a.logo), hero: ver(a.portada?.foto) };
+  }
+
+  /** Una página propia publicada: su título y su contenido publicado. */
+  async pagina(tiendaId: string, slug: string) {
+    return this.con(tiendaId, async (tx, t) => {
+      const p = await tx.page.findFirst({ where: { storeId: t.id, slug, kind: "custom", status: "published", deletedAt: null }, select: { title: true, slug: true, seoTitle: true, seoDescription: true, publishedVersion: { select: { content: true, createdAt: true } } } });
+      if (!p?.publishedVersion) throw noEncontrado("Esa página");
+      return { title: p.title, slug: p.slug, seo: { title: p.seoTitle ?? p.title, description: p.seoDescription }, updatedAt: p.publishedVersion.createdAt, content: p.publishedVersion.content };
     });
   }
 
@@ -265,13 +286,16 @@ export class EscaparateServicio {
     return mapa;
   }
 
-  /** Una foto de un producto a la venta. Solo se sirven fotos de productos activos de una tienda publicada. */
+  /** Una foto de un producto a la venta, o el logo o la foto de portada de la tienda. Solo de una tienda publicada. */
   async foto(tiendaId: string, archivoId: string) {
     const a = await this.con(tiendaId, async (tx, t) => {
-      const foto = await tx.productImage.findFirst({ where: { storeId: t.id, assetId: archivoId, product: { status: "active", deletedAt: null } },
-        select: { asset: { select: { storageKey: true, mimeType: true, originalName: true, byteSize: true, checksumSha256: true, uploadedAt: true, deletedAt: true } } } });
-      if (!foto || !foto.asset.uploadedAt || foto.asset.deletedAt) throw noEncontrado("Esa foto");
-      return foto.asset;
+      const ARCHIVO = { storageKey: true, mimeType: true, originalName: true, byteSize: true, checksumSha256: true, uploadedAt: true, deletedAt: true } as const;
+      const foto = await tx.productImage.findFirst({ where: { storeId: t.id, assetId: archivoId, product: { status: "active", deletedAt: null } }, select: { asset: { select: ARCHIVO } } });
+      // También el logo y la foto de portada del tema que ve el público; ninguna otra foto de la tienda.
+      const deTema = foto ? null : await tx.theme.findFirst({ where: { storeId: t.id, isActive: true, OR: [{ designTokens: { path: ["logo"], equals: archivoId } }, { designTokens: { path: ["portada", "foto"], equals: archivoId } }] }, select: { id: true } });
+      const a = foto?.asset ?? (deTema ? await tx.asset.findFirst({ where: { id: archivoId, storeId: t.id, kind: "image" }, select: ARCHIVO }) : null);
+      if (!a || !a.uploadedAt || a.deletedAt) throw noEncontrado("Esa foto");
+      return a;
     });
     return { flujo: await this.almacen.leer(a.storageKey), mime: a.mimeType, nombre: a.originalName, bytes: Number(a.byteSize), huella: a.checksumSha256 };
   }

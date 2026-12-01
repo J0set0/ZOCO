@@ -2,7 +2,7 @@
 import { notFound } from "next/navigation";
 import type { Lista } from "../../lib/api";
 import { leer, leerCategorias } from "../../lib/api";
-import { numero, PLANTILLA, texto, type Seccion } from "../../lib/plantilla";
+import { ajuste, numero, texto, type Seccion } from "../../lib/plantilla";
 import { ORDENES } from "../../lib/ordenes";
 import { Ordenar } from "../cliente/Ordenar";
 import { Icono } from "../Iconos";
@@ -15,7 +15,7 @@ type DeCategoria = Lista & { category: { name: string; slug: string; description
 export async function Coleccion({ s, c, f }: { s: Seccion; c: Contexto; f: Filtros }) {
   const orden = ORDENES.some((o) => o.valor === f.orden) ? f.orden! : "destacados";
   const q = (f.q ?? "").trim().slice(0, 80);
-  const porPagina = typeof PLANTILLA.theme.productosPorPagina === "number" ? PLANTILLA.theme.productosPorPagina : 24;
+  const pp = ajuste(c.p, "productosPorPagina"), porPagina = typeof pp === "number" && pp >= 4 && pp <= 60 ? pp : 24;
   const consulta = new URLSearchParams({ limit: String(porPagina), sort: orden, ...(q ? { q } : {}), ...(f.desde ? { cursor: f.desde } : {}) });
   const [datos, categorias] = await Promise.all([
     f.categoria ? leer<DeCategoria>(`/storefront/${c.t.id}/categories/${f.categoria}?${consulta}`) : leer<Lista>(`/storefront/${c.t.id}/products?${consulta}`),

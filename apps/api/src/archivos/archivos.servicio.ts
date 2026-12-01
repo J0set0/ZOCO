@@ -148,6 +148,8 @@ export class ArchivosServicio {
       const [fotos, descargas] = await Promise.all([tx.productImage.count({ where: { assetId: id } }), tx.digitalFile.count({ where: { assetId: id } })]);
       if (fotos) throw choca("Esta foto se está usando", `Está en ${fotos === 1 ? "un producto" : fotos + " productos"}. Quítala de ahí antes de borrarla.`);
       if (descargas) throw choca("Este archivo se está usando", "Es lo que se descarga al comprar un producto. Cámbialo por otro antes de borrarlo.");
+      const enTemas = await tx.theme.count({ where: { storeId: tiendaId, OR: [{ designTokens: { path: ["logo"], equals: id } }, { designTokens: { path: ["portada", "foto"], equals: id } }] } });
+      if (enTemas) throw choca("Esta foto se está usando", "Es el logo o la foto de portada de la tienda, en su apartado Aspecto. Cámbiala allí antes de borrarla.");
       await tx.asset.update({ where: { id }, data: { deletedAt: new Date(), updatedAt: new Date() } });
       await anotar(tx, quien, "archivo.borrar", "archivo", id, { name: a.originalName }, tiendaId);
       return a.storageKey;

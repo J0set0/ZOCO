@@ -14,7 +14,11 @@ export interface Tienda {
   seo: { title: string | null; description: string | null }; legal: { name: string | null; taxId: string | null; address: string | null };
   paymentMethods: { id: string; provider: string; name: string; surcharge: string | null }[]; shipsTo: string[]; hasCategories: boolean;
   shipping: { freeOver: string | null; minDays: number | null; maxDays: number | null } | null;
+  theme: { template: string; tokens: AjustesDeTema; images: { logo: Foto | null; hero: Foto | null } };
+  pages: { title: string; slug: string }[];
 }
+/** Lo que cada tienda ajusta de su plantilla desde el apartado «Aspecto» del panel. */
+export interface AjustesDeTema { acento?: string; logo?: string; intro?: string; anuncio?: boolean; portada?: { titular?: string; boton?: string; foto?: string } }
 export interface Categoria { id: string; parentId: string | null; name: string; slug: string; description: string | null; productCount: number }
 export interface Resumen { id: string; slug: string; title: string; vendor: string | null; delivery: string; price: string; priceMax: string | null; compareAtPrice: string | null; currency: string; available: boolean; image: Foto | null; secondImage: Foto | null; variantCount: number }
 export interface Lista { data: Resumen[]; nextCursor: string | null; total?: number }

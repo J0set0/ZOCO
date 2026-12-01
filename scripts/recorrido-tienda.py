@@ -5,7 +5,7 @@ entrar en una categoría y en un producto, elegir color, añadir a la cesta, cam
 pedido y abrir el enlace del correo. En cada pantalla mide (lo mismo que el control de diseño del panel) y guarda una captura.
 Uso: lo arranca scripts/recorrido-tienda.sh, que levanta la API y la tienda sobre una base de datos recién creada.
 """
-import asyncio, json, os, pathlib, re, subprocess, sys
+import asyncio, http.cookiejar, json, os, pathlib, re, subprocess, sys, urllib.parse, urllib.request
 from playwright.async_api import async_playwright
 
 BASE, API, SALIDA, BANDEJA, BD = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3]), pathlib.Path(sys.argv[4]), sys.argv[5]
@@ -35,7 +35,10 @@ async def medir(pag, ancho, nombre, completa=True):
     await pag.evaluate("document.fonts.ready")
     await pag.wait_for_timeout(150)
     encontrados = await pag.evaluate(MEDIR)
-    letras = await pag.evaluate("""[document.fonts.check('500 20px "Cormorant Garamond"'), document.fonts.check('16px "Jost Variable"')]""")
+    # Las letras de la plantilla que está puesta (las dice la propia página en sus variables), ya cargadas.
+    letras = await pag.evaluate("""() => { const r = document.querySelector('.raiz'); if (!r) return [true];
+      const s = getComputedStyle(r), de = (v) => s.getPropertyValue(v).split(',')[0].trim(), peso = s.getPropertyValue('--peso-titulos').trim() || '500';
+      return [document.fonts.check(peso + ' 20px ' + de('--titulos')), document.fonts.check('16px ' + de('--letra'))]; }""")
     if not all(letras):
         encontrados.append("No han cargado las tipografías de la plantilla")
     rotas = await pag.evaluate("[...document.images].filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.src)")
@@ -177,6 +180,17 @@ async def recorrido(nav, tienda, ancho, alto):
     await medir(pag, ancho, "pedido")
 
     # ───── Legales, vacía y lo que no existe ─────
+    # Una página propia: enlazada en el pie, con sus apartados, párrafos y lista.
+    await pag.goto(T, wait_until="networkidle")
+    enlace = pag.locator("footer a", has_text="Envíos y devoluciones")
+    comprobar(await enlace.count() == 1, "La página propia publicada sale en el pie", ancho)
+    await enlace.click(); await pag.wait_for_url(re.compile(r"/pagina/envios-y-devoluciones$")); await pag.wait_for_load_state("networkidle")
+    comprobar(await sale("Envíos y devoluciones", "Plazos de entrega", "Preparamos cada pedido", "Te mandamos la etiqueta de vuelta") and await pag.locator("main li").count() >= 2 and await pag.locator("main h2").count() >= 2,
+              "La página propia se lee con sus apartados, párrafos y lista", ancho)
+    comprobar("Envíos y devoluciones" in await pag.title(), "La página propia lleva su título en la pestaña", ancho)
+    await medir(pag, ancho, "pagina-propia")
+    r = await pag.goto(f"{T}/pagina/no-existe", wait_until="networkidle")
+    comprobar(r.status == 404 and await sale("Esta página no existe"), "Una página propia que no existe da 404 dentro de la tienda", ancho)
     await pag.goto(f"{T}/aviso-legal", wait_until="networkidle")
     comprobar(await sale("Casa Albar Marroquinería, S. L.", "B12345674", "Ubrique", "hola@casaalbar.es", "14 días naturales"), "El aviso legal lleva los datos de quien vende y el desistimiento", ancho)
     await medir(pag, ancho, "aviso-legal")
@@ -201,6 +215,71 @@ async def recorrido(nav, tienda, ancho, alto):
     await ctx.close()
 
 
+PLANTILLAS = ["lujo-sereno", "vende-rapido", "gran-catalogo", "moda-editorial", "imagen-y-movimiento", "belleza", "tecnologia", "alegre-y-de-barrio"]
+
+
+class Panel:
+    """Quien lleva la tienda, hablando con la API como lo hace el panel: con su sesión y su sello contra peticiones falsas."""
+    def __init__(self, correo, clave):
+        self.tarro = http.cookiejar.CookieJar()
+        self.abre = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.tarro))
+        self.pedir("POST", "/auth/login", {"email": correo, "password": clave})
+
+    def pedir(self, metodo, ruta, cuerpo=None):
+        sello = next((urllib.parse.unquote(c.value) for c in self.tarro if c.name == "zoco_csrf"), None)
+        cab = {"content-type": "application/json", **({"x-zoco-csrf": sello} if sello else {})}
+        r = self.abre.open(urllib.request.Request(API + "/api/v1" + ruta, data=json.dumps(cuerpo or {}).encode() if metodo != "GET" else None, headers=cab, method=metodo))
+        return json.loads(r.read() or b"null")
+
+
+async def plantillas(nav, tienda, panel):
+    """Cada plantilla, activada de verdad desde la API, en cada ancho: portada, colección, ficha, cesta y pago."""
+    temas = {}
+    for clave in PLANTILLAS:
+        temas[clave] = panel.pedir("POST", f"/stores/{tienda}/themes", {"templateKey": clave})["id"]
+    for clave in PLANTILLAS:
+        panel.pedir("POST", f"/stores/{tienda}/themes/{temas[clave]}/activate")
+        for ancho, alto in ANCHOS:
+            subprocess.run(["redis-cli", "-u", os.environ["ZOCO_PRUEBAS_REDIS_URL"], "flushdb"], stdout=subprocess.DEVNULL)
+            ctx = await nav.new_context(viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
+            pag = await ctx.new_page()
+            errores = []
+            pag.on("console", lambda m: errores.append(m.text) if m.type == "error" and "status of 404" not in m.text else None)
+            T = f"{BASE}/{tienda}"
+            await pag.goto(T, wait_until="networkidle")
+            comprobar(await pag.locator(f".raiz.p-{clave}").count() == 1, f"La tienda se pinta con la plantilla activa ({clave})", ancho)
+            await medir(pag, ancho, f"{clave}-portada")
+            await pag.goto(f"{T}/coleccion", wait_until="networkidle"); await medir(pag, ancho, f"{clave}-coleccion")
+            await pag.goto(f"{T}/producto/bolso-alba", wait_until="networkidle"); await medir(pag, ancho, f"{clave}-producto")
+            await pag.click("form button.boton.ancho"); await pag.wait_for_selector(".resultado .bien")
+            await pag.goto(f"{T}/cesta", wait_until="networkidle"); await medir(pag, ancho, f"{clave}-cesta")
+            await pag.goto(f"{T}/pago", wait_until="networkidle"); await medir(pag, ancho, f"{clave}-pago")
+            if errores:
+                fallos.append((ancho, f"{clave}-consola", sorted(set(errores))[:8]))
+            await ctx.close()
+    panel.pedir("POST", f"/stores/{tienda}/themes/{temas['lujo-sereno']}/activate")
+    # Lo que cada tienda ajusta de su plantilla: logo, titular, color y sin aviso de envíos.
+    from PIL import Image, ImageDraw
+    logo = Image.new("RGB", (600, 160), (245, 241, 234)); d = ImageDraw.Draw(logo)
+    d.ellipse([20, 20, 140, 140], fill=(31, 92, 74)); d.rectangle([170, 60, 560, 100], fill=(34, 30, 26))
+    ruta = pathlib.Path(subprocess.check_output(["mktemp", "--suffix=.png"], text=True).strip()); logo.save(ruta)
+    bytes_ = ruta.read_bytes()
+    apunte = panel.pedir("POST", f"/stores/{tienda}/assets", {"name": "logo.png", "kind": "image", "byteSize": len(bytes_)})
+    sello = next(urllib.parse.unquote(c.value) for c in panel.tarro if c.name == "zoco_csrf")
+    panel.abre.open(urllib.request.Request(API + "/api/v1" + apunte["upload"]["url"], data=bytes_, headers={"content-type": "application/octet-stream", "x-zoco-csrf": sello}, method="PUT")).read()
+    panel.pedir("PATCH", f"/stores/{tienda}/themes/{temas['lujo-sereno']}", {"designTokens": {"logo": apunte["id"], "acento": "#1F5C4A", "anuncio": False, "portada": {"titular": "Hecho a mano en Ubrique", "boton": "Ver las piezas"}}})
+    for ancho, alto in ANCHOS:
+        ctx = await nav.new_context(viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
+        pag = await ctx.new_page()
+        await pag.goto(f"{BASE}/{tienda}", wait_until="networkidle")
+        comprobar(await pag.locator(".marca.con-logo img").count() == 1 and await pag.locator(".aviso").count() == 0 and (await pag.inner_text(".heroe h1")) == "Hecho a mano en Ubrique"
+                  and "ver las piezas" in (await pag.inner_text(".heroe .boton")).lower(), "Lo ajustado en el aspecto sale en la tienda: logo, titular, botón y sin aviso", ancho)
+        acento = await pag.evaluate("getComputedStyle(document.querySelector('.raiz')).getPropertyValue('--acento').trim()")
+        comprobar(acento.upper() == "#1F5C4A", "El color de acento ajustado es el de la tienda", ancho)
+        await medir(pag, ancho, "lujo-ajustado-portada")
+        await ctx.close()
+
+
 async def main():
     async with async_playwright() as p:
         nav = await p.chromium.launch()
@@ -208,10 +287,13 @@ async def main():
         await fotos_de_ejemplo(nav, carpeta)
         entorno = {**os.environ, "ZOCO_PRUEBAS_ADMIN_URL": BD}
         salida = subprocess.check_output(["node", "pruebas/sembrar-tienda.mjs", API, str(carpeta)], cwd=RAIZ / "apps" / "api", env=entorno, text=True)
-        tienda = json.loads(salida.strip().splitlines()[-1])["tienda"]
+        sembrada = json.loads(salida.strip().splitlines()[-1])
+        tienda = sembrada["tienda"]
         for ancho, alto in ANCHOS:
             subprocess.run(["redis-cli", "-u", os.environ["ZOCO_PRUEBAS_REDIS_URL"], "flushdb"], stdout=subprocess.DEVNULL)  # cada ancho empieza sin intentos gastados
             await recorrido(nav, tienda, ancho, alto)
+        if os.environ.get("ZOCO_SOLO_LUJO") != "1":
+            await plantillas(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         await nav.close()
     for ancho, nombre, lista in fallos:
         print(f"\n[{ancho}px · {nombre}]")

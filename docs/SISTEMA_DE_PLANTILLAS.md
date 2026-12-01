@@ -54,7 +54,14 @@ La aplicación de las tiendas (`apps/tienda`) pinta una plantilla así:
 - Los colores de la plantilla se convierten en variables de CSS. El color de la marca de la tienda sustituye al acento solo si se lee bien con letra blanca encima.
 - Tipos de sección que entiende: `heroe`, `intro`, `categorias`, `rejilla-productos`, `promesa`, `coleccion`, `ficha-producto` (con `galeria`, `precio`, `opciones`, `boton-compra`, `garantias` y `detalles`), `relacionados`, `cesta`, `pago`, `pedido`, `texto-legal` y `no-encontrada`.
 
-La primera plantilla con motor es **Lujo sereno** (`apps/tienda/plantillas/lujo-sereno.json`). Las otras siete de la maqueta llegan en la entrega 2.4, y elegir y ajustar la plantilla de cada tienda desde el panel, con la 2.5.
+Las ocho plantillas de la maqueta tienen motor desde la entrega 2.4 (`apps/tienda/plantillas/*.json`): Lujo sereno, Vende rápido, Gran catálogo, Moda editorial, Imagen y movimiento, Belleza, Tecnología y Alegre y de barrio. Todas comparten las piezas de `app/base.css`; cada una cambia su carácter con:
+
+- sus colores y sus letras (`designTokens`), que el motor convierte en variables de CSS;
+- sus esquinas (`designTokens.radius`: tarjeta, botón, control y foto);
+- unos pocos ajustes de estilo en `theme.estilo` (mayúsculas y peso de los botones y de la marca, por ejemplo), de una lista cerrada y con valores comprobados;
+- su propio archivo de estilo en `app/plantillas/<plantilla>.css`, donde cada regla va dentro de su clase (`.p-belleza …`). Una prueba lo comprueba.
+
+Cada tienda elige su plantilla en el apartado «Aspecto» del panel (se guarda como su tema activo). Ajustar colores y textos de cada tienda llega con la entrega 2.5.
 
 ## Lo que viene
 

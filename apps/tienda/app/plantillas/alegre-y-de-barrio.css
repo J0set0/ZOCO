@@ -1,0 +1,36 @@
+/* Alegre y de barrio: colores vivos, todo redondo, letras gordas y alguna pegatina. Como la tienda de la esquina. */
+.p-alegre-y-de-barrio .aviso{background:var(--acento);color:#fff;text-transform:none;letter-spacing:0;font-size:14px;font-weight:600}
+.p-alegre-y-de-barrio .cab{border-bottom:0}
+.p-alegre-y-de-barrio .heroe:not(.sin-foto-heroe){background:#FFE7B8;border-radius:28px;margin-top:16px;overflow:hidden}
+.p-alegre-y-de-barrio .heroe .texto{padding-bottom:28px}
+.p-alegre-y-de-barrio .heroe h1{font-size:44px;line-height:1}
+.p-alegre-y-de-barrio .heroe .versalitas{display:inline-flex;background:#F25C54;color:#fff;padding:6px 12px;border-radius:999px;letter-spacing:.02em;text-transform:none;font-weight:700;font-size:14px;transform:rotate(-2deg)}
+.p-alegre-y-de-barrio .sin-foto-heroe{background:#FFE7B8;border:0}
+.p-alegre-y-de-barrio .intro p{font-size:24px;line-height:1.35;font-weight:600}
+.p-alegre-y-de-barrio .titulo-sec h2{font-size:32px}
+.p-alegre-y-de-barrio .tarjeta{background:var(--superficie);border-radius:var(--radio-tarjeta);padding:10px 10px 16px;box-shadow:0 2px 0 var(--linea)}
+.p-alegre-y-de-barrio .tarjeta .nombre{font-family:var(--titulos);font-weight:700;font-size:18px;margin:12px 6px 0}
+.p-alegre-y-de-barrio .tarjeta .precio,.p-alegre-y-de-barrio .tarjeta .agotado{margin-left:6px;margin-right:6px}
+.p-alegre-y-de-barrio .tarjeta .precio{font-weight:700;color:var(--acento)}
+.p-alegre-y-de-barrio .categoria .foto{border-radius:var(--radio-tarjeta)}
+.p-alegre-y-de-barrio .categoria b{font-weight:800}
+.p-alegre-y-de-barrio .categoria:nth-child(3n+1) .foto{background:#FFE7B8}
+.p-alegre-y-de-barrio .categoria:nth-child(3n+2) .foto{background:#D9F0E3}
+.p-alegre-y-de-barrio .categoria:nth-child(3n) .foto{background:#FFD9D6}
+.p-alegre-y-de-barrio .chips a{background:var(--superficie);font-weight:600}
+.p-alegre-y-de-barrio .promesa{border-top:0;background:#D9F0E3;border-radius:var(--radio-tarjeta);padding:28px 24px}
+.p-alegre-y-de-barrio .promesa li .ico{color:var(--acento)}
+.p-alegre-y-de-barrio .promesa b{font-weight:800;font-size:20px}
+.p-alegre-y-de-barrio .resumen,.p-alegre-y-de-barrio .instrucciones{border-radius:var(--radio-tarjeta)}
+.p-alegre-y-de-barrio .info .precio{font-weight:700;color:var(--acento)}
+.p-alegre-y-de-barrio .valor{border-radius:999px}
+.p-alegre-y-de-barrio .pie{background:#1F1A14;color:#D9D2C5;border-top:0}
+.p-alegre-y-de-barrio .pie h2,.p-alegre-y-de-barrio .pie .fin{color:#fff}
+.p-alegre-y-de-barrio .pie .fin{border-color:#3A332A}
+@media (min-width:760px){
+  .p-alegre-y-de-barrio .heroe:not(.sin-foto-heroe){padding:40px;gap:40px}
+  .p-alegre-y-de-barrio .heroe h1{font-size:60px}
+}
+@media (min-width:1100px){
+  .p-alegre-y-de-barrio .heroe h1{font-size:72px}
+}

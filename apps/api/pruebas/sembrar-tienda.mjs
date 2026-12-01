@@ -10,7 +10,7 @@ const [base, fotos] = process.argv.slice(2);
 const raiz = new pg.Client({ connectionString: process.env.ZOCO_PRUEBAS_ADMIN_URL });
 await raiz.connect();
 const e = { raiz, base, olvidarTopes: async () => {} };
-const { nav } = await organizacionConPropietario(e, "Casa Albar");
+const { nav, correo, clave } = await organizacionConPropietario(e, "Casa Albar");
 const ok = async (peticion, que) => { const r = await peticion; if (r.status >= 300) throw new Error(`${que}: ${r.status} ${r.texto}`); return r.datos; };
 
 const t = (await ok(nav.post("/stores", { name: "Casa Albar", kind: "physical", shipping: { price: "6,90", freeOver: 150, minDays: 2, maxDays: 4 } }), "tienda")).id;
@@ -71,6 +71,12 @@ await producto({ titulo: "Tarjetero Brisa", categoria: pequena, atributo: color,
 await producto({ titulo: "Cinturón Ronda", categoria: cinturones, atributo: talla, descripcion: "Cuero de cuatro milímetros y hebilla de latón macizo. La talla es la cintura en centímetros.",
   variantes: [{ nombre: "85", ref: "RONDA-85", precio: "69", unidades: 20, foto: "cinturon-conac.png" }, { nombre: "90", ref: "RONDA-90", precio: "69", unidades: 20 }, { nombre: "95", ref: "RONDA-95", precio: "69", unidades: 3 }] });
 
+// Una página propia publicada, para el pie de la tienda.
+const envios = await ok(nav.post(T + "/pages", { title: "Envíos y devoluciones", content: { sections: [
+  { type: "texto", props: { titulo: "Plazos de entrega", texto: "Preparamos cada pedido en nuestro taller de Ubrique en uno o dos días laborables.\n\nDespués, la agencia tarda entre 24 y 72 horas en la península." } },
+  { type: "texto", props: { titulo: "Devoluciones", texto: "Tienes 14 días naturales desde que lo recibes para devolverlo:\n- Escríbenos a hola@casaalbar.es\n- Te mandamos la etiqueta de vuelta" } },
+] } }), "página");
+await ok(nav.patch(`${T}/pages/${envios.id}`, { status: "published" }), "publicar la página");
 await ok(nav.post(T + "/publish"), "publicar");
 await raiz.end();
-process.stdout.write(JSON.stringify({ tienda: t }) + "\n");
+process.stdout.write(JSON.stringify({ tienda: t, correo, clave }) + "\n");

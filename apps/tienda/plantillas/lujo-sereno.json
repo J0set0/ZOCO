@@ -324,6 +324,23 @@
       ]
     },
     {
+      "id": "pagina",
+      "type": "content",
+      "path": "/pagina/:slug",
+      "title": "Página",
+      "sections": [
+        {
+          "id": "contenido",
+          "type": "pagina-propia",
+          "props": {},
+          "binding": {
+            "source": "store",
+            "mode": "page"
+          }
+        }
+      ]
+    },
+    {
       "id": "aviso-legal",
       "type": "legal",
       "path": "/aviso-legal",

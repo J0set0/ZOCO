@@ -1,7 +1,7 @@
 // Lo que rodea cada página de la tienda: el aviso de envíos, la cabecera con el menú y la cesta, y el pie.
 import type { Categoria, Tienda } from "../lib/api";
 import { euros, plazo } from "../lib/formato";
-import { enlace, PLANTILLA } from "../lib/plantilla";
+import { ajuste, enlace, type Plantilla } from "../lib/plantilla";
 import { Icono } from "./Iconos";
 
 /** La frase del aviso: lo que la tienda puede prometer de verdad sobre sus envíos. Sin datos, no hay aviso. */
@@ -14,12 +14,12 @@ export function frasesDeEnvio(t: Tienda): string[] {
   return frases;
 }
 
-export function Cabecera({ t, base, categorias, unidades }: { t: Tienda; base: string; categorias: Categoria[]; unidades: number }) {
+export function Cabecera({ t, p, base, categorias, unidades }: { t: Tienda; p: Plantilla; base: string; categorias: Categoria[]; unidades: number }) {
   const menu = [
     ...categorias.filter((c) => c.parentId === null && c.productCount > 0).slice(0, 4).map((c) => ({ label: c.name, to: `/coleccion/${c.slug}` })),
-    ...PLANTILLA.navigation.main,
+    ...p.navigation.main,
   ];
-  const aviso = PLANTILLA.theme.anuncio === true ? frasesDeEnvio(t) : [];
+  const aviso = ajuste(p, "anuncio") === true && t.theme?.tokens?.anuncio !== false ? frasesDeEnvio(t) : [];
   return (
     <>
       <a className="saltar" href="#contenido">Ir al contenido</a>
@@ -36,7 +36,10 @@ export function Cabecera({ t, base, categorias, unidades }: { t: Tienda; base: s
           </details>
           <nav className="principal" aria-label="Principal">{menu.map((m) => <a key={m.to} href={enlace(base, m.to)}>{m.label}</a>)}</nav>
         </div>
-        <a className="marca" href={base}>{t.name}</a>
+        {t.theme?.images?.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- el logo llega del almacén de la tienda con su tamaño
+          <a className="marca con-logo" href={base}><img src={t.theme.images.logo.url} alt={t.name} width={t.theme.images.logo.width ?? undefined} height={t.theme.images.logo.height ?? undefined} /></a>
+        ) : <a className="marca" href={base}>{t.name}</a>}
         <div className="iconos">
           <a className="icono-btn" href={`${base}/coleccion#buscar`} aria-label="Buscar"><Icono n="buscar" /></a>
           <a className="icono-btn" href={`${base}/cesta`} aria-label={unidades ? `Tu cesta, ${unidades === 1 ? "1 pieza" : `${unidades} piezas`}` : "Tu cesta, vacía"}>
@@ -48,7 +51,7 @@ export function Cabecera({ t, base, categorias, unidades }: { t: Tienda; base: s
   );
 }
 
-export function Pie({ t, base, categorias }: { t: Tienda; base: string; categorias: Categoria[] }) {
+export function Pie({ t, p, base, categorias }: { t: Tienda; p: Plantilla; base: string; categorias: Categoria[] }) {
   const raiz = categorias.filter((c) => c.parentId === null && c.productCount > 0).slice(0, 6);
   const anio = new Date().getFullYear();
   return (
@@ -56,11 +59,12 @@ export function Pie({ t, base, categorias }: { t: Tienda; base: string; categori
       <div className="cols">
         <div><h2>Tienda</h2>{raiz.map((c) => <a key={c.id} href={`${base}/coleccion/${c.slug}`}>{c.name}</a>)}<a href={`${base}/coleccion`}>Toda la colección</a></div>
         <div><h2>Ayuda</h2>
+          {(t.pages ?? []).map((x) => <a key={x.slug} href={`${base}/pagina/${x.slug}`}>{x.title}</a>)}
           <a href={`${base}/cesta`}>Tu cesta</a>
           {t.contact.email ? <a href={`mailto:${t.contact.email}`}>{t.contact.email}</a> : null}
           {t.contact.phone ? <a href={`tel:${t.contact.phone.replace(/[^\d+]/g, "")}`}>{t.contact.phone}</a> : null}
         </div>
-        <div><h2>Legal</h2>{PLANTILLA.navigation.footer.filter((e) => e.to === "/aviso-legal" || e.to === "/privacidad").map((e) => <a key={e.to} href={enlace(base, e.to)}>{e.label}</a>)}</div>
+        <div><h2>Legal</h2>{p.navigation.footer.filter((e) => e.to === "/aviso-legal" || e.to === "/privacidad").map((e) => <a key={e.to} href={enlace(base, e.to)}>{e.label}</a>)}</div>
         <div><h2>Pagos</h2>{t.paymentMethods.map((f) => <span key={f.id} className="linea-pie">{f.name}</span>)}</div>
       </div>
       <div className="fin">© {anio} {t.legal.name ?? t.name}</div>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Grafico } from "../../../componentes/Grafico";
 import { Icono } from "../../../componentes/Icono";
 import { Interruptor, Pestanas } from "../../../componentes/Interactivas";
+import { Area, Campo } from "../../../componentes/campos";
 import { Alerta, Cabecera, Cifra, Comprobacion, Fila, Pildora, Tarjeta, Vacio } from "../../../componentes/piezas";
 
 export const metadata: Metadata = { title: "Página de muestra" };
@@ -121,6 +122,19 @@ export default function Muestra() {
               <Comprobacion hecho titulo="Una forma de cobrar de verdad" detalle="El público puede pagar" />
               <Comprobacion hecho={false} titulo="Los datos de quien vende" detalle="La ley pide enseñarlos en la tienda. Falta: NIF, dirección fiscal y código postal de la organización vendedora" />
             </ul>
+            <ul className="elecciones">
+              <li className="eleccion elegida">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/plantillas/lujo-sereno.jpg" alt="Así se ve una tienda con «Lujo sereno»" width={640} height={400} />
+                <div className="txt"><div className="titulo"><b>Lujo sereno</b><Pildora tono="bien" punto>En uso</Pildora></div><span>Piezas caras hechas con calma: piel, joyería, cerámica, perfumes</span></div>
+              </li>
+              <li className="eleccion">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/plantillas/alegre-y-de-barrio.jpg" alt="Así se ve una tienda con «Alegre y de barrio»" width={640} height={400} />
+                <div className="txt"><div className="titulo"><b>Alegre y de barrio</b></div><span>Tiendas de barrio, alimentación y regalos</span></div>
+                <button type="button" className="btn mini"><Icono n="plantilla" />Usar esta</button>
+              </li>
+            </ul>
             <div className="campo">
               <span className="et" id="m-elige">¿Qué sale en este paquete?</span>
               <div className="seg" role="group" aria-labelledby="m-elige">
@@ -130,6 +144,27 @@ export default function Muestra() {
               <div className="ayuda">Para elegir entre dos o tres cosas sin desplegable.</div>
             </div>
           </div>
+        </Tarjeta>
+      </div>
+
+      <div style={{ marginTop: "var(--e4)" }}>
+        <Tarjeta titulo="Bloques de una página">
+          <ol className="bloques">
+            {[["Plazos de entrega", "Preparamos cada pedido en uno o dos días laborables y la agencia tarda entre 24 y 72 horas."], ["", "Un bloque sin título, con un texto muy largo para ver cómo parte la línea: devolucionesyenvíosatodaespañapeninsularybaleares."]].map(([titulo, texto], i, todos) => (
+              <li key={i} className="bloque-texto">
+                <div className="cab-bloque">
+                  <b>Bloque {i + 1}</b>
+                  <div className="acciones-bloque">
+                    <button type="button" className="btn mini icono" aria-label={`Subir el bloque ${i + 1}`} disabled={i === 0}><Icono n="flecha" /></button>
+                    <button type="button" className="btn mini icono abajo" aria-label={`Bajar el bloque ${i + 1}`} disabled={i === todos.length - 1}><Icono n="flecha" /></button>
+                    <button type="button" className="discreto">Quitar</button>
+                  </div>
+                </div>
+                <Campo id={`m-titulo-${i}`} etiqueta="Título del bloque" defaultValue={titulo} placeholder="Opcional" />
+                <Area id={`m-texto-${i}`} etiqueta="Texto" defaultValue={texto} rows={3} ayuda="Deja una línea en blanco entre párrafos. Empieza una línea con «- » para hacer una lista." />
+              </li>
+            ))}
+          </ol>
         </Tarjeta>
       </div>
 

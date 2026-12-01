@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 import { Cabecera, Pie } from "../../componentes/Armazon";
 import { leerCategorias, leerCesta, leerTienda } from "../../lib/api";
-import { variables } from "../../lib/plantilla";
+import { plantillaDe, variables } from "../../lib/plantilla";
 
 type Props = { params: Promise<{ tienda: string }> };
 export const dynamic = "force-dynamic";
@@ -25,12 +25,14 @@ export default async function LayoutDeTienda({ children, params }: Props & { chi
   const t = await leerTienda(id);
   if (!t) notFound();
   const [categorias, cesta] = await Promise.all([leerCategorias(t.id), leerCesta(t.id)]);
-  const base = `/${t.id}`;
+  const base = `/${t.id}`, p = plantillaDe(t.theme?.template), v = variables(p, t.theme?.tokens?.acento ?? t.branding.accentColor ?? t.branding.primaryColor);
   return (
-    <div className="raiz" style={variables(t.branding.accentColor ?? t.branding.primaryColor) as CSSProperties} lang={t.language}>
-      <Cabecera t={t} base={base} categorias={categorias} unidades={cesta?.itemCount ?? 0} />
+    <div className={`raiz p-${p.metadata.id}`} style={v as CSSProperties} lang={t.language}>
+      {/* El fondo de la página entera, también lo que asoma al estirar la pantalla del móvil. */}
+      <style>{`html,body{background:${v["--fondo"]}}`}</style>
+      <Cabecera t={t} p={p} base={base} categorias={categorias} unidades={cesta?.itemCount ?? 0} />
       <main id="contenido">{children}</main>
-      <Pie t={t} base={base} categorias={categorias} />
+      <Pie t={t} p={p} base={base} categorias={categorias} />
     </div>
   );
 }

@@ -45,6 +45,10 @@ export class EscaparateControlador {
   @ApiOperation({ summary: "Datos públicos de la tienda: nombre, marca, idiomas y monedas" })
   tienda(@Param("storeId") t: string) { return this.escaparate.tienda(id(t)); }
 
+  @Get("storefront/:storeId/pages/:slug") @Publico(TOPES.escaparate) @Header("Cache-Control", CACHE)
+  @ApiOperation({ summary: "Una página publicada" })
+  pagina(@Param("storeId") t: string, @Param("slug") s: string) { return this.escaparate.pagina(id(t), direccion(s, "Esa página")); }
+
   @Get("storefront/:storeId/categories") @Publico(TOPES.escaparate) @Header("Cache-Control", CACHE)
   @ApiOperation({ summary: "Categorías de la tienda" })
   categorias(@Param("storeId") t: string) { return this.escaparate.categorias(id(t)); }

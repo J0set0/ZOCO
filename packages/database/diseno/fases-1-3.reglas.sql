@@ -84,19 +84,6 @@ ALTER TABLE "sections" FORCE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "sections" TO zoco_app;
 CREATE POLICY sections_propia ON "sections" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
 
--- pages · Páginas de cada tienda: portada, producto, categoría, carrito, pago, legales y las propias
-ALTER TABLE "pages" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "pages" FORCE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE, DELETE ON "pages" TO zoco_app;
-CREATE POLICY pages_propia ON "pages" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
-
--- page_versions · Cada versión guardada de una página, en el formato propio de plantillas. No se cambian: se crea otra
-ALTER TABLE "page_versions" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "page_versions" FORCE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT ON "page_versions" TO zoco_app;
-CREATE POLICY page_versions_ver ON "page_versions" FOR SELECT TO zoco_app USING ("organization_id" = app_organization_id());
-CREATE POLICY page_versions_anotar ON "page_versions" FOR INSERT TO zoco_app WITH CHECK ("organization_id" = app_organization_id());
-ALTER TABLE "page_versions" ADD CONSTRAINT "page_versions_version_positivo" CHECK ("version" > 0);
 
 -- navigation_menus · Menús de la tienda: el principal y el del pie
 ALTER TABLE "navigation_menus" ENABLE ROW LEVEL SECURITY;

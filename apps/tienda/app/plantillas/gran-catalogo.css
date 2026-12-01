@@ -1,0 +1,41 @@
+/* Gran catálogo: compacta y ordenada, para muchos productos. Marca a la izquierda, rejillas densas y tarjetas con marco. */
+.p-gran-catalogo .aviso{background:var(--texto);color:#fff;text-transform:none;letter-spacing:0;font-size:13px;font-weight:600}
+.p-gran-catalogo .cab{grid-template-columns:auto minmax(0,1fr) auto;background:var(--superficie);box-shadow:0 0 0 100vmax var(--superficie);clip-path:inset(0 -100vmax)}
+.p-gran-catalogo .marca{text-align:left}
+.p-gran-catalogo .cab nav.principal a{font-weight:600;font-size:14px}
+.p-gran-catalogo .heroe:not(.sin-foto-heroe){background:var(--superficie);border:1px solid var(--linea);border-radius:var(--radio-tarjeta);margin-top:20px}
+.p-gran-catalogo .heroe .texto{padding-bottom:24px}
+.p-gran-catalogo .heroe h1{font-size:38px;line-height:1.05}
+.p-gran-catalogo .heroe .versalitas{color:var(--acento);letter-spacing:.08em}
+.p-gran-catalogo .intro{margin:40px auto}
+.p-gran-catalogo .intro p{font-size:19px;line-height:1.45;color:var(--apagado);font-family:var(--letra)}
+.p-gran-catalogo .seccion{margin-bottom:56px}
+.p-gran-catalogo .titulo-sec h2{font-size:26px}
+.p-gran-catalogo .rejilla{gap:12px}
+.p-gran-catalogo .tarjeta{display:flex;flex-direction:column;background:var(--superficie);border:1px solid var(--linea);border-radius:var(--radio-tarjeta);padding:10px 10px 14px}
+.p-gran-catalogo .tarjeta:hover{border-color:var(--acento)}
+.p-gran-catalogo .tarjeta .nombre{font-family:var(--letra);font-size:15px;font-weight:600;line-height:1.3;margin-top:10px}
+.p-gran-catalogo .tarjeta:hover .nombre{text-decoration:none;color:var(--acento)}
+.p-gran-catalogo .tarjeta .precio{font-weight:800;font-size:17px}
+.p-gran-catalogo .categoria b{font-family:var(--letra);font-weight:700;font-size:16px}
+.p-gran-catalogo .cabecera-col{text-align:left;padding:16px 0 12px}
+.p-gran-catalogo .cabecera-col p{margin:0}
+.p-gran-catalogo .chips{justify-content:flex-start}
+.p-gran-catalogo .chips a{background:var(--superficie);font-weight:600}
+.p-gran-catalogo .barra-col{background:var(--superficie);border:1px solid var(--linea);border-radius:var(--radio-tarjeta);padding:6px 12px}
+.p-gran-catalogo .info h1{font-size:34px;line-height:1.1}
+.p-gran-catalogo .info .precio{font-weight:800;font-size:26px}
+.p-gran-catalogo .promesa{border-top:0;background:var(--superficie);border:1px solid var(--linea);border-radius:var(--radio-tarjeta);padding:24px}
+.p-gran-catalogo .promesa b{font-family:var(--letra);font-weight:700;font-size:17px}
+@media (min-width:760px){
+  .p-gran-catalogo .heroe:not(.sin-foto-heroe){padding:32px;gap:40px}
+  .p-gran-catalogo .heroe h1{font-size:46px}
+  .p-gran-catalogo .rejilla{gap:16px}
+  .p-gran-catalogo .chips{justify-content:flex-start}
+}
+@media (min-width:1100px){
+  .p-gran-catalogo .cab .marca{order:-1;padding-right:36px}
+  .p-gran-catalogo .heroe:not(.sin-foto-heroe){grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}
+  .p-gran-catalogo .heroe h1{font-size:54px}
+  .p-gran-catalogo .rejilla.c3{grid-template-columns:repeat(4,minmax(0,1fr))}
+}

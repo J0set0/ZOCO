@@ -2,6 +2,12 @@
 
 ## 0.5.0 · en curso (fase 2)
 
+- Páginas propias de cada tienda: nuevo apartado «Páginas» en el panel para crearlas en blanco o desde un modelo (Sobre nosotros, Envíos y devoluciones, Preguntas frecuentes), escribirlas por bloques, guardarlas, publicarlas, ver sus versiones, recuperar una anterior y borrarlas. Las publicadas salen en el pie de la tienda.
+- La dirección de una página se limpia sola al escribirla.
+- Migración 11: las páginas y sus versiones.
+- Las ocho plantillas en la tienda pública: Lujo sereno, Vende rápido, Gran catálogo, Moda editorial, Imagen y movimiento, Belleza, Tecnología y Alegre y de barrio, cada una con sus letras, colores y estilo.
+- Ajustes del aspecto de cada tienda: logo, foto, titular y botón de la portada, presentación, color de acento y aviso de envíos.
+- Nuevo apartado «Aspecto» en cada tienda del panel para elegir la plantilla, con su miniatura y confirmación. Nueva pieza «Elección» en la página de muestra.
 - Temas de cada tienda (por la API): elegir entre las ocho plantillas, guardar varios temas, activar uno y borrar los que no se usan. La tienda pública dice qué plantilla usa.
 - Migración 10: los temas.
 - La tienda pública (`apps/tienda`) con la plantilla «Lujo sereno»: portada, colección con buscador, orden y páginas, categorías, ficha con fotos y opciones, cesta, hacer el pedido, la página del pedido y los textos legales. Se arranca con `pnpm arrancar` en el puerto 3100.

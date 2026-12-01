@@ -1,0 +1,35 @@
+/* Tecnología: limpia y precisa. Todo en tarjetas blancas sobre gris claro, datos alineados y nada que distraiga. */
+.p-tecnologia .aviso{background:var(--texto);color:#fff;text-transform:none;letter-spacing:0;font-size:13px;font-weight:500}
+.p-tecnologia .cab{grid-template-columns:auto minmax(0,1fr) auto;background:rgba(245,246,248,.9)}
+.p-tecnologia .marca{text-align:left}
+.p-tecnologia .cab nav.principal a{font-size:14px;font-weight:500}
+.p-tecnologia .heroe:not(.sin-foto-heroe){background:radial-gradient(120% 140% at 85% 20%,#24324F 0%,#0D1117 60%);color:#F5F6F8;border-radius:var(--radio-tarjeta);margin-top:20px;overflow:hidden}
+.p-tecnologia .heroe:not(.sin-foto-heroe) .boton{background:#F5F6F8;color:#0D1117;border-color:#F5F6F8}
+.p-tecnologia .heroe .texto{padding-bottom:28px}
+.p-tecnologia .heroe h1{font-size:44px;line-height:1.02}
+.p-tecnologia .heroe .versalitas{color:#9DB4FF;letter-spacing:.06em}
+.p-tecnologia .sin-foto-heroe{background:var(--superficie);border:0}
+.p-tecnologia .intro p{font-size:22px;line-height:1.4;font-family:var(--letra);color:var(--apagado)}
+.p-tecnologia .titulo-sec h2{font-size:32px}
+.p-tecnologia .rejilla{gap:14px}
+.p-tecnologia .tarjeta{background:var(--superficie);border-radius:var(--radio-tarjeta);padding:14px 14px 18px;transition:box-shadow .2s}
+.p-tecnologia .tarjeta:hover{box-shadow:0 10px 30px rgba(13,17,23,.08)}
+.p-tecnologia .tarjeta .nombre{font-size:17px;font-weight:600;margin-top:12px}
+.p-tecnologia .tarjeta:hover .nombre{text-decoration:none;color:var(--acento)}
+.p-tecnologia .tarjeta .precio{font-weight:600}
+.p-tecnologia .categoria{background:var(--superficie);border-radius:var(--radio-tarjeta);padding:12px 12px 4px}
+.p-tecnologia .categoria b{font-size:18px;font-weight:600}
+.p-tecnologia .promesa{border-top:0;background:var(--superficie);border-radius:var(--radio-tarjeta);padding:28px 24px}
+.p-tecnologia .promesa li .ico{color:var(--acento)}
+.p-tecnologia .promesa b{font-size:18px;font-weight:600}
+.p-tecnologia .info h1{font-size:40px}
+.p-tecnologia .galeria .foto{background:var(--superficie)}
+.p-tecnologia .barra-col{border:0;background:var(--superficie);border-radius:var(--radio-tarjeta);padding:6px 14px}
+@media (min-width:760px){
+  .p-tecnologia .heroe:not(.sin-foto-heroe){padding:40px}
+  .p-tecnologia .heroe h1{font-size:58px}
+}
+@media (min-width:1100px){
+  .p-tecnologia .cab .marca{order:-1;padding-right:36px}
+  .p-tecnologia .heroe h1{font-size:68px}
+}

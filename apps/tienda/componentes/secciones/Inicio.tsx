@@ -2,12 +2,12 @@
 import type { Categoria, Lista, Tienda } from "../../lib/api";
 import { leer, leerCategorias } from "../../lib/api";
 import { euros, plazo } from "../../lib/formato";
-import { enlace, numero, texto, type Seccion } from "../../lib/plantilla";
+import { enlace, numero, texto, type Plantilla, type Seccion } from "../../lib/plantilla";
 import { Foto } from "../Foto";
 import { Icono } from "../Iconos";
 import { Tarjeta } from "../Tarjeta";
 
-export interface Contexto { t: Tienda; base: string }
+export interface Contexto { t: Tienda; base: string; p: Plantilla }
 /** «Transferencia bancaria o contra reembolso»: una lista de nombres dentro de una frase, en minúscula salvo el primero. */
 export const enFrase = (nombres: string[]): string => nombres.map((n, i) => (i ? n.charAt(0).toLowerCase() + n.slice(1) : n)).join(", ").replace(/, ([^,]*)$/, " o $1");
 const destacados = (t: Tienda, cantidad: number) => leer<Lista>(`/storefront/${t.id}/products?limit=${cantidad}&sort=destacados`);
@@ -16,24 +16,26 @@ const raices = (cs: Categoria[]) => cs.filter((c) => c.parentId === null && c.pr
 export async function Heroe({ s, c }: { s: Seccion; c: Contexto }) {
   // Hasta que se pueda elegir la foto de portada (llega con los temas), sale la pieza más cara que quede, que en esta plantilla es la estrella.
   const [lista, categorias] = await Promise.all([leer<Lista>(`/storefront/${c.t.id}/products?limit=12&sort=precio_desc`), leerCategorias(c.t.id)]);
-  const portada = (lista?.data.find((p) => p.image && p.available) ?? lista?.data.find((p) => p.image))?.image ?? null;
+  const ajustes = c.t.theme?.tokens?.portada;
+  const portada = c.t.theme?.images?.hero ?? (lista?.data.find((p) => p.image && p.available) ?? lista?.data.find((p) => p.image))?.image ?? null;
   const etiqueta = raices(categorias).slice(0, 3).map((x) => x.name).join(" · ");
-  const titular = c.t.seo.title ?? c.t.name;
+  const titular = ajustes?.titular ?? c.t.seo.title ?? c.t.name;
   return (
     <section className={portada ? "heroe" : "heroe sin-foto-heroe"}>
       {portada ? <Foto foto={portada} nombre={titular} proporcion="var(--prop-heroe)" prioridad tamanos="100vw" /> : null}
       <div className="texto">
         {etiqueta ? <div className="versalitas">{etiqueta}</div> : null}
         <h1 className="serif">{titular}</h1>
-        <a className="boton" href={enlace(c.base, texto(s.props, "to", "/coleccion"))}>{texto(s.props, "boton", "Ver la colección")}</a>
+        <a className="boton" href={enlace(c.base, texto(s.props, "to", "/coleccion"))}>{ajustes?.boton ?? texto(s.props, "boton", "Ver la colección")}</a>
       </div>
     </section>
   );
 }
 
 export function Intro({ c }: { s: Seccion; c: Contexto }) {
-  if (!c.t.seo.description) return null;
-  return <section className="intro"><p className="serif">{c.t.seo.description}</p></section>;
+  const presentacion = c.t.theme?.tokens?.intro ?? c.t.seo.description;
+  if (!presentacion) return null;
+  return <section className="intro"><p className="serif">{presentacion}</p></section>;
 }
 
 export async function Categorias({ s, c }: { s: Seccion; c: Contexto }) {

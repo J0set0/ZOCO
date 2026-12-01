@@ -1,0 +1,39 @@
+/* Vende rápido: letra gruesa, una franja oscura con la pieza estrella, precios en rojo y tarjetas con su marco. */
+.p-vende-rapido .aviso{background:var(--acento);color:#fff;text-transform:none;letter-spacing:0;font-size:14px;font-weight:600}
+.p-vende-rapido .cab{grid-template-columns:auto minmax(0,1fr) auto;border-bottom:0}
+.p-vende-rapido .marca{text-align:left}
+.p-vende-rapido .heroe:not(.sin-foto-heroe){background:#141414;color:#fff;box-shadow:0 0 0 100vmax #141414;clip-path:inset(0 -100vmax);padding-bottom:36px}
+.p-vende-rapido .heroe .texto{padding-bottom:8px}
+.p-vende-rapido .heroe .versalitas{display:inline-flex;background:#FFE14D;color:#111;padding:5px 10px;border-radius:6px;letter-spacing:.04em;font-weight:700}
+.p-vende-rapido .heroe h1{font-size:46px;line-height:1}
+.p-vende-rapido .heroe .foto{border-radius:16px}
+.p-vende-rapido .heroe .boton{border-color:var(--acento)}
+.p-vende-rapido .sin-foto-heroe{background:#141414;color:#fff;border:0}
+.p-vende-rapido .intro{margin:48px auto}
+.p-vende-rapido .intro p{font-size:22px;font-weight:600;line-height:1.35;letter-spacing:-.01em;font-family:var(--letra)}
+.p-vende-rapido .seccion{margin-bottom:64px}
+.p-vende-rapido .titulo-sec h2{font-size:30px}
+.p-vende-rapido .tarjeta{display:flex;flex-direction:column;border:1px solid var(--linea);border-radius:var(--radio-tarjeta);overflow:hidden;background:var(--fondo);padding-bottom:14px}
+.p-vende-rapido .tarjeta .foto{border-radius:0}
+.p-vende-rapido .tarjeta .nombre{font-family:var(--letra);font-weight:600;font-size:16px;margin:12px 12px 0}
+.p-vende-rapido .tarjeta:hover .nombre{text-decoration:none}
+.p-vende-rapido .tarjeta .precio{margin:4px 12px 0;font-weight:800;font-size:18px;color:var(--acento)}
+.p-vende-rapido .tarjeta .agotado{margin:2px 12px 0}
+.p-vende-rapido .categoria b{font-family:var(--letra);font-weight:700;letter-spacing:-.01em}
+.p-vende-rapido .categoria .foto{border-radius:var(--radio-tarjeta)}
+.p-vende-rapido .info h1{font-size:40px;line-height:1.05}
+.p-vende-rapido .info .precio{color:var(--acento);font-weight:800;font-size:28px}
+.p-vende-rapido .resumen,.p-vende-rapido .instrucciones{border-radius:var(--radio-tarjeta)}
+.p-vende-rapido .promesa{border-top:0;background:var(--superficie);border-radius:var(--radio-tarjeta);padding:28px 24px}
+.p-vende-rapido .promesa b{font-family:var(--letra);font-weight:700;font-size:18px}
+.p-vende-rapido .pie{background:#141414;color:#C9C9C9;border-top:0}
+.p-vende-rapido .pie h2,.p-vende-rapido .pie .fin{color:#fff}
+.p-vende-rapido .pie .fin{border-color:#333}
+@media (min-width:760px){
+  .p-vende-rapido .heroe:not(.sin-foto-heroe){padding-top:40px;padding-bottom:48px}
+  .p-vende-rapido .heroe h1{font-size:60px}
+}
+@media (min-width:1100px){
+  .p-vende-rapido .cab .marca{order:-1;padding-right:36px}
+  .p-vende-rapido .heroe h1{font-size:72px}
+}

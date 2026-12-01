@@ -7,6 +7,8 @@ let e, a, b, anonimo;
 const d = {};
 const crear = async (nav, ruta, cuerpo) => { const r = await nav.post(ruta, cuerpo); assert.equal(r.status, 201, ruta + " " + r.texto); return r.datos; };
 const ok = async (peticion) => { const r = await peticion; assert.ok(r.status < 300, r.texto); return r.datos; };
+const png = (ancho, alto) => { const b = Buffer.alloc(2033, 7); Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]).copy(b, 0); b.writeUInt32BE(ancho, 16); b.writeUInt32BE(alto, 20); return b; };
+const subir = async (nav, T, nombre, bytes) => { const a = await crear(nav, T + "/assets", { name: nombre, kind: "image", byteSize: bytes.length }); assert.equal((await nav.subir(a.upload.url, bytes, "image/png")).status, 200); return a.id; };
 
 before(async () => {
   e = await arrancar();
@@ -33,7 +35,7 @@ test("se pueden elegir ocho plantillas; una tienda sin temas se ve con la de par
   assert.ok(r.datos.data.every((p) => p.name && p.description));
   assert.equal((await anonimo.get("/templates")).status, 401, "sin entrar no se ven");
   assert.deepEqual((await a.nav.get(d.T + "/themes")).datos, { data: [], activeTemplate: "lujo-sereno" });
-  assert.deepEqual((await anonimo.get(`/storefront/${d.tienda}`)).datos.theme, { template: "lujo-sereno", tokens: {} });
+  assert.deepEqual((await anonimo.get(`/storefront/${d.tienda}`)).datos.theme, { template: "lujo-sereno", tokens: {}, images: { logo: null, hero: null } });
 });
 
 test("crear, activar y borrar temas: solo uno activo, y es el que ve el público", async () => {
@@ -60,6 +62,31 @@ test("crear, activar y borrar temas: solo uno activo, y es el que ve el público
   assert.equal((await ok(a.nav.patch(`${d.T}/themes/${barrio.id}`, { name: "Barrio de invierno" }))).name, "Barrio de invierno");
   const sucesos = await e.raiz.query("SELECT count(*)::int AS n FROM domain_events WHERE store_id = $1 AND type = 'theme.activated'", [d.tienda]);
   assert.equal(sucesos.rows[0].n, 2);
+});
+
+test("ajustar el tema: logo, foto y textos de portada, presentación, color y aviso; las fotos se ven en público y no se pueden borrar mientras se usan", async () => {
+  const tema = (await a.nav.get(d.T + "/themes")).datos.data.find((t) => t.isActive);
+  const logo = await subir(a.nav, d.T, "logo.png", png(400, 120)), portada = await subir(a.nav, d.T, "portada.png", png(1600, 1000));
+  let r = await a.nav.patch(`${d.T}/themes/${tema.id}`, { designTokens: { acento: "#FFE14D", logo: "00000000-0000-4000-8000-000000000000", portada: { foto: "no-es" } } });
+  assert.deepEqual([r.status, r.datos.errors.map((x) => x.field).sort()], [422, ["designTokens.portada.foto"]], "primero la forma");
+  r = await a.nav.patch(`${d.T}/themes/${tema.id}`, { designTokens: { acento: "#FFE14D", logo: "00000000-0000-4000-8000-000000000000" } });
+  assert.deepEqual([r.status, r.datos.errors.map((x) => x.field).sort()], [422, ["designTokens.acento", "designTokens.logo"]], "después, que se lea y que la foto sea de la tienda");
+  r = await a.nav.patch(`${d.T}/themes/${tema.id}`, { designTokens: { cualquierCosa: true } });
+  assert.equal(r.status, 422, "solo se ajusta lo que está previsto");
+  r = await a.nav.patch(`${d.T}/themes/${tema.id}`, { designTokens: { acento: "#1f5c4a", logo, intro: "  Lino lavado, cosido en Sevilla.  ", anuncio: false, portada: { titular: "Verano de lino", boton: "", foto: portada } } });
+  assert.equal(r.status, 200, r.texto);
+  assert.deepEqual(r.datos.designTokens, { acento: "#1F5C4A", logo, intro: "Lino lavado, cosido en Sevilla.", anuncio: false, portada: { titular: "Verano de lino", foto: portada } }, "lo vacío no se guarda");
+  const publica = (await anonimo.get(`/storefront/${d.tienda}`)).datos.theme;
+  assert.deepEqual([publica.tokens.portada.titular, publica.images.logo.url, publica.images.logo.width, publica.images.hero.height], ["Verano de lino", `/api/v1/storefront/${d.tienda}/images/${logo}`, 400, 1000]);
+  assert.equal((await anonimo.bytes(`/storefront/${d.tienda}/images/${logo}`)).status, 200, "el logo se ve sin entrar");
+  const otra = await subir(a.nav, d.T, "otra.png", png(10, 10));
+  assert.equal((await anonimo.bytes(`/storefront/${d.tienda}/images/${otra}`)).status, 404, "una foto que no usa nada no se ve");
+  r = await a.nav.borrar(`${d.T}/assets/${portada}`);
+  assert.deepEqual([r.status, r.datos.title], [409, "Esta foto se está usando"]);
+  // Quitar el ajuste la deja libre.
+  await ok(a.nav.patch(`${d.T}/themes/${tema.id}`, { designTokens: { logo } }));
+  assert.equal((await anonimo.bytes(`/storefront/${d.tienda}/images/${portada}`)).status, 404);
+  assert.equal((await a.nav.borrar(`${d.T}/assets/${portada}`)).status, 204);
 });
 
 test("la base de datos no deja dos temas activos en la misma tienda ni una plantilla con un nombre raro", async () => {
