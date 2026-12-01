@@ -17215,10 +17215,69 @@
     "security": []
    }
   },
+  "/storefront/{storeId}/customers/login-code": {
+   "post": {
+    "operationId": "postStorefrontStoreidCustomersLoginCode",
+    "summary": "Mandar un código por correo para entrar como cliente",
+    "tags": [
+     "Tienda pública"
+    ],
+    "x-zoco-permiso": "publico",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
   "/storefront/{storeId}/customers/login": {
    "post": {
     "operationId": "postStorefrontStoreidCustomersLogin",
-    "summary": "Entrar como cliente",
+    "summary": "Entrar como cliente (con código o contraseña)",
     "tags": [
      "Tienda pública"
     ],
@@ -17463,6 +17522,75 @@
     ]
    }
   },
+  "/storefront/{storeId}/customers/me/password": {
+   "post": {
+    "operationId": "postStorefrontStoreidCustomersMePassword",
+    "summary": "Poner o cambiar mi contraseña de cliente",
+    "tags": [
+     "Tienda pública"
+    ],
+    "x-zoco-permiso": "cliente",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesionDeCliente": []
+     }
+    ]
+   }
+  },
   "/storefront/{storeId}/customers/me/orders": {
    "get": {
     "operationId": "getStorefrontStoreidCustomersMeOrders",
@@ -17495,6 +17623,67 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Pagina"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesionDeCliente": []
+     }
+    ]
+   }
+  },
+  "/storefront/{storeId}/customers/me/orders/{number}": {
+   "get": {
+    "operationId": "getStorefrontStoreidCustomersMeOrdersNumber",
+    "summary": "Uno de mis pedidos",
+    "tags": [
+     "Tienda pública"
+    ],
+    "x-zoco-permiso": "cliente",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
         }
        }
       }
@@ -17566,6 +17755,83 @@
      },
      "500": {
       "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesionDeCliente": []
+     }
+    ]
+   }
+  },
+  "/storefront/{storeId}/customers/me/downloads/{downloadId}/link": {
+   "post": {
+    "operationId": "postStorefrontStoreidCustomersMeDownloadsDownloadidLink",
+    "summary": "Un enlace para descargar ahora uno de mis productos digitales",
+    "tags": [
+     "Tienda pública"
+    ],
+    "x-zoco-permiso": "cliente",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "downloadId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
      }
     },
     "security": [

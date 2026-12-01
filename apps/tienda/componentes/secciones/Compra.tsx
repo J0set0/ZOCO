@@ -1,7 +1,7 @@
 // Hacer el pedido y verlo después con su enlace.
 import { notFound } from "next/navigation";
 import { formasDeEnvio } from "../../app/[tienda]/acciones";
-import { leer, leerCesta, type Pedido as DatosDePedido } from "../../lib/api";
+import { claveDeCliente, leer, leerCesta, pedir, type Cliente, type Pedido as DatosDePedido } from "../../lib/api";
 import { aFecha, euros, nombreDePais } from "../../lib/formato";
 import { texto, type Seccion } from "../../lib/plantilla";
 import { Pago as Formulario } from "../cliente/Pago";
@@ -22,12 +22,15 @@ export async function Pago({ s, c }: { s: Seccion; c: Contexto }) {
   }
   const pais = c.t.shipsTo.includes(c.t.country) ? c.t.country : c.t.shipsTo[0] ?? c.t.country;
   const formas = cesta.requiresShipping ? await formasDeEnvio(c.t.id, pais) : [];
+  // Quien ha entrado en su cuenta no tiene que volver a escribir su correo ni su nombre.
+  const yo = (await claveDeCliente(c.t.id)) ? await pedir<Cliente>("GET", `/storefront/${c.t.id}/customers/me`) : { ok: false as const };
   return (
     <div className="contenedor">
       <nav className="migas" aria-label="Estás en"><a href={`${c.base}/cesta`}>Tu cesta</a> / <span aria-current="page">Hacer el pedido</span></nav>
       <h1 className="serif titulo-pago">{texto(s.props, "titulo", "Hacer el pedido")}</h1>
       {c.t.preview ? <p className="aviso-vista" role="note">Vista previa: puedes rellenar el pedido para ver cómo queda, pero no se crea. La tienda aún no está publicada.</p> : null}
-      <Formulario t={c.t} cesta={cesta} base={c.base} formasIniciales={formas} />
+      <Formulario t={c.t} cesta={cesta} base={c.base} formasIniciales={formas}
+        cliente={yo.ok ? { correo: yo.datos.email, nombre: [yo.datos.firstName, yo.datos.lastName].filter(Boolean).join(" "), telefono: yo.datos.phone ?? "" } : null} />
     </div>
   );
 }
@@ -39,6 +42,11 @@ const DE_ENVIO: Record<string, string> = { shipped: "Ha salido", in_transit: "En
 export async function Pedido({ c, clave, nuevo }: { s: Seccion; c: Contexto; clave: string; nuevo: boolean }) {
   const p = /^[A-Za-z0-9_-]{43}$/.test(clave) ? await leer<DatosDePedido>(`/storefront/${c.t.id}/orders/${clave}`) : null;
   if (!p) notFound();
+  return <VistaDePedido p={p} nuevo={nuevo} />;
+}
+
+/** Un pedido como lo ve quien lo hizo: por el enlace del correo o desde «Mi cuenta». */
+export function VistaDePedido({ p, nuevo = false, volver }: { p: DatosDePedido; nuevo?: boolean; volver?: { href: string; texto: string } }) {
   const d = p.shippingAddress ?? p.billingAddress;
   const pendiente = p.payment?.status === "pending" && p.status !== "cancelled";
   return (
@@ -49,7 +57,7 @@ export async function Pedido({ c, clave, nuevo }: { s: Seccion; c: Contexto; cla
           <h1 className="serif">Gracias por tu compra</h1>
           <p>Tu pedido {p.name} está hecho. Te hemos mandado un correo a {p.email} con este enlace para que lo sigas cuando quieras.</p>
         </div>
-      ) : <h1 className="serif">Pedido {p.name}</h1>}
+      ) : <>{volver ? <nav className="migas" aria-label="Estás en"><a href={volver.href}>{volver.texto}</a> / <span aria-current="page">Pedido {p.name}</span></nav> : null}<h1 className="serif">Pedido {p.name}</h1></>}
       <div className="cesta">
         <div>
           <dl className="estado">

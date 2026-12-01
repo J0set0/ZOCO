@@ -250,7 +250,7 @@ export class CarritoServicio {
     }, true);
   }
 
-  private async verPedido(tx: Tx, t: Tienda, id: string) {
+  async verPedido(tx: Tx, t: Tienda, id: string) {
     const [p, lineas, direcciones, pagos, envios] = await Promise.all([
       tx.order.findFirstOrThrow({ where: { id }, select: { number: true, email: true, status: true, paymentStatus: true, fulfillmentStatus: true, currency: true, taxTotal: true, total: true, pricesIncludeTax: true,
         discountRedemptions: { take: 1, select: { discount: { select: { name: true } }, coupon: { select: { code: true } } } }, shippingMethodName: true, customerNote: true, placedAt: true, cancelledAt: true } }),

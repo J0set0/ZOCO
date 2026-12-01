@@ -41,6 +41,9 @@ export const TOPES = {
   // El carrito: cada cambio es una petición. Comprar, muchas menos: así nadie llena una tienda de pedidos falsos.
   carrito: { nombre: "carrito", maximo: 120, segundos: 60, siFalla: "abrir" },
   compra: { nombre: "compra", maximo: 10, segundos: 600, siFalla: "abrir" },
+  // Probar cupones y entrar en «Mi cuenta» tienen su propio tope: probar códigos a ciegas sale caro, pero no le quita intentos a la compra.
+  cupon: { nombre: "cupon", maximo: 15, segundos: 600, siFalla: "abrir" },
+  cuenta: { nombre: "cuenta", maximo: 20, segundos: 600, siFalla: "abrir" },
   // Por persona. Una pantalla del panel hace varias lecturas, y el navegador adelanta las de los enlaces a la vista: 300 se quedaba corto.
   panel: { nombre: "panel", maximo: 600, segundos: 60, siFalla: "abrir" },
   claves: { nombre: "claves", maximo: 600, segundos: 60, siFalla: "abrir" },

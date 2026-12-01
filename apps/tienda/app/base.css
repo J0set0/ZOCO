@@ -306,3 +306,36 @@ img{display:block;max-width:100%;height:auto}
 .cupon-puesto{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .cupon .problema{margin:6px 0 0}
 .resumen .rebaja{color:var(--texto)}
+
+/* «Mi cuenta» */
+.cuenta{padding-top:12px;padding-bottom:88px;max-width:760px}
+.cuenta .det{color:var(--apagado);font-size:14px}
+.cuenta section{padding:24px 0;border-top:1px solid var(--linea)}
+.cuenta h2{font-size:26px;margin:0 0 14px}
+.entrar{max-width:440px;padding-top:8px}
+.entrar h1{margin-bottom:8px}
+.entrar>.det{margin-bottom:24px}
+.entrar .boton{margin-top:4px}
+.entrar .error{margin:-6px 0 12px}
+.otra-forma{display:inline-flex;align-items:center;min-height:44px;margin-top:8px;background:none;border:0;padding:0;font:inherit;color:var(--texto);cursor:pointer}
+.otra-nota{margin:16px 0 0}
+.aviso-correo{padding:12px 14px;margin:0 0 16px;border:1px solid var(--linea);background:var(--superficie);font-size:14px;overflow-wrap:anywhere;border-radius:var(--radio-control,0)}
+.campo input.codigo{font-size:24px;letter-spacing:.3em;text-align:center;max-width:220px}
+.cab-cuenta{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:24px}
+.cab-cuenta h1{margin:0 0 4px;overflow-wrap:anywhere}
+.cab-cuenta .subrayado{background:none;border:0;padding:0 8px;min-width:44px;justify-content:center;font:inherit;color:var(--texto);cursor:pointer}
+.lista-cuenta{list-style:none;margin:0;padding:0}
+.lista-cuenta li{border-bottom:1px solid var(--linea)}
+.lista-cuenta li:last-child{border-bottom:0}
+.lista-cuenta a,.lista-cuenta .descarga{display:flex;align-items:center;gap:16px;padding:14px 0;min-height:44px;color:var(--texto)}
+.lista-cuenta li.descarga{display:flex;justify-content:space-between}
+.lista-cuenta a>span:first-child,.lista-cuenta li.descarga>span:first-child{flex:1;min-width:0;display:grid;gap:2px}
+.lista-cuenta .det{overflow-wrap:anywhere}
+.lista-cuenta .boton{min-height:44px;padding:0 16px;gap:8px}
+.mis-datos{display:grid;gap:8px}
+.mis-datos form{padding:24px 0;border-top:1px solid var(--linea)}
+.mis-datos form>.det{margin:-6px 0 16px}
+.mis-datos .campo .det{font-size:13px}
+.cuenta p.bien{color:var(--texto);font-size:14px;margin:0 0 12px}
+.cuenta p.error{margin:0 0 12px}
+@media (max-width:560px){.lista-cuenta li.descarga{flex-wrap:wrap}.lista-cuenta li.descarga form{width:100%}.lista-cuenta li.descarga .boton{width:100%}}

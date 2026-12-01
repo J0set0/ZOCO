@@ -71,12 +71,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON "redirects" TO zoco_app;
 CREATE POLICY redirects_propia ON "redirects" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
 ALTER TABLE "redirects" ADD CONSTRAINT "redirects_codigo_valido" CHECK ("status_code" IN (301, 302, 307, 308));
 
--- customer_sessions · Sesiones de los clientes en la tienda pública
-ALTER TABLE "customer_sessions" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "customer_sessions" FORCE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE, DELETE ON "customer_sessions" TO zoco_app;
-CREATE POLICY customer_sessions_propia ON "customer_sessions" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
-
 -- daily_store_metrics · Resumen diario de cada tienda. Separa lo vendido, lo cobrado y el coste
 ALTER TABLE "daily_store_metrics" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "daily_store_metrics" FORCE ROW LEVEL SECURITY;

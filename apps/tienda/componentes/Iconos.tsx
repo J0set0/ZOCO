@@ -15,6 +15,8 @@ const TRAZOS: Record<string, string> = {
   ok: "M5 12.5l4.5 4.5L19 7.5",
   aviso: "M12 4l9 16H3zM12 10v4M12 17v.5",
   correo: "M3 6h18v12H3zM3.5 6.5L12 13l8.5-6.5",
+  persona: "M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20a7.5 7.5 0 0115 0",
+  descarga: "M12 4v11M7 10.5l5 5 5-5M5 20h14",
 };
 
 export function Icono({ n, tam = 22 }: { n: keyof typeof TRAZOS | string; tam?: number }) {

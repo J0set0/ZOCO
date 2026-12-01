@@ -61,4 +61,4 @@
 | 2.9 | Tarjetas regalo: se venden en la tienda y también se dan desde el panel | Pendiente |
 | 2.10 | Packs de productos | Pendiente |
 | 2.11 | Traducciones | Pendiente |
-| 2.12 | Cuentas de cliente en la tienda: entrar con código por correo o con contraseña, sus pedidos y sus descargas | Pendiente |
+| 2.12 | Cuentas de cliente en la tienda: entrar con código por correo o con contraseña, sus pedidos y sus descargas | Hecha |

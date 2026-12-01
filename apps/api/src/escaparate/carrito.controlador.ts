@@ -55,7 +55,7 @@ export class CarritoControlador {
   @ApiOperation({ summary: "Quitar una línea del carrito" })
   quitar(@Param("storeId") t: string, @Param("cartToken") c: string, @Param("lineaId") l: string) { return this.carrito.quitar(id(t), clave(c, "Ese carrito"), linea(l)); }
 
-  @Post("carts/:cartToken/coupon") @HttpCode(200) @Publico(TOPES.compra) @Header("Cache-Control", "no-store")
+  @Post("carts/:cartToken/coupon") @HttpCode(200) @Publico(TOPES.cupon) @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "Aplicar un cupón al carrito" })
   ponerCupon(@Param("storeId") t: string, @Param("cartToken") c: string, @Body() cuerpo: unknown) { return this.carrito.ponerCupon(id(t), clave(c, "Ese carrito"), leer(Cupon, cuerpo).code); }
 

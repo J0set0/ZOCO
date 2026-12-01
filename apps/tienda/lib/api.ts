@@ -68,6 +68,8 @@ export async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, e
   const tienda = /^\/storefront\/([0-9a-f-]{36})(\/|$)/i.exec(ruta)?.[1];
   const vista = tienda ? await claveDeVista(tienda) : null;
   if (vista) cabeceras["x-zoco-vista"] = vista;
+  // La sesión de «Mi cuenta» solo viaja a las direcciones de la cuenta de cliente.
+  if (tienda && /^\/storefront\/[0-9a-f-]{36}\/customers\//i.test(ruta)) { const sesion = await claveDeCliente(tienda); if (sesion) cabeceras["x-zoco-cliente"] = sesion; }
   let r: Response;
   try {
     r = await fetch(`${BASE}/api/v1${ruta}`, { method: metodo, headers: cabeceras, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo), cache: "no-store", signal: AbortSignal.timeout(8000) });
@@ -93,6 +95,24 @@ export const CLAVE_DE_VISTA = /^[0-9a-f]{32}\.[0-9a-z]{1,10}\.[0-9a-z]{1,10}\.[A
 export async function claveDeVista(tiendaId: string): Promise<string | null> {
   const valor = (await cookies()).get(`${COOKIE_DE_VISTA}_${tiendaId.replaceAll("-", "")}`)?.value ?? null;
   return valor && CLAVE_DE_VISTA.test(valor) ? valor : null;
+}
+
+// ───────────── «Mi cuenta» ─────────────
+/** La sesión del cliente va en una cookie que solo lee el servidor, una por tienda. */
+export const COOKIE_DE_CLIENTE = "zoco_cliente";
+export interface Cliente { email: string; firstName: string | null; lastName: string | null; phone: string | null; hasPassword: boolean }
+export interface PedidoEnCuenta { number: number; name: string; placedAt: string; status: string; paymentStatus: string; fulfillmentStatus: string; total: string; currency: string; units: number }
+export interface DescargaEnCuenta { id: string; title: string; fileName: string; order: string; downloads: number; downloadLimit: number | null; expiresAt: string | null; status: "active" | "expired" | "used_up" | "revoked" }
+export async function claveDeCliente(tiendaId: string): Promise<string | null> {
+  const valor = (await cookies()).get(`${COOKIE_DE_CLIENTE}_${tiendaId.replaceAll("-", "")}`)?.value ?? null;
+  return valor && /^[A-Za-z0-9_-]{43}$/.test(valor) ? valor : null;
+}
+export async function guardarCliente(tiendaId: string, token: string | null, caduca?: string): Promise<void> {
+  const nombre = `${COOKIE_DE_CLIENTE}_${tiendaId.replaceAll("-", "")}`, jar = await cookies();
+  if (!token) { jar.delete(nombre); return; }
+  const segura = (await headers()).get("x-forwarded-proto") === "https" || process.env.ZOCO_URL_TIENDA?.startsWith("https://") === true;
+  const segundos = caduca ? Math.max(60, Math.floor((new Date(caduca).getTime() - Date.now()) / 1000)) : 30 * 86_400;
+  jar.set(nombre, token, { httpOnly: true, sameSite: "lax", secure: segura, path: "/", maxAge: segundos });
 }
 
 // ───────────── La cesta de quien mira ─────────────

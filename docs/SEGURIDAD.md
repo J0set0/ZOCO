@@ -88,7 +88,7 @@ Probado sobre PostgreSQL. Falta la parte de la API, que llega con las entregas d
 
 ## Descuentos y cupones (entrega 2.8, construida y probada)
 
-- Probar códigos tiene tope de intentos por dirección (el mismo que pagar), y un código que no existe responde igual que uno de otra tienda.
+- Probar códigos tiene tope de intentos por dirección (15 cada diez minutos, aparte del de pagar), y un código que no existe responde igual que uno de otra tienda.
 - Al crear el pedido se bloquean el descuento y su cupón mientras se comprueban y se cuentan sus usos: dos compras a la vez no pueden pasarse del límite.
 - Lo que ahorra cada pedido queda apuntado y no se puede cambiar ni borrar con el usuario de la aplicación.
 
@@ -97,6 +97,14 @@ Probado sobre PostgreSQL. Falta la parte de la API, que llega con las entregas d
 - Un dominio solo cuenta cuando su DNS tiene el TXT con la clave que da ZOCO y apunta a este servidor. Sin eso, ni se pinta la tienda en él ni se pide certificado.
 - La tienda pública quita la cabecera interna que marca el dominio propio antes de añadir la suya: nadie puede fingirla desde fuera.
 - La pregunta del servidor web antes de pedir un certificado (`/api/v1/storefront/domains/tls-allowed`) solo dice sí para dominios comprobados de tiendas publicadas.
+
+## Cuentas de cliente (entrega 2.12, construida y probada)
+
+- Los códigos para entrar son de 6 cifras, caducan a los 10 minutos y valen una vez; con 5 fallos se anulan. De cada código se guarda una huella firmada con el secreto de la instalación (HMAC), así que aunque se leyera la base de datos no se podrían probar todos.
+- Como mucho 5 códigos por hora y correo, y un tope de intentos por dirección para pedir códigos y entrar.
+- Ni pedir un código ni entrar con contraseña dicen si un correo es cliente. La contraseña se compara siempre (con una falsa si la cuenta no existe) para tardar lo mismo.
+- La sesión es de una tienda, dura 30 días, se guarda solo como huella y viaja en una cookie que solo lee el servidor de la tienda; esa cookie solo se pasa a la API en las direcciones de la cuenta. Cambiar la contraseña cierra las demás sesiones.
+- Un cliente solo ve sus pedidos y sus descargas; los de otro responden «no existe».
 
 ## Lo que entra en cada fase
 

@@ -14,6 +14,18 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 2.12 · 1 de diciembre de 2026 · «Mi cuenta» en la tienda
+
+**Qué funciona**
+
+- **Entrar.** En la cabecera de la tienda hay un icono de cuenta. Se escribe el correo, llega un código de 6 cifras y con él se entra; si era la primera vez, queda dado de alta. Quien se ponga una contraseña puede entrar también con ella.
+- **Dentro.** Sus pedidos (y el detalle de cada uno), sus descargas con botón de descargar, su nombre y teléfono, poner o cambiar la contraseña y salir. Al pagar, su correo, nombre y teléfono salen ya escritos.
+- **Seguridad.** El código caduca en 10 minutos, vale una vez y se anula con 5 fallos; no se puede saber si un correo es cliente; la sesión es de una tienda y solo la lee el servidor de la tienda.
+
+**Pruebas:** 314 de 314 superadas (3 nuevas de cuentas). **Recorrido del panel:** 1.395 comprobaciones, sin fallos. **Recorrido de la tienda:** 309 comprobaciones y 328 vistas, sin fallos, entrando con código y con contraseña en los cinco anchos.
+
+**Lo que no se ha podido probar:** que el correo con el código llegue a un buzón de verdad (sin servidor de correo, se comprueba en la bandeja de pruebas).
+
 ## Entrega 2.7 · 1 de diciembre de 2026 · Dominios propios
 
 **Qué funciona**

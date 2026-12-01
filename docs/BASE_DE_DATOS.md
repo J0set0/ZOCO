@@ -102,6 +102,12 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 - `tienda_por_dominio()`: dice de qué tienda es un dominio comprobado (con la tienda publicada) y cuál es su principal. La usa la tienda pública, que no sabe de qué organización es la tienda.
 - `dominio_en_uso()`: dice si un dominio ya está en alguna tienda, sin decir en cuál.
 
+## Migración 16 · Cuentas de cliente
+
+- `customer_sessions`: las sesiones de los clientes en la tienda pública (solo la huella de la clave), con su caducidad y cuándo se cerraron.
+- `customer_login_codes`: los códigos para entrar, guardados solo como huella firmada con el secreto de la instalación, con sus intentos (como mucho 10) y su caducidad.
+- `customers.password_hash` (ya existía): la contraseña del cliente, cifrada como las del panel.
+
 ## Diseño de las fases 1 a 3
 
 El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 10 del principio suman 97. Las 61 de la fase 1 ya están en la base de datos real (migración 3). Las 26 de las fases 2 y 3 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.

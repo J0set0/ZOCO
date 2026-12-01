@@ -185,6 +185,36 @@ async def recorrido(nav, tienda, ancho, alto):
     comprobar(await sale("Pedido #", "Recibido", "Transferencia bancaria · Sin pagar") and "Gracias por tu compra" not in await texto(), "El enlace del correo abre el pedido con su estado", ancho)
     await medir(pag, ancho, "pedido")
 
+    # ───── Mi cuenta: entrar con un código, ver el pedido, ponerse contraseña, salir y entrar con ella ─────
+    await pag.goto(f"{T}/cuenta", wait_until="networkidle")
+    comprobar(await sale("Mi cuenta", "Mandarme un código", "Entrar con contraseña") and await pag.locator("header a[aria-label='Mi cuenta']").count() == 1, "Mi cuenta pide el correo para mandar un código, y está en la cabecera", ancho)
+    await medir(pag, ancho, "cuenta-entrar")
+    await pag.fill("#correo-cuenta", "no-es-un-correo"); await pag.click("text=Mandarme un código"); await pag.wait_for_selector("#error-entrar")
+    comprobar(await sale("Escribe un correo válido"), "Un correo mal escrito se dice", ancho)
+    await pag.fill("#correo-cuenta", correo.upper()); await pag.click("text=Mandarme un código"); await pag.wait_for_selector("#codigo-cuenta")
+    comprobar(await sale("Te hemos mandado un código de 6 cifras", correo), "Pedido el código, se dice adónde ha ido", ancho)
+    await medir(pag, ancho, "cuenta-codigo")
+    mensaje = next((m for m in reversed(correos()) if m["para"] == correo and "código" in m["asunto"]), None)
+    codigo = re.search(r"\n(\d{6})\n", mensaje["texto"]).group(1) if mensaje else "000000"
+    await pag.fill("#codigo-cuenta", "000000" if codigo != "000000" else "111111"); await pag.click("button:has-text('Entrar')"); await pag.wait_for_selector("#error-entrar")
+    comprobar(await sale("Ese código no es el que te hemos mandado"), "Un código equivocado se dice sin entrar", ancho)
+    await pag.fill("#codigo-cuenta", codigo); await pag.click("button:has-text('Entrar')"); await pag.wait_for_selector(".cab-cuenta"); await pag.wait_for_load_state("networkidle")
+    comprobar(await sale("Hola,", "Tus pedidos", "Pedido #", "Tus datos", "Poner una contraseña"), "Dentro: sus pedidos, sus datos y la opción de ponerse contraseña", ancho)
+    await medir(pag, ancho, "cuenta")
+    await pag.click(".lista-cuenta a"); await pag.wait_for_url(re.compile(r"/cuenta/pedido/\d+$")); await pag.wait_for_load_state("networkidle")
+    comprobar(await sale("Pedido #", "Bolso Alba", "Mi cuenta"), "Desde la cuenta se abre el pedido, con vuelta a la cuenta", ancho)
+    await medir(pag, ancho, "cuenta-pedido")
+    await pag.goto(f"{T}/cuenta", wait_until="networkidle")
+    await pag.fill("#nombre-cuenta", "Lucía"); await pag.click("button:has-text('Guardar'):not(:has-text('contraseña'))"); await pag.wait_for_selector("text=Datos guardados.")
+    await pag.fill("#nueva-cuenta", "corta"); await pag.click("text=Guardar la contraseña"); await pag.wait_for_selector(".mis-datos p.error")
+    comprobar(await sale("al menos 10 caracteres"), "Una contraseña corta se rechaza diciendo por qué", ancho)
+    await pag.fill("#nueva-cuenta", "una frase larga para mi cuenta"); await pag.click("text=Guardar la contraseña"); await pag.wait_for_selector("text=Contraseña guardada")
+    await pag.click(".cab-cuenta button:has-text('Salir')"); await pag.wait_for_selector("#correo-cuenta")
+    await pag.click("text=Entrar con contraseña"); await pag.fill("#correo-clave", correo); await pag.fill("#clave-cuenta", "una frase larga para mi cuenta")
+    await pag.click("button:has-text('Entrar')"); await pag.wait_for_selector(".cab-cuenta")
+    comprobar(await sale("Hola, Lucía"), "Con la contraseña también se entra, y se ve el nombre puesto", ancho)
+    await pag.click(".cab-cuenta button:has-text('Salir')"); await pag.wait_for_selector("#correo-cuenta")
+
     # ───── Legales, vacía y lo que no existe ─────
     # Una página propia: enlazada en el pie, con sus apartados, párrafos y lista.
     await pag.goto(T, wait_until="networkidle")

@@ -82,6 +82,8 @@ model Organization {
   discountTargets DiscountTarget[]
   coupons Coupon[]
   discountRedemptions DiscountRedemption[]
+  customerSessions CustomerSession[]
+  customerLoginCodes CustomerLoginCode[]
   productCategories ProductCategory[]
   products Product[]
   productCategoryLinks ProductCategoryLink[]
@@ -273,6 +275,8 @@ model Store {
   discountTargets DiscountTarget[]
   coupons Coupon[]
   discountRedemptions DiscountRedemption[]
+  customerSessions CustomerSession[]
+  customerLoginCodes CustomerLoginCode[]
   productCategories ProductCategory[]
   products Product[]
   productCategoryLinks ProductCategoryLink[]
@@ -1516,11 +1520,57 @@ model Customer {
   orders Order[] @relation("Order_customer")
   downloadGrants DownloadGrant[] @relation("DownloadGrant_customer")
   discountRedemptions DiscountRedemption[] @relation("DiscountRedemption_customer")
+  customerSessions CustomerSession[] @relation("CustomerSession_customer")
 
   @@unique([storeId, email])
   @@unique([id, storeId])
   @@index([organizationId])
   @@map("customers")
+}
+
+// Fase 2 · Sesiones de los clientes en la tienda pública.
+model CustomerSession {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  customerId String @map("customer_id") @db.Uuid
+  tokenHash String @map("token_hash")
+  ip String? @db.Inet
+  userAgent String? @map("user_agent")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  customer Customer @relation("CustomerSession_customer", fields: [customerId, storeId], references: [id, storeId], onDelete: Cascade)
+
+  @@unique([tokenHash])
+  @@index([organizationId])
+  @@index([storeId])
+  @@index([customerId])
+  @@map("customer_sessions")
+}
+
+// Fase 2 · Códigos de un solo uso para entrar como cliente en la tienda pública. Solo se guarda su huella.
+model CustomerLoginCode {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  email String @db.Citext
+  codeHash String @map("code_hash")
+  attempts Int @default(0)
+  ip String? @db.Inet
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  usedAt DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId])
+  @@index([storeId, email, createdAt])
+  @@map("customer_login_codes")
 }
 
 // Fase 1 · Direcciones de envío y de facturación de cada cliente.

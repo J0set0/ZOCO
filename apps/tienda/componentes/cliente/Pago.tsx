@@ -15,10 +15,10 @@ const DE_LA_API: Record<string, keyof Campos | "envio" | "pago"> = {
 };
 const campoDe = (field: string) => DE_LA_API[field.split(".").at(-1)!] ?? DE_LA_API[field.split(".")[0]!] ?? null;
 
-export function Pago({ t, cesta, base, formasIniciales }: { t: Tienda; cesta: Cesta; base: string; formasIniciales: FormaDeEnvio[] }) {
+export function Pago({ t, cesta, base, formasIniciales, cliente }: { t: Tienda; cesta: Cesta; base: string; formasIniciales: FormaDeEnvio[]; cliente?: { correo: string; nombre: string; telefono: string } | null }) {
   const seEnvia = cesta.requiresShipping;
   const paises = t.shipsTo.length ? t.shipsTo : [t.country];
-  const [v, setV] = useState<Campos>({ correo: "", nombre: "", direccion: "", direccion2: "", postal: "", ciudad: "", provincia: "", pais: paises.includes(t.country) ? t.country : paises[0]!, telefono: "", razon: "", nif: "", nota: "" });
+  const [v, setV] = useState<Campos>({ correo: cliente?.correo ?? "", nombre: cliente?.nombre ?? "", direccion: "", direccion2: "", postal: "", ciudad: "", provincia: "", pais: paises.includes(t.country) ? t.country : paises[0]!, telefono: cliente?.telefono ?? "", razon: "", nif: "", nota: "" });
   const [empresa, setEmpresa] = useState(false);
   const [novedades, setNovedades] = useState(false);
   const [formas, setFormas] = useState<FormaDeEnvio[]>(formasIniciales);

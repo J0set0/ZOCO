@@ -354,6 +354,20 @@ export class ArchivosServicio {
     });
   }
 
+  /**
+   * Un enlace para el cliente que ha entrado en su cuenta: si el enlace vale (sin anular, sin caducar y con descargas), se hace uno
+   * nuevo y el anterior deja de valer. Si no vale, se dice por qué.
+   */
+  async enlaceParaCliente(tx: Tx, tiendaId: string, id: string): Promise<string> {
+    const g = await tx.downloadGrant.findUniqueOrThrow({ where: { id }, select: { revokedAt: true, expiresAt: true, downloadLimit: true, downloadsCount: true } });
+    if (g.revokedAt) throw choca("Esta descarga está anulada", "La compra se anuló. Si crees que es un error, escribe a la tienda.");
+    if (g.expiresAt && g.expiresAt <= new Date()) throw choca("Esta descarga ha caducado", "Pide a la tienda que te dé más días.");
+    if (g.downloadLimit !== null && g.downloadsCount >= g.downloadLimit) throw choca("Ya has usado todas las descargas", "Pide a la tienda que te dé alguna más.");
+    const token = claveAlAzar(32);
+    await tx.downloadGrant.update({ where: { id }, data: { tokenHash: huella(token), updatedAt: new Date() } });
+    return this.enlace(tiendaId, token);
+  }
+
   /** Volver a dar descargas (por ejemplo, si el cliente gastó las suyas) o alargar el plazo. */
   async ampliar(quien: Quien, tiendaId: string, pedidoId: string, id: string, datos: { extraDownloads?: number; extraDays?: number }) {
     return this.bd.con(contextoDe(quien), async (tx) => {

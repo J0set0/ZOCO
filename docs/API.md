@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**296 direcciones**: 1 ya construida, 181 de la fase 1, 88 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**300 direcciones**: 1 ya construida, 181 de la fase 1, 92 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -355,12 +355,16 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | GET | `/storefront/{storeId}/orders/{orderToken}` | Ver un pedido con el enlace recibido por correo | Cualquiera | 2 |  |
 | GET | `/storefront/{storeId}/downloads/{downloadToken}` | Descargar un producto digital comprado | Cualquiera | 1 |  |
 | POST | `/storefront/{storeId}/customers/register` | Crear una cuenta de cliente | Cualquiera | 2 |  |
-| POST | `/storefront/{storeId}/customers/login` | Entrar como cliente | Cualquiera | 2 |  |
+| POST | `/storefront/{storeId}/customers/login-code` | Mandar un código por correo para entrar como cliente | Cualquiera | 2 |  |
+| POST | `/storefront/{storeId}/customers/login` | Entrar como cliente (con código o contraseña) | Cualquiera | 2 |  |
 | POST | `/storefront/{storeId}/customers/logout` | Salir de la cuenta de cliente | El cliente, en su cuenta | 2 |  |
 | GET | `/storefront/{storeId}/customers/me` | Mis datos de cliente | El cliente, en su cuenta | 2 |  |
 | PATCH | `/storefront/{storeId}/customers/me` | Cambiar mis datos de cliente | El cliente, en su cuenta | 2 |  |
+| POST | `/storefront/{storeId}/customers/me/password` | Poner o cambiar mi contraseña de cliente | El cliente, en su cuenta | 2 |  |
 | GET | `/storefront/{storeId}/customers/me/orders` | Mis pedidos | El cliente, en su cuenta | 2 | Por páginas |
+| GET | `/storefront/{storeId}/customers/me/orders/{number}` | Uno de mis pedidos | El cliente, en su cuenta | 2 |  |
 | GET | `/storefront/{storeId}/customers/me/downloads` | Mis descargas | El cliente, en su cuenta | 2 |  |
+| POST | `/storefront/{storeId}/customers/me/downloads/{downloadId}/link` | Un enlace para descargar ahora uno de mis productos digitales | El cliente, en su cuenta | 2 |  |
 | POST | `/storefront/{storeId}/consents` | Guardar los permisos de un visitante (publicidad, analítica) | Cualquiera | 2 |  |
 | POST | `/storefront/{storeId}/events` | Apuntar lo que pasa en la tienda para la analítica (sin datos personales) | Cualquiera | 3 |  |
 

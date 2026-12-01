@@ -2,6 +2,9 @@
 
 ## 0.5.0 · en curso (fase 2)
 
+- «Mi cuenta» en la tienda: entrar con un código por correo (y así darse de alta) o con contraseña; ver los pedidos y su detalle, descargar lo comprado, cambiar el nombre y el teléfono, poner o cambiar la contraseña y salir. Icono de la cuenta en la cabecera. Al pagar, los datos salen ya escritos.
+- Probar cupones y entrar en la cuenta tienen su propio tope de intentos, aparte del de pagar.
+- Migración 16: sesiones y códigos de los clientes.
 - Al crear una página o un descuento, o al borrarlos, el aviso se ve también en la pantalla a la que se pasa.
 - Dominios propios: nuevo apartado «Dominios» en cada tienda para añadirlos, ver qué poner en el DNS (con botón de copiar), comprobarlos y elegir el principal. La tienda pública se ve en ellos con direcciones limpias y lleva al principal desde los demás. El servidor web puede preguntar a qué dominios pedir certificado.
 - Migración 15: los dominios.
