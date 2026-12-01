@@ -69,7 +69,8 @@ export function Pagos({ tienda, formas, puedo }: { tienda: Tienda; formas: Forma
     setProbando(f.id); setPrueba(null);
     const r = await pedir<{ message: string }>("POST", `${raiz}/${f.id}/test`);
     setProbando(null);
-    setPrueba({ nombre: f.displayName, bien: r.ok, texto: r.ok ? r.datos.message : textoDe(r.problema) });
+    // Se nombra el proveedor, no el nombre que ve el cliente: dos formas pueden llamarse «Tarjeta».
+    setPrueba({ nombre: PROVEEDORES[f.provider]?.nombre ?? f.displayName, bien: r.ok, texto: r.ok ? r.datos.message : textoDe(r.problema) });
   }
   async function copiar(texto: string) {
     try { await navigator.clipboard.writeText(texto); avisar("Dirección copiada"); } catch { avisar("No se ha podido copiar: selecciónala y cópiala a mano"); }
@@ -107,7 +108,7 @@ export function Pagos({ tienda, formas, puedo }: { tienda: Tienda; formas: Forma
       <Tarjeta titulo={`Formas de pago (${formas.length})`} accion={puedo && libres.length > 0 ? <button type="button" className="btn principal" onClick={() => setHoja({ tipo: "anadir" })}><Icono n="mas" />Añadir</button> : undefined}>
         <p className="apagado" style={{ marginBottom: "var(--e3)" }}>Las que estén activas son las que podrá elegir el cliente al pagar. Con tarjeta o desde el banco, el cliente paga en la página segura del proveedor: ZOCO nunca ve ni guarda los números de la tarjeta.</p>
         {!hoja && general ? <Alerta>{general}</Alerta> : null}
-        {prueba ? <Alerta tono={prueba.bien ? "bien" : "error"}>{`${prueba.nombre}: ${prueba.texto}`}</Alerta> : null}
+        {prueba ? <Alerta tono={prueba.bien ? "bien" : "error"}>{`${prueba.nombre}. ${prueba.texto}`}</Alerta> : null}
         {formas.length === 0 ? (
           <Vacio titulo="Esta tienda no tiene formas de pago" icono="tarjeta">Añade al menos una para poder cobrar.</Vacio>
         ) : (
