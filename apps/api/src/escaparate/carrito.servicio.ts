@@ -1,0 +1,319 @@
+// ZOCO · El carrito de la tienda pública y la compra: quien visita llena un carrito sin entrar, elige envío y forma de pago, y lo convierte en pedido.
+// El carrito se abre con una clave al azar que solo tiene quien lo creó; de ella solo se guarda la huella. Igual el enlace para ver el pedido.
+import { Inject, Injectable, Logger } from "@nestjs/common";
+import type { Tx } from "@zoco/database";
+import { CONFIGURACION, type Configuracion } from "../configuracion.js";
+import type { Quien } from "../nucleo/acceso.js";
+import { claveAlAzar, huella } from "../nucleo/criptografia.js";
+import { choca, noEncontrado, noValido, Problema, type CampoConError } from "../nucleo/errores.js";
+import { Idempotencia } from "../nucleo/idempotencia.js";
+import { Correo, type Mensaje } from "../nucleo/servicios.js";
+import { costeDeEnvio, FORMA_DE_ENVIO, PedidosServicio, type DireccionDePedido } from "../pedidos/pedidos.servicio.js";
+import { envia, PROVEEDORES } from "../tiendas/tiendas.servicio.js";
+import { EscaparateServicio, type Tienda } from "./escaparate.servicio.js";
+
+/** Un carrito sin tocar durante este tiempo deja de valer. */
+const DIAS_DE_CARRITO = 30;
+const MAX_LINEAS = 50, MAX_UNIDADES = 99;
+const euros = (c: number): string => (c / 100).toFixed(2);
+const centimos = (d: { toFixed(n: number): string }): number => Math.round(Number(d.toFixed(2)) * 100);
+
+export interface DatosDeCompra {
+  email: string; phone?: string | null; shippingAddress?: DireccionDePedido; billingAddress?: DireccionDePedido; shippingMethodId?: string; paymentMethodId: string;
+  customerNote?: string | null; acceptsMarketing?: boolean; expectedTotal?: string;
+}
+type Carrito = { id: string; storeId: string; currency: string; status: string; email: string | null; updatedAt: Date };
+type Linea = { id: string; variantId: string; quantity: number; createdAt: Date };
+
+/** Quien hace algo desde la tienda pública: no es nadie del panel. Solo sirve para apuntar en qué organización pasa. */
+const visitante = (organizacionId: string, tiendaId: string): Quien => ({ sesionId: null, usuarioId: null, claveDeApiId: null, organizacionId, segundoPasoPendiente: false,
+  caduca: new Date(Date.now() + 60_000), rol: null, permisos: new Set(), tiendaUnica: tiendaId });
+
+@Injectable()
+export class CarritoServicio {
+  private readonly registro = new Logger("Compras");
+  constructor(private readonly escaparate: EscaparateServicio, private readonly pedidos: PedidosServicio, private readonly idempotencia: Idempotencia,
+    private readonly correo: Correo, @Inject(CONFIGURACION) private readonly cfg: Configuracion) {}
+
+  // ───────────── El carrito ─────────────
+  async crear(tiendaId: string) {
+    return this.escaparate.con(tiendaId, async (tx, t) => {
+      const token = claveAlAzar(32);
+      const c = await tx.cart.create({ data: { organizationId: t.organizationId, storeId: t.id, tokenHash: huella(token), currency: t.defaultCurrency,
+        expiresAt: new Date(Date.now() + DIAS_DE_CARRITO * 86_400_000) }, select: { id: true, storeId: true, currency: true, status: true, email: true, updatedAt: true } });
+      return { token, ...(await this.ver(tx, t, c)) };
+    });
+  }
+
+  async uno(tiendaId: string, token: string) {
+    return this.escaparate.con(tiendaId, async (tx, t) => this.ver(tx, t, await this.abrir(tx, t, token)));
+  }
+
+  async anadir(tiendaId: string, token: string, datos: { variantId: string; quantity: number }) {
+    return this.escaparate.con(tiendaId, async (tx, t) => {
+      const c = await this.abrir(tx, t, token, true);
+      const v = await this.vendible(tx, t, datos.variantId);
+      const ya = await tx.cartItem.findFirst({ where: { cartId: c.id, variantId: v.id }, select: { id: true, quantity: true } });
+      const cantidad = (ya?.quantity ?? 0) + datos.quantity;
+      if (cantidad > MAX_UNIDADES) throw noValido([{ field: "quantity", message: `Como mucho ${MAX_UNIDADES} unidades de cada producto` }]);
+      this.cabe(v, cantidad, "quantity");
+      if (ya) await tx.cartItem.update({ where: { id: ya.id }, data: { quantity: cantidad, unitPrice: euros(v.precio), updatedAt: new Date() } });
+      else {
+        if ((await tx.cartItem.count({ where: { cartId: c.id } })) >= MAX_LINEAS) throw noValido([{ field: "variantId", message: `El carrito admite como mucho ${MAX_LINEAS} productos distintos` }]);
+        await tx.cartItem.create({ data: { organizationId: t.organizationId, storeId: t.id, cartId: c.id, variantId: v.id, quantity: cantidad, unitPrice: euros(v.precio) } });
+      }
+      return this.ver(tx, t, await this.tocar(tx, c.id));
+    });
+  }
+
+  async cambiar(tiendaId: string, token: string, lineaId: string, cantidad: number) {
+    return this.escaparate.con(tiendaId, async (tx, t) => {
+      const c = await this.abrir(tx, t, token, true);
+      const l = await tx.cartItem.findFirst({ where: { id: lineaId, cartId: c.id }, select: { id: true, variantId: true } });
+      if (!l) throw noEncontrado("Esa línea del carrito");
+      const v = await this.vendible(tx, t, l.variantId, "quantity");
+      this.cabe(v, cantidad, "quantity");
+      await tx.cartItem.update({ where: { id: l.id }, data: { quantity: cantidad, unitPrice: euros(v.precio), updatedAt: new Date() } });
+      return this.ver(tx, t, await this.tocar(tx, c.id));
+    });
+  }
+
+  async quitar(tiendaId: string, token: string, lineaId: string) {
+    return this.escaparate.con(tiendaId, async (tx, t) => {
+      const c = await this.abrir(tx, t, token, true);
+      const { count } = await tx.cartItem.deleteMany({ where: { id: lineaId, cartId: c.id } });
+      if (!count) throw noEncontrado("Esa línea del carrito");
+      return this.ver(tx, t, await this.tocar(tx, c.id));
+    });
+  }
+
+  /** Las formas de envío de la tienda para lo que hay en el carrito y un país: cuánto cuesta cada una, o por qué no se puede usar. */
+  async envios(tiendaId: string, token: string, pais: string) {
+    return this.escaparate.con(tiendaId, async (tx, t) => {
+      const c = await this.abrir(tx, t, token);
+      const { vista, paraEnvio: lineas } = await this.leer(tx, t, c, pais);
+      if (!vista.requiresShipping) return { data: [] };
+      const formas = await tx.shippingMethod.findMany({ where: { storeId: t.id, isEnabled: true, zone: { countries: { has: pais } } }, orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }], select: FORMA_DE_ENVIO });
+      return { data: formas.flatMap((f) => {
+        const r = costeDeEnvio(f, pais, lineas, t.pricesIncludeTax);
+        if ("motivo" in r) return [];
+        const bruto = t.pricesIncludeTax ? r.importe : r.importe + r.impuesto;
+        return [{ id: f.id, name: f.name, carrier: f.carrier, price: euros(bruto), minDays: f.minDays, maxDays: f.maxDays, free: r.importe === 0 }];
+      }) };
+    });
+  }
+
+  // ───────────── Pagar: el carrito pasa a ser un pedido ─────────────
+  async pagar(tiendaId: string, token: string, datos: DatosDeCompra, ip: string | null, clave: string | undefined) {
+    // La organización hace falta para guardar la clave que evita repetir la compra: se abre la tienda una vez solo para saberla.
+    const { org, carrito } = await this.escaparate.con(tiendaId, async (tx, t) => {
+      const c = await tx.cart.findFirst({ where: { tokenHash: huella(token), storeId: t.id }, select: { id: true } });
+      if (!c) throw noEncontrado("Ese carrito");
+      return { org: t.organizationId, carrito: c.id };
+    });
+    return this.idempotencia.unaVez(visitante(org, tiendaId), `compra.${carrito}`, clave, datos, async () => {
+      const { respuesta, aviso } = await this.comprar(tiendaId, token, carrito, datos, ip);
+      // El correo sale cuando el pedido ya está guardado. Si no sale, el pedido sigue valiendo: quien compra ya tiene su enlace en pantalla.
+      await this.correo.enviar(aviso).catch((e: unknown) => this.registro.error(`No se pudo mandar el correo del pedido ${respuesta.order.name}: ${String(e)}`));
+      return respuesta;
+    });
+  }
+
+  private comprar(tiendaId: string, token: string, carrito: string, datos: DatosDeCompra, ip: string | null) {
+    return this.escaparate.con(tiendaId, async (tx, t) => {
+      const quien = visitante(t.organizationId, t.id);
+      // Dos compras del mismo carrito a la vez: la segunda espera y después ve el carrito ya convertido.
+      await tx.$queryRaw`SELECT id FROM carts WHERE id = ${carrito}::uuid FOR UPDATE`;
+      const c = await this.abrir(tx, t, token, true);
+      const { vista } = await this.leer(tx, t, c, datos.shippingAddress?.country);
+      if (!vista.items.length) throw choca("El carrito está vacío", "Añade algún producto antes de pagar.");
+      const errores: CampoConError[] = vista.items.filter((l) => l.problem).map((l) => ({ field: `items.${l.id}`, message: l.problem! }));
+      if (errores.length) throw noValido(errores, "Hay algo en el carrito que no se puede comprar así");
+
+      const forma = await tx.paymentMethod.findFirst({ where: { id: datos.paymentMethodId, storeId: t.id, isEnabled: true }, select: { id: true, provider: true, displayName: true, config: true } });
+      const proveedor = forma ? PROVEEDORES[forma.provider] : undefined;
+      if (!forma || !proveedor || proveedor.soloPruebas) throw noValido([{ field: "paymentMethodId", message: "Esa forma de pago no está disponible en esta tienda" }]);
+      if (proveedor.conEnvio && !vista.requiresShipping) throw noValido([{ field: "paymentMethodId", message: `«${forma.displayName}» solo vale para pedidos que se envían` }]);
+      if (vista.requiresShipping) {
+        const faltan: CampoConError[] = [];
+        if (!datos.shippingAddress) faltan.push({ field: "shippingAddress", message: "Escribe la dirección adonde lo enviamos" });
+        if (!datos.shippingMethodId) faltan.push({ field: "shippingMethodId", message: "Elige cómo quieres recibirlo" });
+        if (faltan.length) throw noValido(faltan);
+      }
+      const ajustes = (forma.config ?? {}) as { instructions?: string; surcharge?: string };
+      const recargo = proveedor.conEnvio && ajustes.surcharge ? Math.round(Number(ajustes.surcharge) * 100) : 0;
+
+      const cliente = await this.cliente(tx, t, datos, ip);
+      const claveDelPedido = claveAlAzar(32);
+      let p: { id: string; number: bigint; total: string };
+      try {
+        p = await this.pedidos.montar(tx, quien, t.id, t, {
+          customerId: cliente, email: datos.email, items: vista.items.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+          shippingAddress: vista.requiresShipping ? datos.shippingAddress : undefined, billingAddress: datos.billingAddress ?? (vista.requiresShipping ? datos.shippingAddress : undefined),
+          customerNote: datos.customerNote ?? null, shippingMethodId: vista.requiresShipping ? datos.shippingMethodId : undefined,
+        }, { origen: "web", nota: "Pedido hecho en la tienda online", cartId: c.id, ip, claveDeAcceso: huella(claveDelPedido), soloALaVenta: true,
+          recargo: recargo > 0 ? { nombre: forma.displayName.toLowerCase(), importe: recargo } : undefined });
+      } catch (e) {
+        // Los errores de las líneas del pedido se cuentan con las líneas del carrito, que es lo que ve quien compra.
+        if (e instanceof Problema && e.errors) throw new Problema(e.status, e.code, e.title, e.detail, e.errors.map((x) => {
+          const m = /^items\.(\d+)\./.exec(x.field);
+          return m ? { field: `items.${vista.items[Number(m[1])]?.id ?? m[1]}`, message: x.message } : x;
+        }));
+        throw e;
+      }
+      if (datos.expectedTotal !== undefined && datos.expectedTotal !== p.total)
+        throw new Problema(409, "compra.total_cambiado", "El total ha cambiado", `Ahora son ${p.total.replace(".", ",")} ${t.defaultCurrency}. Revisa el pedido y vuelve a confirmarlo.`, [{ field: "expectedTotal", message: p.total }]);
+
+      // El cobro queda a la espera: con transferencia, hasta que llegue el dinero; contra reembolso, hasta que se entregue y se cobre.
+      await tx.payment.create({ data: { organizationId: t.organizationId, storeId: t.id, orderId: p.id, paymentMethodId: forma.id, provider: forma.provider, methodType: forma.provider,
+        amount: p.total, currency: t.defaultCurrency, idempotencyKey: `${p.id}:compra`, status: "pending" } });
+      await tx.cart.update({ where: { id: c.id }, data: { status: "converted", email: datos.email, customerId: cliente, updatedAt: new Date(), lastActivityAt: new Date() } });
+      const order = await this.verPedido(tx, t, p.id);
+      return { respuesta: { orderToken: claveDelPedido, order }, aviso: await this.correoDelPedido(tx, t, order, claveDelPedido) };
+    });
+  }
+
+  /** El correo que recibe quien compra: lo que ha pedido, cuánto, cómo pagar y el enlace para ver su pedido. */
+  private async correoDelPedido(tx: Tx, t: Tienda, p: Awaited<ReturnType<CarritoServicio["verPedido"]>>, clave: string): Promise<Mensaje> {
+    const ajustes = await tx.storeSettings.findUnique({ where: { storeId: t.id }, select: { branding: true } });
+    const marca = (ajustes?.branding ?? {}) as { displayName?: string; supportEmail?: string };
+    const nombre = marca.displayName || t.name, dinero = (x: string) => `${x.replace(".", ",")} €`;
+    const quien = (p.billingAddress ?? p.shippingAddress)?.name.split(/\s+/)[0];
+    const lineas = p.items.map((l) => `${l.quantity} × ${l.title}${l.variantTitle ? ` (${l.variantTitle})` : ""}: ${dinero(l.total)}`);
+    const texto = [
+      quien ? `Hola, ${quien}:` : "Hola:", "",
+      `Hemos recibido tu pedido ${p.name} en ${nombre}. Gracias por tu compra.`, "",
+      ...lineas,
+      ...(p.shippingMethodName ? [`Envío (${p.shippingMethodName}): ${Number(p.shippingTotal) ? dinero(p.shippingTotal) : "gratis"}`] : []),
+      `Total: ${dinero(p.total)}, impuestos incluidos.`, "",
+      ...(p.payment ? [`Cómo pagar: ${p.payment.name}.`, ...(p.payment.instructions ? [p.payment.instructions] : []), ""] : []),
+      "Puedes ver cómo va tu pedido en este enlace:", `${this.cfg.urlTienda}/${t.id}/pedido/${clave}`, "",
+      ...(marca.supportEmail ? [`Si tienes cualquier duda, responde a este correo o escríbenos a ${marca.supportEmail}.`, ""] : []),
+      nombre,
+    ].join("\n");
+    return { para: p.email, asunto: `Tu pedido ${p.name} en ${nombre}`, texto, ...(marca.supportEmail ? { responderA: marca.supportEmail } : {}) };
+  }
+
+  /** Quien compra queda como cliente de la tienda: si ya lo era (por su correo), se le junta el pedido sin cambiar sus datos. */
+  private async cliente(tx: Tx, t: Tienda, datos: DatosDeCompra, ip: string | null): Promise<string> {
+    const base = { organizationId: t.organizationId, storeId: t.id };
+    // Dos compras a la vez con el mismo correo: la segunda espera a la primera y se junta con el cliente que esta ha creado.
+    const nombre = (datos.billingAddress ?? datos.shippingAddress)?.name.trim().split(/\s+/) ?? [];
+    const [creado] = await tx.$queryRaw<{ id: string }[]>`
+      INSERT INTO customers (organization_id, store_id, email, first_name, last_name, phone, locale)
+      VALUES (${t.organizationId}::uuid, ${t.id}::uuid, ${datos.email}, ${nombre[0] ?? null}, ${nombre.slice(1).join(" ") || null}, ${datos.phone ?? datos.shippingAddress?.phone ?? null}, ${t.defaultLanguage})
+      ON CONFLICT (store_id, email) DO NOTHING RETURNING id`;
+    const nuevo = Boolean(creado);
+    const c = creado ?? (await tx.customer.findFirstOrThrow({ where: { storeId: t.id, email: datos.email }, select: { id: true } }));
+    // El permiso para mandarle correos solo lo da quien compra marcando la casilla; no marcarla no quita uno que ya diera.
+    if (datos.acceptsMarketing) await tx.customerConsent.create({ data: { ...base, customerId: c.id, purpose: "marketing_email", granted: true, source: nuevo ? "compra" : "compra (cliente que ya existía)", ip } });
+    return c.id;
+  }
+
+  // ───────────── El pedido, con el enlace que recibe quien compra ─────────────
+  async pedido(tiendaId: string, clave: string) {
+    return this.escaparate.con(tiendaId, async (tx, t) => {
+      const p = await tx.order.findFirst({ where: { storeId: t.id, accessKeyHash: huella(clave) }, select: { id: true } });
+      if (!p) throw noEncontrado("Ese pedido");
+      return this.verPedido(tx, t, p.id);
+    }, true);
+  }
+
+  private async verPedido(tx: Tx, t: Tienda, id: string) {
+    const [p, lineas, direcciones, pagos, envios] = await Promise.all([
+      tx.order.findFirstOrThrow({ where: { id }, select: { number: true, email: true, status: true, paymentStatus: true, fulfillmentStatus: true, currency: true, taxTotal: true, total: true, shippingMethodName: true, customerNote: true, placedAt: true, cancelledAt: true } }),
+      tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { productTitle: true, variantTitle: true, delivery: true, quantity: true, total: true, variant: { select: { product: { select: { slug: true } } } } } }),
+      tx.orderAddress.findMany({ where: { orderId: id }, select: { kind: true, name: true, company: true, line1: true, line2: true, city: true, region: true, postalCode: true, country: true, phone: true } }),
+      tx.payment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1, select: { provider: true, status: true, paymentMethod: { select: { displayName: true, config: true } } } }),
+      tx.shipment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { carrier: true, trackingNumber: true, trackingUrl: true, status: true, shippedAt: true, deliveredAt: true } }),
+    ]);
+    // Todo con los impuestos dentro, como lo ve quien compra: el envío es lo que queda del total tras los productos.
+    const productos = lineas.reduce((n, l) => n + centimos(l.total), 0), total = centimos(p.total);
+    const direccion = (clase: "shipping" | "billing") => { const d = direcciones.find((x) => x.kind === clase); if (!d) return null; const { kind: _clase, ...resto } = d; return resto; };
+    const pago = pagos[0];
+    const instrucciones = pago?.status === "pending" ? (pago.provider === "transferencia" ? ((pago.paymentMethod?.config ?? {}) as { instructions?: string }).instructions ?? null
+      : pago.provider === "contra_reembolso" ? "Pagas al recibir el paquete." : null) : null;
+    return {
+      number: Number(p.number), name: `#${p.number}`, email: p.email, placedAt: p.placedAt, cancelledAt: p.cancelledAt, status: p.status, paymentStatus: p.paymentStatus, fulfillmentStatus: p.fulfillmentStatus,
+      currency: p.currency, items: lineas.map((l) => ({ title: l.productTitle, variantTitle: l.variantTitle, productSlug: l.variant?.product.slug ?? null, delivery: l.delivery, quantity: l.quantity,
+        unitPrice: euros(Math.round(centimos(l.total) / l.quantity)), total: euros(centimos(l.total)) })),
+      subtotal: euros(productos), shippingTotal: euros(total - productos), taxTotal: p.taxTotal.toFixed(2), total: euros(total), shippingMethodName: p.shippingMethodName, customerNote: p.customerNote,
+      shippingAddress: direccion("shipping"), billingAddress: direccion("billing"),
+      payment: pago ? { provider: pago.provider, name: pago.paymentMethod?.displayName ?? PROVEEDORES[pago.provider]?.nombre ?? pago.provider, status: pago.status, instructions: instrucciones } : null,
+      shipments: envios,
+    };
+  }
+
+  // ───────────── Piezas ─────────────
+  /** Abre un carrito de esta tienda por su clave. Uno ya pagado, caducado o de otra tienda responde igual: no existe. */
+  private async abrir(tx: Tx, t: Tienda, token: string, paraCambiar = false): Promise<Carrito> {
+    const c = await tx.cart.findFirst({ where: { tokenHash: huella(token), storeId: t.id }, select: { id: true, storeId: true, currency: true, status: true, email: true, updatedAt: true, expiresAt: true } });
+    if (!c || (c.expiresAt && c.expiresAt < new Date())) throw noEncontrado("Ese carrito");
+    if (c.status === "converted") throw paraCambiar ? choca("Ese carrito ya es un pedido", "Empieza un carrito nuevo para seguir comprando.") : noEncontrado("Ese carrito");
+    const { expiresAt: _caduca, ...resto } = c;
+    return resto;
+  }
+  /** Cada cambio alarga la vida del carrito y lo devuelve a abierto si se había dado por abandonado. */
+  private tocar(tx: Tx, id: string): Promise<Carrito> {
+    const ahora = new Date();
+    return tx.cart.update({ where: { id }, data: { status: "open", abandonedAt: null, lastActivityAt: ahora, updatedAt: ahora, expiresAt: new Date(ahora.getTime() + DIAS_DE_CARRITO * 86_400_000) },
+      select: { id: true, storeId: true, currency: true, status: true, email: true, updatedAt: true } });
+  }
+
+  /** Una variante que se puede comprar ahora: de un producto a la venta, con precio. Con su precio con impuestos y lo que queda. */
+  private async vendible(tx: Tx, t: Tienda, varianteId: string, campo = "variantId") {
+    const v = await tx.productVariant.findFirst({ where: { id: varianteId, storeId: t.id, deletedAt: null, product: { status: "active", deletedAt: null } },
+      select: { id: true, title: true, trackInventory: true, product: { select: { title: true, delivery: true, taxClassId: true } } } });
+    const [precios, tipos] = v ? await Promise.all([this.escaparate.precios(tx, t, [v.id]), this.escaparate.tipos(tx, t)]) : [new Map(), new Map()];
+    if (!v || !precios.has(v.id)) throw noValido([{ field: campo, message: "Ese producto ya no está a la venta" }]);
+    const libre = (await this.escaparate.existencias(tx, [v.id])).get(v.id) ?? 0;
+    const sinLimite = v.product.delivery === "download" || !v.trackInventory;
+    return { id: v.id, nombre: v.title === "Única" ? v.product.title : `${v.product.title} · ${v.title}`, precio: this.escaparate.bruto(t, precios.get(v.id)!.amount, tipos.get(v.product.taxClassId) ?? 0),
+      maximo: sinLimite ? MAX_UNIDADES : Math.min(MAX_UNIDADES, libre) };
+  }
+  private cabe(v: { nombre: string; maximo: number }, cantidad: number, campo: string) {
+    if (cantidad > v.maximo) throw noValido([{ field: campo, message: v.maximo === 0 ? `De «${v.nombre}» no queda ninguna` : `De «${v.nombre}» solo ${v.maximo === 1 ? "queda 1" : `quedan ${v.maximo}`}` }]);
+  }
+
+  /** El carrito como lo ve quien compra. */
+  private async ver(tx: Tx, t: Tienda, c: Carrito) { return (await this.leer(tx, t, c)).vista; }
+
+  /**
+   * El carrito con los precios de ahora y los impuestos dentro. Cada línea dice si se puede comprar tal cual («problem»): si el
+   * producto ya no está a la venta o si no quedan tantas. Las que tienen problema no suman. Aparte, lo que hace falta para calcular envíos.
+   */
+  private async leer(tx: Tx, t: Tienda, c: Carrito, pais?: string) {
+    const lineas: Linea[] = await tx.cartItem.findMany({ where: { cartId: c.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, variantId: true, quantity: true, createdAt: true } });
+    const ids = lineas.map((l) => l.variantId);
+    const variantes = ids.length ? await tx.productVariant.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, trackInventory: true, weightGrams: true, deletedAt: true,
+      variantAttributeValues: { select: { attributeValue: { select: { value: true, attribute: { select: { name: true } } } } } },
+      product: { select: { id: true, slug: true, title: true, status: true, delivery: true, taxClassId: true, deletedAt: true } } } }) : [];
+    const [precios, existencias, tipos, fotos] = await Promise.all([this.escaparate.precios(tx, t, ids), this.escaparate.existencias(tx, ids), this.escaparate.tipos(tx, t),
+      this.escaparate.fotos(tx, t.id, [...new Set(variantes.map((v) => v.product.id))], true)]);
+    // Para el envío cuenta el impuesto del país de destino, si ya se sabe; si no, el de la tienda.
+    const destino = pais && pais !== t.country ? new Map((await tx.taxRate.findMany({ where: { storeId: t.id, country: pais, region: null }, select: { taxClassId: true, rate: true } })).map((r) => [r.taxClassId, Number(r.rate.toFixed(4))])) : tipos;
+    const filas = lineas.map((l) => {
+      const v = variantes.find((x) => x.id === l.variantId)!;
+      const precio = precios.get(v.id), tipo = tipos.get(v.product.taxClassId) ?? 0;
+      const aLaVenta = !v.deletedAt && !v.product.deletedAt && v.product.status === "active" && precio !== undefined;
+      const sinLimite = v.product.delivery === "download" || !v.trackInventory, libre = existencias.get(v.id) ?? 0;
+      const problema = !aLaVenta ? "Ya no está a la venta" : !sinLimite && libre < l.quantity ? (libre === 0 ? "Ya no queda ninguna" : `Solo ${libre === 1 ? "queda 1" : `quedan ${libre}`}`) : null;
+      const unidad = precio ? this.escaparate.bruto(t, precio.amount, tipo) : 0, lista = fotos.get(v.product.id) ?? [];
+      const publica = { id: l.id, variantId: v.id, productSlug: v.product.slug, title: v.product.title, variantTitle: v.title === "Única" ? null : v.title, delivery: v.product.delivery,
+        options: Object.fromEntries(v.variantAttributeValues.map((o) => [o.attributeValue.attribute.name, o.attributeValue.value])),
+        image: lista.find((f) => f.variantId === v.id) ?? lista[0] ?? null, quantity: l.quantity, unitPrice: euros(unidad),
+        compareAtPrice: precio?.compareAt != null ? euros(this.escaparate.bruto(t, precio.compareAt, tipo)) : null, total: euros(unidad * l.quantity),
+        maxQuantity: sinLimite ? MAX_UNIDADES : Math.min(MAX_UNIDADES, libre), problem: problema };
+      return { publica, centimos: unidad * l.quantity, tipo,
+        // Lo que pesa la línea en el pedido (con el precio tal como lo guarda la tienda) y su impuesto en el destino.
+        envio: { bruto: (precio?.amount ?? 0) * l.quantity, tipo: destino.get(v.product.taxClassId) ?? 0, cantidad: l.quantity, v: { weightGrams: v.weightGrams, product: { delivery: v.product.delivery } } } };
+    });
+    const validas = filas.filter((f) => !f.publica.problem);
+    const total = validas.reduce((n, f) => n + f.centimos, 0), impuesto = validas.reduce((n, f) => n + Math.round(f.centimos - f.centimos / (1 + f.tipo)), 0);
+    return {
+      vista: { currency: c.currency, items: filas.map((f) => f.publica), itemCount: validas.reduce((n, f) => n + f.publica.quantity, 0), subtotal: euros(total), taxIncluded: euros(impuesto),
+        requiresShipping: envia(t.kind) && validas.some((f) => f.publica.delivery === "shipped"), updatedAt: c.updatedAt },
+      paraEnvio: validas.map((f) => f.envio),
+    };
+  }
+}

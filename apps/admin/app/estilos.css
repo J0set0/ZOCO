@@ -128,6 +128,9 @@ svg.ico{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;strok
 /* Una fila larga con varios botones: si no caben al lado del texto, bajan a su propia línea en vez de aplastarlo. */
 .fila.larga{flex-wrap:wrap}
 .fila.larga .txt{flex:1 1 200px}
+.comprobacion{align-items:flex-start}.comprobacion .txt{flex:1 1 0}
+.marca-req{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex:0 0 32px;margin-top:2px}.marca-req .ico{width:18px;height:18px;flex-basis:18px}
+.marca-req.bien{color:var(--bien-fuerte);background:var(--bien-suave)}.marca-req.aviso{color:var(--aviso);background:var(--aviso-suave)}
 .fila.plana{border:0;border-top:1px solid var(--linea);border-radius:0;padding:var(--e3) 0;background:transparent}
 .lista.plana{gap:0}.lista.plana>.fila:first-child{border-top:0}
 button.fila,a.fila{width:100%;text-align:left;cursor:pointer;color:inherit;text-decoration:none}
@@ -385,7 +388,7 @@ button.fila:hover,a.fila:hover{border-color:var(--linea-2);background:#FBFAFF}
 .sub-paso{margin:6px 0 var(--e5)}
 .par{display:grid;gap:0 var(--e3)}
 @media(min-width:620px){.par{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.bloque+.bloque{margin-top:var(--e4)}
+.bloque+.bloque,.pila+.bloque{margin-top:var(--e4)}
 fieldset.sin-marco{border:0;padding:0;margin:0;min-width:0}
 .casillas.compactas{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--e2)}
 .con-icono{display:flex;align-items:center;gap:var(--e2)}

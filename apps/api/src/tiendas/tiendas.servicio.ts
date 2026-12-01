@@ -34,7 +34,7 @@ const IVA_DE_ESPANA = [
   { key: "superreducido", name: "IVA superreducido", rate: "0.04" },
 ];
 
-const TIENDA = { id: true, name: true, slug: true, status: true, kind: true, country: true, timezone: true, defaultLanguage: true, defaultCurrency: true,
+export const TIENDA = { id: true, name: true, slug: true, status: true, kind: true, country: true, timezone: true, defaultLanguage: true, defaultCurrency: true,
   pricesIncludeTax: true, publishedAt: true, duplicatedFromStoreId: true, createdAt: true, updatedAt: true } as const;
 type Decimal = { toFixed(n: number): string };
 /**

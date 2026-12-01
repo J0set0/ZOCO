@@ -12,7 +12,7 @@
     "servicios": "docker compose up -d",
     "migrar": "pnpm --filter @zoco/database migrar",
     "compilar": "pnpm -r compilar",
-    "probar": "pnpm --filter @zoco/template-core probar && pnpm --filter @zoco/database probar && pnpm --filter @zoco/api probar && pnpm --filter @zoco/worker probar && pnpm --filter @zoco/admin compilar && pnpm --filter @zoco/admin probar",
+    "probar": "pnpm --filter @zoco/template-core probar && pnpm --filter @zoco/database probar && pnpm --filter @zoco/api probar && pnpm --filter @zoco/worker probar && pnpm --filter @zoco/admin compilar && pnpm --filter @zoco/admin probar && pnpm --filter @zoco/tienda compilar && pnpm --filter @zoco/tienda probar",
     "parar": "docker compose down"
   }
 }

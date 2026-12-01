@@ -93,6 +93,7 @@ fichero(f"{T}/domains", "un dominio", "dominios", "tiendas.ver", "tiendas.gestio
 ruta("POST", f"{T}/domains/{{dominioId}}/verify", "Comprobar que el dominio apunta a la tienda", "tiendas.gestionar", 2, G)
 ruta("POST", f"{T}/domains/{{dominioId}}/primary", "Hacer principal un dominio", "tiendas.gestionar", 2, G)
 ruta("GET", f"{T}/publications", "Historial de publicaciones de la tienda", "tiendas.ver", 2, G, "lista")
+ruta("GET", f"{T}/publish", "Qué le falta a la tienda para publicarla", "tiendas.ver", 2, G)
 ruta("POST", f"{T}/publish", "Publicar la tienda", "tiendas.publicar", 2, G, "idem")
 ruta("POST", f"{T}/unpublish", "Retirar la tienda de internet", "tiendas.publicar", 2, G)
 ruta("POST", f"{T}/publications/{{publicacionId}}/restore", "Volver a una publicación anterior", "tiendas.publicar", 2, G, "idem")
@@ -211,6 +212,7 @@ ruta("GET", f"{A}/versions/{{versionId}}", "Ver una versión de una página", "t
 ruta("POST", f"{A}/versions/{{versionId}}/restore", "Recuperar una versión anterior como borrador", "diseno.editar", 2, G)
 fichero(f"{T}/sections", "una sección guardada", "secciones guardadas", "tiendas.ver", "diseno.editar", 2, G, clave="seccionId")
 ruta("GET", "/components", "Catálogo de piezas para montar páginas", "sesion", 2, G)
+ruta("GET", "/templates", "Plantillas que se pueden elegir para una tienda", "sesion", 2, G)
 fichero(f"{T}/menus", "un menú", "menús", "tiendas.ver", "diseno.editar", 2, G)
 fichero(f"{T}/redirects", "una redirección", "redirecciones", "tiendas.ver", "diseno.editar", 2, G, sin=("ver",))
 ruta("POST", f"{T}/preview-links", "Crear un enlace privado para ver la tienda sin publicarla", "diseno.editar", 2, G)
@@ -224,6 +226,7 @@ ruta("GET", f"{E}/products", "Productos a la venta, con filtros", "publico", 2, 
 ruta("GET", f"{E}/products/{{slug}}", "Un producto a la venta", "publico", 2, G)
 ruta("GET", f"{E}/categories", "Categorías de la tienda", "publico", 2, G)
 ruta("GET", f"{E}/categories/{{slug}}", "Una categoría con sus productos", "publico", 2, G, "lista")
+ruta("GET", f"{E}/images/{{archivoId}}", "Una foto de un producto a la venta", "publico", 2, G)
 ruta("POST", f"{E}/carts", "Crear un carrito", "publico", 2, G)
 ruta("GET", f"{E}/carts/{{cartToken}}", "Ver un carrito con sus importes calculados", "publico", 2, G)
 ruta("POST", f"{E}/carts/{{cartToken}}/items", "Añadir un producto al carrito", "publico", 2, G)
@@ -281,7 +284,7 @@ SUCESOS = [
     ("import.completed", 1, "Termina una importación"), ("cart.abandoned", 2, "Un carrito se queda sin terminar"),
     ("discount.redeemed", 2, "Un pedido usa un descuento"), ("gift_card.redeemed", 2, "Se gasta una tarjeta regalo"),
     ("download.granted", 1, "Se entrega un producto digital"), ("alert.raised", 3, "Se levanta una alerta"),
-    ("report.generated", 3, "Se genera un informe"),
+    ("report.generated", 3, "Se genera un informe"), ("theme.activated", 2, "Cambia el aspecto de una tienda"),
 ]
 
 # ───────────────────────── Errores ─────────────────────────

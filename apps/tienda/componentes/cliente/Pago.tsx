@@ -1,0 +1,161 @@
+"use client";
+// El formulario para hacer el pedido: a quién, adónde, cómo llega y cómo se paga, con el total a la vista.
+// Las formas de envío se piden de nuevo al cambiar de país. Todo lo escrito se conserva si algo falla.
+import { useActionState, useEffect, useMemo, useState } from "react";
+import { formasDeEnvio, hacerPedido, type EstadoDePago } from "../../app/[tienda]/acciones";
+import type { Cesta, FormaDeEnvio, Tienda } from "../../lib/api";
+import { euros, nombreDePais, plazo } from "../../lib/formato";
+import { Icono } from "../Iconos";
+
+type Campos = Record<"correo" | "nombre" | "direccion" | "direccion2" | "postal" | "ciudad" | "provincia" | "pais" | "telefono" | "razon" | "nif" | "nota", string>;
+/** Qué campo del formulario corresponde a cada dato que señala la API. */
+const DE_LA_API: Record<string, keyof Campos | "envio" | "pago"> = {
+  email: "correo", phone: "telefono", name: "nombre", line1: "direccion", line2: "direccion2", postalCode: "postal", city: "ciudad", region: "provincia", country: "pais",
+  company: "razon", taxId: "nif", shippingMethodId: "envio", paymentMethodId: "pago", customerNote: "nota", shippingAddress: "direccion", billingAddress: "direccion",
+};
+const campoDe = (field: string) => DE_LA_API[field.split(".").at(-1)!] ?? DE_LA_API[field.split(".")[0]!] ?? null;
+
+export function Pago({ t, cesta, base, formasIniciales }: { t: Tienda; cesta: Cesta; base: string; formasIniciales: FormaDeEnvio[] }) {
+  const seEnvia = cesta.requiresShipping;
+  const paises = t.shipsTo.length ? t.shipsTo : [t.country];
+  const [v, setV] = useState<Campos>({ correo: "", nombre: "", direccion: "", direccion2: "", postal: "", ciudad: "", provincia: "", pais: paises.includes(t.country) ? t.country : paises[0]!, telefono: "", razon: "", nif: "", nota: "" });
+  const [empresa, setEmpresa] = useState(false);
+  const [novedades, setNovedades] = useState(false);
+  const [formas, setFormas] = useState<FormaDeEnvio[]>(formasIniciales);
+  const [envio, setEnvio] = useState(formasIniciales[0]?.id ?? "");
+  const [cargando, setCargando] = useState(false);
+  const pagos = t.paymentMethods.filter((f) => seEnvia || f.provider !== "contra_reembolso");
+  const [pago, setPago] = useState(pagos[0]?.id ?? "");
+  const [repetir] = useState(() => crypto.randomUUID()); // la misma clave en cada intento: si se pulsa dos veces, sale un solo pedido
+  const [estado, enviar, ocupado] = useActionState(hacerPedido.bind(null, t.id), { problema: null, totalNuevo: null, vez: 0 } satisfies EstadoDePago);
+
+  async function cambiarPais(pais: string) {
+    setV((x) => ({ ...x, pais }));
+    if (!seEnvia) return;
+    setCargando(true);
+    const nuevas = await formasDeEnvio(t.id, pais);
+    setFormas(nuevas); setEnvio(nuevas[0]?.id ?? ""); setCargando(false);
+  }
+  const forma = formas.find((f) => f.id === envio) ?? null, metodo = pagos.find((f) => f.id === pago) ?? null;
+  const recargo = seEnvia && metodo?.surcharge ? Number(metodo.surcharge) : 0;
+  const total = useMemo(() => (Number(cesta.subtotal) + (seEnvia && forma ? Number(forma.price) : 0) + recargo).toFixed(2), [cesta.subtotal, seEnvia, forma, recargo]);
+  const errores = new Map<string, string>();
+  for (const e of estado.problema?.errors ?? []) { const c = campoDe(e.field); if (c && !errores.has(c)) errores.set(c, e.message); }
+  const general = estado.problema && (!estado.problema.errors?.length || estado.problema.code === "compra.total_cambiado" || [...(estado.problema.errors ?? [])].some((e) => e.field.startsWith("items."))) ? estado.problema : null;
+  // Tras un error, el foco va al primer campo señalado, para que se vea qué hay que corregir.
+  useEffect(() => { if (estado.vez && errores.size) document.getElementById([...errores.keys()][0]!)?.focus(); }, [estado.vez]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const entrada = (id: keyof Campos, etiqueta: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div className="campo">
+      <label htmlFor={id}>{etiqueta}{extra.required ? null : <span className="opcional"> (opcional)</span>}</label>
+      <input id={id} name={id} value={v[id]} onChange={(e) => setV((x) => ({ ...x, [id]: e.target.value }))} aria-invalid={errores.has(id) || undefined} aria-describedby={errores.has(id) ? `${id}-error` : undefined} {...extra} />
+      {errores.has(id) ? <p className="error" id={`${id}-error`}>{errores.get(id)}</p> : null}
+    </div>
+  );
+  const pideDireccion = seEnvia || empresa;
+  const listo = (!seEnvia || Boolean(forma)) && Boolean(metodo);
+
+  return (
+    <form action={enviar} className="pago" noValidate>
+      <input type="hidden" name="seEnvia" value={seEnvia ? "si" : "no"} />
+      <input type="hidden" name="empresa" value={empresa ? "si" : "no"} />
+      <input type="hidden" name="novedades" value={novedades ? "si" : "no"} />
+      <input type="hidden" name="envio" value={envio} />
+      <input type="hidden" name="pago" value={pago} />
+      <input type="hidden" name="total" value={estado.totalNuevo ?? total} />
+      <input type="hidden" name="repetir" value={repetir} />
+      <div className="pasos">
+        <section aria-labelledby="t-contacto">
+          <h2 className="serif" id="t-contacto">Tus datos</h2>
+          {entrada("correo", "Correo electrónico", { type: "email", autoComplete: "email", inputMode: "email", required: true, maxLength: 254 })}
+          <p className="ayuda">Te mandamos ahí la confirmación y el enlace para seguir tu pedido.</p>
+          {entrada("telefono", "Teléfono", { type: "tel", autoComplete: "tel", inputMode: "tel", maxLength: 30 })}
+        </section>
+
+        {pideDireccion || !seEnvia ? (
+          <section aria-labelledby="t-direccion">
+            <h2 className="serif" id="t-direccion">{seEnvia ? "Adónde lo enviamos" : "Factura"}</h2>
+            {!seEnvia ? <label className="casilla marca-casilla"><input type="checkbox" checked={empresa} onChange={(e) => setEmpresa(e.target.checked)} />Quiero factura a nombre de una empresa o con mi NIF</label> : null}
+            {pideDireccion ? <>
+              {entrada("nombre", "Nombre y apellidos", { autoComplete: "name", required: true, maxLength: 160 })}
+              {entrada("direccion", "Dirección", { autoComplete: "address-line1", required: true, maxLength: 200 })}
+              {entrada("direccion2", "Piso, puerta, escalera", { autoComplete: "address-line2", maxLength: 200 })}
+              <div className="par">
+                {entrada("postal", "Código postal", { autoComplete: "postal-code", inputMode: "numeric", required: true, maxLength: 12 })}
+                {entrada("ciudad", "Ciudad", { autoComplete: "address-level2", required: true, maxLength: 120 })}
+              </div>
+              <div className="par">
+                {entrada("provincia", "Provincia", { autoComplete: "address-level1", maxLength: 120 })}
+                <div className="campo">
+                  <label htmlFor="pais">País</label>
+                  <select id="pais" name="pais" value={v.pais} onChange={(e) => void cambiarPais(e.target.value)} autoComplete="country">
+                    {paises.map((p) => <option key={p} value={p}>{nombreDePais(p)}</option>)}
+                  </select>
+                </div>
+              </div>
+              {seEnvia ? <label className="casilla marca-casilla"><input type="checkbox" checked={empresa} onChange={(e) => setEmpresa(e.target.checked)} />Quiero factura a nombre de una empresa o con mi NIF</label> : null}
+              {empresa ? <div className="par">{entrada("razon", "Empresa", { autoComplete: "organization", maxLength: 160 })}{entrada("nif", "NIF", { maxLength: 20, autoCapitalize: "characters" })}</div> : null}
+            </> : null}
+          </section>
+        ) : null}
+
+        {seEnvia ? (
+          <section aria-labelledby="t-envio">
+            <h2 className="serif" id="t-envio">Cómo te llega</h2>
+            {cargando ? <p className="ayuda">Buscando las formas de envío…</p> : formas.length ? (
+              <div className="opciones" role="radiogroup" aria-labelledby="t-envio">
+                {formas.map((f) => (
+                  <label key={f.id} className="casilla opcion-radio">
+                    <input type="radio" name="forma-envio" checked={envio === f.id} onChange={() => setEnvio(f.id)} />
+                    <span><b>{f.name}</b>{plazo(f.minDays, f.maxDays) ? <span className="det">Llega {plazo(f.minDays, f.maxDays)}</span> : null}</span>
+                    <span className="num">{f.free ? "Gratis" : euros(f.price, t.currency)}</span>
+                  </label>
+                ))}
+              </div>
+            ) : <p className="problema"><Icono n="aviso" tam={16} />No enviamos a {nombreDePais(v.pais)} lo que llevas en la cesta.</p>}
+            {errores.has("envio") ? <p className="error">{errores.get("envio")}</p> : null}
+          </section>
+        ) : null}
+
+        <section aria-labelledby="t-pago">
+          <h2 className="serif" id="t-pago">Cómo pagas</h2>
+          <div className="opciones" role="radiogroup" aria-labelledby="t-pago">
+            {pagos.map((f) => (
+              <label key={f.id} className="casilla opcion-radio">
+                <input type="radio" name="forma-pago" checked={pago === f.id} onChange={() => setPago(f.id)} />
+                <span><b>{f.name}</b><span className="det">{f.provider === "transferencia" ? "Al terminar te damos los datos para la transferencia." : f.provider === "contra_reembolso" ? "Pagas al recibir el paquete." : ""}</span></span>
+                <span className="num">{f.surcharge ? `+ ${euros(f.surcharge, t.currency)}` : ""}</span>
+              </label>
+            ))}
+          </div>
+          {errores.has("pago") ? <p className="error">{errores.get("pago")}</p> : null}
+          <div className="campo">
+            <label htmlFor="nota">Algo que debamos saber <span className="opcional">(opcional)</span></label>
+            <textarea id="nota" name="nota" rows={3} maxLength={1000} value={v.nota} onChange={(e) => setV((x) => ({ ...x, nota: e.target.value }))} />
+          </div>
+          <label className="casilla marca-casilla"><input type="checkbox" checked={novedades} onChange={(e) => setNovedades(e.target.checked)} />Quiero recibir por correo las novedades de {t.name}</label>
+        </section>
+      </div>
+
+      <aside className="resumen" aria-labelledby="t-resumen">
+        <h2 className="serif" id="t-resumen">Tu pedido</h2>
+        <ul className="mini-lineas">
+          {cesta.items.filter((l) => !l.problem).map((l) => <li key={l.id}><span>{l.quantity} × {l.title}{l.variantTitle ? ` · ${l.variantTitle}` : ""}</span><span className="num">{euros(l.total, cesta.currency)}</span></li>)}
+        </ul>
+        <dl>
+          <dt>Subtotal</dt><dd className="num">{euros(cesta.subtotal, cesta.currency)}</dd>
+          {seEnvia ? <><dt>Envío</dt><dd className="num">{forma ? (forma.free && !recargo ? "Gratis" : euros((Number(forma.price) + recargo).toFixed(2), t.currency)) : "—"}</dd></> : null}
+          <dt className="total">Total</dt><dd className="total num">{euros(estado.totalNuevo ?? total, t.currency)}</dd>
+        </dl>
+        <p className="nota">Impuestos incluidos.</p>
+        <div role="alert">
+          {general ? <p className="problema"><Icono n="aviso" tam={16} />{general.code === "compra.total_cambiado" ? `El total ha cambiado: ahora son ${euros(estado.totalNuevo ?? total, t.currency)}. Si te parece bien, confirma otra vez.` : general.errors?.[0]?.message ?? `${general.title}. ${general.detail ?? ""}`}</p> : null}
+          {general && general.errors?.some((e) => e.field.startsWith("items.")) ? <a className="subrayado" href={`${base}/cesta`}>Revisar la cesta</a> : null}
+        </div>
+        <button className="boton ancho comprar" type="submit" disabled={ocupado || !listo}>{ocupado ? "Haciendo el pedido…" : "Pedido con obligación de pago"}</button>
+        <p className="nota legal">Usamos tus datos para preparar, enviar y cobrar tu pedido.</p>
+        <div className="enlaces-legales"><a href={`${base}/privacidad`}>Privacidad</a><a href={`${base}/aviso-legal`}>Aviso legal</a></div>
+      </aside>
+    </form>
+  );
+}

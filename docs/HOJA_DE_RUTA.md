@@ -43,3 +43,22 @@
 | 1.8e | VeriFactu: firma, código QR y envío de las facturas a Hacienda (obligatorio desde el 6 de octubre de 2028, según el Real Decreto-ley 43/2026) | Más adelante |
 | 1.9a | Exportar productos, clientes y pedidos a CSV (para Excel o estándar) | Hecha |
 | 1.9b | Importar productos y clientes desde CSV (también desde un CSV de Shopify) | Hecha |
+
+## Fase 2, por entregas
+
+| Entrega | Contenido | Estado |
+| --- | --- | --- |
+| 2.0 | Maqueta navegable de las ocho plantillas de la tienda | Hecha |
+| 2.1 | Publicar la tienda y lo que ve el público: datos de la tienda, categorías, productos a la venta y sus fotos | Hecha |
+| 2.2 | Carrito y compra: carrito sin entrar, envíos, pagar por transferencia o contra reembolso y ver el pedido con su enlace | Hecha |
+| 2.2b | Pago con tarjeta: el proveedor que elijas (Redsys o Stripe), con su adaptador y su configuración | Pendiente de que elijas proveedor |
+| 2.3 | El motor de la tienda: una aplicación aparte que pinta la tienda con su plantilla y datos reales (primera plantilla: Lujo sereno) | Hecha |
+| 2.4 | Las otras siete plantillas en el motor | En curso: elegir plantilla hecho en la API |
+| 2.5 | Temas, páginas, menús, versiones y enlace privado de vista previa, desde el panel | Pendiente |
+| 2.6 | Constructor visual: cambiar secciones, textos, fotos y colores viendo el resultado | Pendiente |
+| 2.7 | Dominios propios con su certificado | Pendiente |
+| 2.8 | Descuentos y cupones | Pendiente |
+| 2.9 | Tarjetas regalo | Pendiente |
+| 2.10 | Packs de productos | Pendiente |
+| 2.11 | Traducciones | Pendiente |
+| 2.12 | Cuentas de cliente en la tienda: entrar, sus pedidos y sus descargas | Pendiente |

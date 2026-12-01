@@ -219,7 +219,8 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
             <dl className="dl">
               {p.customerName ? <><dt>Cliente</dt><dd>{p.customerName}</dd></> : null}
               <dt>Correo</dt><dd>{sinDatos(p.email) ? "Borrado a petición del cliente" : p.email}</dd>
-              <dt>Apuntado el</dt><dd>{aFechaYHora(p.placedAt)}</dd>
+              <dt>{p.source === "manual" ? "Apuntado el" : "Hecho el"}</dt><dd>{aFechaYHora(p.placedAt)}</dd>
+              <dt>Desde</dt><dd>{p.source === "manual" ? "El panel, a mano" : p.source === "web" ? "La tienda online" : p.source}</dd>
             </dl>
             {p.shippingAddress ? <><h3 style={{ marginBottom: "var(--e1)" }}>{misma ? "Dirección de envío y de factura" : "Dirección de envío"}</h3><Direccion d={p.shippingAddress} /></> : <p className="apagado">Sin dirección de envío.</p>}
             {p.billingAddress && !misma ? <><h3 style={{ margin: "var(--e3) 0 var(--e1)" }}>Dirección de factura</h3><Direccion d={p.billingAddress} /></> : null}

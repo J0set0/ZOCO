@@ -1,0 +1,87 @@
+"use server";
+// Lo que hace quien compra: añadir a la cesta, cambiarla, ver los envíos de su país y hacer el pedido.
+// Todo pasa por aquí (el servidor de la tienda) y de aquí a la API: el navegador nunca ve la clave de su cesta.
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { claveDeCesta, ES_UUID, guardarCesta, pedir, type Cesta, type FormaDeEnvio, type Pedido, type Problema } from "../../lib/api";
+
+const ruta = (tiendaId: string, resto = "") => `/storefront/${tiendaId}${resto}`;
+const unidades = (valor: FormDataEntryValue | null) => { const n = Number(valor); return Number.isInteger(n) && n >= 1 && n <= 99 ? n : null; };
+
+/** La cesta de quien mira; si no tiene, o la suya ya no vale (pagada o caducada), se le abre una nueva. */
+async function cestaAbierta(tiendaId: string, nueva = false): Promise<string | null> {
+  const ya = nueva ? null : await claveDeCesta(tiendaId);
+  if (ya) return ya;
+  const r = await pedir<Cesta>("POST", ruta(tiendaId, "/carts"));
+  if (!r.ok || !r.datos.token) return null;
+  await guardarCesta(tiendaId, r.datos.token);
+  return r.datos.token;
+}
+
+export interface EstadoDeAnadir { ok: boolean; mensaje: string; vez: number }
+export async function anadirALaCesta(tiendaId: string, antes: EstadoDeAnadir, datos: FormData): Promise<EstadoDeAnadir> {
+  const variante = String(datos.get("variante") ?? ""), cantidad = unidades(datos.get("cantidad") ?? "1");
+  const vez = antes.vez + 1;
+  if (!ES_UUID.test(tiendaId) || !ES_UUID.test(variante) || !cantidad) return { ok: false, mensaje: "Elige una opción antes de añadirlo.", vez };
+  let clave = await cestaAbierta(tiendaId);
+  if (!clave) return { ok: false, mensaje: "Ahora mismo no se puede añadir nada. Inténtalo dentro de un momento.", vez };
+  let r = await pedir<Cesta>("POST", ruta(tiendaId, `/carts/${clave}/items`), { variantId: variante, quantity: cantidad });
+  if (!r.ok && (r.problema.status === 404 || r.problema.status === 409)) {
+    clave = await cestaAbierta(tiendaId, true); // la que tenía ya no vale: se empieza otra
+    r = clave ? await pedir<Cesta>("POST", ruta(tiendaId, `/carts/${clave}/items`), { variantId: variante, quantity: cantidad }) : r;
+  }
+  if (!r.ok) return { ok: false, mensaje: r.problema.errors?.[0]?.message ?? r.problema.title, vez };
+  revalidatePath(`/${tiendaId}`, "layout");
+  return { ok: true, mensaje: cantidad === 1 ? "Añadido a tu cesta." : `Añadidas ${cantidad} a tu cesta.`, vez };
+}
+
+export async function cambiarCantidad(tiendaId: string, datos: FormData): Promise<void> {
+  const clave = await claveDeCesta(tiendaId), linea = String(datos.get("linea") ?? ""), cantidad = unidades(datos.get("cantidad"));
+  if (!clave || !ES_UUID.test(linea)) return;
+  if (cantidad === null) await pedir("DELETE", ruta(tiendaId, `/carts/${clave}/items/${linea}`));
+  else await pedir("PATCH", ruta(tiendaId, `/carts/${clave}/items/${linea}`), { quantity: cantidad });
+  revalidatePath(`/${tiendaId}`, "layout");
+}
+
+export async function quitarDeLaCesta(tiendaId: string, datos: FormData): Promise<void> {
+  const clave = await claveDeCesta(tiendaId), linea = String(datos.get("linea") ?? "");
+  if (!clave || !ES_UUID.test(linea)) return;
+  await pedir("DELETE", ruta(tiendaId, `/carts/${clave}/items/${linea}`));
+  revalidatePath(`/${tiendaId}`, "layout");
+}
+
+export async function formasDeEnvio(tiendaId: string, pais: string): Promise<FormaDeEnvio[]> {
+  const clave = await claveDeCesta(tiendaId);
+  if (!clave || !/^[A-Z]{2}$/.test(pais)) return [];
+  const r = await pedir<{ data: FormaDeEnvio[] }>("GET", ruta(tiendaId, `/carts/${clave}/shipping-options?country=${pais}`));
+  return r.ok ? r.datos.data : [];
+}
+
+export interface EstadoDePago { problema: Problema | null; totalNuevo: string | null; vez: number }
+const campo = (d: FormData, n: string) => String(d.get(n) ?? "").trim();
+const oNulo = (d: FormData, n: string) => campo(d, n) || null;
+
+export async function hacerPedido(tiendaId: string, antes: EstadoDePago, d: FormData): Promise<EstadoDePago> {
+  const vez = antes.vez + 1;
+  const clave = await claveDeCesta(tiendaId);
+  if (!clave) return { problema: { status: 409, title: "Tu cesta está vacía", detail: "Añade algún producto antes de hacer el pedido." }, totalNuevo: null, vez };
+  const seEnvia = d.get("seEnvia") === "si", empresa = d.get("empresa") === "si";
+  const direccion = {
+    name: campo(d, "nombre"), company: empresa ? oNulo(d, "razon") : null, taxId: empresa ? oNulo(d, "nif") : null,
+    line1: campo(d, "direccion"), line2: oNulo(d, "direccion2"), city: campo(d, "ciudad"), region: oNulo(d, "provincia"),
+    postalCode: campo(d, "postal"), country: campo(d, "pais"), phone: oNulo(d, "telefono"),
+  };
+  const cuerpo = {
+    email: campo(d, "correo"), phone: oNulo(d, "telefono"), paymentMethodId: campo(d, "pago"), customerNote: oNulo(d, "nota"), acceptsMarketing: d.get("novedades") === "si",
+    ...(seEnvia ? { shippingAddress: direccion, shippingMethodId: campo(d, "envio") || undefined } : empresa ? { billingAddress: direccion } : {}),
+    ...(campo(d, "total") ? { expectedTotal: campo(d, "total") } : {}),
+  };
+  const r = await pedir<{ orderToken: string; order: Pedido }>("POST", ruta(tiendaId, `/carts/${clave}/checkout`), cuerpo, { "idempotency-key": campo(d, "repetir") || crypto.randomUUID() });
+  if (!r.ok) {
+    if (r.problema.code === "compra.total_cambiado") return { problema: r.problema, totalNuevo: r.problema.errors?.[0]?.message ?? null, vez };
+    return { problema: r.problema, totalNuevo: null, vez };
+  }
+  await guardarCesta(tiendaId, null);
+  revalidatePath(`/${tiendaId}`, "layout");
+  redirect(`/${tiendaId}/pedido/${r.datos.orderToken}?nuevo=1`);
+}

@@ -14,6 +14,30 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entregas 2.1, 2.2 y 2.3 · noche del 30 de noviembre al 1 de diciembre de 2026 · La tienda abre al público
+
+**Qué funciona**
+
+- **Publicar (2.1).** En el apartado General de cada tienda hay una tarjeta «Publicación» con lo que le falta para abrirla al público (un producto a la venta, una forma de cobrar de verdad, una forma de envío, los datos de quien vende y un correo de atención), el botón «Publicar la tienda» y, ya publicada, «Retirar de internet». La cabecera dice si está publicada.
+- **Lo que ve el público (2.1).** Por la API pública, sin entrar: los datos de la tienda, sus categorías, sus productos a la venta con el precio con IVA, la ficha de cada uno y sus fotos. Nunca salen costes ni referencias internas. Una tienda sin publicar no se ve.
+- **Carrito y compra (2.2).** Carrito sin cuenta, formas de envío con su precio según el país, pagar por transferencia o contra reembolso (con su recargo, que ahora sí se cobra) y el enlace para ver el pedido. El pedido llega al panel como cualquier otro, dice «Desde: la tienda online», crea o junta la ficha del cliente y aparta el género. Si el total cambia mientras se paga, no se crea nada y se avisa. Pulsar dos veces no hace dos pedidos.
+- **La tienda (2.3).** Una aplicación nueva que pinta cada tienda publicada con la plantilla «Lujo sereno» y sus datos reales: portada, colección con buscador, orden y páginas, categorías, ficha con fotos y opciones (al elegir color cambia la foto), cesta, hacer el pedido, la página del pedido y el aviso legal y la privacidad. A quien compra le llega un correo con su pedido y su enlace.
+
+**Pruebas:** 274 de 274 superadas. **Recorrido del panel:** 1.200 comprobaciones y 1.140 vistas medidas en cinco anchos, que ahora también publican la tienda, compran desde fuera y ven ese pedido en el panel. **Recorrido de la tienda pública:** 153 comprobaciones y 83 vistas en cinco anchos, comprando de principio a fin, sin fallos.
+
+**Lo que no se ha podido probar**
+
+- El correo de verdad: sin servidor de correo, los correos se guardan en una bandeja de pruebas, que es donde se han comprobado.
+- La tienda detrás de un dominio y un proxy con https: llega con los dominios (2.7).
+- Un móvil real y un revisor independiente del diseño: la revisión en frío la he hecho yo, mirando las capturas una a una.
+
+**Límites conocidos**
+
+- Cada tienda vive en `/<número de la tienda>` hasta que lleguen los dominios (2.7).
+- No se puede pagar con tarjeta: falta que elijas proveedor (2.2b).
+- La foto de portada y los textos no se pueden cambiar todavía desde el panel: llegan con los temas (2.5).
+- El aviso legal y la privacidad son un texto de partida: conviene que los revise tu gestor.
+
 ## Las ocho plantillas de la tienda · 1 dic 2026
 
 Diste el visto bueno a las cuatro primeras, así que el lienzo «Plantillas de la tienda ZOCO» tiene ya las ocho: a las anteriores se suman **Imagen y movimiento** (Cierzo, ropa de montaña: fondo oscuro, letra enorme, una cinta que se mueve y vídeos), **Belleza** (Brote, cosmética natural: tipos de piel, ingredientes, rutina en tres pasos, suscripción con descuento y muestra de regalo), **Tecnología** (Núcleo, electrónica: datos técnicos a la vista, configurador de memoria y disco, tabla para comparar modelos) y **Alegre y de barrio** (La Despensa de Rosa: horario, recogida en tienda o reparto por el pueblo, mapa y nota para la tienda). En total 64 pantallas más la de entrada, revisadas igual que las primeras: sin fallos en 360, 390, 768 y 1440 px, y las cuentas de cada cesta cuadran.

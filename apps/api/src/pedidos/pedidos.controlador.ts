@@ -10,7 +10,7 @@ import { importe, textoLibre } from "../tiendas/tiendas.controlador.js";
 import { PedidosServicio } from "./pedidos.servicio.js";
 
 const { isDefaultShipping: _envio, isDefaultBilling: _factura, ...deDireccion } = camposDeDireccion;
-const direccion = z.object(deDireccion).refine(conCodigoPostal, mensajeDeCodigoPostal);
+export const direccion = z.object(deDireccion).refine(conCodigoPostal, mensajeDeCodigoPostal);
 const CrearPedido = z.object({
   customerId: z.uuid("Ese cliente no existe").optional(), email: correo.optional(),
   items: z.array(z.object({ variantId: z.uuid("Elige un producto"), quantity: z.number({ error: "Escribe cuántas unidades" }).int("Unidades enteras").min(1, "Al menos una unidad").max(100_000, "Demasiadas unidades"), unitPrice: importe.optional() }), { error: "Añade al menos un producto" })

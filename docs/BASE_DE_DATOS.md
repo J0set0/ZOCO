@@ -60,6 +60,20 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 - Una variante digital tiene un solo archivo de descarga, y cada producto comprado un solo enlace por archivo.
 - `descarga_gastar(tienda, huella)`: comprueba que el enlace vale, suma la descarga y dice qué archivo servir, o por qué no (anulado, caducado, agotado).
 
+## Migración 8 · Lo que ve el público
+
+- Usuario `zoco_escaparate`, sin entrada propia, que solo puede leer cuatro columnas de las tiendas (identificador, organización, estado y borrado).
+- `tienda_publica(tienda)`: dice a qué organización pertenece una tienda y si está publicada, sin dejar ver nada más. Es la puerta de toda la parte pública.
+
+## Migración 9 · Comprar en la tienda pública
+
+- `orders.access_key_hash`: la huella de la clave del enlace con el que quien compra ve su pedido. Única.
+- `cart_items`: como mucho 99 unidades por línea (lo comprueba la propia base de datos).
+
+## Migración 10 · Temas
+
+- `themes`: el aspecto de cada tienda, con la plantilla que usa (`template_key`) y sus ajustes. Cada organización solo ve los suyos y la base de datos no deja tener dos activos en la misma tienda. La plantilla solo puede ser un nombre en minúsculas con guiones.
+
 ## Diseño de las fases 1 a 3
 
 El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 10 del principio suman 97. Las 61 de la fase 1 ya están en la base de datos real (migración 3). Las 26 de las fases 2 y 3 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.

@@ -36,6 +36,11 @@ export interface Tope { nombre: string; maximo: number; segundos: number; /** Si
 export const TOPES = {
   entrada: { nombre: "entrada", maximo: 5, segundos: 60, siFalla: "cerrar" },
   publico: { nombre: "publico", maximo: 120, segundos: 60, siFalla: "abrir" },
+  // La tienda pública: una página de producto pide la tienda, el producto y varias fotos a la vez.
+  escaparate: { nombre: "escaparate", maximo: 900, segundos: 60, siFalla: "abrir" },
+  // El carrito: cada cambio es una petición. Comprar, muchas menos: así nadie llena una tienda de pedidos falsos.
+  carrito: { nombre: "carrito", maximo: 120, segundos: 60, siFalla: "abrir" },
+  compra: { nombre: "compra", maximo: 10, segundos: 600, siFalla: "abrir" },
   // Por persona. Una pantalla del panel hace varias lecturas, y el navegador adelanta las de los enlaces a la vista: 300 se quedaba corto.
   panel: { nombre: "panel", maximo: 600, segundos: 60, siFalla: "abrir" },
   claves: { nombre: "claves", maximo: 600, segundos: 60, siFalla: "abrir" },
@@ -66,7 +71,7 @@ export class Limites {
   }
 }
 
-export interface Mensaje { para: string; asunto: string; texto: string }
+export interface Mensaje { para: string; asunto: string; texto: string; /** A quién van las respuestas, si no es al remitente. */ responderA?: string }
 
 /**
  * Correo saliente. Con SMTP_URL configurado, envía de verdad. Sin él, guarda los mensajes en una bandeja
@@ -90,6 +95,6 @@ export class Correo {
       this.registro.warn(`Correo NO enviado a ${mensaje.para} («${mensaje.asunto}»): falta configurar SMTP_URL.`);
       return;
     }
-    await this.transporte.sendMail({ from: this.cfg.remitente, to: mensaje.para, subject: mensaje.asunto, text: mensaje.texto });
+    await this.transporte.sendMail({ from: this.cfg.remitente, to: mensaje.para, subject: mensaje.asunto, text: mensaje.texto, ...(mensaje.responderA ? { replyTo: mensaje.responderA } : {}) });
   }
 }

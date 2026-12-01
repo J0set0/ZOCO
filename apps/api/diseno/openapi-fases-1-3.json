@@ -4668,6 +4668,60 @@
    }
   },
   "/stores/{storeId}/publish": {
+   "get": {
+    "operationId": "getStoresStoreidPublish",
+    "summary": "Qué le falta a la tienda para publicarla",
+    "tags": [
+     "Tiendas"
+    ],
+    "x-zoco-permiso": "tiendas.ver",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   },
    "post": {
     "operationId": "postStoresStoreidPublish",
     "summary": "Publicar la tienda",
@@ -15260,6 +15314,49 @@
     ]
    }
   },
+  "/templates": {
+   "get": {
+    "operationId": "getTemplates",
+    "summary": "Plantillas que se pueden elegir para una tienda",
+    "tags": [
+     "Diseño"
+    ],
+    "x-zoco-permiso": "sesion",
+    "x-zoco-fase": 2,
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
   "/stores/{storeId}/menus": {
    "get": {
     "operationId": "getStoresStoreidMenus",
@@ -16256,6 +16353,57 @@
        "application/json": {
         "schema": {
          "$ref": "#/components/schemas/Pagina"
+        }
+       }
+      }
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": []
+   }
+  },
+  "/storefront/{storeId}/images/{archivoId}": {
+   "get": {
+    "operationId": "getStorefrontStoreidImagesArchivoid",
+    "summary": "Una foto de un producto a la venta",
+    "tags": [
+     "Tienda pública"
+    ],
+    "x-zoco-permiso": "publico",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "archivoId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
         }
        }
       }
@@ -19189,6 +19337,11 @@
    "nombre": "report.generated",
    "fase": 3,
    "cuando": "Se genera un informe"
+  },
+  {
+   "nombre": "theme.activated",
+   "fase": 2,
+   "cuando": "Cambia el aspecto de una tienda"
   }
  ]
 }

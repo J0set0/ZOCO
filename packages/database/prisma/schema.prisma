@@ -73,6 +73,7 @@ model Organization {
   shippingZones ShippingZone[]
   shippingMethods ShippingMethod[]
   assets Asset[]
+  themes Theme[]
   productCategories ProductCategory[]
   products Product[]
   productCategoryLinks ProductCategoryLink[]
@@ -254,6 +255,7 @@ model Store {
   shippingZones ShippingZone[]
   shippingMethods ShippingMethod[]
   assets Asset[]
+  themes Theme[]
   productCategories ProductCategory[]
   products Product[]
   productCategoryLinks ProductCategoryLink[]
@@ -1671,6 +1673,7 @@ model Order {
   customerNote String? @map("customer_note")
   source String @default("web")
   ip String? @db.Inet
+  accessKeyHash String? @unique @map("access_key_hash")
   placedAt DateTime @default(now()) @map("placed_at") @db.Timestamptz(6)
   paidAt DateTime? @map("paid_at") @db.Timestamptz(6)
   cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(6)
@@ -2178,4 +2181,25 @@ model ExportJob {
   @@index([assetId])
   @@index([createdById])
   @@map("export_jobs")
+}
+
+// Fase 2 · El aspecto de cada tienda: la plantilla con la que se pinta y sus ajustes. Solo uno está activo.
+model Theme {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  name String
+  templateKey String @map("template_key")
+  designTokens Json @default("{}") @map("design_tokens")
+  isActive Boolean @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([id, storeId])
+  @@index([organizationId])
+  @@index([storeId])
+  @@map("themes")
 }

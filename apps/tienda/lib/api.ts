@@ -1,0 +1,87 @@
+// Lo que la tienda pública pregunta a la API de ZOCO. Siempre desde el servidor: el navegador de quien compra solo habla con esta aplicación.
+import "server-only";
+import { cache } from "react";
+import { cookies, headers } from "next/headers";
+
+const BASE = process.env.API_URL ?? "http://localhost:4000";
+export const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// ───────────── Lo que devuelve la API pública ─────────────
+export interface Foto { id: string; url: string; alt: string | null; width: number | null; height: number | null; variantId: string | null }
+export interface Tienda {
+  id: string; name: string; slug: string; kind: string; country: string; language: string; currency: string;
+  branding: { primaryColor: string | null; accentColor: string | null }; contact: { email: string | null; phone: string | null };
+  seo: { title: string | null; description: string | null }; legal: { name: string | null; taxId: string | null; address: string | null };
+  paymentMethods: { id: string; provider: string; name: string; surcharge: string | null }[]; shipsTo: string[]; hasCategories: boolean;
+  shipping: { freeOver: string | null; minDays: number | null; maxDays: number | null } | null;
+}
+export interface Categoria { id: string; parentId: string | null; name: string; slug: string; description: string | null; productCount: number }
+export interface Resumen { id: string; slug: string; title: string; vendor: string | null; delivery: string; price: string; priceMax: string | null; compareAtPrice: string | null; currency: string; available: boolean; image: Foto | null; secondImage: Foto | null; variantCount: number }
+export interface Lista { data: Resumen[]; nextCursor: string | null; total?: number }
+export interface Variante { id: string; title: string | null; isDefault: boolean; options: Record<string, string>; price: string; compareAtPrice: string | null; available: boolean; lowStock: boolean; imageId: string | null }
+export interface Producto {
+  id: string; slug: string; title: string; description: string | null; vendor: string | null; delivery: string; currency: string; seo: { title: string; description: string | null };
+  images: Foto[]; options: { name: string; values: string[] }[]; variants: Variante[]; categories: { name: string; slug: string }[]; related: Resumen[];
+}
+export interface LineaDeCesta { id: string; variantId: string; productSlug: string; title: string; variantTitle: string | null; delivery: string; options: Record<string, string>; image: Foto | null; quantity: number; unitPrice: string; compareAtPrice: string | null; total: string; maxQuantity: number; problem: string | null }
+export interface Cesta { token?: string; currency: string; items: LineaDeCesta[]; itemCount: number; subtotal: string; taxIncluded: string; requiresShipping: boolean }
+export interface FormaDeEnvio { id: string; name: string; carrier: string | null; price: string; minDays: number | null; maxDays: number | null; free: boolean }
+export interface Direccion { name: string; company: string | null; line1: string; line2: string | null; city: string; region: string | null; postalCode: string; country: string; phone: string | null }
+export interface Pedido {
+  number: number; name: string; email: string; placedAt: string; cancelledAt: string | null; status: string; paymentStatus: string; fulfillmentStatus: string; currency: string;
+  items: { title: string; variantTitle: string | null; productSlug: string | null; delivery: string; quantity: number; unitPrice: string; total: string }[];
+  subtotal: string; shippingTotal: string; taxTotal: string; total: string; shippingMethodName: string | null; customerNote: string | null;
+  shippingAddress: Direccion | null; billingAddress: Direccion | null;
+  payment: { provider: string; name: string; status: string; instructions: string | null } | null;
+  shipments: { carrier: string | null; trackingNumber: string | null; trackingUrl: string | null; status: string; shippedAt: string | null; deliveredAt: string | null }[];
+}
+export interface Problema { status: number; code?: string; title: string; detail?: string; errors?: { field: string; message: string }[] }
+export type Respuesta<T> = { ok: true; datos: T } | { ok: false; problema: Problema };
+
+// ───────────── Pedir ─────────────
+/**
+ * Pide algo a la API. Pasa la dirección de internet de quien compra, para que los límites de la API cuenten a cada persona
+ * y no a esta aplicación (la API solo se la cree a quien llama desde el mismo servidor).
+ */
+export async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, extra: Record<string, string> = {}): Promise<Respuesta<T>> {
+  const cabeceras: Record<string, string> = { accept: "application/json", ...extra };
+  const origen = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim();
+  if (origen) cabeceras["x-forwarded-for"] = origen;
+  if (cuerpo !== undefined) cabeceras["content-type"] = "application/json";
+  let r: Response;
+  try {
+    r = await fetch(`${BASE}/api/v1${ruta}`, { method: metodo, headers: cabeceras, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo), cache: "no-store", signal: AbortSignal.timeout(8000) });
+  } catch {
+    return { ok: false, problema: { status: 503, title: "La tienda no responde", detail: "Inténtalo dentro de un momento." } };
+  }
+  const datos = await r.json().catch(() => null);
+  if (!r.ok) return { ok: false, problema: (datos as Problema | null) ?? { status: r.status, title: "Algo no ha ido bien" } };
+  return { ok: true, datos: datos as T };
+}
+
+/** Lee algo de la API. La misma dirección se pide una sola vez por página. Si no existe o falla, devuelve null. */
+const leerUnaVez = cache(async (ruta: string): Promise<unknown> => { const r = await pedir("GET", ruta); return r.ok ? r.datos : null; });
+export const leer = <T>(ruta: string): Promise<T | null> => leerUnaVez(ruta) as Promise<T | null>;
+
+export const leerTienda = (id: string) => (ES_UUID.test(id) ? leer<Tienda>(`/storefront/${id}`) : Promise.resolve(null));
+export const leerCategorias = (id: string) => leer<{ data: Categoria[] }>(`/storefront/${id}/categories`).then((r) => r?.data ?? []);
+
+// ───────────── La cesta de quien mira ─────────────
+/** La cesta va en una cookie que solo lee el servidor, una por tienda. */
+export const COOKIE_DE_CESTA = "zoco_cesta";
+export async function claveDeCesta(tiendaId: string): Promise<string | null> {
+  const valor = (await cookies()).get(`${COOKIE_DE_CESTA}_${tiendaId.replaceAll("-", "")}`)?.value ?? null;
+  return valor && /^[A-Za-z0-9_-]{43}$/.test(valor) ? valor : null;
+}
+export async function guardarCesta(tiendaId: string, clave: string | null): Promise<void> {
+  const nombre = `${COOKIE_DE_CESTA}_${tiendaId.replaceAll("-", "")}`, jar = await cookies();
+  if (!clave) { jar.delete(nombre); return; }
+  const segura = (await headers()).get("x-forwarded-proto") === "https" || process.env.ZOCO_URL_TIENDA?.startsWith("https://") === true;
+  jar.set(nombre, clave, { httpOnly: true, sameSite: "lax", secure: segura, path: "/", maxAge: 30 * 86_400 });
+}
+export const leerCesta = cache(async (tiendaId: string): Promise<Cesta | null> => {
+  const clave = await claveDeCesta(tiendaId);
+  if (!clave) return null;
+  const r = await pedir<Cesta>("GET", `/storefront/${tiendaId}/carts/${clave}`);
+  return r.ok ? r.datos : null;
+});

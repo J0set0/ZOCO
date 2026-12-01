@@ -54,6 +54,31 @@ Probado sobre PostgreSQL. Falta la parte de la API, que llega con las entregas d
 - Ninguna celda de texto empieza por =, +, -, @ ni tabulador (se le pone un apóstrofo): una fórmula escrita en un nombre no se ejecuta al abrir el archivo en Excel.
 - El archivo se puede descargar durante 7 días; después, la API responde que ha caducado.
 
+## Lo que ve el público (entrega 2.1, construida y probada)
+
+- La parte pública de la API no pide entrar y solo lee. Cada petición pasa primero por una operación de la base de datos con su propio usuario (`zoco_escaparate`), que solo puede leer el identificador, la organización, el estado y si está borrada de cada tienda, y responde si está publicada. Solo entonces se leen sus datos, limitados a esa organización.
+- Una tienda sin publicar, archivada, borrada o de otra organización responde «no encontrada», igual que una que no existe. Las direcciones mal escritas también.
+- Nunca salen costes, referencias internas, existencias exactas, el pago de prueba ni datos de otra tienda (probado buscando esos datos en las respuestas).
+- Límite de peticiones propio por dirección de internet (900 por minuto), aparte del de entrar.
+- Las fotos públicas solo son las de productos a la venta; una foto de un borrador o de otra tienda no se ve aunque se conozca su dirección.
+
+## Carrito y compra (entrega 2.2, construida y probada)
+
+- El carrito y el enlace del pedido se abren con una clave al azar de 256 bits; de ella solo se guarda la huella. Una clave inventada, mal escrita, de otra tienda o de un carrito ya pagado responde «no encontrado».
+- Nada de esto lo guarda ningún intermediario (`no-store`).
+- Comprar tiene su propio límite por dirección de internet (10 cada 10 minutos); cambiar el carrito, otro (120 por minuto).
+- El precio, los impuestos y el envío se calculan siempre en el servidor con los datos de ahora; lo que mande el navegador como precio no se usa.
+- Lo que ve quien compra no lleva costes, referencias internas ni datos de otros pedidos (probado buscando esos datos en las respuestas).
+- Dos compras a la vez por lo último que queda: una sale y la otra no; dos compras a la vez con el mismo correo crean un solo cliente (probado).
+
+## La tienda pública (entrega 2.3, construida y probada)
+
+- La tienda solo habla con la API pública y siempre desde su servidor. La clave de la cesta va en una cookie que el navegador no puede leer (`HttpOnly`, `SameSite=Lax`, cifrada si la tienda va por https).
+- Los cambios (añadir, cambiar la cesta, hacer el pedido) son acciones del servidor de Next.js, que rechazan las peticiones que llegan desde otra web.
+- La página del pedido lleva su clave en la dirección: no se indexa y no se pasa a otras webs al salir de ella (`Referrer-Policy: no-referrer`).
+- Cabeceras en todas las páginas: `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin` y sin cámara, micrófono ni ubicación.
+- Lo que se escribe en la plantilla o en los datos de la tienda se pinta siempre como texto, nunca como código.
+
 ## Lo que entra en cada fase
 
 | Fase | Medida |

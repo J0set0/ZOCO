@@ -44,6 +44,18 @@ Los mensajes de error salen en español e indican dónde está el fallo.
 - `formatVersion` es la versión del formato (ahora 1.0). Un cambio que rompa plantillas antiguas sube a 2.0 y lleva su conversor.
 - `metadata.version` es la versión de cada plantilla (1.0.0, 1.1.0…).
 
+## El motor (entrega 2.3)
+
+La aplicación de las tiendas (`apps/tienda`) pinta una plantilla así:
+
+- Cada página de la tienda busca su página en la plantilla (inicio, colección, categoría, producto, cesta, pago, pedido, aviso legal, privacidad) y pinta sus secciones en el orden que dice la plantilla.
+- Cada tipo de sección tiene su pieza en `componentes/secciones/index.tsx`. Una sección de un tipo que la tienda no conoce no se pinta, y una prueba comprueba que todas las de la plantilla tienen la suya.
+- Los datos salen siempre de la tienda real (productos, categorías, envíos, formas de pago, datos de quien vende). Si una sección no tiene datos (sin categorías, sin descripción), no se pinta, en lugar de enseñar un texto de ejemplo.
+- Los colores de la plantilla se convierten en variables de CSS. El color de la marca de la tienda sustituye al acento solo si se lee bien con letra blanca encima.
+- Tipos de sección que entiende: `heroe`, `intro`, `categorias`, `rejilla-productos`, `promesa`, `coleccion`, `ficha-producto` (con `galeria`, `precio`, `opciones`, `boton-compra`, `garantias` y `detalles`), `relacionados`, `cesta`, `pago`, `pedido`, `texto-legal` y `no-encontrada`.
+
+La primera plantilla con motor es **Lujo sereno** (`apps/tienda/plantillas/lujo-sereno.json`). Las otras siete de la maqueta llegan en la entrega 2.4, y elegir y ajustar la plantilla de cada tienda desde el panel, con la 2.5.
+
 ## Lo que viene
 
 | Fase | Qué se añade |

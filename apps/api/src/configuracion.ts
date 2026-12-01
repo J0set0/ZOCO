@@ -10,6 +10,8 @@ export interface Configuracion {
   secreto: string;
   /** Dirección pública del panel. Si empieza por https, las cookies solo viajan cifradas. */
   urlPanel: string;
+  /** Dirección pública de las tiendas (la aplicación que las pinta). Con ella se hacen los enlaces de los correos a quien compra. */
+  urlTienda: string;
   /** Código que hay que escribir para crear la primera cuenta. Sin él no se puede hacer la instalación inicial. */
   codigoDeInstalacion: string | null;
   /** Servidor de correo saliente (smtp://usuario:clave@servidor:587). Sin él, los correos no salen. */
@@ -41,6 +43,7 @@ export function leerConfiguracion(entorno: NodeJS.ProcessEnv = process.env): Con
     version: versionDelPaquete(),
     secreto,
     urlPanel,
+    urlTienda: (entorno.ZOCO_URL_TIENDA ?? "http://localhost:3100").replace(/\/$/, ""),
     codigoDeInstalacion: entorno.ZOCO_CODIGO_INSTALACION?.trim() || null,
     smtp: entorno.SMTP_URL?.trim() || null,
     remitente: entorno.CORREO_REMITENTE ?? "ZOCO <no-responder@localhost>",

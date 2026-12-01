@@ -95,7 +95,8 @@ export function Pagos({ tienda, formas, puedo }: { tienda: Tienda; formas: Forma
             <Campo id="displayName" etiqueta="Nombre que verá el cliente" defaultValue={hoja.forma.displayName} error={errorDe(problema, "displayName")} maxLength={60} autoComplete="off" required />
             {hoja.forma.provider === "transferencia" ? <Area id="instructions" etiqueta="Instrucciones para el cliente" defaultValue={hoja.forma.config.instructions ?? ""} error={errorDe(problema, "config.instructions")} maxLength={1000} rows={4}
               placeholder="Por ejemplo: haz la transferencia a la cuenta ES00 … e indica el número de pedido en el concepto." ayuda="Se enseñan al terminar el pedido. Aquí va la cuenta a la que debe pagar." /> : null}
-            {hoja.forma.provider === "contra_reembolso" ? <Campo id="surcharge" etiqueta={`Recargo por pagar al recibir (${tienda.defaultCurrency})`} defaultValue={aCampoDeImporte(hoja.forma.config.surcharge ?? null)} error={malo || errorDe(problema, "config.surcharge")} inputMode="decimal" autoComplete="off" placeholder="Opcional" /> : null}
+            {hoja.forma.provider === "contra_reembolso" ? <Campo id="surcharge" etiqueta={`Recargo por pagar al recibir (${tienda.defaultCurrency})`} defaultValue={aCampoDeImporte(hoja.forma.config.surcharge ?? null)} error={malo || errorDe(problema, "config.surcharge")} inputMode="decimal" autoComplete="off" placeholder="Opcional"
+              ayuda="En los pedidos de la tienda online se suma a los gastos de envío, con su mismo impuesto." /> : null}
             <div className="pie">
               <button type="button" className="btn" onClick={cerrar}>Cancelar</button>
               <button type="submit" className="btn principal" disabled={ocupado}>{ocupado ? "Guardando…" : "Guardar"}</button>

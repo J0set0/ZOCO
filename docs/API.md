@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**291 direcciones**: 1 ya construida, 181 de la fase 1, 83 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**294 direcciones**: 1 ya construida, 181 de la fase 1, 86 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -114,6 +114,7 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | POST | `/stores/{storeId}/domains/{dominioId}/verify` | Comprobar que el dominio apunta a la tienda | `tiendas.gestionar` | 2 |  |
 | POST | `/stores/{storeId}/domains/{dominioId}/primary` | Hacer principal un dominio | `tiendas.gestionar` | 2 |  |
 | GET | `/stores/{storeId}/publications` | Historial de publicaciones de la tienda | `tiendas.ver` | 2 | Por páginas |
+| GET | `/stores/{storeId}/publish` | Qué le falta a la tienda para publicarla | `tiendas.ver` | 2 |  |
 | POST | `/stores/{storeId}/publish` | Publicar la tienda | `tiendas.publicar` | 2 | No se repite |
 | POST | `/stores/{storeId}/unpublish` | Retirar la tienda de internet | `tiendas.publicar` | 2 |  |
 | POST | `/stores/{storeId}/publications/{publicacionId}/restore` | Volver a una publicación anterior | `tiendas.publicar` | 2 | No se repite |
@@ -315,6 +316,7 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | PATCH | `/stores/{storeId}/sections/{seccionId}` | Cambiar una sección guardada | `diseno.editar` | 2 |  |
 | DELETE | `/stores/{storeId}/sections/{seccionId}` | Borrar una sección guardada | `diseno.editar` | 2 |  |
 | GET | `/components` | Catálogo de piezas para montar páginas | Quien haya entrado | 2 |  |
+| GET | `/templates` | Plantillas que se pueden elegir para una tienda | Quien haya entrado | 2 |  |
 | GET | `/stores/{storeId}/menus` | Lista de menús | `tiendas.ver` | 2 | Por páginas |
 | POST | `/stores/{storeId}/menus` | Crear un menú | `diseno.editar` | 2 |  |
 | GET | `/stores/{storeId}/menus/{menuId}` | Ver un menú | `tiendas.ver` | 2 |  |
@@ -337,6 +339,7 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | GET | `/storefront/{storeId}/products/{slug}` | Un producto a la venta | Cualquiera | 2 |  |
 | GET | `/storefront/{storeId}/categories` | Categorías de la tienda | Cualquiera | 2 |  |
 | GET | `/storefront/{storeId}/categories/{slug}` | Una categoría con sus productos | Cualquiera | 2 | Por páginas |
+| GET | `/storefront/{storeId}/images/{archivoId}` | Una foto de un producto a la venta | Cualquiera | 2 |  |
 | POST | `/storefront/{storeId}/carts` | Crear un carrito | Cualquiera | 2 |  |
 | GET | `/storefront/{storeId}/carts/{cartToken}` | Ver un carrito con sus importes calculados | Cualquiera | 2 |  |
 | POST | `/storefront/{storeId}/carts/{cartToken}/items` | Añadir un producto al carrito | Cualquiera | 2 |  |
@@ -463,3 +466,4 @@ Lo que la plataforma anuncia por dentro cuando pasa algo, para que otras partes 
 | `download.granted` | Se entrega un producto digital | 1 |
 | `alert.raised` | Se levanta una alerta | 3 |
 | `report.generated` | Se genera un informe | 3 |
+| `theme.activated` | Cambia el aspecto de una tienda | 2 |

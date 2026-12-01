@@ -29,6 +29,32 @@ const euros = (c: number): string => (c / 100).toFixed(2);
 const enOrden = () => { let t = Date.now(); return () => new Date(t++); };
 type Fila = { id: string; number: bigint; subtotal: Decimal; discountTotal: Decimal; shippingTotal: Decimal; taxTotal: Decimal; total: Decimal; customer: { firstName: string | null; lastName: string | null; anonymizedAt: Date | null } | null };
 
+export type LineaParaEnvio = { bruto: number; tipo: number; cantidad: number; v: { weightGrams: number | null; product: { delivery: string } } };
+export const FORMA_DE_ENVIO = { id: true, name: true, carrier: true, price: true, freeOver: true, minOrderAmount: true, maxOrderAmount: true, minWeightGrams: true, maxWeightGrams: true, minDays: true, maxDays: true, isEnabled: true, zone: { select: { countries: true } } } as const;
+type FormaDeEnvio = { name: string; price: Decimal; freeOver: Decimal | null; minOrderAmount: Decimal | null; maxOrderAmount: Decimal | null; minWeightGrams: number | null; maxWeightGrams: number | null; isEnabled: boolean; zone: { countries: string[] } };
+/**
+ * Lo que cuesta mandar unas líneas con una forma de envío, y el impuesto que lleva ese importe (en céntimos), o por qué no vale.
+ * El envío sigue al género: lleva el mismo impuesto que los productos y, si los hay con tipos distintos, se reparte en proporción a lo que pesa cada uno en el pedido.
+ */
+export function costeDeEnvio(f: FormaDeEnvio, pais: string | undefined, lineas: LineaParaEnvio[], conImpuestos: boolean): { importe: number; impuesto: number } | { motivo: string } {
+  if (!f.isEnabled) return { motivo: `«${f.name}» está desactivada en esta tienda` };
+  if (!pais) return { motivo: "Para cobrar un envío hace falta la dirección adonde va" };
+  if (!f.zone.countries.includes(pais)) return { motivo: `«${f.name}» no llega a ${nombreDePais(pais) ?? pais}` };
+  const queSeEnvia = lineas.filter((l) => l.v.product.delivery === "shipped");
+  if (queSeEnvia.length === 0) return { motivo: "Este pedido no lleva nada que se envíe" };
+  const productos = lineas.reduce((n, l) => n + l.bruto, 0), gramos = queSeEnvia.reduce((n, l) => n + (l.v.weightGrams ?? 0) * l.cantidad, 0);
+  const [min, max] = [f.minOrderAmount ? centimos(f.minOrderAmount) : null, f.maxOrderAmount ? centimos(f.maxOrderAmount) : null];
+  if ((min !== null && productos < min) || (max !== null && productos > max)) return { motivo: `«${f.name}» es para pedidos ${min !== null && max !== null ? `de entre ${euros(min)} y ${euros(max)}` : min !== null ? `desde ${euros(min)}` : `de hasta ${euros(max!)}`}`.replaceAll(".", ",") };
+  if ((f.minWeightGrams !== null && gramos < f.minWeightGrams) || (f.maxWeightGrams !== null && gramos > f.maxWeightGrams)) return { motivo: `«${f.name}» no admite un paquete de ${gramos.toLocaleString("es-ES")} g` };
+  const importe = f.freeOver && productos >= centimos(f.freeOver) ? 0 : centimos(f.price);
+  return { importe, impuesto: impuestoQueLleva(importe, lineas, conImpuestos) };
+}
+/** El impuesto de un importe que acompaña al género (envío, recargo), repartido según lo que pesa cada línea en el pedido. */
+export function impuestoQueLleva(importe: number, lineas: { bruto: number; tipo: number }[], conImpuestos: boolean): number {
+  const productos = lineas.reduce((n, l) => n + l.bruto, 0);
+  return productos === 0 ? 0 : Math.round(lineas.reduce((n, l) => { const parte = importe * (l.bruto / productos); return n + (conImpuestos ? parte - parte / (1 + l.tipo) : parte * l.tipo); }, 0));
+}
+
 @Injectable()
 export class PedidosServicio {
   constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio, private readonly existencias: ExistenciasServicio, private readonly facturas: FacturasServicio, private readonly archivos: ArchivosServicio) {}
@@ -117,6 +143,19 @@ export class PedidosServicio {
   async crear(quien: Quien, tiendaId: string, datos: DatosDePedido) {
     return this.bd.con(contextoDe(quien), async (tx) => {
       const tienda = await this.tiendas.abrir(tx, quien, tiendaId, true);
+      const p = await this.montar(tx, quien, tiendaId, tienda, datos, { origen: "manual", nota: "Pedido creado a mano desde el panel" });
+      await anotar(tx, quien, "pedido.crear", "pedido", p.id, { numero: Number(p.number), total: p.total }, tiendaId);
+      return this.entero(tx, tiendaId, p.id, quien);
+    });
+  }
+
+  /**
+   * Monta un pedido dentro de una transacción ya abierta: comprueba productos y precios, calcula impuestos y envío, le da número,
+   * guarda líneas y direcciones y aparta el género. Lo usan el panel (pedido a mano) y la tienda pública (al pagar el carrito).
+   */
+  async montar(tx: Tx, quien: Quien, tiendaId: string, tienda: { defaultCurrency: string; country: string; pricesIncludeTax: boolean }, datos: DatosDePedido,
+    como: { origen: "manual" | "web"; nota: string; cartId?: string; ip?: string | null; claveDeAcceso?: string; soloALaVenta?: boolean; recargo?: { nombre: string; importe: number } }) {
+    {
       let correo = datos.email ?? "";
       if (datos.customerId) {
         const c = await tx.customer.findFirst({ where: { id: datos.customerId, storeId: tiendaId, deletedAt: null, anonymizedAt: null }, select: { email: true } });
@@ -135,7 +174,8 @@ export class PedidosServicio {
         const v = variantes.find((x) => x.id === l.variantId);
         if (!v) { errores.push({ field: `items.${i}.variantId`, message: "Ese producto no existe en esta tienda" }); return []; }
         const nombre = v.title === "Única" ? v.product.title : `${v.product.title} · ${v.title}`;
-        if (v.product.status === "archived") { errores.push({ field: `items.${i}.variantId`, message: `«${nombre}» está archivado: recupéralo para venderlo` }); return []; }
+        if (v.product.status === "archived") { errores.push({ field: `items.${i}.variantId`, message: como.soloALaVenta ? `«${nombre}» ya no está a la venta` : `«${nombre}» está archivado: recupéralo para venderlo` }); return []; }
+        if (como.soloALaVenta && v.product.status !== "active") { errores.push({ field: `items.${i}.variantId`, message: `«${nombre}» ya no está a la venta` }); return []; }
         const precio = precios.find((p) => p.variantId === v.id);
         if (l.unitPrice === undefined && !precio) { errores.push({ field: `items.${i}.unitPrice`, message: `«${nombre}» no tiene precio en ${tienda.defaultCurrency}: escribe a cuánto se vende` }); return []; }
         const unidad = centimos(l.unitPrice ?? precio!.amount), bruto = unidad * l.quantity;
@@ -144,7 +184,10 @@ export class PedidosServicio {
         return [{ i, v, nombre, unidad, bruto, tipo, impuesto, total: tienda.pricesIncludeTax ? bruto : bruto + impuesto, coste: precio?.costAmount ?? null, cantidad: l.quantity }];
       });
       if (errores.length) throw noValido(errores);
-      const envio = datos.shippingMethodId ? await this.gastosDeEnvio(tx, tiendaId, datos.shippingMethodId, datos.shippingAddress?.country, lineas, tienda.pricesIncludeTax) : null;
+      let envio = datos.shippingMethodId ? await this.gastosDeEnvio(tx, tiendaId, datos.shippingMethodId, datos.shippingAddress?.country, lineas, tienda.pricesIncludeTax) : null;
+      // El recargo de una forma de pago (el del contra reembolso) va con el envío y lleva su mismo impuesto.
+      if (envio && como.recargo && como.recargo.importe > 0)
+        envio = { nombre: `${envio.nombre} · ${como.recargo.nombre}`, importe: envio.importe + como.recargo.importe, impuesto: envio.impuesto + impuestoQueLleva(como.recargo.importe, lineas, tienda.pricesIncludeTax) };
 
       // Los números van seguidos dentro de la tienda: se pide turno para que dos pedidos a la vez no cojan el mismo.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"zoco.pedido." + tiendaId}))`;
@@ -154,39 +197,27 @@ export class PedidosServicio {
       const total = euros(suma("total") + (envio ? envio.importe + (tienda.pricesIncludeTax ? 0 : envio.impuesto) : 0));
       const p = await tx.order.create({ data: { ...base, customerId: datos.customerId ?? null, number: numero, email: correo, currency: tienda.defaultCurrency, pricesIncludeTax: tienda.pricesIncludeTax,
         subtotal: euros(suma("bruto")), taxTotal: euros(suma("impuesto") + (envio?.impuesto ?? 0)), shippingTotal: euros(envio?.importe ?? 0), shippingMethodName: envio?.nombre ?? null, total,
-        customerNote: datos.customerNote ?? null, source: "manual" }, select: { id: true } });
+        customerNote: datos.customerNote ?? null, source: como.origen, cartId: como.cartId ?? null, ip: como.ip ?? null, accessKeyHash: como.claveDeAcceso ?? null }, select: { id: true } });
       await tx.orderItem.createMany({ data: lineas.map((l) => ({ ...base, orderId: p.id, variantId: l.v.id, productTitle: l.v.product.title, variantTitle: l.v.title === "Única" ? null : l.v.title, sku: l.v.sku, delivery: l.v.product.delivery,
         quantity: l.cantidad, unitPrice: euros(l.unidad), unitCost: l.coste, taxRate: l.tipo.toFixed(4), taxAmount: euros(l.impuesto), total: euros(l.total), createdAt: alta() })) });
       for (const [clase, d] of [["shipping", datos.shippingAddress], ["billing", datos.billingAddress ?? datos.shippingAddress]] as const)
         if (d) await tx.orderAddress.create({ data: { ...base, orderId: p.id, kind: clase, name: d.name, company: d.company ?? null, taxId: d.taxId ?? null, line1: d.line1, line2: d.line2 ?? null, city: d.city, region: d.region ?? null, postalCode: d.postalCode, country: d.country, phone: d.phone ?? null } });
       for (const l of lineas) if (l.v.trackInventory) await this.apartar(tx, quien, tiendaId, p.id, l.i, l.v.id, l.cantidad, l.nombre);
-      await this.apuntar(tx, quien, tiendaId, p.id, null, "pending", "Pedido creado a mano desde el panel");
-      await anotar(tx, quien, "pedido.crear", "pedido", p.id, { numero: Number(numero), total }, tiendaId);
-      await anunciar(tx, quien, "order.created", "order", p.id, { number: Number(numero) }, tiendaId);
-      return this.entero(tx, tiendaId, p.id, quien);
-    });
+      await this.apuntar(tx, quien, tiendaId, p.id, null, "pending", como.nota);
+      await anunciar(tx, quien, "order.created", "order", p.id, { number: Number(numero), source: como.origen }, tiendaId);
+      return { id: p.id, number: numero, total };
+    }
   }
 
   /**
-   * Lo que cuesta mandar un pedido con una forma de envío de la tienda, y el impuesto que lleva ese importe.
-   * El envío sigue al género: lleva el mismo impuesto que los productos y, si los hay con tipos distintos, se reparte en proporción a lo que pesa cada uno en el pedido.
+   * Lo que cuesta mandar un pedido con una forma de envío de la tienda (ver costeDeEnvio).
    */
-  private async gastosDeEnvio(tx: Tx, tiendaId: string, formaId: string, pais: string | undefined, lineas: { bruto: number; tipo: number; cantidad: number; v: { weightGrams: number | null; product: { delivery: string } } }[], conImpuestos: boolean) {
-    const mal = (message: string) => noValido([{ field: "shippingMethodId", message }]);
-    const f = await tx.shippingMethod.findFirst({ where: { id: formaId, storeId: tiendaId }, select: { name: true, price: true, freeOver: true, minOrderAmount: true, maxOrderAmount: true, minWeightGrams: true, maxWeightGrams: true, isEnabled: true, zone: { select: { countries: true } } } });
-    if (!f) throw mal("Esa forma de envío no existe en esta tienda");
-    if (!f.isEnabled) throw mal(`«${f.name}» está desactivada en esta tienda`);
-    if (!pais) throw mal("Para cobrar un envío hace falta la dirección adonde va");
-    if (!f.zone.countries.includes(pais)) throw mal(`«${f.name}» no llega a ${nombreDePais(pais) ?? pais}`);
-    const queSeEnvia = lineas.filter((l) => l.v.product.delivery === "shipped");
-    if (queSeEnvia.length === 0) throw mal("Este pedido no lleva nada que se envíe");
-    const productos = lineas.reduce((n, l) => n + l.bruto, 0), gramos = queSeEnvia.reduce((n, l) => n + (l.v.weightGrams ?? 0) * l.cantidad, 0);
-    const [min, max] = [f.minOrderAmount ? centimos(f.minOrderAmount) : null, f.maxOrderAmount ? centimos(f.maxOrderAmount) : null];
-    if ((min !== null && productos < min) || (max !== null && productos > max)) throw mal(`«${f.name}» es para pedidos ${min !== null && max !== null ? `de entre ${euros(min)} y ${euros(max)}` : min !== null ? `desde ${euros(min)}` : `de hasta ${euros(max!)}`}`.replaceAll(".", ","));
-    if ((f.minWeightGrams !== null && gramos < f.minWeightGrams) || (f.maxWeightGrams !== null && gramos > f.maxWeightGrams)) throw mal(`«${f.name}» no admite un paquete de ${gramos.toLocaleString("es-ES")} g`);
-    const importe = f.freeOver && productos >= centimos(f.freeOver) ? 0 : centimos(f.price);
-    const impuesto = productos === 0 ? 0 : Math.round(lineas.reduce((n, l) => { const parte = importe * (l.bruto / productos); return n + (conImpuestos ? parte - parte / (1 + l.tipo) : parte * l.tipo); }, 0));
-    return { nombre: f.name, importe, impuesto };
+  private async gastosDeEnvio(tx: Tx, tiendaId: string, formaId: string, pais: string | undefined, lineas: LineaParaEnvio[], conImpuestos: boolean) {
+    const f = await tx.shippingMethod.findFirst({ where: { id: formaId, storeId: tiendaId }, select: FORMA_DE_ENVIO });
+    if (!f) throw noValido([{ field: "shippingMethodId", message: "Esa forma de envío no existe en esta tienda" }]);
+    const r = costeDeEnvio(f, pais, lineas, conImpuestos);
+    if ("motivo" in r) throw noValido([{ field: "shippingMethodId", message: r.motivo }]);
+    return { nombre: f.name, ...r };
   }
 
   /** Cancelar suelta el género apartado. Un pedido cobrado no se cancela sin devolver antes el dinero. */

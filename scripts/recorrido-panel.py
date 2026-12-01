@@ -480,6 +480,11 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.reload(wait_until="networkidle")
     comprobar(await pag.input_value("#slug") == f"bici-sur-{ancho}" and await pag.is_checked("input[name=idiomas][value=en]") and await pag.input_value("#supportEmail") == "hola@bicisur.es", "Lo guardado sigue ahí al volver a cargar", ancho)
     await medir(pag, ancho, "tienda-general-guardada")
+    publicacion = pag.locator("section.tarjeta:has(h2:text-is('Publicación'))")
+    texto = await publicacion.inner_text()
+    comprobar(all(t in texto for t in ["Mientras está en borrador nadie de fuera la ve", "Pon a la venta al menos un producto", "Activa la transferencia", "hola@bicisur.es"])
+              and await publicacion.locator(".marca-req.aviso").count() >= 2 and await publicacion.locator("button:has-text('Publicar la tienda')").is_disabled(),
+              "Una tienda recién creada dice qué le falta para publicarla y todavía no deja publicar", ancho)
 
     # Impuestos
     await pag.click(".pestanas >> text=Impuestos"); await pag.wait_for_url("**/impuestos")
@@ -1187,6 +1192,59 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.goto(f"{BASE}/productos/existencias?tienda={tienda}", wait_until="networkidle")
     comprobar(await sale("Venta") and "apartadas para pedidos" not in await pag.inner_text("main"), "Al cancelar, lo apartado para ese pedido vuelve a estar disponible", ancho)
 
+    # ───── Publicar la tienda: con todo lo que pide se abre al público; retirada, deja de verse ─────
+    await pag.goto(f"{BASE}/tiendas/{tienda}", wait_until="networkidle")
+    publicacion = pag.locator("section.tarjeta:has(h2:text-is('Publicación'))")
+    comprobar(await publicacion.locator(".marca-req.bien").count() == 5 and await publicacion.locator(".marca-req.aviso").count() == 0 and await publicacion.locator("button:has-text('Publicar la tienda')").is_enabled(),
+              "Con producto, cobro, envío, datos fiscales y correo, la lista para publicar sale entera hecha y deja publicar", ancho)
+    await medir(pag, ancho, "tienda-lista-para-publicar")
+    fuera = await nav.new_context(locale="es-ES")
+    r = await fuera.request.get(f"{BASE}/api/v1/storefront/{tienda}/products")
+    comprobar(r.status == 404, "Antes de publicarla, quien no ha entrado no ve nada de la tienda", ancho)
+    await publicacion.locator("button:has-text('Publicar la tienda')").click(); await pag.wait_for_selector(".hoja")
+    comprobar(await sale_en_hoja("¿Publicar la tienda?", "cualquiera podrá ver los productos"), "Antes de publicar se explica qué pasa y que se puede retirar", ancho)
+    await medir(pag, ancho, "hoja-publicar-tienda", completa=False)
+    await pag.click(".hoja .btn.principal"); await aviso("Tienda publicada")
+    comprobar(await sale("Abierta al público desde el", "Retirar de internet") and "Publicada" in await pag.inner_text(".cabecera"), "Publicada: la cabecera y la tarjeta lo dicen, y ofrece retirarla", ancho)
+    await medir(pag, ancho, "tienda-publicada")
+    r = await fuera.request.get(f"{BASE}/api/v1/storefront/{tienda}/products")
+    datos = await r.json() if r.ok else {}
+    comprobar(r.status == 200 and datos.get("total", 0) >= 1 and all("costAmount" not in json.dumps(p) for p in datos.get("data", [])),
+              "Publicada, quien no ha entrado ve sus productos con precio y sin nada interno", ancho)
+    # Una compra desde fuera, por la API pública: llega al panel como pedido de la tienda online.
+    E = f"{BASE}/api/v1/storefront/{tienda}"
+    publica = await (await fuera.request.get(E)).json()
+    carrito = (await (await fuera.request.post(E + "/carts")).json())["token"]
+    ficha = await (await fuera.request.get(f"{E}/products/{datos['data'][0]['slug']}")).json()
+    variante = next(v for v in ficha["variants"] if v["available"])
+    r = await fuera.request.post(f"{E}/carts/{carrito}/items", data={"variantId": variante["id"], "quantity": 1})
+    envio = (await (await fuera.request.get(f"{E}/carts/{carrito}/shipping-options?country=ES")).json())["data"][0]
+    transferencia = next(f for f in publica["paymentMethods"] if f["provider"] == "transferencia")
+    r = await fuera.request.post(f"{E}/carts/{carrito}/checkout", data={"email": f"compradora-{ancho}@ejemplo.es", "paymentMethodId": transferencia["id"], "shippingMethodId": envio["id"],
+        "shippingAddress": {"name": "Marta Sánchez Prieto", "line1": "Calle del Rosario, 8", "city": "La Solana", "postalCode": "13240", "country": "ES"}})
+    compra = await r.json()
+    comprobar(r.status == 201 and compra["order"]["payment"]["status"] == "pending", "Desde fuera se llena un carrito y se paga por transferencia", ancho)
+    await pag.goto(f"{BASE}/pedidos?tienda={tienda}", wait_until="networkidle")
+    comprobar(await sale(compra["order"]["name"] + " · Marta Sánchez Prieto"), "El pedido de la tienda online sale en la lista de pedidos", ancho)
+    de_la_web = (await api(pag, "GET", f"/stores/{tienda}/orders?q=compradora-{ancho}"))["datos"]["data"][0]["id"]
+    await pag.goto(f"{BASE}/pedidos/{tienda}/{de_la_web}", wait_until="networkidle")
+    comprobar(await sale("Marta Sánchez Prieto", "Desde", "La tienda online", "Hecho el", "Pedido hecho en la tienda online", "Confirmar que ha llegado el dinero"), "El pedido de la tienda online llega al panel diciendo de dónde viene, con su cliente y su cobro a la espera", ancho)
+    await medir(pag, ancho, "pedido-de-la-tienda-online")
+    # La compradora se arrepiente y llama: se cancela en el panel y su enlace lo dice.
+    await pag.click("text=Cancelar el pedido"); await pag.wait_for_selector(".hoja")
+    await pag.click(".hoja #reason"); await pag.keyboard.type("Lo ha pedido la clienta por teléfono", delay=10)
+    await pag.click(".hoja .btn.principal"); await aviso("Pedido cancelado")
+    visto = await (await fuera.request.get(f"{E}/orders/{compra['orderToken']}")).json()
+    comprobar(visto["status"] == "cancelled" and visto["name"] == compra["order"]["name"], "Con su enlace, quien compró ve que su pedido está cancelado", ancho)
+    await pag.goto(f"{BASE}/tiendas/{tienda}", wait_until="networkidle")
+    await pag.click("text=Retirar de internet"); await pag.wait_for_selector(".hoja")
+    await medir(pag, ancho, "hoja-retirar-tienda", completa=False)
+    await pag.click(".hoja .btn.principal"); await aviso("Tienda retirada de internet")
+    comprobar(await sale("Mientras está en borrador nadie de fuera la ve") and "Borrador" in await pag.inner_text(".cabecera"), "Retirada, vuelve a borrador", ancho)
+    r = await fuera.request.get(f"{BASE}/api/v1/storefront/{tienda}")
+    comprobar(r.status == 404, "Retirada, deja de verse al momento", ancho)
+    await fuera.close()
+
     # ───── Envíos por partes: un pedido de dos unidades sale en dos paquetes ─────
     t_id, p_id = re.search(r"/pedidos/([0-9a-f-]{36})/([0-9a-f-]{36})$", ficha_pedido).groups()
     linea = (await api(pag, "GET", f"/stores/{t_id}/orders/{p_id}"))["datos"]["items"][0]
@@ -1273,7 +1331,8 @@ async def recorrido(nav, ancho, alto, primera):
               and correo_cliente not in del_borrado and "Calle Real" not in del_borrado and "Llamar antes" not in del_borrado and "54,95 €" in del_borrado, "El pedido de un cliente borrado conserva sus importes, sin su nombre, su correo, sus señas ni su nota", ancho)
     await medir(pag, ancho, "pedido-de-cliente-borrado")
     await pag.goto(f"{BASE}/clientes?tienda={tienda}", wait_until="networkidle")
-    comprobar("Aún no hay clientes" in await pag.inner_text("main"), "El cliente borrado ya no sale en la lista", ancho)
+    lista_clientes = await pag.inner_text("main")
+    comprobar("Ortega" not in lista_clientes and "Marta Sánchez Prieto" in lista_clientes, "El cliente borrado ya no sale en la lista; la que compró en la tienda online, sí", ancho)
     await pag.goto(f"{BASE}/clientes/{tienda}/00000000-0000-4000-8000-000000000000", wait_until="networkidle")
     comprobar("Página no encontrada" in await pag.inner_text("body"), "Un cliente que no existe da «no encontrado»", ancho)
 

@@ -68,12 +68,6 @@ ALTER TABLE "translations" FORCE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "translations" TO zoco_app;
 CREATE POLICY translations_propia ON "translations" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
 
--- themes · Temas de cada tienda: colores, tipografías y medidas. Solo uno está activo
-ALTER TABLE "themes" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "themes" FORCE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE, DELETE ON "themes" TO zoco_app;
-CREATE POLICY themes_propia ON "themes" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
-CREATE UNIQUE INDEX "themes_un_tema_activo" ON "themes" ("store_id") WHERE "is_active";
 
 -- components · Catálogo de piezas con las que se montan las páginas. Las de sistema las ven todas las organizaciones
 ALTER TABLE "components" ENABLE ROW LEVEL SECURITY;

@@ -1,0 +1,96 @@
+// Hacer el pedido y verlo después con su enlace.
+import { notFound } from "next/navigation";
+import { formasDeEnvio } from "../../app/[tienda]/acciones";
+import { leer, leerCesta, type Pedido as DatosDePedido } from "../../lib/api";
+import { aFecha, euros, nombreDePais } from "../../lib/formato";
+import { texto, type Seccion } from "../../lib/plantilla";
+import { Pago as Formulario } from "../cliente/Pago";
+import { Icono } from "../Iconos";
+import type { Contexto } from "./Inicio";
+
+export async function Pago({ s, c }: { s: Seccion; c: Contexto }) {
+  const cesta = await leerCesta(c.t.id);
+  const validas = cesta?.items.filter((l) => !l.problem) ?? [];
+  if (!cesta || !validas.length || validas.length !== cesta.items.length) {
+    return (
+      <div className="contenedor vacio">
+        <h1 className="serif">{texto(s.props, "titulo", "Hacer el pedido")}</h1>
+        <p>{cesta?.items.length ? "Hay algo en tu cesta que no se puede comprar así. Revísalo antes de seguir." : "Tu cesta está vacía."}</p>
+        <a className="boton" href={`${c.base}/${cesta?.items.length ? "cesta" : "coleccion"}`}>{cesta?.items.length ? "Revisar la cesta" : "Ver la colección"}</a>
+      </div>
+    );
+  }
+  const pais = c.t.shipsTo.includes(c.t.country) ? c.t.country : c.t.shipsTo[0] ?? c.t.country;
+  const formas = cesta.requiresShipping ? await formasDeEnvio(c.t.id, pais) : [];
+  return (
+    <div className="contenedor">
+      <nav className="migas" aria-label="Estás en"><a href={`${c.base}/cesta`}>Tu cesta</a> / <span aria-current="page">Hacer el pedido</span></nav>
+      <h1 className="serif titulo-pago">{texto(s.props, "titulo", "Hacer el pedido")}</h1>
+      <Formulario t={c.t} cesta={cesta} base={c.base} formasIniciales={formas} />
+    </div>
+  );
+}
+
+const ESTADO: Record<string, string> = { pending: "Recibido", confirmed: "Confirmado", processing: "Preparándose", completed: "Completado", cancelled: "Cancelado" };
+const DE_PAGO: Record<string, string> = { unpaid: "Sin pagar", paid: "Pagado", partially_refunded: "Devuelto en parte", refunded: "Devuelto", failed: "Pago fallido" };
+const DE_ENVIO: Record<string, string> = { shipped: "Ha salido", in_transit: "En camino", delivered: "Entregado", failed: "No se pudo entregar" };
+
+export async function Pedido({ c, clave, nuevo }: { s: Seccion; c: Contexto; clave: string; nuevo: boolean }) {
+  const p = /^[A-Za-z0-9_-]{43}$/.test(clave) ? await leer<DatosDePedido>(`/storefront/${c.t.id}/orders/${clave}`) : null;
+  if (!p) notFound();
+  const d = p.shippingAddress ?? p.billingAddress;
+  const pendiente = p.payment?.status === "pending" && p.status !== "cancelled";
+  return (
+    <div className="contenedor pedido">
+      {nuevo && p.status !== "cancelled" ? (
+        <div className="gracias">
+          <Icono n="ok" tam={32} />
+          <h1 className="serif">Gracias por tu compra</h1>
+          <p>Tu pedido {p.name} está hecho. Te hemos mandado un correo a {p.email} con este enlace para que lo sigas cuando quieras.</p>
+        </div>
+      ) : <h1 className="serif">Pedido {p.name}</h1>}
+      <div className="cesta">
+        <div>
+          <dl className="estado">
+            <div><dt>Pedido</dt><dd>{p.name} · {aFecha(p.placedAt)}</dd></div>
+            <div><dt>Estado</dt><dd>{ESTADO[p.status] ?? p.status}</dd></div>
+            <div><dt>Pago</dt><dd>{p.payment ? `${p.payment.name} · ${DE_PAGO[p.paymentStatus] ?? p.paymentStatus}` : DE_PAGO[p.paymentStatus] ?? p.paymentStatus}</dd></div>
+          </dl>
+          {pendiente && p.payment?.instructions ? (
+            <div className="instrucciones"><h2 className="serif">Cómo pagar</h2><p>{p.payment.instructions}</p><p className="det">Tu número de pedido es {p.name}.</p></div>
+          ) : null}
+          {p.status === "cancelled" ? <p className="problema"><Icono n="aviso" tam={16} />Este pedido está cancelado{p.cancelledAt ? ` desde el ${aFecha(p.cancelledAt)}` : ""}.</p> : null}
+          {p.shipments.length ? (
+            <section className="envios"><h2 className="serif">{p.shipments.length > 1 ? "Tus paquetes" : "Tu paquete"}</h2>
+              <ul>{p.shipments.map((e, i) => (
+                <li key={i}><b>{DE_ENVIO[e.status] ?? e.status}</b>{e.carrier ? ` con ${e.carrier}` : ""}{e.shippedAt ? ` · salió el ${aFecha(e.shippedAt)}` : ""}
+                  {e.trackingUrl ? <a className="subrayado" href={e.trackingUrl} rel="noopener noreferrer" target="_blank">Seguir el paquete{e.trackingNumber ? ` (${e.trackingNumber})` : ""}</a> : e.trackingNumber ? <span className="det"> · Seguimiento {e.trackingNumber}</span> : null}
+                </li>))}</ul>
+            </section>
+          ) : null}
+          <ul className="lineas compacta">
+            {p.items.map((l, i) => (
+              <li key={i} className="linea sin-foto-linea">
+                <div className="arriba"><span className="nombre">{l.quantity} × {l.title}{l.variantTitle ? ` · ${l.variantTitle}` : ""}</span><span className="num">{euros(l.total, p.currency)}</span></div>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <aside className="resumen" aria-labelledby="t-cuentas">
+          <h2 className="serif" id="t-cuentas">Cuentas</h2>
+          <dl>
+            <dt>Productos</dt><dd className="num">{euros(p.subtotal, p.currency)}</dd>
+            {p.shippingMethodName ? <><dt>{p.shippingMethodName}</dt><dd className="num">{Number(p.shippingTotal) ? euros(p.shippingTotal, p.currency) : "Gratis"}</dd></> : null}
+            <dt className="total">Total</dt><dd className="total num">{euros(p.total, p.currency)}</dd>
+          </dl>
+          <p className="nota">Impuestos incluidos ({euros(p.taxTotal, p.currency)}).</p>
+          {d ? (
+            <div className="direccion"><h3>{p.shippingAddress ? "Se envía a" : "Factura a"}</h3>
+              <p>{d.name}{d.company ? <><br />{d.company}</> : null}<br />{d.line1}{d.line2 ? `, ${d.line2}` : ""}<br />{d.postalCode} {d.city}{d.region ? `, ${d.region}` : ""}<br />{nombreDePais(d.country)}</p>
+            </div>
+          ) : null}
+        </aside>
+      </div>
+    </div>
+  );
+}

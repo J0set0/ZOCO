@@ -91,6 +91,19 @@ export function Fila({ titulo, detalle, icono, derecha, plana = false, larga = f
   );
 }
 
+/** Una comprobación de una lista de requisitos: marca de hecho o pendiente, qué es y lo que hay o lo que falta. Va dentro de <ul className="lista plana">. */
+export function Comprobacion({ hecho, titulo, detalle }: { hecho: boolean; titulo: string; detalle: string }) {
+  return (
+    <li className="fila plana larga comprobacion">
+      <span className={`marca-req ${hecho ? "bien" : "aviso"}`}><Icono n={hecho ? "ok" : "aviso"} /></span>
+      <div className="txt">
+        <b>{titulo}</b>
+        <span><span className="oculto">{hecho ? "Hecho: " : "Pendiente: "}</span>{detalle}</span>
+      </div>
+    </li>
+  );
+}
+
 /** Mensaje destacado dentro de una pantalla: un error del formulario, un aviso o una confirmación. */
 export function Alerta({ tono = "error", children }: { tono?: "error" | "aviso" | "bien" | "info"; children: ReactNode }) {
   return (

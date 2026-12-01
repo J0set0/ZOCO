@@ -1,0 +1,26 @@
+{
+  "name": "@zoco/tienda",
+  "version": "0.5.0",
+  "private": true,
+  "dependencies": {
+    "@fontsource-variable/jost": "^5.2.0",
+    "@fontsource/cormorant-garamond": "^5.2.0",
+    "@zoco/template-core": "workspace:*",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  },
+  "scripts": {
+    "desarrollo": "next dev -p 3100",
+    "compilar": "next build",
+    "iniciar": "next start -p 3100",
+    "probar": "node pruebas/plantillas.test.mjs"
+  }
+}

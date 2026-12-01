@@ -1,5 +1,21 @@
 # Cambios
 
+## 0.5.0 · en curso (fase 2)
+
+- Temas de cada tienda (por la API): elegir entre las ocho plantillas, guardar varios temas, activar uno y borrar los que no se usan. La tienda pública dice qué plantilla usa.
+- Migración 10: los temas.
+- La tienda pública (`apps/tienda`) con la plantilla «Lujo sereno»: portada, colección con buscador, orden y páginas, categorías, ficha con fotos y opciones, cesta, hacer el pedido, la página del pedido y los textos legales. Se arranca con `pnpm arrancar` en el puerto 3100.
+- A quien compra le llega un correo con su pedido, cómo pagarlo y el enlace para seguirlo; si responde, la respuesta va al correo de atención de la tienda.
+- La API pública dice desde cuánto es gratis el envío, en cuántos días llega y el recargo de cada forma de pago.
+- Carrito y compra en la tienda pública (por la API; la tienda que lo enseña llega en la entrega 2.3): carrito sin entrar, añadir, cambiar y quitar, formas de envío con su precio para un país, pagar por transferencia o contra reembolso, y el enlace con el que quien compra ve su pedido.
+- Los pedidos de la tienda online llegan al panel como cualquier otro, dicen que vienen de ahí, crean o juntan la ficha del cliente y apartan el género.
+- El recargo del contra reembolso se cobra: se suma a los gastos de envío.
+- Migración 9: el enlace del pedido y el tope de unidades del carrito.
+- Publicar la tienda: tarjeta «Publicación» en el apartado General con lo que le falta para abrirla al público, botón para publicarla y enlace para retirarla. La cabecera dice si está publicada.
+- Lo que ve el público, sin entrar: datos de la tienda (marca, contacto, aviso legal, formas de pago y a dónde envía), categorías en árbol, productos a la venta con precio con IVA, búsqueda, orden y páginas, ficha de cada producto con sus variantes y fotos.
+- Nueva pieza «Comprobación» para listas de requisitos, en la página de muestra.
+- Migración 8: la puerta de lo público.
+
 ## 0.4.0 · en curso (fase 1)
 
 - Envíos por partes: un pedido puede salir en varios paquetes, cada uno con lo que lleva, su seguimiento y su estado (en camino, entregado o sin entregar). El pedido dice qué falta por salir, y solo se devuelve lo que ya ha salido.

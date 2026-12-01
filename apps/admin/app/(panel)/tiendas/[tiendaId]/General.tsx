@@ -10,13 +10,14 @@ import { errorDe, pedir, textoDe, type Problema } from "../../../../componentes/
 import { Alerta, Campo, Casillas, Fila, Seleccion, Tarjeta } from "../../../../componentes/piezas";
 import { conValor, IDIOMAS, MONEDAS, nombreDeIdioma, nombreDePais, ORDEN_DE_TIPOS, PAISES, TIPOS, ZONAS, type Tienda } from "../../../../componentes/tiendas";
 import { useAccion } from "../../../../componentes/usarAccion";
+import { Publicacion, type EstadoDePublicacion } from "./Publicacion";
 
 type Abierta = "duplicar" | "archivar" | null;
 const general = (p: Problema | null) => (p ? textoDe(p) : "");
 
 export interface Facturacion { prefix?: string; own?: Fiscales; facturas: number; deLaOrganizacion: Partial<Fiscales> | null }
 
-export function General({ tienda: t, marca, facturacion: fa, puedo, puedoCrear, gestiona }: { tienda: Tienda; marca: Record<string, string>; facturacion: Facturacion; puedo: boolean; puedoCrear: boolean; gestiona: boolean }) {
+export function General({ tienda: t, marca, facturacion: fa, puedo, puedoCrear, gestiona, publicacion, publica }: { tienda: Tienda; marca: Record<string, string>; facturacion: Facturacion; puedo: boolean; puedoCrear: boolean; gestiona: boolean; publicacion: EstadoDePublicacion | null; publica: boolean }) {
   const router = useRouter();
   const datos = useAccion(), idiomas = useAccion(), contacto = useAccion(), accion = useAccion(), facturas = useAccion();
   const [propios, setPropios] = useState(Boolean(fa.own));
@@ -112,13 +113,15 @@ export function General({ tienda: t, marca, facturacion: fa, puedo, puedoCrear, 
                   <Campo id="supportEmail" etiqueta="Correo de atención" type="email" defaultValue={marca.supportEmail ?? ""} error={errorDe(contacto.problema, "branding.supportEmail")} autoComplete="off" inputMode="email" />
                   <Campo id="supportPhone" etiqueta="Teléfono de atención" type="tel" defaultValue={marca.supportPhone ?? ""} error={errorDe(contacto.problema, "branding.supportPhone")} maxLength={30} autoComplete="off" inputMode="tel" />
                 </div>
-                <p className="apagado mini" style={{ marginBottom: "var(--e3)" }}>Se usarán en la tienda pública, los correos al cliente y las facturas, cuando esas partes estén construidas.</p>
+                <p className="apagado mini" style={{ marginBottom: "var(--e3)" }}>El correo es obligatorio para publicar la tienda: sale en su aviso legal, y a él llegan las respuestas de los clientes a los correos de sus pedidos.</p>
                 {puedo ? <button type="submit" className="btn suave" disabled={contacto.ocupado}>{contacto.ocupado ? "Guardando…" : "Guardar el contacto"}</button> : null}
               </fieldset>
             </form>
           </Tarjeta>
         </div>
       </div>
+
+      {publicacion ? <div className="bloque"><Publicacion tiendaId={t.id} nombre={t.name} estado={publicacion} publica={publica} /></div> : null}
 
       <div className="bloque">
         <Tarjeta titulo="Facturas de esta tienda">
@@ -146,7 +149,6 @@ export function General({ tienda: t, marca, facturacion: fa, puedo, puedoCrear, 
           {!hoja && general(accion.problema) ? <Alerta>{general(accion.problema)}</Alerta> : null}
           <ul className="lista plana">
             <Fila plana titulo="Creada" detalle={`El ${aFecha(t.createdAt)} · idioma ${nombreDeIdioma(t.defaultLanguage).toLowerCase()} · ${nombreDePais(t.country)}`} />
-            <Fila plana titulo="Publicación" detalle={t.status === "archived" ? "Archivada: no se puede cambiar ni publicar hasta recuperarla." : "Borrador. Publicar la tienda en internet llega con la tienda pública (fase 2 del proyecto)."} />
           </ul>
           <div className="acciones" style={{ marginTop: "var(--e4)" }}>
             {puedoCrear && t.status !== "archived" ? <button type="button" className="btn" onClick={() => { setClaveDeCopia(crypto.randomUUID()); setHoja("duplicar"); }}><Icono n="copiar" />Duplicar</button> : null}
@@ -167,7 +169,7 @@ export function General({ tienda: t, marca, facturacion: fa, puedo, puedoCrear, 
         </form>
       </Hoja>
 
-      <Hoja abierta={hoja === "archivar"} alCerrar={cerrar} titulo="¿Archivar esta tienda?" sub={`«${t.name}» dejará de aparecer entre las tiendas en uso y no se podrá cambiar. No se borra nada: puedes recuperarla cuando quieras.`}>
+      <Hoja abierta={hoja === "archivar"} alCerrar={cerrar} titulo="¿Archivar esta tienda?" sub={`«${t.name}» dejará de aparecer entre las tiendas en uso y no se podrá cambiar.${t.status === "published" ? " También deja de verse en internet." : ""} No se borra nada: puedes recuperarla cuando quieras.`}>
         {general(accion.problema) ? <Alerta>{general(accion.problema)}</Alerta> : null}
         <div className="pie">
           <button type="button" className="btn" onClick={cerrar}>Cancelar</button>

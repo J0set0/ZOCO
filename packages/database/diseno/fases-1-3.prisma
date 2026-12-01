@@ -1738,6 +1738,7 @@ model Order {
   customerNote String? @map("customer_note")
   source String @default("web")
   ip String? @db.Inet
+  accessKeyHash String? @unique @map("access_key_hash")
   placedAt DateTime @default(now()) @map("placed_at") @db.Timestamptz(6)
   paidAt DateTime? @map("paid_at") @db.Timestamptz(6)
   cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(6)
@@ -2528,6 +2529,7 @@ model Theme {
   organizationId String @map("organization_id") @db.Uuid
   storeId String @map("store_id") @db.Uuid
   name String
+  templateKey String @map("template_key")
   designTokens Json @default("{}") @map("design_tokens")
   isActive Boolean @default(false) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)

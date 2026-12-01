@@ -1,0 +1,385 @@
+{
+  "format": "zoco.plantilla",
+  "formatVersion": "1.0",
+  "metadata": {
+    "id": "lujo-sereno",
+    "name": "Lujo sereno",
+    "description": "Mucho aire, letra con serifa, fotos grandes y pocas cosas a la vez. Para piezas caras hechas con calma: piel, joyería, cerámica, perfumes.",
+    "author": "ZOCO",
+    "license": "Propia de ZOCO. Tipografías Cormorant Garamond y Jost con licencia SIL Open Font License 1.1",
+    "version": "1.0.0",
+    "category": "lujo",
+    "tags": [
+      "serifa",
+      "minimalista",
+      "fotos grandes"
+    ],
+    "origin": "native"
+  },
+  "compatibility": {
+    "minZoco": "0.5.0"
+  },
+  "designTokens": {
+    "colors": {
+      "fondo": "#F5F1EA",
+      "superficie": "#FBF8F3",
+      "texto": "#221E1A",
+      "apagado": "#655C53",
+      "linea": "#DCD3C6",
+      "acento": "#8A5A3B",
+      "aviso": "#9A3412"
+    },
+    "fonts": {
+      "headings": "Cormorant Garamond",
+      "body": "Jost"
+    },
+    "radius": {
+      "tarjeta": 0,
+      "boton": 0
+    },
+    "spacing": {
+      "seccion": 88
+    }
+  },
+  "theme": {
+    "anchoMaximo": 1240,
+    "productosPorPagina": 24,
+    "anuncio": true
+  },
+  "assets": [],
+  "navigation": {
+    "main": [
+      {
+        "label": "La colección",
+        "to": "/coleccion"
+      }
+    ],
+    "footer": [
+      {
+        "label": "Toda la colección",
+        "to": "/coleccion"
+      },
+      {
+        "label": "Tu cesta",
+        "to": "/cesta"
+      },
+      {
+        "label": "Aviso legal",
+        "to": "/aviso-legal"
+      },
+      {
+        "label": "Privacidad",
+        "to": "/privacidad"
+      }
+    ]
+  },
+  "pages": [
+    {
+      "id": "inicio",
+      "type": "home",
+      "path": "/",
+      "title": "Inicio",
+      "sections": [
+        {
+          "id": "portada",
+          "type": "heroe",
+          "props": {
+            "boton": "Ver la colección",
+            "to": "/coleccion"
+          },
+          "binding": {
+            "source": "collection",
+            "mode": "fixed",
+            "ref": "destacados"
+          }
+        },
+        {
+          "id": "presentacion",
+          "type": "intro",
+          "props": {},
+          "binding": {
+            "source": "store",
+            "mode": "page"
+          }
+        },
+        {
+          "id": "categorias",
+          "type": "categorias",
+          "props": {
+            "cantidad": 3
+          },
+          "binding": {
+            "source": "store",
+            "mode": "page"
+          }
+        },
+        {
+          "id": "destacados",
+          "type": "rejilla-productos",
+          "props": {
+            "titulo": "Lo más querido",
+            "enlace": "Ver todo",
+            "cantidad": 4,
+            "columnas": 4
+          },
+          "binding": {
+            "source": "collection",
+            "mode": "fixed",
+            "ref": "destacados"
+          },
+          "responsive": {
+            "mobile": {
+              "columnas": 2
+            }
+          }
+        },
+        {
+          "id": "promesa",
+          "type": "promesa",
+          "props": {
+            "titulo": "Comprar aquí"
+          },
+          "binding": {
+            "source": "store",
+            "mode": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "coleccion",
+      "type": "collection",
+      "path": "/coleccion",
+      "title": "La colección",
+      "sections": [
+        {
+          "id": "lista",
+          "type": "coleccion",
+          "props": {
+            "titulo": "La colección",
+            "columnas": 3
+          },
+          "binding": {
+            "source": "collection",
+            "mode": "page"
+          },
+          "responsive": {
+            "mobile": {
+              "columnas": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "categoria",
+      "type": "collection",
+      "path": "/coleccion/:slug",
+      "title": "Categoría",
+      "sections": [
+        {
+          "id": "lista",
+          "type": "coleccion",
+          "props": {
+            "columnas": 3
+          },
+          "binding": {
+            "source": "collection",
+            "mode": "page"
+          },
+          "responsive": {
+            "mobile": {
+              "columnas": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "producto",
+      "type": "product",
+      "path": "/producto/:slug",
+      "title": "Producto",
+      "sections": [
+        {
+          "id": "ficha",
+          "type": "ficha-producto",
+          "props": {},
+          "binding": {
+            "source": "product",
+            "mode": "page"
+          },
+          "components": [
+            {
+              "id": "galeria",
+              "type": "galeria",
+              "props": {
+                "formato": "4:5"
+              }
+            },
+            {
+              "id": "precio",
+              "type": "precio",
+              "props": {}
+            },
+            {
+              "id": "opciones",
+              "type": "opciones",
+              "props": {}
+            },
+            {
+              "id": "comprar",
+              "type": "boton-compra",
+              "props": {
+                "texto": "Añadir a la cesta"
+              }
+            },
+            {
+              "id": "garantias",
+              "type": "garantias",
+              "props": {}
+            },
+            {
+              "id": "descripcion",
+              "type": "detalles",
+              "props": {
+                "titulo": "Descripción"
+              }
+            }
+          ]
+        },
+        {
+          "id": "relacionados",
+          "type": "relacionados",
+          "props": {
+            "titulo": "Completa el conjunto",
+            "cantidad": 4
+          },
+          "binding": {
+            "source": "product",
+            "mode": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cesta",
+      "type": "cart",
+      "path": "/cesta",
+      "title": "Tu cesta",
+      "seo": {
+        "noindex": true
+      },
+      "sections": [
+        {
+          "id": "cesta",
+          "type": "cesta",
+          "props": {
+            "titulo": "Tu cesta",
+            "boton": "Tramitar el pedido"
+          },
+          "binding": {
+            "source": "cart",
+            "mode": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pago",
+      "type": "checkout",
+      "path": "/pago",
+      "title": "Hacer el pedido",
+      "seo": {
+        "noindex": true
+      },
+      "sections": [
+        {
+          "id": "pago",
+          "type": "pago",
+          "props": {
+            "titulo": "Hacer el pedido"
+          },
+          "binding": {
+            "source": "cart",
+            "mode": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "pedido",
+      "type": "content",
+      "path": "/pedido/:clave",
+      "title": "Tu pedido",
+      "seo": {
+        "noindex": true
+      },
+      "sections": [
+        {
+          "id": "pedido",
+          "type": "pedido",
+          "props": {}
+        }
+      ]
+    },
+    {
+      "id": "aviso-legal",
+      "type": "legal",
+      "path": "/aviso-legal",
+      "title": "Aviso legal",
+      "sections": [
+        {
+          "id": "texto",
+          "type": "texto-legal",
+          "props": {
+            "documento": "aviso-legal"
+          },
+          "binding": {
+            "source": "store",
+            "mode": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "privacidad",
+      "type": "legal",
+      "path": "/privacidad",
+      "title": "Privacidad",
+      "sections": [
+        {
+          "id": "texto",
+          "type": "texto-legal",
+          "props": {
+            "documento": "privacidad"
+          },
+          "binding": {
+            "source": "store",
+            "mode": "page"
+          }
+        }
+      ]
+    },
+    {
+      "id": "no-encontrada",
+      "type": "not-found",
+      "path": "/no-encontrada",
+      "title": "No la encontramos",
+      "seo": {
+        "noindex": true
+      },
+      "sections": [
+        {
+          "id": "aviso",
+          "type": "no-encontrada",
+          "props": {
+            "titulo": "Esta página no existe",
+            "boton": "Ver la colección",
+            "to": "/coleccion"
+          }
+        }
+      ]
+    }
+  ]
+}

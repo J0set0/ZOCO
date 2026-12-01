@@ -32,7 +32,7 @@ const disposicion = (tipo: "inline" | "attachment", nombre: string) =>
   `${tipo}; filename="${nombre.normalize("NFD").replace(/[^\x20-\x7e]/g, "").replace(/["\\]/g, "") || "archivo"}"; filename*=UTF-8''${encodeURIComponent(nombre)}`;
 
 /** Envía un archivo: siempre con su tipo real, sin que el navegador lo adivine, y sin poder ejecutar nada. */
-async function enviar(res: Response, archivo: { flujo: NodeJS.ReadableStream; mime: string; nombre: string; bytes: number }, foto: boolean, cache: string): Promise<void> {
+export async function enviar(res: Response, archivo: { flujo: NodeJS.ReadableStream; mime: string; nombre: string; bytes: number }, foto: boolean, cache: string): Promise<void> {
   res.status(200);
   res.setHeader("Content-Type", archivo.mime);
   res.setHeader("Content-Length", String(archivo.bytes));

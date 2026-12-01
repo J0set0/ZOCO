@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Grafico } from "../../../componentes/Grafico";
 import { Icono } from "../../../componentes/Icono";
 import { Interruptor, Pestanas } from "../../../componentes/Interactivas";
-import { Alerta, Cabecera, Cifra, Fila, Pildora, Tarjeta, Vacio } from "../../../componentes/piezas";
+import { Alerta, Cabecera, Cifra, Comprobacion, Fila, Pildora, Tarjeta, Vacio } from "../../../componentes/piezas";
 
 export const metadata: Metadata = { title: "Página de muestra" };
 
@@ -117,6 +117,10 @@ export default function Muestra() {
             <Alerta tono="aviso">Así se ve un aviso: algo que conviene mirar.</Alerta>
             <Alerta tono="bien">Así se ve que algo ha ido bien.</Alerta>
             <Alerta tono="info">Así se ve una explicación, con su propio icono.</Alerta>
+            <ul className="lista plana">
+              <Comprobacion hecho titulo="Una forma de cobrar de verdad" detalle="El público puede pagar" />
+              <Comprobacion hecho={false} titulo="Los datos de quien vende" detalle="La ley pide enseñarlos en la tienda. Falta: NIF, dirección fiscal y código postal de la organización vendedora" />
+            </ul>
             <div className="campo">
               <span className="et" id="m-elige">¿Qué sale en este paquete?</span>
               <div className="seg" role="group" aria-labelledby="m-elige">

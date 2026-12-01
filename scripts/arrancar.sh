@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ZOCO · Arranque completo con una sola orden:  pnpm arrancar
-# Levanta los servicios, aplica las migraciones, compila y arranca la API, el trabajador y el panel.
+# Levanta los servicios, aplica las migraciones, compila y arranca la API, el trabajador, el panel y las tiendas.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -25,14 +25,16 @@ SQL
 echo "4/5 · Compilando…"
 pnpm compilar
 
-echo "5/5 · Arrancando la API, el trabajador y el panel…"
+echo "5/5 · Arrancando la API, el trabajador, el panel y las tiendas…"
 trap 'kill 0' EXIT INT TERM
 pnpm --filter @zoco/api iniciar &
 pnpm --filter @zoco/worker iniciar &
 pnpm --filter @zoco/admin iniciar &
+API_URL="http://localhost:${PUERTO_API:-4000}" pnpm --filter @zoco/tienda iniciar &
 echo
 echo "ZOCO está en marcha:"
 echo "  Panel ............ http://localhost:3000"
+echo "  Tiendas .......... http://localhost:3100/<número de la tienda> (solo las publicadas)"
 echo "  API .............. http://localhost:${PUERTO_API:-4000}/api/v1/salud"
 echo "  Documentación .... http://localhost:${PUERTO_API:-4000}/api/docs"
 echo "Si es la primera vez, abre el panel y crea tu cuenta con este código de instalación: ${ZOCO_CODIGO_INSTALACION:-}"

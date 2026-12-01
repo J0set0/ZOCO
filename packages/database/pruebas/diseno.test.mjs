@@ -76,7 +76,7 @@ before(async () => {
     const lineaDigital = await alta(c, "order_items", { ...t, order_id: d.pedido, variant_id: vDigital, product_title: "Guía en PDF", delivery: "download", quantity: 1, unit_price: "0", total: "0" });
     await alta(c, "download_grants", { ...t, order_item_id: lineaDigital, digital_file_id: fichero, customer_id: d.cliente, token_hash: "huella-descarga-1" });
     // Tienda pública y centro de mando.
-    const tema = await alta(c, "themes", { ...t, name: "Principal", is_active: true });
+    const tema = await alta(c, "themes", { ...t, name: "Principal", template_key: "lujo-sereno", is_active: true });
     d.pagina = await alta(c, "pages", { ...t, kind: "home", slug: "inicio", title: "Inicio" });
     const version = await alta(c, "page_versions", { ...t, page_id: d.pagina, version: 1, content: "{}" });
     const publicacion = await alta(c, "store_publications", { ...t, version: 1, theme_id: tema, design_tokens: "{}" });
@@ -245,8 +245,8 @@ test("la base de datos rechaza cantidades e importes imposibles", async () => {
 test("un producto solo puede tener una variante principal, y una tienda un solo tema activo", async () => {
   const t = { organization_id: d.orgA, store_id: d.a1 };
   await assert.rejects(comoA((c) => alta(c, "product_variants", { ...t, product_id: d.producto, title: "Otra", is_default: true })), { code: "23505" });
-  await assert.rejects(comoA((c) => alta(c, "themes", { ...t, name: "Segundo", is_active: true })), { code: "23505" });
-  assert.ok(await comoA((c) => alta(c, "themes", { ...t, name: "Borrador" })));
+  await assert.rejects(comoA((c) => alta(c, "themes", { ...t, name: "Segundo", template_key: "belleza", is_active: true })), { code: "23505" });
+  assert.ok(await comoA((c) => alta(c, "themes", { ...t, name: "Borrador", template_key: "belleza" })));
 });
 
 test("un archivo no se puede apuntar en la carpeta de otra organización", async () => {
