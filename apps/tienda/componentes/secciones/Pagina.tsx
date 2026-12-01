@@ -27,7 +27,7 @@ export async function Propia({ c, slug }: { s: Seccion; c: Contexto; slug: strin
   if (!p) notFound();
   return (
     <article className="contenedor legal propia">
-      <nav className="migas" aria-label="Estás en"><a href={c.base}>Inicio</a> / <span aria-current="page">{p.title}</span></nav>
+      <nav className="migas" aria-label="Estás en"><a href={c.base || "/"}>Inicio</a> / <span aria-current="page">{p.title}</span></nav>
       <h1 className="serif">{p.title}</h1>
       {p.content.sections.filter((b) => b.type === "texto" && b.props.texto).map((b) => (
         <section key={b.id}>{b.props.titulo ? <h2>{b.props.titulo}</h2> : null}<Texto texto={b.props.texto!} /></section>

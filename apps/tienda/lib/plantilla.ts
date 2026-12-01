@@ -81,4 +81,4 @@ function luminancia(hex: string): number {
 export function contraste(a: string, b: string): number { const [x, y] = [luminancia(a), luminancia(b)].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); }
 
 /** Convierte una ruta de la plantilla («/coleccion») en la dirección real dentro de la tienda. */
-export const enlace = (base: string, to: string): string => (to.startsWith("https://") ? to : `${base}${to === "/" ? "" : to}`);
+export const enlace = (base: string, to: string): string => (to.startsWith("https://") ? to : `${base}${to === "/" ? "" : to}` || "/");

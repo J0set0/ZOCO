@@ -39,6 +39,7 @@ const ACCIONES: Record<string, string> = {
   "tema.crear": "Creó un tema", "tema.cambiar": "Cambió el aspecto de una tienda", "tema.activar": "Cambió la plantilla de una tienda", "tema.borrar": "Borró un tema",
   "pagina.crear": "Creó una página", "pagina.cambiar": "Cambió los datos de una página", "pagina.publicar": "Publicó una página", "pagina.retirar": "Retiró una página", "pagina.recuperar": "Recuperó una versión de una página", "pagina.borrar": "Borró una página",
   "descuento.crear": "Creó un descuento", "descuento.cambiar": "Cambió un descuento", "descuento.pausar": "Pausó un descuento", "descuento.activar": "Activó un descuento", "descuento.borrar": "Borró un descuento",
+  "dominio.crear": "Añadió un dominio", "dominio.verificar": "Comprobó un dominio", "dominio.principal": "Cambió el dominio principal", "dominio.borrar": "Quitó un dominio",
   "menu.cambiar": "Cambió un menú de la tienda", "menu.quitar": "Volvió al menú de siempre de la tienda",
 };
 /** Una acción del registro contada como una frase. Si no se conoce, se enseña tal cual: mejor eso que esconderla. */

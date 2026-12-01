@@ -36,7 +36,7 @@ export function Cabecera({ t, p, base, categorias, unidades }: { t: Tienda; p: P
           <details className="menu-movil solo-movil">
             <summary aria-label="Abrir el menú"><Icono n="menu" /></summary>
             <nav aria-label="Menú">
-              <a href={base}>Inicio</a>
+              <a href={base || "/"}>Inicio</a>
               {menu.map((m, i) => <Enlace key={i} m={m} />)}
               <a href={`${base}/coleccion#buscar`}>Buscar</a>
             </nav>
@@ -45,8 +45,8 @@ export function Cabecera({ t, p, base, categorias, unidades }: { t: Tienda; p: P
         </div>
         {t.theme?.images?.logo ? (
           // eslint-disable-next-line @next/next/no-img-element -- el logo llega del almacén de la tienda con su tamaño
-          <a className="marca con-logo" href={base}><img src={t.theme.images.logo.url} alt={t.name} width={t.theme.images.logo.width ?? undefined} height={t.theme.images.logo.height ?? undefined} /></a>
-        ) : <a className="marca" href={base}>{t.name}</a>}
+          <a className="marca con-logo" href={base || "/"}><img src={t.theme.images.logo.url} alt={t.name} width={t.theme.images.logo.width ?? undefined} height={t.theme.images.logo.height ?? undefined} /></a>
+        ) : <a className="marca" href={base || "/"}>{t.name}</a>}
         <div className="iconos">
           <a className="icono-btn" href={`${base}/coleccion#buscar`} aria-label="Buscar"><Icono n="buscar" /></a>
           <a className="icono-btn" href={`${base}/cesta`} aria-label={unidades ? `Tu cesta, ${unidades === 1 ? "1 pieza" : `${unidades} piezas`}` : "Tu cesta, vacía"}>

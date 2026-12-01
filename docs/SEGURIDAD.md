@@ -92,6 +92,12 @@ Probado sobre PostgreSQL. Falta la parte de la API, que llega con las entregas d
 - Al crear el pedido se bloquean el descuento y su cupón mientras se comprueban y se cuentan sus usos: dos compras a la vez no pueden pasarse del límite.
 - Lo que ahorra cada pedido queda apuntado y no se puede cambiar ni borrar con el usuario de la aplicación.
 
+## Dominios propios (entrega 2.7, construida y probada sin internet)
+
+- Un dominio solo cuenta cuando su DNS tiene el TXT con la clave que da ZOCO y apunta a este servidor. Sin eso, ni se pinta la tienda en él ni se pide certificado.
+- La tienda pública quita la cabecera interna que marca el dominio propio antes de añadir la suya: nadie puede fingirla desde fuera.
+- La pregunta del servidor web antes de pedir un certificado (`/api/v1/storefront/domains/tls-allowed`) solo dice sí para dominios comprobados de tiendas publicadas.
+
 ## Lo que entra en cada fase
 
 | Fase | Medida |

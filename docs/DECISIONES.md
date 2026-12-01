@@ -176,6 +176,10 @@ Cada decisión importante se anota aquí con su motivo.
 | 170 | 1 dic 2026 | El descuento se reparte entre las líneas a las que se aplica, al céntimo, y el impuesto de cada línea se calcula sobre lo que de verdad se paga. La factura enseña la base ya rebajada y cuánto se rebajó en cada línea. El envío gratis deja el envío a cero | La base imponible de la factura es la correcta, como pide Hacienda |
 | 171 | 1 dic 2026 | Al crear el pedido se cierra el paso a los demás pedidos sobre ese descuento y se vuelve a comprobar que vale: dos compras a la vez con un cupón de un solo uso no lo gastan dos veces. Si deja de valer, el pedido no se crea y se dice por qué. Los usos por cliente se cuentan por su correo. Un pedido cancelado no devuelve el uso | Nunca se cobra de más sin avisar ni se regala de más |
 | 172 | 1 dic 2026 | Probar códigos de cupón tiene el mismo tope que pagar (pocos intentos cada diez minutos) | Que nadie adivine códigos probando a ciegas |
+| 173 | 1 dic 2026 | Cada tienda puede tener hasta 10 dominios propios. Para que valga, se comprueba en el DNS de verdad que el dueño ha puesto un registro TXT con una clave y que el dominio apunta a este servidor (registro A para el dominio sin «www», CNAME para los demás). Un dominio solo puede estar en una tienda, y si ya está en otra no se dice en cuál | Que nadie pueda poner su tienda en un dominio ajeno |
+| 174 | 1 dic 2026 | El primer dominio comprobado queda de principal; por los demás, la tienda lleva al principal con la misma página. Por la dirección de ZOCO la tienda sigue viéndose como siempre | Una sola dirección para los buscadores y para el candado |
+| 175 | 1 dic 2026 | El certificado (el candado) lo pide el servidor web la primera vez que alguien entra, y antes pregunta a ZOCO si ese dominio es de una tienda comprobada y publicada | Certificados sin hacer nada, y nunca para dominios ajenos |
+| 176 | 1 dic 2026 | El correo del pedido lleva el enlace por el dominio principal de la tienda, si tiene | Quien compra ve siempre la dirección de la tienda |
 
 ## Decisiones pendientes de quien dirige
 

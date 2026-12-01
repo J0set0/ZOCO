@@ -2,6 +2,8 @@
 
 ## 0.5.0 · en curso (fase 2)
 
+- Dominios propios: nuevo apartado «Dominios» en cada tienda para añadirlos, ver qué poner en el DNS (con botón de copiar), comprobarlos y elegir el principal. La tienda pública se ve en ellos con direcciones limpias y lleva al principal desde los demás. El servidor web puede preguntar a qué dominios pedir certificado.
+- Migración 15: los dominios.
 - La ficha del pedido en el panel dice qué descuento usó, con qué cupón y cuánto se rebajó en cada línea.
 - Los campos que van en fila ya no se estiran cuando el de al lado lleva una ayuda más larga.
 - Descuentos y cupones: nuevo apartado «Descuentos» en el catálogo para crear un porcentaje, un importe, un «lleva X y paga Y» o el envío gratis, con código de cupón o automático, a todo o a unas categorías o productos, con pedido mínimo, fechas y límites de uso; pausar, activar y borrar.

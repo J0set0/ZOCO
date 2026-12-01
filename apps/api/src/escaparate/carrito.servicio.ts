@@ -205,6 +205,9 @@ export class CarritoServicio {
     const ajustes = await tx.storeSettings.findUnique({ where: { storeId: t.id }, select: { branding: true } });
     const marca = (ajustes?.branding ?? {}) as { displayName?: string; supportEmail?: string };
     const nombre = marca.displayName || t.name, dinero = (x: string) => `${x.replace(".", ",")} €`;
+    // El enlace va por el dominio principal de la tienda, si tiene uno comprobado; si no, por la dirección de ZOCO.
+    const dominio = await tx.storeDomain.findFirst({ where: { storeId: t.id, isPrimary: true, verifiedAt: { not: null } }, select: { hostname: true } });
+    const base = dominio ? `https://${dominio.hostname}` : `${this.cfg.urlTienda}/${t.id}`;
     const quien = (p.billingAddress ?? p.shippingAddress)?.name.split(/\s+/)[0];
     const lineas = p.items.map((l) => `${l.quantity} × ${l.title}${l.variantTitle ? ` (${l.variantTitle})` : ""}: ${dinero(l.total)}`);
     const texto = [
@@ -215,7 +218,7 @@ export class CarritoServicio {
       ...(p.shippingMethodName ? [`Envío (${p.shippingMethodName}): ${Number(p.shippingTotal) ? dinero(p.shippingTotal) : "gratis"}`] : []),
       `Total: ${dinero(p.total)}, impuestos incluidos.`, "",
       ...(p.payment ? [`Cómo pagar: ${p.payment.name}.`, ...(p.payment.instructions ? [p.payment.instructions] : []), ""] : []),
-      "Puedes ver cómo va tu pedido en este enlace:", `${this.cfg.urlTienda}/${t.id}/pedido/${clave}`, "",
+      "Puedes ver cómo va tu pedido en este enlace:", `${base}/pedido/${clave}`, "",
       ...(marca.supportEmail ? [`Si tienes cualquier duda, responde a este correo o escríbenos a ${marca.supportEmail}.`, ""] : []),
       nombre,
     ].join("\n");

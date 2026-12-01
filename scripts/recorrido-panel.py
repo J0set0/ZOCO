@@ -1354,6 +1354,23 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.wait_for_function("[...document.querySelectorAll('.tarjeta .pildora')].filter((x) => x.textContent === 'El de siempre').length === 2", timeout=10000)
     publico = (await (await fuera.request.get(f"{BASE}/api/v1/storefront/{tienda}")).json())["menus"]
     comprobar(publico["principal"] is None and await pag.locator(".tarjeta", has_text="El de siempre").count() == 2, "Al volver al de siempre, la tienda enseña otra vez sus categorías", ancho)
+    # Dominios: añadir uno (lo que no es un dominio se señala), ver los registros para el DNS, intentar comprobarlo y quitarlo.
+    await pag.goto(f"{BASE}/tiendas/{tienda}/dominios", wait_until="networkidle")
+    comprobar(await sale("Aún no hay dominios propios", "falta que quien instala ZOCO diga adónde deben apuntar"), "Sin dominios lo explica, y avisa de que falta configurar el servidor", ancho)
+    await medir(pag, ancho, "tienda-dominios-vacio")
+    await pag.click("text=Añadir dominio"); await pag.wait_for_selector(".hoja #hostname")
+    await pag.fill("#hostname", "sin-punto"); await pag.click(".hoja button[type=submit]"); await pag.wait_for_selector(".hoja .campo .err")
+    comprobar(await sale_en_hoja("Escribe un dominio válido"), "Lo que no es un dominio se señala en su campo", ancho)
+    await pag.fill("#hostname", f"https://WWW.BiciSur{ancho}.es/"); await pag.click(".hoja button[type=submit]"); await aviso("Dominio añadido")
+    await pag.wait_for_selector(".dominio")
+    comprobar(await sale(f"www.bicisur{ancho}.es", "Falta comprobarlo", f"_zoco.www.bicisur{ancho}.es", "TXT"), "Añadido, enseña el dominio limpio y el registro TXT que hay que poner", ancho)
+    await medir(pag, ancho, "tienda-dominios")
+    await pag.click("button:has-text('Comprobar')"); await pag.wait_for_selector(".dominio .alerta")
+    comprobar(await sale("Falta configurar adónde apuntan los dominios"), "Sin configurar el servidor, comprobar dice qué falta junto al dominio", ancho)
+    await pag.click("text=Quitar este dominio"); await pag.wait_for_selector(".hoja")
+    await medir(pag, ancho, "hoja-quitar-dominio", completa=False)
+    await pag.click(".hoja .btn.principal"); await aviso("Dominio quitado")
+    await pag.wait_for_selector("text=Aún no hay dominios propios")
     # Descuentos: crear un cupón (lo que falta se señala), pausarlo, verlo en la lista y borrarlo.
     await pag.goto(f"{BASE}/productos/descuentos?tienda={tienda}", wait_until="networkidle")
     comprobar(await sale("Aún no hay descuentos", "Descuentos y cupones"), "Sin descuentos, la lista explica qué se puede hacer", ancho)

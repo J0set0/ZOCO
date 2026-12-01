@@ -96,6 +96,12 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 - `discount_redemptions`: cada pedido que usa un descuento y cuánto ahorró. No se cambian ni se borran.
 - `carts.coupon_id`: el cupón que ha puesto quien compra.
 
+## Migración 15 · Dominios propios
+
+- `store_domains` (ya existía): ahora solo admite nombres de dominio en minúsculas y en ASCII.
+- `tienda_por_dominio()`: dice de qué tienda es un dominio comprobado (con la tienda publicada) y cuál es su principal. La usa la tienda pública, que no sabe de qué organización es la tienda.
+- `dominio_en_uso()`: dice si un dominio ya está en alguna tienda, sin decir en cuál.
+
 ## Diseño de las fases 1 a 3
 
 El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 10 del principio suman 97. Las 61 de la fase 1 ya están en la base de datos real (migración 3). Las 26 de las fases 2 y 3 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.

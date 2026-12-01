@@ -33,7 +33,7 @@ export async function Coleccion({ s, c, f }: { s: Seccion; c: Contexto; f: Filtr
   return (
     <div className="contenedor">
       <nav className="migas" aria-label="Estás en">
-        <a href={c.base}>Inicio</a> / {cat ? <><a href={`${c.base}/coleccion`}>La colección</a> / {padre ? <><a href={`${c.base}/coleccion/${padre.slug}`}>{padre.name}</a> / </> : null}<span aria-current="page">{cat.name}</span></> : <span aria-current="page">La colección</span>}
+        <a href={c.base || "/"}>Inicio</a> / {cat ? <><a href={`${c.base}/coleccion`}>La colección</a> / {padre ? <><a href={`${c.base}/coleccion/${padre.slug}`}>{padre.name}</a> / </> : null}<span aria-current="page">{cat.name}</span></> : <span aria-current="page">La colección</span>}
       </nav>
       <div className="cabecera-col">
         <h1 className="serif">{titulo}</h1>

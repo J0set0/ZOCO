@@ -14,6 +14,21 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 2.7 · 1 de diciembre de 2026 · Dominios propios
+
+**Qué funciona**
+
+- **En el panel.** Nuevo apartado «Dominios» en cada tienda: añadir un dominio (se limpia lo que se escribe: «https://WWW.MiTienda.es/» queda en «www.mitienda.es»), ver los registros que hay que poner en su DNS con botón de copiar, comprobarlo, hacerlo principal y quitarlo. Si falta algo en el DNS, se dice qué junto al dominio.
+- **En la tienda.** Por un dominio comprobado, la tienda se ve con direcciones limpias (mitienda.es/producto/…). Por otro dominio de la misma tienda, lleva al principal con la misma página. Un dominio que no es de ninguna tienda da «no existe».
+- **Certificados.** El servidor web puede preguntar a ZOCO a qué dominios pedir el candado: solo a los comprobados de tiendas publicadas. La guía de despliegue explica cómo hacerlo con Caddy.
+- El correo del pedido lleva el enlace por el dominio principal.
+
+**Pruebas:** 311 de 311 superadas (3 nuevas de dominios). **Recorrido del panel:** 1.395 comprobaciones y 1.255 vistas, sin fallos. **Recorrido de la tienda:** 269 comprobaciones, sin fallos, con la tienda pedida por su dominio propio.
+
+**Lo que no se ha podido probar**
+
+- El DNS de verdad y un certificado real: aquí no hay internet ni un dominio. La comprobación del DNS usa en las pruebas un DNS de mentira; el código que pregunta al DNS real está hecho, pero se estrenará en el servidor.
+
 ## Entrega 2.8 · 1 de diciembre de 2026 · Descuentos y cupones
 
 **Qué funciona**

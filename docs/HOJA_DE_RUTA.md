@@ -56,7 +56,7 @@
 | 2.4 | Las otras siete plantillas en el motor, y elegir la plantilla de cada tienda en el panel | Hecha |
 | 2.5 | Temas, páginas, menús, versiones y enlace privado de vista previa, desde el panel | Hecha |
 | 2.6 | Constructor visual: cambiar secciones, textos, fotos y colores viendo el resultado | Pendiente (mejor contigo delante: decisión 167) |
-| 2.7 | Dominios propios con su certificado | Pendiente |
+| 2.7 | Dominios propios con su certificado | Hecha (falta probarla con un dominio y un servidor de verdad) |
 | 2.8 | Descuentos y cupones | Hecha |
 | 2.9 | Tarjetas regalo | Pendiente |
 | 2.10 | Packs de productos | Pendiente |

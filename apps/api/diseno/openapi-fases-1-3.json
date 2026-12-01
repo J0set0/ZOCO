@@ -4605,6 +4605,66 @@
     ]
    }
   },
+  "/storefront/domains/lookup": {
+   "get": {
+    "operationId": "getStorefrontDomainsLookup",
+    "summary": "De qué tienda es un dominio comprobado (lo usa la tienda pública)",
+    "tags": [
+     "Tiendas"
+    ],
+    "x-zoco-permiso": "publico",
+    "x-zoco-fase": 2,
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": []
+   }
+  },
+  "/storefront/domains/tls-allowed": {
+   "get": {
+    "operationId": "getStorefrontDomainsTlsAllowed",
+    "summary": "Si se puede pedir un certificado para un dominio (lo pregunta el servidor web)",
+    "tags": [
+     "Tiendas"
+    ],
+    "x-zoco-permiso": "publico",
+    "x-zoco-fase": 2,
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": []
+   }
+  },
   "/stores/{storeId}/publications": {
    "get": {
     "operationId": "getStoresStoreidPublications",

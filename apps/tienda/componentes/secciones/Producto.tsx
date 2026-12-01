@@ -21,7 +21,7 @@ export async function Ficha({ c, slug }: { s: Seccion; c: Contexto; slug: string
   return (
     <div className="contenedor">
       <nav className="migas" aria-label="Estás en">
-        <a href={c.base}>Inicio</a> / <a href={`${c.base}/coleccion`}>La colección</a> / {p.categories[0] ? <><a href={`${c.base}/coleccion/${p.categories[0].slug}`}>{p.categories[0].name}</a> / </> : null}<span aria-current="page">{p.title}</span>
+        <a href={c.base || "/"}>Inicio</a> / <a href={`${c.base}/coleccion`}>La colección</a> / {p.categories[0] ? <><a href={`${c.base}/coleccion/${p.categories[0].slug}`}>{p.categories[0].name}</a> / </> : null}<span aria-current="page">{p.title}</span>
       </nav>
       <Comprar p={p} tiendaId={c.t.id} base={c.base} garantias={garantias} />
     </div>

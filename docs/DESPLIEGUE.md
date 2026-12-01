@@ -45,3 +45,33 @@ No está preparado todavía: es la fase 8. Lo que ya se sabe que hará falta:
 - Para las fotos y los archivos: un almacén compatible con S3 (`S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, y `S3_REGION` si el proveedor lo pide), o, en un servidor pequeño, una carpeta propia (`ZOCO_ALMACEN=local` y `ZOCO_CARPETA_DE_ARCHIVOS`) fuera de cualquier carpeta pública. El almacén S3 se ha probado contra un servidor S3 de pruebas, no contra MinIO ni un proveedor real.
 - Las claves de los proveedores (pagos, correo, IA) guardadas como secretos del servidor, nunca en el repositorio.
 - Las tiendas (`apps/tienda`, puerto 3100) necesitan `API_URL` (la dirección interna de la API) y la API necesita `ZOCO_URL_TIENDA` (su dirección pública, para los enlaces de los correos de los pedidos). Delante de las tiendas tiene que haber un proxy con https que pase la dirección de quien compra en `X-Forwarded-For`: la tienda se la pasa a la API, y la API solo se la cree a quien la llama desde el mismo servidor (`trust proxy: loopback`). Si la tienda y la API van en máquinas distintas, hay que decirle a la API en qué dirección confiar, o todos los que compran contarán como una sola persona en los límites de peticiones.
+
+## Dominios propios de las tiendas
+
+Cada tienda puede verse en su propio dominio (mitienda.es). Para eso, en el servidor:
+
+1. Di adónde deben apuntar los dominios, en las variables de la API:
+   - `ZOCO_TIENDAS_IP`: la dirección IPv4 del servidor (para los dominios sin «www», con un registro A).
+   - `ZOCO_TIENDAS_DESTINO`: un nombre que ya apunte al servidor, por ejemplo `tiendas.tuempresa.es` (para los demás, con un registro CNAME).
+2. Pon delante de la tienda pública un servidor web que pida los certificados solo cuando haga falta y pregunte antes a ZOCO. Con Caddy:
+
+```
+{
+  on_demand_tls {
+    ask http://127.0.0.1:4000/api/v1/storefront/domains/tls-allowed
+  }
+}
+
+https:// {
+  tls {
+    on_demand
+  }
+  reverse_proxy 127.0.0.1:3100
+}
+```
+
+Caddy pregunta `…/storefront/domains/tls-allowed?domain=mitienda.es` y solo pide el certificado si ZOCO responde que es un dominio comprobado de una tienda publicada.
+
+3. En el panel, en la tienda, apartado «Dominios»: se añade el dominio, se ponen en su DNS los dos registros que salen (el TXT que demuestra que es tuyo y el A o CNAME que lo trae aquí) y se pulsa «Comprobar». Los cambios del DNS pueden tardar unas horas en verse.
+
+Lo que no se ha podido probar todavía: el DNS de verdad y Caddy pidiendo un certificado real. Las pruebas usan un DNS de pruebas y piden la tienda con la cabecera del dominio.

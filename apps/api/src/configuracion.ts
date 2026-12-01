@@ -12,6 +12,8 @@ export interface Configuracion {
   urlPanel: string;
   /** Dirección pública de las tiendas (la aplicación que las pinta). Con ella se hacen los enlaces de los correos a quien compra. */
   urlTienda: string;
+  /** Adónde deben apuntar los dominios propios de las tiendas: la IP del servidor (registro A) y/o un nombre (registro CNAME). */
+  destinoDeDominios: { ip: string | null; nombre: string | null };
   /** Código que hay que escribir para crear la primera cuenta. Sin él no se puede hacer la instalación inicial. */
   codigoDeInstalacion: string | null;
   /** Servidor de correo saliente (smtp://usuario:clave@servidor:587). Sin él, los correos no salen. */
@@ -44,6 +46,7 @@ export function leerConfiguracion(entorno: NodeJS.ProcessEnv = process.env): Con
     secreto,
     urlPanel,
     urlTienda: (entorno.ZOCO_URL_TIENDA ?? "http://localhost:3100").replace(/\/$/, ""),
+    destinoDeDominios: { ip: entorno.ZOCO_TIENDAS_IP?.trim() || null, nombre: entorno.ZOCO_TIENDAS_DESTINO?.trim().toLowerCase().replace(/\.$/, "") || null },
     codigoDeInstalacion: entorno.ZOCO_CODIGO_INSTALACION?.trim() || null,
     smtp: entorno.SMTP_URL?.trim() || null,
     remitente: entorno.CORREO_REMITENTE ?? "ZOCO <no-responder@localhost>",

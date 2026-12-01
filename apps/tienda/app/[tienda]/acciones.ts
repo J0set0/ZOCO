@@ -2,6 +2,7 @@
 // Lo que hace quien compra: añadir a la cesta, cambiarla, ver los envíos de su país y hacer el pedido.
 // Todo pasa por aquí (el servidor de la tienda) y de aquí a la API: el navegador nunca ve la clave de su cesta.
 import { revalidatePath } from "next/cache";
+import { baseDe } from "../../lib/base";
 import { redirect } from "next/navigation";
 import { claveDeCesta, ES_UUID, guardarCesta, pedir, type Cesta, type FormaDeEnvio, type Pedido, type Problema } from "../../lib/api";
 
@@ -103,5 +104,5 @@ export async function hacerPedido(tiendaId: string, antes: EstadoDePago, d: Form
   }
   await guardarCesta(tiendaId, null);
   revalidatePath(`/${tiendaId}`, "layout");
-  redirect(`/${tiendaId}/pedido/${r.datos.orderToken}?nuevo=1`);
+  redirect(`${await baseDe(tiendaId)}/pedido/${r.datos.orderToken}?nuevo=1`);
 }

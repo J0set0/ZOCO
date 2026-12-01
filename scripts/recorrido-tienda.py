@@ -321,6 +321,35 @@ async def vista_previa(nav, tienda, panel):
     panel.pedir("POST", f"/stores/{tienda}/publish")
 
 
+def dominios(tienda):
+    """Por un dominio propio comprobado, la tienda se ve con direcciones limpias; por otro de la tienda, lleva al principal; uno ajeno, no existe.
+    El DNS de verdad no se puede usar aquí: los dominios se dan por comprobados directamente en la base de datos."""
+    sql = (f"INSERT INTO store_domains (organization_id, store_id, hostname, is_primary, verified_at, verification_token) "
+           f"SELECT organization_id, id, 'www.casaalbar.test', true, now(), 'x' FROM stores WHERE id = '{tienda}'; "
+           f"INSERT INTO store_domains (organization_id, store_id, hostname, is_primary, verified_at, verification_token) "
+           f"SELECT organization_id, id, 'casaalbar.test', false, now(), 'x' FROM stores WHERE id = '{tienda}';")
+    subprocess.run(["psql", BD, "-q", "-c", sql], check=True, stdout=subprocess.DEVNULL)
+    sin_seguir = urllib.request.build_opener(type("NoSeguir", (urllib.request.HTTPRedirectHandler,), {"redirect_request": lambda *a, **k: None}))
+    def pedir(host, ruta="/"):
+        try:
+            r = sin_seguir.open(urllib.request.Request(BASE + ruta, headers={"Host": host, "x-zoco-tienda": "00000000-0000-4000-8000-000000000000"}))
+            return r.status, dict(r.headers), r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            return e.code, dict(e.headers), e.read().decode("utf-8", "replace")
+    estado, _, html = pedir("www.casaalbar.test")
+    comprobar(estado == 200 and "Casa Albar" in html and 'href="/producto/' in html and f'href="/{tienda}' not in html,
+              "Por su dominio propio, la tienda se ve con direcciones limpias (sin el número de la tienda)", 1440)
+    estado, _, html = pedir("www.casaalbar.test", "/producto/bolso-alba")
+    comprobar(estado == 200 and "Bolso Alba" in html, "Por su dominio propio se abre también la ficha de un producto", 1440)
+    estado, cab, _ = pedir("casaalbar.test", "/coleccion?orden=precio")
+    comprobar(estado == 308 and cab.get("location") == "https://www.casaalbar.test/coleccion?orden=precio", "Por otro dominio de la tienda, lleva al principal con la misma página", 1440)
+    r = urllib.request.urlopen(urllib.request.Request(f"{BASE}/{tienda}", headers={"x-zoco-tienda": tienda}))
+    comprobar(f'href="/{tienda}/producto/' in r.read().decode(), "Por la dirección de ZOCO nadie puede fingir que entra por un dominio propio", 1440)
+    estado, _, _ = pedir("otra-tienda.test")
+    comprobar(estado == 404, "Un dominio que no es de ninguna tienda no existe", 1440)
+    subprocess.run(["psql", BD, "-q", "-c", f"DELETE FROM store_domains WHERE store_id = '{tienda}'"], check=True, stdout=subprocess.DEVNULL)
+
+
 async def main():
     async with async_playwright() as p:
         nav = await p.chromium.launch()
@@ -336,6 +365,7 @@ async def main():
         if os.environ.get("ZOCO_SOLO_LUJO") != "1":
             await plantillas(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         await vista_previa(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
+        dominios(tienda)
         await nav.close()
     for ancho, nombre, lista in fallos:
         print(f"\n[{ancho}px · {nombre}]")

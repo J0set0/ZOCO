@@ -92,6 +92,8 @@ fichero(f"{T}/shipping-methods", "una forma de envío", "formas de envío", "tie
 fichero(f"{T}/domains", "un dominio", "dominios", "tiendas.ver", "tiendas.gestionar", 2, G, sin=("ver", "cambiar"))
 ruta("POST", f"{T}/domains/{{dominioId}}/verify", "Comprobar que el dominio apunta a la tienda", "tiendas.gestionar", 2, G)
 ruta("POST", f"{T}/domains/{{dominioId}}/primary", "Hacer principal un dominio", "tiendas.gestionar", 2, G)
+ruta("GET", "/storefront/domains/lookup", "De qué tienda es un dominio comprobado (lo usa la tienda pública)", "publico", 2, G)
+ruta("GET", "/storefront/domains/tls-allowed", "Si se puede pedir un certificado para un dominio (lo pregunta el servidor web)", "publico", 2, G)
 ruta("GET", f"{T}/publications", "Historial de publicaciones de la tienda", "tiendas.ver", 2, G, "lista")
 ruta("GET", f"{T}/publish", "Qué le falta a la tienda para publicarla", "tiendas.ver", 2, G)
 ruta("POST", f"{T}/publish", "Publicar la tienda", "tiendas.publicar", 2, G, "idem")

@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**294 direcciones**: 1 ya construida, 181 de la fase 1, 86 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**296 direcciones**: 1 ya construida, 181 de la fase 1, 88 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -113,6 +113,8 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | DELETE | `/stores/{storeId}/domains/{dominioId}` | Borrar un dominio | `tiendas.gestionar` | 2 |  |
 | POST | `/stores/{storeId}/domains/{dominioId}/verify` | Comprobar que el dominio apunta a la tienda | `tiendas.gestionar` | 2 |  |
 | POST | `/stores/{storeId}/domains/{dominioId}/primary` | Hacer principal un dominio | `tiendas.gestionar` | 2 |  |
+| GET | `/storefront/domains/lookup` | De qué tienda es un dominio comprobado (lo usa la tienda pública) | Cualquiera | 2 |  |
+| GET | `/storefront/domains/tls-allowed` | Si se puede pedir un certificado para un dominio (lo pregunta el servidor web) | Cualquiera | 2 |  |
 | GET | `/stores/{storeId}/publications` | Historial de publicaciones de la tienda | `tiendas.ver` | 2 | Por páginas |
 | GET | `/stores/{storeId}/publish` | Qué le falta a la tienda para publicarla | `tiendas.ver` | 2 |  |
 | POST | `/stores/{storeId}/publish` | Publicar la tienda | `tiendas.publicar` | 2 | No se repite |
