@@ -7,6 +7,7 @@ import { Readable, Transform, type TransformCallback } from "node:stream";
 import type { Tx } from "@zoco/database";
 import { CONFIGURACION, type Configuracion } from "../configuracion.js";
 import { contextoDe, type Quien } from "../nucleo/acceso.js";
+import { fotosDe, type AjustesDeTema } from "../diseno/ajustes.js";
 import { anotar, anunciar, enPagina, trozo, type Pagina } from "../nucleo/comun.js";
 import { claveAlAzar, huella } from "../nucleo/criptografia.js";
 import { choca, noEncontrado, noValido, Problema } from "../nucleo/errores.js";
@@ -148,8 +149,10 @@ export class ArchivosServicio {
       const [fotos, descargas] = await Promise.all([tx.productImage.count({ where: { assetId: id } }), tx.digitalFile.count({ where: { assetId: id } })]);
       if (fotos) throw choca("Esta foto se está usando", `Está en ${fotos === 1 ? "un producto" : fotos + " productos"}. Quítala de ahí antes de borrarla.`);
       if (descargas) throw choca("Este archivo se está usando", "Es lo que se descarga al comprar un producto. Cámbialo por otro antes de borrarlo.");
-      const enTemas = await tx.theme.count({ where: { storeId: tiendaId, OR: [{ designTokens: { path: ["logo"], equals: id } }, { designTokens: { path: ["portada", "foto"], equals: id } }] } });
-      if (enTemas) throw choca("Esta foto se está usando", "Es el logo o la foto de portada de la tienda, en su apartado Aspecto. Cámbiala allí antes de borrarla.");
+      // Ni la que usa un tema: logo, portada o una sección del constructor, publicada o en borrador.
+      const temas = await tx.theme.findMany({ where: { storeId: tiendaId }, select: { designTokens: true, draftTokens: true } });
+      const enTemas = temas.some((t) => [t.designTokens, t.draftTokens].some((k) => k && fotosDe(k as AjustesDeTema).some((f) => f.id === id)));
+      if (enTemas) throw choca("Esta foto se está usando", "Sale en el aspecto de la tienda (el logo, la portada o una sección). Cámbiala allí antes de borrarla.");
       await tx.asset.update({ where: { id }, data: { deletedAt: new Date(), updatedAt: new Date() } });
       await anotar(tx, quien, "archivo.borrar", "archivo", id, { name: a.originalName }, tiendaId);
       return a.storageKey;

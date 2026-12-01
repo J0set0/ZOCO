@@ -1,18 +1,40 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { ConSesion, Llama, Permiso, type Quien } from "../nucleo/acceso.js";
 import { Identificador } from "../nucleo/comun.js";
 import { leer, textoCorto, z } from "../nucleo/validar.js";
-import { TemasServicio } from "./temas.servicio.js";
+import { LETRAS, TemasServicio, type AjustesDeTema } from "./temas.servicio.js";
 
 const id = (valor: string) => leer(Identificador, valor);
 const Crear = z.object({ templateKey: z.string({ error: "Elige una plantilla" }).trim().max(64), name: textoCorto("el nombre del tema", 80).optional() });
 const color = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Escribe el color como #RRGGBB, por ejemplo #8A5A3B");
 const texto = (max: number) => z.string().trim().max(max, `Como mucho ${max} caracteres`).nullable().optional();
 const foto = z.uuid("Esa foto no existe").nullable().optional();
+const obligatorio = (que: string, max: number) => z.string({ error: `Escribe ${que}` }).trim().min(1, `Escribe ${que}`).max(max, `Como mucho ${max} caracteres`);
+const lado = z.enum(["izquierda", "derecha"], { error: "Elige izquierda o derecha" }).optional();
+// Adónde lleva un botón: una dirección de la tienda (empieza por /) o una de fuera con https.
+const enlace = z.string().trim().max(500).refine((u) => /^https:\/\/[^\s<>"]+$/.test(u) || /^\/([A-Za-z0-9_?=&.%-][A-Za-z0-9/_?=&.%-]*)?$/.test(u), "Tiene que empezar por https:// o ser una dirección de la tienda que empiece por /").nullable().optional();
+const cantidad = (min: number, max: number) => z.number({ error: "Escribe un número" }).int("Escribe un número entero").min(min, `Como poco ${min}`).max(max, `Como mucho ${max}`).optional();
+/** Un botón necesita su texto y adónde lleva, los dos. */
+const conBoton = <T extends { boton?: string | null; enlace?: string | null }>(p: T) => !p.boton === !p.enlace;
+const errorDeBoton = { message: "El botón necesita su texto y adónde lleva", path: ["enlace"] };
+const Seccion = z.discriminatedUnion("tipo", [
+  z.object({ tipo: z.literal("heroe"), props: z.object({ titular: texto(80), boton: texto(30), foto, lado }).strict() }),
+  z.object({ tipo: z.literal("intro"), props: z.object({ texto: texto(300) }).strict() }),
+  z.object({ tipo: z.literal("categorias"), props: z.object({ cantidad: cantidad(2, 6) }).strict() }),
+  z.object({ tipo: z.literal("rejilla-productos"), props: z.object({ titulo: texto(60), cantidad: cantidad(2, 12), categoria: z.string().trim().regex(/^[a-z0-9-]{1,120}$/, "Esa categoría no existe").nullable().optional() }).strict() }),
+  z.object({ tipo: z.literal("promesa"), props: z.object({}).strict() }),
+  z.object({ tipo: z.literal("texto-y-foto"), props: z.object({ titulo: obligatorio("el título", 80), texto: obligatorio("el texto", 1500), foto, lado, boton: texto(30), enlace }).strict().refine(conBoton, errorDeBoton) }),
+  z.object({ tipo: z.literal("banner"), props: z.object({ titulo: obligatorio("el título", 80), texto: texto(200), foto: z.uuid({ error: "Elige la foto" }), boton: texto(30), enlace }).strict().refine(conBoton, errorDeBoton) }),
+  z.object({ tipo: z.literal("preguntas"), props: z.object({ titulo: texto(80),
+    lista: z.array(z.object({ pregunta: obligatorio("la pregunta", 160), respuesta: obligatorio("la respuesta", 1000) }).strict(), { error: "Escribe al menos una pregunta" }).min(1, "Escribe al menos una pregunta").max(20, "Como mucho 20 preguntas") }).strict() }),
+], { error: "Ese tipo de sección no existe" }).and(z.object({ id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Identificador de sección no válido").max(64), visible: z.boolean().default(true) }));
 const Ajustes = z.object({
   acento: color.nullable().optional(), logo: foto, intro: texto(300), anuncio: z.boolean({ error: "Di si se enseña el aviso de envíos" }).optional(),
   portada: z.object({ titular: texto(80), boton: texto(30), foto }).strict().optional(),
+  inicio: z.array(Seccion).max(20, "Como mucho 20 secciones en la portada").refine((l) => new Set(l.map((x) => x.id)).size === l.length, "Hay dos secciones con el mismo identificador").optional(),
+  colores: z.object({ fondo: color.nullable().optional(), texto: color.nullable().optional() }).strict().optional(),
+  letras: z.object({ titulos: z.enum(LETRAS, { error: "Esa letra no está disponible" }).nullable().optional(), texto: z.enum(LETRAS, { error: "Esa letra no está disponible" }).nullable().optional() }).strict().optional(),
 }).strict();
 const Cambiar = z.object({ name: textoCorto("el nombre del tema", 80).optional(), designTokens: Ajustes.optional() }).refine((d) => d.name !== undefined || d.designTokens !== undefined, "No hay nada que cambiar");
 const T = "stores/:storeId/themes";
@@ -45,6 +67,18 @@ export class TemasControlador {
   @Delete(T + "/:temaId") @HttpCode(204) @Permiso("diseno.editar")
   @ApiOperation({ summary: "Borrar un tema" })
   async borrar(@Llama() q: Quien, @Param("storeId") t: string, @Param("temaId") x: string) { await this.temas.borrar(q, id(t), id(x)); }
+
+  @Put(T + "/:temaId/draft") @Permiso("diseno.editar")
+  @ApiOperation({ summary: "Guardar el borrador del constructor visual (lo ve la vista previa, no el público)" })
+  borrador(@Llama() q: Quien, @Param("storeId") t: string, @Param("temaId") x: string, @Body() cuerpo: unknown) { return this.temas.guardarBorrador(q, id(t), id(x), leer(Ajustes, cuerpo) as AjustesDeTema); }
+
+  @Post(T + "/:temaId/draft/publish") @HttpCode(200) @Permiso("diseno.editar")
+  @ApiOperation({ summary: "Publicar el borrador del constructor visual" })
+  publicar(@Llama() q: Quien, @Param("storeId") t: string, @Param("temaId") x: string) { return this.temas.publicarBorrador(q, id(t), id(x)); }
+
+  @Delete(T + "/:temaId/draft") @Permiso("diseno.editar")
+  @ApiOperation({ summary: "Descartar el borrador del constructor visual" })
+  descartar(@Llama() q: Quien, @Param("storeId") t: string, @Param("temaId") x: string) { return this.temas.descartarBorrador(q, id(t), id(x)); }
 
   @Post(T + "/:temaId/activate") @HttpCode(200) @Permiso("diseno.editar")
   @ApiOperation({ summary: "Activar un tema" })

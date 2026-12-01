@@ -113,20 +113,24 @@ export async function hacerPedido(tiendaId: string, antes: EstadoDePago, d: Form
   redirect(r.datos.order.payment?.canPay ? `${pedido}/pagar` : `${pedido}?nuevo=1`);
 }
 
-async function irAPagar(tiendaId: string, clave: string): Promise<IrAPagar | { type: "error"; problema: Problema }> {
-  const r = await pedir<IrAPagar>("POST", ruta(tiendaId, `/orders/${clave}/pay`), {}, {}, 40);
+/** De qué pedido se habla: el del enlace secreto del correo, o uno de «Mi cuenta» por su número. */
+export type PedidoAPagar = { clave: string } | { numero: string };
+const rutaDePago = (de: PedidoAPagar) => "clave" in de ? `/orders/${de.clave}/pay` : `/customers/me/orders/${de.numero}/pay`;
+async function irAPagar(tiendaId: string, de: PedidoAPagar): Promise<IrAPagar | { type: "error"; problema: Problema }> {
+  const r = await pedir<IrAPagar>("POST", ruta(tiendaId, rutaDePago(de)), {}, {}, 40);
   return r.ok ? r.datos : { type: "error", problema: r.problema };
 }
 
 export interface EstadoDeIrAPagar { mensaje: string | null; formulario: FormularioDePago | null; vez: number }
 /** «Pagar ahora» desde el pedido: abre otro intento de pago (el anterior se cierra) y manda a quien compra a la página del proveedor. */
-export async function pagarPedido(tiendaId: string, clave: string, antes: EstadoDeIrAPagar): Promise<EstadoDeIrAPagar> {
+export async function pagarPedido(tiendaId: string, de: PedidoAPagar, antes: EstadoDeIrAPagar): Promise<EstadoDeIrAPagar> {
   const vez = antes.vez + 1;
-  if (!/^[A-Za-z0-9_-]{43}$/.test(clave)) return { mensaje: "Ese pedido no existe.", formulario: null, vez };
-  const ir = await irAPagar(tiendaId, clave);
+  if ("clave" in de ? !/^[A-Za-z0-9_-]{43}$/.test(de.clave) : !/^\d{1,12}$/.test(de.numero)) return { mensaje: "Ese pedido no existe.", formulario: null, vez };
+  const ir = await irAPagar(tiendaId, de);
   if (ir.type === "redirect") redirect(ir.url);
   if (ir.type === "form") return { mensaje: null, formulario: { action: ir.action, fields: ir.fields }, vez };
   if (ir.type === "paid") { revalidatePath(`/${tiendaId}`, "layout"); return { mensaje: null, formulario: null, vez }; }
   const p = ir.problema;
+  if (p.status === 401) return { mensaje: "Se ha cerrado tu sesión. Vuelve a entrar en tu cuenta para pagar.", formulario: null, vez };
   return { mensaje: p.status === 429 ? "Demasiados intentos. Espera unos minutos y vuelve a probar." : [p.title, p.detail].filter(Boolean).join(". "), formulario: null, vez };
 }

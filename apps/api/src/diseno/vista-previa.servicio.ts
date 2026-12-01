@@ -1,10 +1,10 @@
-// ZOCO · Enlaces privados para ver una tienda en borrador tal como la verá el público, antes de publicarla. No se guardan: van
+// ZOCO · Enlaces privados para ver una tienda en borrador tal como la verá el público, antes de publicarla (o, si ya está publicada,
+// con los cambios del constructor visual que aún no se han publicado). No se guardan: van
 // firmados. Anularlos es apuntar desde cuándo valen, y los dados antes dejan de funcionar todos a la vez.
 import { Inject, Injectable } from "@nestjs/common";
 import { CONFIGURACION, type Configuracion } from "../configuracion.js";
 import { contextoDe, type Quien } from "../nucleo/acceso.js";
 import { anotar } from "../nucleo/comun.js";
-import { choca } from "../nucleo/errores.js";
 import { Bd } from "../nucleo/servicios.js";
 import { claveDeVista } from "../nucleo/vista-previa.js";
 import { TiendasServicio } from "../tiendas/tiendas.servicio.js";
@@ -18,8 +18,8 @@ export class VistaPreviaServicio {
 
   async crear(quien: Quien, tiendaId: string) {
     return this.bd.con(contextoDe(quien), async (tx) => {
-      const t = await this.tiendas.abrir(tx, quien, tiendaId, true);
-      if (t.status === "published") throw choca("La tienda ya está publicada", "Cualquiera la ve con su dirección: no hace falta un enlace privado.");
+      await this.tiendas.abrir(tx, quien, tiendaId, true);
+      // Con la tienda publicada, el enlace sirve para ver los cambios del constructor visual que todavía no ve el público.
       const ajustes = await tx.storeSettings.findUnique({ where: { storeId: tiendaId }, select: { previewsValidFrom: true } });
       // Un enlace dado justo después de anular los anteriores tiene que valer: nunca se fecha antes de la anulación.
       const ahora = enSegundos(new Date()), desde = ajustes?.previewsValidFrom;

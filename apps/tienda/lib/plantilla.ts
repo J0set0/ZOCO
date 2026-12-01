@@ -62,17 +62,32 @@ const VALOR_SEGURO = /^[#\w\s.,%()-]{1,60}$/;
  * Los colores, las letras, las esquinas y los ajustes de estilo de la plantilla como variables de CSS. El color de la marca de la
  * tienda sustituye al acento solo si se lee bien con letra blanca encima y sobre el fondo (contraste de 4,5 a 1 o más).
  */
-export function variables(p: Plantilla, acentoDeLaTienda: string | null): Record<string, string> {
+export function variables(p: Plantilla, acentoDeLaTienda: string | null, propios: { colores?: { fondo?: string; texto?: string }; letras?: { titulos?: string; texto?: string } } = {}): Record<string, string> {
   const v: Record<string, string> = {};
   for (const [nombre, valor] of Object.entries(p.designTokens.colors)) v[`--${nombre}`] = valor;
   v["--titulos"] = letra(p.designTokens.fonts.headings);
   v["--letra"] = letra(p.designTokens.fonts.body);
+  // Las letras elegidas en el constructor, si son de las que sirve la tienda.
+  if (propios.letras?.titulos && LETRAS[propios.letras.titulos]) v["--titulos"] = letra(propios.letras.titulos);
+  if (propios.letras?.texto && LETRAS[propios.letras.texto]) v["--letra"] = letra(propios.letras.texto);
+  // El fondo y el texto elegidos, solo si se leen bien juntos; los tonos de las tarjetas, las líneas y lo apagado salen de los dos.
+  const { fondo, texto: tinta } = propios.colores ?? {};
+  if (fondo && tinta && HEX.test(fondo) && HEX.test(tinta) && contraste(fondo, tinta) >= 4.5) {
+    v["--fondo"] = fondo; v["--texto"] = tinta;
+    v["--superficie"] = mezcla(fondo, tinta, 0.03); v["--linea"] = mezcla(fondo, tinta, 0.16); v["--apagado"] = mezcla(tinta, fondo, 0.32);
+  }
   for (const [nombre, valor] of Object.entries(p.designTokens.radius ?? {})) v[`--radio-${nombre}`] = `${valor}px`;
   const estilo = ajuste(p, "estilo");
   if (estilo && typeof estilo === "object") for (const [clave, valor] of Object.entries(estilo)) if (ESTILO.has(clave) && typeof valor === "string" && VALOR_SEGURO.test(valor)) v[`--${clave}`] = valor;
   // Y también sobre el fondo de la plantilla: un verde oscuro no vale en una plantilla de fondo negro.
   if (acentoDeLaTienda && /^#[0-9a-fA-F]{6}$/.test(acentoDeLaTienda) && contraste(acentoDeLaTienda, "#FFFFFF") >= 4.5 && contraste(acentoDeLaTienda, v["--fondo"] ?? "#FFFFFF") >= 4.5) v["--acento"] = acentoDeLaTienda;
   return v;
+}
+const HEX = /^#[0-9a-fA-F]{6}$/;
+/** Un color entre dos: «cuanto» es la parte del segundo (0 es el primero tal cual). */
+function mezcla(a: string, b: string, cuanto: number): string {
+  const canal = (h: string, i: number) => parseInt(h.slice(i, i + 2), 16);
+  return "#" + [1, 3, 5].map((i) => Math.round(canal(a, i) * (1 - cuanto) + canal(b, i) * cuanto).toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 function luminancia(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });

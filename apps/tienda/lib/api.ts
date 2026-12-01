@@ -11,19 +11,28 @@ export interface Foto { id: string; url: string; alt: string | null; width: numb
 export interface Tienda {
   /** Vista previa de una tienda sin publicar: se ve con un enlace privado, pero aún no se puede comprar. */
   preview?: boolean;
+  /** Si la tienda ya está publicada (en la vista previa, para decir si se ven cambios sin publicar o la tienda entera). */
+  published?: boolean;
   id: string; name: string; slug: string; kind: string; country: string; language: string; currency: string;
   branding: { primaryColor: string | null; accentColor: string | null }; contact: { email: string | null; phone: string | null };
   seo: { title: string | null; description: string | null }; legal: { name: string | null; taxId: string | null; address: string | null };
   /** Las de tarjeta o banco («online») se pagan en la página del proveedor; el pago desde el banco, solo con bancos de «countries». */
   paymentMethods: { id: string; provider: string; name: string; surcharge: string | null; online: boolean; countries: string[] | null }[]; shipsTo: string[]; hasCategories: boolean;
   shipping: { freeOver: string | null; minDays: number | null; maxDays: number | null } | null;
-  theme: { template: string; tokens: AjustesDeTema; images: { logo: Foto | null; hero: Foto | null } };
+  /** «draft»: en la vista previa se está enseñando el borrador del constructor visual. «all»: todas las fotos del tema, por su número. */
+  theme: { template: string; tokens: AjustesDeTema; images: { logo: Foto | null; hero: Foto | null; all?: Record<string, Foto | null> }; draft?: boolean };
   pages: { title: string; slug: string }[];
   /** Los menús propios de la tienda: null en el que no tiene, y entonces se pinta el de siempre. */
   menus?: { principal: EnlaceDeMenu[] | null; pie: EnlaceDeMenu[] | null };
 }
 /** Lo que cada tienda ajusta de su plantilla desde el apartado «Aspecto» del panel. */
-export interface AjustesDeTema { acento?: string; logo?: string; intro?: string; anuncio?: boolean; portada?: { titular?: string; boton?: string; foto?: string } }
+export interface AjustesDeTema {
+  acento?: string; logo?: string; intro?: string; anuncio?: boolean; portada?: { titular?: string; boton?: string; foto?: string };
+  /** La portada hecha con el constructor visual: sus secciones en orden (las ocultas, con visible a false). */
+  inicio?: { id: string; tipo: string; visible: boolean; props: Record<string, unknown> }[];
+  colores?: { fondo?: string; texto?: string };
+  letras?: { titulos?: string; texto?: string };
+}
 export interface Categoria { id: string; parentId: string | null; name: string; slug: string; description: string | null; productCount: number }
 export interface Resumen { id: string; slug: string; title: string; vendor: string | null; delivery: string; price: string; priceMax: string | null; compareAtPrice: string | null; currency: string; available: boolean; image: Foto | null; secondImage: Foto | null; variantCount: number }
 export interface Lista { data: Resumen[]; nextCursor: string | null; total?: number }

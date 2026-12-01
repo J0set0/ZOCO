@@ -348,3 +348,31 @@ img{display:block;max-width:100%;height:auto}
 .por-pagar .pagar-ahora{margin:14px 0 6px}
 .pagar-ahora .boton{display:inline-flex;align-items:center;gap:8px;min-height:48px}
 .ir-al-banco{display:grid;justify-items:center;gap:16px;padding:64px 16px;text-align:center}
+/* Secciones del constructor visual */
+.texto-y-foto{display:grid;gap:28px;align-items:center}
+.texto-y-foto h2{font-size:34px;line-height:1.1;margin:0 0 16px}
+.texto-y-foto p{margin:0 0 14px;color:var(--apagado);font-size:17px;line-height:1.65;max-width:62ch}
+.texto-y-foto .boton{margin-top:10px}
+/* El texto del anuncio va siempre sobre un fondo liso, nunca sobre la foto: así se lee sea cual sea la foto que se suba. */
+.banner{position:relative;margin:0 auto 88px;--prop-banner:4 / 3}
+.banner .sobre{padding:24px 16px 0}
+.banner h2{font-size:38px;line-height:1.05;margin:0 0 10px}
+.banner p{margin:0 0 18px;max-width:52ch;font-size:17px;color:var(--apagado)}
+.preguntas{max-width:820px}
+.preguntas h2{font-size:34px;line-height:1.1;margin:0 0 20px}
+.preguntas details{border-top:1px solid var(--linea)}
+.preguntas details:last-of-type{border-bottom:1px solid var(--linea)}
+.preguntas summary{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:56px;padding:14px 0;cursor:pointer;list-style:none;font-size:18px}
+.preguntas summary::-webkit-details-marker{display:none}
+.preguntas summary .ico{flex:0 0 auto;transition:transform .2s}
+.preguntas details[open] summary .ico{transform:rotate(45deg)}
+.preguntas details p{margin:0 0 16px;color:var(--apagado);line-height:1.65;max-width:68ch}
+@media (min-width:760px){
+  .heroe.foto-izquierda:not(.sin-foto-heroe) .texto{order:1}
+  .texto-y-foto.con-foto{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px}
+  .texto-y-foto.con-foto .texto{order:-1}
+  .texto-y-foto.con-foto.foto-izquierda .texto{order:1}
+  .banner{--prop-banner:21 / 9}
+  .banner .sobre{position:absolute;left:max(40px,calc((100% - 1240px) / 2 + 40px));bottom:40px;max-width:520px;padding:32px 36px;background:var(--superficie);color:var(--texto);border-radius:var(--radio-tarjeta,0)}
+  .banner h2{font-size:48px}
+}

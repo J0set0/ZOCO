@@ -2269,6 +2269,9 @@ model Theme {
   name String
   templateKey String @map("template_key")
   designTokens Json @default("{}") @map("design_tokens")
+  // El borrador del constructor visual: lo que se está cambiando y todavía no ve el público (sí la vista previa). Null si no hay.
+  draftTokens Json? @map("draft_tokens")
+  draftUpdatedAt DateTime? @map("draft_updated_at") @db.Timestamptz(6)
   isActive Boolean @default(false) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)

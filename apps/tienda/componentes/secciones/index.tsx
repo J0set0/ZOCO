@@ -4,7 +4,7 @@ import { pagina, type Seccion } from "../../lib/plantilla";
 import { Cesta } from "./Cesta";
 import { Coleccion, type Filtros } from "./Coleccion";
 import { Pago, Pedido, type AvisoDePago } from "./Compra";
-import { Categorias, Heroe, Intro, Promesa, Rejilla, type Contexto } from "./Inicio";
+import { Banner, Categorias, Heroe, Intro, Preguntas, Promesa, Rejilla, TextoYFoto, type Contexto } from "./Inicio";
 import { NoEncontrada, TextoLegal } from "./Legal";
 import { Propia } from "./Pagina";
 import { Ficha, Relacionados } from "./Producto";
@@ -17,6 +17,9 @@ const CATALOGO: Record<string, (s: Seccion, c: Contexto, d: Datos) => ReactNode>
   categorias: (s, c) => <Categorias s={s} c={c} />,
   "rejilla-productos": (s, c) => <Rejilla s={s} c={c} />,
   promesa: (s, c) => <Promesa s={s} c={c} />,
+  "texto-y-foto": (s, c) => <TextoYFoto s={s} c={c} />,
+  banner: (s, c) => <Banner s={s} c={c} />,
+  preguntas: (s, c) => <Preguntas s={s} c={c} />,
   coleccion: (s, c, d) => <Coleccion s={s} c={c} f={d.filtros ?? {}} />,
   "ficha-producto": (s, c, d) => <Ficha s={s} c={c} slug={d.slug ?? ""} />,
   relacionados: (s, c, d) => <Relacionados s={s} c={c} slug={d.slug ?? ""} />,
@@ -29,7 +32,17 @@ const CATALOGO: Record<string, (s: Seccion, c: Contexto, d: Datos) => ReactNode>
 };
 export const TIPOS_CONOCIDOS = Object.keys(CATALOGO);
 
-/** Pinta las secciones de una página de la plantilla, en su orden. */
+/**
+ * Las secciones de una página, en su orden. La portada, si la tienda la ha montado con el constructor visual, son sus secciones
+ * (las ocultas no salen); si no, las de la plantilla.
+ */
+export function secciones(id: string, c: Contexto): Seccion[] {
+  const propia = id === "inicio" ? c.t.theme?.tokens?.inicio : undefined;
+  if (Array.isArray(propia)) return propia.filter((x) => x.visible !== false).map((x) => ({ id: x.id, type: x.tipo, props: (x.props ?? {}) as Seccion["props"], components: [] }));
+  return pagina(c.p, id).sections;
+}
+
+/** Pinta las secciones de una página, en su orden. */
 export function Pagina({ id, c, d = {} }: { id: string; c: Contexto; d?: Datos }) {
-  return <>{pagina(c.p, id).sections.map((s) => { const pinta = CATALOGO[s.type]; return pinta ? <div key={s.id} data-seccion={s.type}>{pinta(s, c, d)}</div> : null; })}</>;
+  return <>{secciones(id, c).map((s) => { const pinta = CATALOGO[s.type]; return pinta ? <div key={s.id} data-seccion={s.type} data-id={s.id}>{pinta(s, c, d)}</div> : null; })}</>;
 }

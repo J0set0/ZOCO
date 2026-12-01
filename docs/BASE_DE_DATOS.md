@@ -115,6 +115,10 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 - `payment_methods`: una forma de pago con tarjeta o banco no puede estar activa sin claves.
 - `webhook_events` (ya existía): cada aviso de un proveedor se apunta una vez, con lo justo para saber qué pasó.
 
+## Migración 18 · Constructor visual
+
+- `themes.draft_tokens` y `themes.draft_updated_at`: el borrador del constructor (secciones de la portada, sus textos y fotos, colores y letras). Lo ve la vista previa, no el público. Al publicarlo pasa a `design_tokens` y se vacía. Los dos van juntos: o hay borrador con su fecha, o no hay ninguno.
+
 ## Diseño de las fases 1 a 3
 
 El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 10 del principio suman 97. Las 61 de la fase 1 ya están en la base de datos real (migración 3). Las 26 de las fases 2 y 3 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.

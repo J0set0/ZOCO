@@ -210,6 +210,9 @@ ruta("POST", f"{T}/gift-cards/{{tarjetaId}}/disable", "Anular una tarjeta regalo
 G = "Diseño"
 H = fichero(f"{T}/themes", "un tema", "temas", "tiendas.ver", "diseno.editar", 2, G)
 ruta("POST", f"{H}/activate", "Activar un tema", "diseno.editar", 2, G)
+ruta("PUT", f"{H}/draft", "Guardar el borrador del constructor visual (lo ve la vista previa, no el público)", "diseno.editar", 2, G)
+ruta("POST", f"{H}/draft/publish", "Publicar el borrador del constructor visual", "diseno.editar", 2, G, "idem")
+ruta("DELETE", f"{H}/draft", "Descartar el borrador del constructor visual", "diseno.editar", 2, G)
 A = fichero(f"{T}/pages", "una página", "páginas", "tiendas.ver", "diseno.editar", 2, G)
 ruta("GET", f"{A}/versions", "Versiones guardadas de una página", "tiendas.ver", 2, G, "lista")
 ruta("POST", f"{A}/versions", "Guardar una versión nueva de una página (se valida el formato)", "diseno.editar", 2, G)
@@ -259,6 +262,8 @@ ruta("PATCH", f"{E}/customers/me", "Cambiar mis datos de cliente", "cliente", 2,
 ruta("POST", f"{E}/customers/me/password", "Poner o cambiar mi contraseña de cliente", "cliente", 2, G)
 ruta("GET", f"{E}/customers/me/orders", "Mis pedidos", "cliente", 2, G, "lista")
 ruta("GET", f"{E}/customers/me/orders/{{number}}", "Uno de mis pedidos", "cliente", 2, G)
+ruta("POST", f"{E}/customers/me/orders/{{number}}/pay", "Empezar (o volver a intentar) el pago con tarjeta o desde el banco de uno de mis pedidos", "cliente", 2, G)
+ruta("POST", f"{E}/customers/me/orders/{{number}}/pay/check", "Preguntar al proveedor cómo va el pago de uno de mis pedidos (al volver de su página)", "cliente", 2, G)
 ruta("GET", f"{E}/customers/me/downloads", "Mis descargas", "cliente", 2, G)
 ruta("POST", f"{E}/customers/me/downloads/{{downloadId}}/link", "Un enlace para descargar ahora uno de mis productos digitales", "cliente", 2, G)
 ruta("POST", f"{E}/consents", "Guardar los permisos de un visitante (publicidad, analítica)", "publico", 2, G)
@@ -295,11 +300,11 @@ SUCESOS = [
     ("order.created", 1, "Se crea un pedido"), ("order.paid", 1, "Se cobra un pedido"), ("order.cancelled", 1, "Se cancela un pedido"),
     ("order.fulfilled", 1, "Se envía o se entrega todo un pedido"), ("order.partially_fulfilled", 1, "Sale una parte de un pedido"),
     ("shipment.delivered", 1, "Llega un paquete a su destino"), ("order.refunded", 1, "Se reembolsa un pedido"),
-    ("payment.failed", 1, "Falla un cobro"), ("return.requested", 1, "Un cliente pide una devolución"),
+    ("payment.failed", 1, "Falla un cobro"), ("payment.unexpected", 1, "Llega un cobro de más (de un pedido cancelado o ya cobrado)"), ("return.requested", 1, "Un cliente pide una devolución"),
     ("import.completed", 1, "Termina una importación"), ("cart.abandoned", 2, "Un carrito se queda sin terminar"),
     ("discount.redeemed", 2, "Un pedido usa un descuento"), ("gift_card.redeemed", 2, "Se gasta una tarjeta regalo"),
     ("download.granted", 1, "Se entrega un producto digital"), ("alert.raised", 3, "Se levanta una alerta"),
-    ("report.generated", 3, "Se genera un informe"), ("theme.activated", 2, "Cambia el aspecto de una tienda"),
+    ("report.generated", 3, "Se genera un informe"), ("theme.activated", 2, "Cambia el aspecto de una tienda"), ("theme.published", 2, "Se publican los cambios del constructor visual"),
 ]
 
 # ───────────────────────── Errores ─────────────────────────

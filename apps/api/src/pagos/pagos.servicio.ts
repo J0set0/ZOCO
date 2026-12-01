@@ -5,7 +5,7 @@ import type { Tx } from "@zoco/database";
 import { CONFIGURACION, type Configuracion } from "../configuracion.js";
 import type { Quien } from "../nucleo/acceso.js";
 import { huella } from "../nucleo/criptografia.js";
-import { choca, noEncontrado } from "../nucleo/errores.js";
+import { choca, noEncontrado, Problema } from "../nucleo/errores.js";
 import { Bd } from "../nucleo/servicios.js";
 import { direccionPublica, EscaparateServicio, type Tienda } from "../escaparate/escaparate.servicio.js";
 import { PedidosServicio } from "../pedidos/pedidos.servicio.js";
@@ -21,6 +21,8 @@ export const horas = (minutos: number): string => (minutos < 60 ? `${minutos} mi
 /** Cada cuánto se miran los pedidos que se han quedado sin pagar. */
 const CADA = 5 * 60_000;
 
+/** Quién pide pagar: con el enlace secreto del pedido, o desde su cuenta (su sesión y el número del pedido). */
+export type DeQuien = { clave: string } | { sesion: string; numero: number };
 export type Respuesta = { type: "redirect"; url: string } | { type: "form"; action: string; fields: Record<string, string> } | { type: "paid" };
 
 @Injectable()
@@ -37,11 +39,21 @@ export class PagosServicio implements OnApplicationBootstrap, OnApplicationShutd
   }
   onApplicationShutdown() { if (this.reloj) clearInterval(this.reloj); }
 
-  /** El pedido de la tienda que corresponde al enlace secreto que recibió quien compra. */
-  private async pedidoDe(tx: Tx, t: Tienda, clave: string) {
-    const p = await tx.order.findFirst({ where: { storeId: t.id, accessKeyHash: huella(clave) }, select: { id: true, number: true, email: true, status: true, paymentStatus: true, total: true, currency: true } });
+  /**
+   * El pedido de quien compra: por el enlace secreto que recibió por correo, o por su número si ha entrado en su cuenta (y es suyo).
+   * También dice adónde vuelve después de pagar: a la página del pedido por la que vino.
+   */
+  private async pedidoDe(tx: Tx, t: Tienda, de: DeQuien) {
+    const SELECT = { id: true, number: true, email: true, status: true, paymentStatus: true, total: true, currency: true } as const;
+    let p;
+    if ("clave" in de) p = await tx.order.findFirst({ where: { storeId: t.id, accessKeyHash: huella(de.clave) }, select: SELECT });
+    else {
+      const s = await tx.customerSession.findFirst({ where: { tokenHash: huella(de.sesion), storeId: t.id, revokedAt: null, expiresAt: { gt: new Date() } }, select: { customer: { select: { id: true, anonymizedAt: true, deletedAt: true } } } });
+      if (!s || s.customer.anonymizedAt || s.customer.deletedAt) throw new Problema(401, "cliente.sin_sesion", "Tienes que entrar en tu cuenta");
+      p = await tx.order.findFirst({ where: { storeId: t.id, customerId: s.customer.id, number: BigInt(de.numero) }, select: SELECT });
+    }
     if (!p) throw noEncontrado("Ese pedido");
-    return p;
+    return { ...p, vuelta: "clave" in de ? `/pedido/${de.clave}` : `/cuenta/pedido/${de.numero}` };
   }
 
   // ───────────── Pagar desde la tienda ─────────────
@@ -49,10 +61,10 @@ export class PagosServicio implements OnApplicationBootstrap, OnApplicationShutd
    * Manda a quien compra a pagar su pedido en la página del proveedor. Cada vez es un intento nuevo: el anterior se cierra en el
    * proveedor (así no se puede pagar dos veces). Si al cerrarlo resulta que ya estaba pagado, se dice y no se abre otro.
    */
-  async empezar(tiendaId: string, clave: string): Promise<Respuesta> {
+  async empezar(tiendaId: string, de: DeQuien): Promise<Respuesta> {
     return this.escaparate.con(tiendaId, async (tx, t) => {
       if (t.enVista) throw choca("En la vista previa no se puede pagar");
-      const p = await this.pedidoDe(tx, t, clave);
+      const p = await this.pedidoDe(tx, t, de);
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${p.id}::uuid FOR UPDATE`;
       const actual = await tx.order.findFirstOrThrow({ where: { id: p.id }, select: { status: true, paymentStatus: true } });
       if (actual.paymentStatus === "paid" || actual.paymentStatus === "partially_refunded" || actual.paymentStatus === "refunded") return { type: "paid" } as const;
@@ -80,7 +92,7 @@ export class PagosServicio implements OnApplicationBootstrap, OnApplicationShutd
       const base = await direccionPublica(tx, t.id, this.cfg.urlTienda);
       const inicio: Inicio = await pasarela.empezar(claves, {
         pagoId: pago.id, pedido: `#${p.number}`, tienda: nombre, importe: centimos(p.total), moneda: p.currency, correo: p.email ?? "",
-        vuelta: `${base}/pedido/${clave}?pago=vuelta`, cancelada: `${base}/pedido/${clave}?pago=cancelado`, aviso: this.pasarelas.direccionDeAvisos(forma.provider, t.id),
+        vuelta: `${base}${p.vuelta}?pago=vuelta`, cancelada: `${base}${p.vuelta}?pago=cancelado`, aviso: this.pasarelas.direccionDeAvisos(forma.provider, t.id),
       });
       await tx.payment.update({ where: { id: pago.id }, data: { providerPaymentId: inicio.referencia, updatedAt: new Date() } });
       return inicio.tipo === "redirigir" ? { type: "redirect", url: inicio.url } as const : { type: "form", action: inicio.accion, fields: inicio.campos } as const;
@@ -91,9 +103,9 @@ export class PagosServicio implements OnApplicationBootstrap, OnApplicationShutd
    * Al volver de la página de pago, se pregunta al proveedor cómo ha ido (si deja preguntar), por si su aviso todavía no ha llegado.
    * Devuelve el pedido como lo ve quien compra.
    */
-  async comprobar(tiendaId: string, clave: string): Promise<{ paymentStatus: string; status: string }> {
+  async comprobar(tiendaId: string, de: DeQuien): Promise<{ paymentStatus: string; status: string }> {
     return this.escaparate.con(tiendaId, async (tx, t) => {
-      const p = await this.pedidoDe(tx, t, clave);
+      const p = await this.pedidoDe(tx, t, de);
       const abierto = await tx.payment.findFirst({ where: { orderId: p.id, status: "pending", providerPaymentId: { not: null } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         select: { id: true, provider: true, providerPaymentId: true, paymentMethod: { select: { credentialsRef: true } } } });
       const pasarela = abierto ? this.pasarelas.de(abierto.provider) : undefined;

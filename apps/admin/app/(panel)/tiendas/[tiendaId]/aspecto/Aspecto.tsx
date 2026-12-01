@@ -11,7 +11,9 @@ import type { Tienda } from "../../../../../componentes/tiendas";
 import { useAccion } from "../../../../../componentes/usarAccion";
 
 export interface Plantilla { key: string; name: string; description: string }
-export interface Ajustes { acento?: string; logo?: string; intro?: string; anuncio?: boolean; portada?: { titular?: string; boton?: string; foto?: string } }
+export interface Ajustes { acento?: string; logo?: string; intro?: string; anuncio?: boolean; portada?: { titular?: string; boton?: string; foto?: string };
+  /** Lo hecho con el constructor visual: este formulario no lo toca, pero lo conserva al guardar. */
+  inicio?: unknown[]; colores?: Record<string, string>; letras?: Record<string, string> }
 export interface Tema { id: string; name: string; templateKey: string; templateName: string; isActive: boolean; designTokens: Ajustes }
 export interface Temas { data: Tema[]; activeTemplate: string }
 
@@ -101,7 +103,9 @@ function AjustesDelTema({ tienda: t, tema, plantilla, puedo, puedeSubir }: { tie
   function guardar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget), o = (n: string) => String(f.get(n) ?? "").trim() || null;
-    const designTokens = { acento: acento || null, logo, intro: o("intro"), anuncio, portada: { titular: o("titular"), boton: o("boton"), foto } };
+    // Las secciones, colores y letras del constructor visual se conservan tal cual.
+    const designTokens = { ...(inicial.inicio ? { inicio: inicial.inicio } : {}), ...(inicial.colores ? { colores: inicial.colores } : {}), ...(inicial.letras ? { letras: inicial.letras } : {}),
+      acento: acento || null, logo, intro: o("intro"), anuncio, portada: { titular: o("titular"), boton: o("boton"), foto } };
     void accion.hacer(async () => {
       // Sin tema activo (la tienda nunca ha elegido plantilla), se crea uno con la que se ve ahora.
       let id = tema?.id;

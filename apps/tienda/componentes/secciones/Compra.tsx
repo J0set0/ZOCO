@@ -1,6 +1,6 @@
 // Hacer el pedido y verlo después con su enlace.
 import { notFound } from "next/navigation";
-import { formasDeEnvio } from "../../app/[tienda]/acciones";
+import { formasDeEnvio, type PedidoAPagar } from "../../app/[tienda]/acciones";
 import { claveDeCliente, leer, leerCesta, pedir, type Cliente, type Pedido as DatosDePedido } from "../../lib/api";
 import { aFecha, euros, nombreDePais } from "../../lib/formato";
 import { texto, type Seccion } from "../../lib/plantilla";
@@ -29,7 +29,7 @@ export async function Pago({ s, c }: { s: Seccion; c: Contexto }) {
     <div className="contenedor">
       <nav className="migas" aria-label="Estás en"><a href={`${c.base}/cesta`}>Tu cesta</a> / <span aria-current="page">Hacer el pedido</span></nav>
       <h1 className="serif titulo-pago">{texto(s.props, "titulo", "Hacer el pedido")}</h1>
-      {c.t.preview ? <p className="aviso-vista" role="note">Vista previa: puedes rellenar el pedido para ver cómo queda, pero no se crea. La tienda aún no está publicada.</p> : null}
+      {c.t.preview ? <p className="aviso-vista" role="note">Vista previa: puedes rellenar el pedido para ver cómo queda, pero no se crea.{c.t.published ? "" : " La tienda aún no está publicada."}</p> : null}
       <Formulario t={c.t} cesta={cesta} base={c.base} formasIniciales={formas}
         cliente={yo.ok ? { correo: yo.datos.email, nombre: [yo.datos.firstName, yo.datos.lastName].filter(Boolean).join(" "), telefono: yo.datos.phone ?? "" } : null} />
     </div>
@@ -48,11 +48,11 @@ export async function Pedido({ c, clave, nuevo, pago }: { s: Seccion; c: Context
   const p = await leer<DatosDePedido>(`/storefront/${c.t.id}/orders/${clave}`);
   if (!p) notFound();
   // Quien vuelve de pagar su pedido nuevo también ve el agradecimiento.
-  return <VistaDePedido p={p} nuevo={nuevo || (pago === "vuelta" && p.paymentStatus === "paid")} pagar={{ tienda: c.t.id, clave }} aviso={pago} />;
+  return <VistaDePedido p={p} nuevo={nuevo || (pago === "vuelta" && p.paymentStatus === "paid")} pagar={{ tienda: c.t.id, de: { clave } }} aviso={pago} />;
 }
 
 /** Un pedido como lo ve quien lo hizo: por el enlace del correo o desde «Mi cuenta». */
-export function VistaDePedido({ p, nuevo = false, volver, pagar, aviso = null }: { p: DatosDePedido; nuevo?: boolean; volver?: { href: string; texto: string }; pagar?: { tienda: string; clave: string }; aviso?: AvisoDePago }) {
+export function VistaDePedido({ p, nuevo = false, volver, pagar, aviso = null }: { p: DatosDePedido; nuevo?: boolean; volver?: { href: string; texto: string }; pagar?: { tienda: string; de: PedidoAPagar }; aviso?: AvisoDePago }) {
   const d = p.shippingAddress ?? p.billingAddress;
   const pendiente = p.payment?.status === "pending" && p.status !== "cancelled";
   const porPagar = Boolean(p.payment?.canPay), pagado = p.paymentStatus === "paid";
@@ -82,7 +82,7 @@ export function VistaDePedido({ p, nuevo = false, volver, pagar, aviso = null }:
           {porPagar && p.payment ? (
             <div className="instrucciones por-pagar"><h2 className="serif">Falta pagar</h2>
               <p>{p.payment.provider === "gocardless" ? "Paga desde tu banco en la página segura de GoCardless." : "Paga con tu tarjeta en una página segura: no vemos ni guardamos sus números."}</p>
-              {pagar ? <PagarAhora tienda={pagar.tienda} clave={pagar.clave} texto={p.paymentStatus === "failed" || aviso === "cancelado" ? "Intentar otra vez" : "Pagar ahora"} />
+              {pagar ? <PagarAhora tienda={pagar.tienda} de={pagar.de} texto={p.paymentStatus === "failed" || aviso === "cancelado" ? "Intentar otra vez" : "Pagar ahora"} />
                 : <p className="det">Para pagarlo, abre el enlace del correo que te mandamos al hacer el pedido.</p>}
               <p className="det">Si no se paga en unas horas, el pedido se cancela solo.</p>
             </div>

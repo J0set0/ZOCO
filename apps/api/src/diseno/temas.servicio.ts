@@ -1,11 +1,14 @@
 // ZOCO · El aspecto de cada tienda: qué plantilla usa. Una tienda puede tener varios temas guardados, pero solo uno activo,
 // que es el que ve el público. Sin ninguno activo, la tienda se pinta con la plantilla de partida (Lujo sereno).
 import { Injectable } from "@nestjs/common";
+import { Modelos, type Tx } from "@zoco/database";
 import { contextoDe, type Quien } from "../nucleo/acceso.js";
 import { anotar, anunciar } from "../nucleo/comun.js";
 import { choca, noEncontrado, noValido } from "../nucleo/errores.js";
 import { Bd } from "../nucleo/servicios.js";
 import { TiendasServicio } from "../tiendas/tiendas.servicio.js";
+import { fotosDe, type AjustesDeTema, type SeccionDeInicio } from "./ajustes.js";
+export { fotosDe, LETRAS, type AjustesDeTema, type SeccionDeInicio } from "./ajustes.js";
 
 /** Las plantillas que sabe pintar la aplicación de las tiendas. Cada una tiene su archivo en apps/tienda/plantillas. */
 export const PLANTILLAS = {
@@ -20,17 +23,17 @@ export const PLANTILLAS = {
 } as const;
 export type ClaveDePlantilla = keyof typeof PLANTILLAS;
 export const PLANTILLA_DE_PARTIDA: ClaveDePlantilla = "lujo-sereno";
-/** Lo que una tienda puede ajustar de su plantilla sin tocar su diseño. */
-export interface AjustesDeTema {
-  acento?: string | null; logo?: string | null; intro?: string | null; anuncio?: boolean;
-  portada?: { titular?: string | null; boton?: string | null; foto?: string | null };
-}
 /** Quita lo vacío: un texto en blanco es «lo que diga la plantilla». */
 function limpiar(a: AjustesDeTema): AjustesDeTema {
   const vacio = (x: string | null | undefined) => (x === undefined || x === null || x.trim() === "" ? undefined : x.trim());
   const portada = a.portada ? { titular: vacio(a.portada.titular), boton: vacio(a.portada.boton), foto: a.portada.foto ?? undefined } : undefined;
+  const colores = a.colores ? { fondo: a.colores.fondo?.toUpperCase() ?? undefined, texto: a.colores.texto?.toUpperCase() ?? undefined } : undefined;
+  const letras = a.letras ? { titulos: a.letras.titulos ?? undefined, texto: a.letras.texto ?? undefined } : undefined;
+  // En las secciones, un texto en blanco tampoco se guarda: la sección pone el suyo (o no lo enseña).
+  const inicio = a.inicio?.map((x) => ({ ...x, props: Object.fromEntries(Object.entries(x.props).map(([k, v]) => [k, typeof v === "string" ? vacio(v) : v ?? undefined])) })) as SeccionDeInicio[] | undefined;
   const r: AjustesDeTema = { acento: a.acento ? a.acento.toUpperCase() : undefined, logo: a.logo ?? undefined, intro: vacio(a.intro), anuncio: a.anuncio,
-    portada: portada && Object.values(portada).some((x) => x !== undefined) ? JSON.parse(JSON.stringify(portada)) : undefined };
+    portada: portada && Object.values(portada).some((x) => x !== undefined) ? JSON.parse(JSON.stringify(portada)) : undefined,
+    inicio, colores: colores && (colores.fondo || colores.texto) ? colores : undefined, letras: letras && (letras.titulos || letras.texto) ? letras : undefined };
   return JSON.parse(JSON.stringify(r));
 }
 function luminancia(hex: string): number {
@@ -39,7 +42,7 @@ function luminancia(hex: string): number {
 }
 const contraste = (a: string, b: string): number => { const [x, y] = [luminancia(a), luminancia(b)].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); };
 
-const TEMA = { id: true, name: true, templateKey: true, designTokens: true, isActive: true, createdAt: true, updatedAt: true } as const;
+const TEMA = { id: true, name: true, templateKey: true, designTokens: true, draftTokens: true, draftUpdatedAt: true, isActive: true, createdAt: true, updatedAt: true } as const;
 const ver = <T extends { templateKey: string }>(t: T) => ({ ...t, templateName: PLANTILLAS[t.templateKey as ClaveDePlantilla]?.nombre ?? t.templateKey });
 
 @Injectable()
@@ -87,20 +90,71 @@ export class TemasServicio {
       await this.tiendas.abrir(tx, quien, tiendaId, true);
       const t = await tx.theme.findFirst({ where: { id, storeId: tiendaId }, select: { id: true } });
       if (!t) throw noEncontrado("Ese tema");
-      let ajustes: AjustesDeTema | undefined;
-      if (datos.designTokens) {
-        ajustes = limpiar(datos.designTokens);
-        const errores: { field: string; message: string }[] = [];
-        if (ajustes.acento && contraste(ajustes.acento, "#FFFFFF") < 4.5) errores.push({ field: "designTokens.acento", message: "Ese color no se lee bien con letra blanca encima: elige uno más oscuro" });
-        for (const [campo, archivo] of [["designTokens.logo", ajustes.logo], ["designTokens.portada.foto", ajustes.portada?.foto]] as const) {
-          if (!archivo) continue;
-          const a = await tx.asset.findFirst({ where: { id: archivo, storeId: tiendaId, deletedAt: null }, select: { kind: true, uploadedAt: true } });
-          if (!a || a.kind !== "image" || !a.uploadedAt) errores.push({ field: campo, message: "Esa foto no existe en esta tienda o todavía no ha terminado de subir" });
-        }
-        if (errores.length) throw noValido(errores);
-      }
+      const ajustes = datos.designTokens ? await this.comprobar(tx, tiendaId, datos.designTokens) : undefined;
       const nuevo = await tx.theme.update({ where: { id }, data: { ...(datos.name ? { name: datos.name } : {}), ...(ajustes ? { designTokens: ajustes as object } : {}), updatedAt: new Date() }, select: TEMA });
       await anotar(tx, quien, "tema.cambiar", "tema", id, { apartados: Object.keys(datos) }, tiendaId);
+      return ver(nuevo);
+    });
+  }
+
+  /** Limpia los ajustes y comprueba lo que no se puede comprobar solo con su forma: colores que se lean, fotos y categorías de esta tienda. */
+  private async comprobar(tx: Tx, tiendaId: string, datos: AjustesDeTema, prefijo = "designTokens."): Promise<AjustesDeTema> {
+    const ajustes = limpiar(datos);
+    const errores: { field: string; message: string }[] = [];
+    if (ajustes.acento && contraste(ajustes.acento, "#FFFFFF") < 4.5) errores.push({ field: prefijo + "acento", message: "Ese color no se lee bien con letra blanca encima: elige uno más oscuro" });
+    const { fondo, texto } = ajustes.colores ?? {};
+    if (fondo && texto && contraste(fondo, texto) < 4.5) errores.push({ field: prefijo + "colores.texto", message: "El texto no se lee bien sobre ese fondo: elige colores más distintos" });
+    if ((fondo && !texto) || (!fondo && texto)) errores.push({ field: `${prefijo}colores.${fondo ? "texto" : "fondo"}`, message: "Elige el color del fondo y el del texto juntos, para que siempre se lea" });
+    if (ajustes.acento && fondo && contraste(ajustes.acento, fondo) < 4.5) errores.push({ field: prefijo + "acento", message: "Ese color no se lee bien sobre el fondo elegido" });
+    for (const { campo, id } of fotosDe(ajustes)) {
+      const a = await tx.asset.findFirst({ where: { id, storeId: tiendaId, deletedAt: null }, select: { kind: true, uploadedAt: true } });
+      if (!a || a.kind !== "image" || !a.uploadedAt) errores.push({ field: prefijo + campo, message: "Esa foto no existe en esta tienda o todavía no ha terminado de subir" });
+    }
+    for (const [n, x] of (ajustes.inicio ?? []).entries()) {
+      const categoria = x.tipo === "rejilla-productos" ? x.props.categoria : null;
+      if (categoria && !(await tx.productCategory.findFirst({ where: { storeId: tiendaId, slug: categoria }, select: { id: true } })))
+        errores.push({ field: `${prefijo}inicio.${n}.props.categoria`, message: "Esa categoría no existe en esta tienda" });
+    }
+    if (errores.length) throw noValido(errores);
+    return ajustes;
+  }
+
+  // ───────────── El borrador del constructor visual ─────────────
+  /** Guarda lo que se está cambiando en el constructor. El público no lo ve hasta publicarlo; la vista previa, sí. */
+  async guardarBorrador(quien: Quien, tiendaId: string, id: string, datos: AjustesDeTema) {
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      await this.tiendas.abrir(tx, quien, tiendaId, true);
+      if (!(await tx.theme.findFirst({ where: { id, storeId: tiendaId }, select: { id: true } }))) throw noEncontrado("Ese tema");
+      const ajustes = await this.comprobar(tx, tiendaId, datos, "");
+      const ahora = new Date();
+      return ver(await tx.theme.update({ where: { id }, data: { draftTokens: ajustes as object, draftUpdatedAt: ahora, updatedAt: ahora }, select: TEMA }));
+    });
+  }
+
+  /** Publica el borrador: desde ese momento lo ve el público (si el tema es el activo) y el borrador se vacía. */
+  async publicarBorrador(quien: Quien, tiendaId: string, id: string) {
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      await this.tiendas.abrir(tx, quien, tiendaId, true);
+      await tx.$queryRaw`SELECT id FROM themes WHERE id = ${id}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
+      const t = await tx.theme.findFirst({ where: { id, storeId: tiendaId }, select: { draftTokens: true, isActive: true, templateKey: true } });
+      if (!t) throw noEncontrado("Ese tema");
+      if (!t.draftTokens) throw choca("No hay cambios sin publicar");
+      // Se vuelve a comprobar: entre guardar y publicar se puede haber borrado una foto o una categoría.
+      const ajustes = await this.comprobar(tx, tiendaId, t.draftTokens as AjustesDeTema, "");
+      const nuevo = await tx.theme.update({ where: { id }, data: { designTokens: ajustes as object, draftTokens: Modelos.Prisma.DbNull, draftUpdatedAt: null, updatedAt: new Date() }, select: TEMA });
+      await anotar(tx, quien, "tema.publicar", "tema", id, { plantilla: t.templateKey, secciones: ajustes.inicio?.length ?? null }, tiendaId);
+      if (t.isActive) await anunciar(tx, quien, "theme.published", "theme", id, { template: t.templateKey }, tiendaId);
+      return ver(nuevo);
+    });
+  }
+
+  /** Tira el borrador: el tema se queda como lo ve el público. */
+  async descartarBorrador(quien: Quien, tiendaId: string, id: string) {
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      await this.tiendas.abrir(tx, quien, tiendaId, true);
+      if (!(await tx.theme.findFirst({ where: { id, storeId: tiendaId }, select: { id: true } }))) throw noEncontrado("Ese tema");
+      const nuevo = await tx.theme.update({ where: { id }, data: { draftTokens: Modelos.Prisma.DbNull, draftUpdatedAt: null, updatedAt: new Date() }, select: TEMA });
+      await anotar(tx, quien, "tema.descartar_borrador", "tema", id, {}, tiendaId);
       return ver(nuevo);
     });
   }

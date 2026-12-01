@@ -10,6 +10,7 @@ import { Bd } from "../nucleo/servicios.js";
 import { leerClaveDeVista, peticionPublica } from "../nucleo/vista-previa.js";
 import { CONFIGURACION, type Configuracion } from "../configuracion.js";
 import { PLANTILLA_DE_PARTIDA } from "../diseno/temas.servicio.js";
+import { fotosDe, type AjustesDeTema } from "../diseno/ajustes.js";
 import { MenusServicio, type ClaveDeMenu } from "../diseno/menus.servicio.js";
 import { envia, PROVEEDORES, type TipoDeTienda } from "../tiendas/tiendas.servicio.js";
 
@@ -25,7 +26,7 @@ export async function direccionPublica(tx: Tx, tiendaId: string, urlTienda: stri
   const dominio = await tx.storeDomain.findFirst({ where: { storeId: tiendaId, isPrimary: true, verifiedAt: { not: null } }, select: { hostname: true } });
   return dominio ? `https://${dominio.hostname}` : `${urlTienda}/${tiendaId}`;
 }
-export type Tienda = { id: string; organizationId: string; name: string; slug: string; kind: TipoDeTienda; country: string; defaultLanguage: string; defaultCurrency: string; pricesIncludeTax: boolean; timezone: string; enVista?: boolean };
+export type Tienda = { id: string; organizationId: string; name: string; slug: string; kind: TipoDeTienda; country: string; defaultLanguage: string; defaultCurrency: string; pricesIncludeTax: boolean; timezone: string; enVista?: boolean; publicada?: boolean };
 
 @Injectable()
 export class EscaparateServicio {
@@ -40,10 +41,11 @@ export class EscaparateServicio {
     const [fila] = await this.bd.cliente.$queryRaw<{ organization_id: string; publicada: boolean }[]>`SELECT * FROM tienda_publica(${tiendaId}::uuid)`;
     if (!fila) throw noEncontrado("Esa tienda");
     return this.bd.con({ organizationId: fila.organization_id }, async (tx) => {
-      // Una tienda en borrador solo se ve con un enlace de vista previa válido (firmado, sin caducar y sin anular).
-      const vista = !fila.publicada && !aunqueRetirada && (await this.vistaValida(tx, tiendaId));
+      // Una tienda en borrador solo se ve con un enlace de vista previa válido (firmado, sin caducar y sin anular). Una publicada
+      // con ese enlace enseña los cambios del constructor que aún no ha visto el público.
+      const vista = !aunqueRetirada && (await this.vistaValida(tx, tiendaId));
       if (!fila.publicada && !aunqueRetirada && !vista) throw noEncontrado("Esa tienda");
-      const t = await tx.store.findFirst({ where: { id: tiendaId, deletedAt: null, ...(aunqueRetirada ? {} : { status: vista ? ("draft" as const) : ("published" as const) }) },
+      const t = await tx.store.findFirst({ where: { id: tiendaId, deletedAt: null, ...(aunqueRetirada ? {} : { status: fila.publicada ? ("published" as const) : ("draft" as const) }) },
         select: { id: true, organizationId: true, name: true, slug: true, kind: true, country: true, defaultLanguage: true, defaultCurrency: true, pricesIncludeTax: true, timezone: true } });
       if (!t) throw noEncontrado("Esa tienda");
       if (vista) {
@@ -51,7 +53,7 @@ export class EscaparateServicio {
         const p = peticionPublica.getStore();
         if (p) { p.usada = true; p.respuesta.setHeader("Cache-Control", "private, no-store"); }
       }
-      return tarea(tx, { ...(t as Tienda), enVista: vista });
+      return tarea(tx, { ...(t as Tienda), enVista: vista, publicada: fila.publicada });
     });
   }
 
@@ -81,10 +83,11 @@ export class EscaparateServicio {
         tx.paymentMethod.findMany({ where: { storeId: t.id, isEnabled: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, provider: true, displayName: true, config: true, credentialsRef: true } }),
         envia(t.kind) ? tx.shippingZone.findMany({ where: { storeId: t.id }, select: { countries: true, shippingMethods: { where: { isEnabled: true }, select: { freeOver: true, minDays: true, maxDays: true } } } }) : Promise.resolve([]),
         tx.productCategory.count({ where: { storeId: t.id } }),
-        tx.theme.findFirst({ where: { storeId: t.id, isActive: true }, select: { templateKey: true, designTokens: true } }),
+        tx.theme.findFirst({ where: { storeId: t.id, isActive: true }, select: { templateKey: true, designTokens: true, draftTokens: true } }),
         tx.page.findMany({ where: { storeId: t.id, kind: "custom", status: "published", deletedAt: null }, orderBy: [{ title: "asc" }, { id: "asc" }], take: 30, select: { title: true, slug: true } }),
       ]);
       const [arriba, abajo] = [await MenusServicio.publico(tx, t.id, "principal"), await MenusServicio.publico(tx, t.id, "pie")];
+      const tokens = (t.enVista && tema?.draftTokens ? tema.draftTokens : tema?.designTokens) ?? {};
       const marca = (ajustes?.branding ?? {}) as { displayName?: string; primaryColor?: string; accentColor?: string; supportEmail?: string; supportPhone?: string };
       const seo = (ajustes?.seo ?? {}) as { title?: string; description?: string };
       // El aviso legal sale de los datos fiscales con los que factura la tienda: los suyos propios o los de la organización.
@@ -93,7 +96,7 @@ export class EscaparateServicio {
       return {
         id: t.id, name: marca.displayName || t.name, slug: t.slug,
         // Vista previa de una tienda sin publicar: se ve con un enlace privado, pero aún no se puede comprar.
-        preview: t.enVista === true, kind: t.kind, country: t.country, timezone: t.timezone,
+        preview: t.enVista === true, published: t.publicada === true, kind: t.kind, country: t.country, timezone: t.timezone,
         language: t.defaultLanguage, languages: idiomas.map((i) => i.language), currency: t.defaultCurrency, currencies: monedas.map((m) => m.currency),
         pricesIncludeTax: true, // los precios que da esta API llevan siempre los impuestos dentro
         branding: { primaryColor: marca.primaryColor ?? null, accentColor: marca.accentColor ?? null },
@@ -118,18 +121,19 @@ export class EscaparateServicio {
         // Los menús propios de la tienda; null en el que no tiene, para que la tienda pinte el de siempre.
         menus: { principal: arriba, pie: abajo },
         // La plantilla con la que se pinta: la del tema activo o, si no hay ninguno, la de partida.
-        theme: { template: tema?.templateKey ?? PLANTILLA_DE_PARTIDA, tokens: (tema?.designTokens ?? {}) as Record<string, unknown>, images: await this.fotosDelTema(tx, t.id, tema?.designTokens) },
+        // La vista previa enseña el borrador del constructor, si lo hay; el público, lo publicado.
+        theme: { template: tema?.templateKey ?? PLANTILLA_DE_PARTIDA, tokens: tokens as Record<string, unknown>, images: await this.fotosDelTema(tx, t.id, tokens), draft: Boolean(t.enVista && tema?.draftTokens) },
       };
     });
   }
 
-  /** El logo y la foto de portada del tema, con su dirección pública y su tamaño. */
+  /** Las fotos del tema (el logo, la de portada y las de las secciones del constructor), con su dirección pública y su tamaño. */
   private async fotosDelTema(tx: Tx, tiendaId: string, tokens: unknown) {
-    const a = (tokens ?? {}) as { logo?: string; portada?: { foto?: string } };
-    const ids = [a.logo, a.portada?.foto].filter((x): x is string => typeof x === "string");
+    const a = (tokens ?? {}) as AjustesDeTema;
+    const ids = fotosDe(a).map((f) => f.id);
     const filas = ids.length ? await tx.asset.findMany({ where: { id: { in: ids }, storeId: tiendaId, kind: "image", deletedAt: null, uploadedAt: { not: null } }, select: { id: true, width: true, height: true } }) : [];
-    const ver = (id?: string) => { const f = filas.find((x) => x.id === id); return f ? { id: f.id, url: `/api/v1/storefront/${tiendaId}/images/${f.id}`, alt: null, width: f.width, height: f.height, variantId: null } : null; };
-    return { logo: ver(a.logo), hero: ver(a.portada?.foto) };
+    const ver = (id?: string | null) => { const f = filas.find((x) => x.id === id); return f ? { id: f.id, url: `/api/v1/storefront/${tiendaId}/images/${f.id}`, alt: null, width: f.width, height: f.height, variantId: null } : null; };
+    return { logo: ver(a.logo), hero: ver(a.portada?.foto), all: Object.fromEntries(filas.map((f) => [f.id, ver(f.id)])) };
   }
 
   /** Un menú de la tienda («principal» o «pie»): sus enlaces, o null si no tiene uno propio. */
@@ -327,8 +331,9 @@ export class EscaparateServicio {
     const a = await this.con(tiendaId, async (tx, t) => {
       const ARCHIVO = { storageKey: true, mimeType: true, originalName: true, byteSize: true, checksumSha256: true, uploadedAt: true, deletedAt: true } as const;
       const foto = await tx.productImage.findFirst({ where: { storeId: t.id, assetId: archivoId, product: { status: "active", deletedAt: null } }, select: { asset: { select: ARCHIVO } } });
-      // También el logo y la foto de portada del tema que ve el público; ninguna otra foto de la tienda.
-      const deTema = foto ? null : await tx.theme.findFirst({ where: { storeId: t.id, isActive: true, OR: [{ designTokens: { path: ["logo"], equals: archivoId } }, { designTokens: { path: ["portada", "foto"], equals: archivoId } }] }, select: { id: true } });
+      // También las fotos que usa el tema que ve el público (en la vista previa, las de su borrador); ninguna otra foto de la tienda.
+      const deTema = foto ? null : await tx.theme.findFirst({ where: { storeId: t.id, isActive: true }, select: { designTokens: true, draftTokens: true } })
+        .then((x) => (x && [x.designTokens, t.enVista ? x.draftTokens : null].some((k) => k && fotosDe(k as AjustesDeTema).some((f) => f.id === archivoId)) ? x : null));
       const a = foto?.asset ?? (deTema ? await tx.asset.findFirst({ where: { id: archivoId, storeId: t.id, kind: "image" }, select: ARCHIVO }) : null);
       if (!a || !a.uploadedAt || a.deletedAt) throw noEncontrado("Esa foto");
       return a;

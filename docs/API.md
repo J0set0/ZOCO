@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**305 direcciones**: 1 ya construida, 181 de la fase 1, 97 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**310 direcciones**: 1 ya construida, 181 de la fase 1, 102 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -306,6 +306,9 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | PATCH | `/stores/{storeId}/themes/{temaId}` | Cambiar un tema | `diseno.editar` | 2 |  |
 | DELETE | `/stores/{storeId}/themes/{temaId}` | Borrar un tema | `diseno.editar` | 2 |  |
 | POST | `/stores/{storeId}/themes/{temaId}/activate` | Activar un tema | `diseno.editar` | 2 |  |
+| PUT | `/stores/{storeId}/themes/{temaId}/draft` | Guardar el borrador del constructor visual (lo ve la vista previa, no el público) | `diseno.editar` | 2 |  |
+| POST | `/stores/{storeId}/themes/{temaId}/draft/publish` | Publicar el borrador del constructor visual | `diseno.editar` | 2 | No se repite |
+| DELETE | `/stores/{storeId}/themes/{temaId}/draft` | Descartar el borrador del constructor visual | `diseno.editar` | 2 |  |
 | GET | `/stores/{storeId}/pages` | Lista de páginas | `tiendas.ver` | 2 | Por páginas |
 | POST | `/stores/{storeId}/pages` | Crear una página | `diseno.editar` | 2 |  |
 | GET | `/stores/{storeId}/pages/{paginaId}` | Ver una página | `tiendas.ver` | 2 |  |
@@ -368,6 +371,8 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | POST | `/storefront/{storeId}/customers/me/password` | Poner o cambiar mi contraseña de cliente | El cliente, en su cuenta | 2 |  |
 | GET | `/storefront/{storeId}/customers/me/orders` | Mis pedidos | El cliente, en su cuenta | 2 | Por páginas |
 | GET | `/storefront/{storeId}/customers/me/orders/{number}` | Uno de mis pedidos | El cliente, en su cuenta | 2 |  |
+| POST | `/storefront/{storeId}/customers/me/orders/{number}/pay` | Empezar (o volver a intentar) el pago con tarjeta o desde el banco de uno de mis pedidos | El cliente, en su cuenta | 2 |  |
+| POST | `/storefront/{storeId}/customers/me/orders/{number}/pay/check` | Preguntar al proveedor cómo va el pago de uno de mis pedidos (al volver de su página) | El cliente, en su cuenta | 2 |  |
 | GET | `/storefront/{storeId}/customers/me/downloads` | Mis descargas | El cliente, en su cuenta | 2 |  |
 | POST | `/storefront/{storeId}/customers/me/downloads/{downloadId}/link` | Un enlace para descargar ahora uno de mis productos digitales | El cliente, en su cuenta | 2 |  |
 | POST | `/storefront/{storeId}/consents` | Guardar los permisos de un visitante (publicidad, analítica) | Cualquiera | 2 |  |
@@ -469,6 +474,7 @@ Lo que la plataforma anuncia por dentro cuando pasa algo, para que otras partes 
 | `shipment.delivered` | Llega un paquete a su destino | 1 |
 | `order.refunded` | Se reembolsa un pedido | 1 |
 | `payment.failed` | Falla un cobro | 1 |
+| `payment.unexpected` | Llega un cobro de más (de un pedido cancelado o ya cobrado) | 1 |
 | `return.requested` | Un cliente pide una devolución | 1 |
 | `import.completed` | Termina una importación | 1 |
 | `cart.abandoned` | Un carrito se queda sin terminar | 2 |
@@ -478,3 +484,4 @@ Lo que la plataforma anuncia por dentro cuando pasa algo, para que otras partes 
 | `alert.raised` | Se levanta una alerta | 3 |
 | `report.generated` | Se genera un informe | 3 |
 | `theme.activated` | Cambia el aspecto de una tienda | 2 |
+| `theme.published` | Se publican los cambios del constructor visual | 2 |

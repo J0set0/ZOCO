@@ -43,3 +43,14 @@ for (const [clave, p] of plantillas) {
     if (e["boton-fondo"]) assert.ok(contraste(e["boton-texto"] ?? c.superficie, e["boton-fondo"]) >= 4.5, "el texto de los botones sobre su fondo");
   });
 }
+
+test("todas las secciones que deja poner el constructor visual las sabe pintar la tienda, y las letras que deja elegir las sirve", () => {
+  const ajustes = leer("../../api/src/diseno/ajustes.ts");
+  const tipos = [...ajustes.matchAll(/\{ tipo: "([a-z-]+)"/g)].map((m) => m[1]);
+  assert.equal(tipos.length, 8);
+  assert.deepEqual(tipos.filter((t) => !conocidos.includes(t)), []);
+  const deLaApi = JSON.parse(ajustes.match(/export const LETRAS = (\[[^\]]+\])/)[1]).sort();
+  const bloque = leer("../lib/plantilla.ts").match(/const LETRAS: Record<string, string> = \{([\s\S]*?)\n\};/)[1];
+  const servidas = [...bloque.matchAll(/(?:"([^"]+)"|([A-Za-z]+)): '/g)].map((m) => m[1] ?? m[2]).sort();
+  assert.deepEqual(deLaApi, servidas);
+});

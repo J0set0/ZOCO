@@ -27,12 +27,14 @@ export default async function LayoutDeTienda({ children, params }: Props & { chi
   const t = await leerTienda(id);
   if (!t) notFound();
   const [categorias, cesta] = await Promise.all([leerCategorias(t.id), leerCesta(t.id)]);
-  const base = await baseDe(t.id), p = plantillaDe(t.theme?.template), v = variables(p, t.theme?.tokens?.acento ?? t.branding.accentColor ?? t.branding.primaryColor);
+  const base = await baseDe(t.id), p = plantillaDe(t.theme?.template), v = variables(p, t.theme?.tokens?.acento ?? t.branding.accentColor ?? t.branding.primaryColor, { colores: t.theme?.tokens?.colores, letras: t.theme?.tokens?.letras });
   return (
     <div className={`raiz p-${p.metadata.id}`} style={v as CSSProperties} lang={t.language}>
       {/* El fondo de la página entera, también lo que asoma al estirar la pantalla del móvil. */}
       <style>{`html,body{background:${v["--fondo"]}}`}</style>
-      {t.preview ? <div className="vista-previa" role="status"><b>Vista previa</b> Así se verá la tienda. Aún no está publicada: solo la ve quien tiene este enlace y no se puede comprar.</div> : null}
+      {t.preview ? <div className="vista-previa" role="status"><b>Vista previa</b> {t.published
+        ? (t.theme?.draft ? "Así se verá la tienda con los cambios sin publicar. El público todavía no los ve, y desde aquí no se puede comprar." : "No hay cambios sin publicar: así la ve el público. Desde aquí no se puede comprar.")
+        : "Así se verá la tienda. Aún no está publicada: solo la ve quien tiene este enlace y no se puede comprar."}</div> : null}
       <Cabecera t={t} p={p} base={base} categorias={categorias} unidades={cesta?.itemCount ?? 0} />
       <main id="contenido">{children}</main>
       <Pie t={t} p={p} base={base} categorias={categorias} />

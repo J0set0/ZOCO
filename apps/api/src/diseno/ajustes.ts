@@ -1,0 +1,34 @@
+// ZOCO · Lo que una tienda ajusta de su plantilla (y lo que hace con el constructor visual). Sin dependencias: lo usan los temas,
+// la tienda pública y los archivos.
+
+/** Las letras que se pueden elegir: las mismas que sirve la aplicación de las tiendas (apps/tienda/lib/plantilla.ts). */
+export const LETRAS = ["Cormorant Garamond", "Jost", "Archivo", "Manrope", "Instrument Serif", "Inter Tight", "Anton", "Inter", "DM Serif Display", "DM Sans", "Space Grotesk", "Bricolage Grotesque"] as const;
+/** Las secciones que se pueden poner en la portada con el constructor visual, y lo que se puede cambiar de cada una. */
+export type SeccionDeInicio = { id: string; visible: boolean } & (
+  | { tipo: "heroe"; props: { titular?: string | null; boton?: string | null; foto?: string | null; lado?: "izquierda" | "derecha" } }
+  | { tipo: "intro"; props: { texto?: string | null } }
+  | { tipo: "categorias"; props: { cantidad?: number } }
+  | { tipo: "rejilla-productos"; props: { titulo?: string | null; cantidad?: number; categoria?: string | null } }
+  | { tipo: "promesa"; props: Record<string, never> }
+  | { tipo: "texto-y-foto"; props: { titulo: string; texto: string; foto?: string | null; lado?: "izquierda" | "derecha"; boton?: string | null; enlace?: string | null } }
+  | { tipo: "banner"; props: { titulo: string; texto?: string | null; foto: string; boton?: string | null; enlace?: string | null } }
+  | { tipo: "preguntas"; props: { titulo?: string | null; lista: { pregunta: string; respuesta: string }[] } }
+);
+/** Lo que una tienda puede ajustar de su plantilla sin tocar su diseño. */
+export interface AjustesDeTema {
+  acento?: string | null; logo?: string | null; intro?: string | null; anuncio?: boolean;
+  portada?: { titular?: string | null; boton?: string | null; foto?: string | null };
+  /** La portada hecha con el constructor: sus secciones en orden. Sin esto, la de la plantilla. */
+  inicio?: SeccionDeInicio[];
+  /** El color del fondo y el del texto, si no se quieren los de la plantilla. */
+  colores?: { fondo?: string | null; texto?: string | null };
+  letras?: { titulos?: string | null; texto?: string | null };
+}
+/** Todas las fotos que usa un tema: el logo, la de portada y las de sus secciones. */
+export function fotosDe(a: AjustesDeTema): { campo: string; id: string }[] {
+  const fotos: { campo: string; id: string }[] = [];
+  if (a.logo) fotos.push({ campo: "logo", id: a.logo });
+  if (a.portada?.foto) fotos.push({ campo: "portada.foto", id: a.portada.foto });
+  a.inicio?.forEach((x, n) => { const f = (x.props as { foto?: string | null }).foto; if (f) fotos.push({ campo: `inicio.${n}.props.foto`, id: f }); });
+  return fotos;
+}

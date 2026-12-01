@@ -14,6 +14,22 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 2.6 (por dentro) · 1 de diciembre de 2026 · Constructor visual, sin la pantalla todavía
+
+**Qué funciona**
+
+- **La portada por secciones.** Cada tienda puede montar su portada con ocho tipos de sección: portada con foto, presentación, categorías, productos (destacados o de una categoría), promesas, texto con foto, anuncio con foto y preguntas frecuentes. Cada una se puede ocultar y ordenar.
+- **Colores y letras.** Se eligen el fondo y el texto juntos, y solo se aceptan si se leen bien (contraste de 4,5 a 1 o más); las tarjetas y las líneas salen de esos dos. Letras: doce familias para títulos y texto.
+- **Borrador y publicar.** Los cambios se guardan como borrador: los ve el enlace de vista previa (también con la tienda ya publicada) y no el público. «Publicar» los vuelve a comprobar antes de ponerlos a la vista; «Descartar» los tira.
+- **Fotos protegidas.** Una foto que sale en el aspecto de la tienda no se puede borrar del almacén de archivos sin quitarla antes.
+- **Pagar desde «Mi cuenta».** Un pedido con tarjeta o banco que se quedó sin pagar tiene ahora su botón «Pagar ahora» también en la cuenta del cliente, sin buscar el correo; al volver de pagar se vuelve al pedido en la cuenta.
+
+**Lo que falta:** la pantalla del panel para hacerlo a mano. Las tres propuestas (A, B y C) te las he mandado en capturas; en cuanto elijas, se construye la que digas.
+
+**Pruebas:** 330 de 330 superadas (6 nuevas). **Recorrido del panel:** 1.445 comprobaciones y 1.285 vistas, sin fallos. **Recorrido de la tienda:** 346 comprobaciones y 345 vistas, sin fallos: monta una portada con siete secciones y otra letra, comprueba que el público no la ve, la ve en la vista previa, la publica en los cinco anchos y la deja como estaba; y paga desde «Mi cuenta» un pedido que se quedó sin pagar.
+
+**Lo que no se ha podido probar:** sigue sin probarse ningún cobro con Stripe, Redsys ni GoCardless de verdad (solo contra simuladores).
+
 ## Entrega 2.2b · 1 de diciembre de 2026 · Pago con tarjeta y desde el banco
 
 **Qué funciona**

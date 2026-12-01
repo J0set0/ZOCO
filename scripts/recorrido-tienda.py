@@ -299,6 +299,23 @@ async def pago_en_linea(nav, tienda, ancho, alto):
     await pag.click("button:has-text('Pagar')"); await pag.wait_for_url(re.compile(r"\?pago=vuelta$"), timeout=20000); await pag.wait_for_load_state("networkidle")
     comprobar(await sale("Pago recibido. Gracias.", "Tarjeta (Redsys) · Pagado"), "Al segundo intento se paga, y el pedido sale pagado", ancho)
 
+    # ───── Desde «Mi cuenta»: un pedido que se quedó sin pagar se paga ahí mismo, sin buscar el correo ─────
+    await a_pagar("Tarjeta")
+    await pag.click("button.comprar"); await pag.wait_for_url(re.compile(r"/pagar/cs_test_\d+$"), timeout=20000)
+    correo = f"pablo.{ancho}@ejemplo.es"
+    await pag.goto(f"{T}/cuenta", wait_until="networkidle")
+    await pag.fill("#correo-cuenta", correo); await pag.click("text=Mandarme un código"); await pag.wait_for_selector("#codigo-cuenta")
+    mensaje = next((m for m in reversed(correos()) if m["para"] == correo and "código" in m["asunto"]), None)
+    await pag.fill("#codigo-cuenta", re.search(r"\n(\d{6})\n", mensaje["texto"]).group(1) if mensaje else "000000"); await pag.click("button:has-text('Entrar')")
+    await pag.wait_for_selector(".cab-cuenta"); await pag.wait_for_load_state("networkidle")
+    await pag.locator(".lista-cuenta a").first.click(); await pag.wait_for_url(re.compile(r"/cuenta/pedido/\d+$")); await pag.wait_for_load_state("networkidle")
+    comprobar(await sale("Falta pagar", "Pagar ahora", "Sin pagar", "Mi cuenta") and await pag.locator("text=abre el enlace del correo").count() == 0, "Desde la cuenta, un pedido sin pagar tiene su botón «Pagar ahora»", ancho)
+    await medir(pag, ancho, "cuenta-pedido-sin-pagar")
+    await pag.click("button:has-text('Pagar ahora')"); await pag.wait_for_url(re.compile(r"/pagar/cs_test_\d+$"), timeout=20000)
+    await pag.click("button:has-text('Pagar')"); await pag.wait_for_url(re.compile(r"/cuenta/pedido/\d+\?pago=vuelta$"), timeout=20000); await pag.wait_for_load_state("networkidle")
+    comprobar(await sale("Pago recibido. Gracias.", "Tarjeta · Pagado", "Mi cuenta") and await pag.locator(".por-pagar").count() == 0, "Pagado desde la cuenta, se vuelve al pedido en la cuenta y sale pagado", ancho)
+    await medir(pag, ancho, "cuenta-pedido-pagado")
+
     if errores:
         fallos.append((ancho, "consola del pago", sorted(set(errores))[:8]))
     await ctx.close()
@@ -367,6 +384,75 @@ async def plantillas(nav, tienda, panel):
         comprobar(acento.upper() == "#1F5C4A", "El color de acento ajustado es el de la tienda", ancho)
         await medir(pag, ancho, "lujo-ajustado-portada")
         await ctx.close()
+
+
+def subir_foto(panel, tienda, nombre, imagen):
+    """Sube una foto a la tienda como lo hace el panel: se apunta, se mandan los bytes y queda su número."""
+    ruta = pathlib.Path(subprocess.check_output(["mktemp", "--suffix=.png"], text=True).strip()); imagen.save(ruta)
+    bytes_ = ruta.read_bytes()
+    apunte = panel.pedir("POST", f"/stores/{tienda}/assets", {"name": nombre, "kind": "image", "byteSize": len(bytes_)})
+    sello = next(urllib.parse.unquote(c.value) for c in panel.tarro if c.name == "zoco_csrf")
+    panel.abre.open(urllib.request.Request(API + "/api/v1" + apunte["upload"]["url"], data=bytes_, headers={"content-type": "application/octet-stream", "x-zoco-csrf": sello}, method="PUT")).read()
+    return apunte["id"]
+
+
+async def constructor(nav, tienda, panel):
+    """El constructor visual por dentro: un borrador con secciones nuevas se ve en la vista previa y no en público; al publicarlo, en público."""
+    from PIL import Image, ImageDraw
+    temas = panel.pedir("GET", f"/stores/{tienda}/themes")
+    activo = next((t for t in temas["data"] if t["isActive"]), None)
+    if not activo:
+        activo = panel.pedir("POST", f"/stores/{tienda}/themes", {"templateKey": "lujo-sereno"})
+        panel.pedir("POST", f"/stores/{tienda}/themes/{activo['id']}/activate")
+    taller = Image.new("RGB", (1200, 900), (214, 200, 182)); d = ImageDraw.Draw(taller)
+    d.rectangle([120, 520, 1080, 600], fill=(120, 84, 52)); d.ellipse([480, 200, 720, 440], fill=(160, 110, 70))
+    invierno = Image.new("RGB", (1800, 800), (58, 52, 46)); d = ImageDraw.Draw(invierno)
+    d.rounded_rectangle([1150, 180, 1550, 640], 30, fill=(140, 86, 52)); d.arc([1230, 60, 1470, 300], 180, 360, fill=(90, 56, 34), width=26)
+    f_taller, f_invierno = subir_foto(panel, tienda, "taller.png", taller), subir_foto(panel, tienda, "invierno.png", invierno)
+    borrador = {"inicio": [
+        {"id": "portada", "tipo": "heroe", "visible": True, "props": {"titular": "Piel que dura toda la vida", "boton": "Ver los bolsos", "lado": "izquierda"}},
+        {"id": "taller", "tipo": "texto-y-foto", "visible": True, "props": {"titulo": "Nuestro taller", "texto": "Cortamos y cosemos cada pieza a mano.\n\nUsamos piel curtida con extractos vegetales.", "foto": f_taller, "lado": "derecha", "boton": "Ver la colección", "enlace": "/coleccion"}},
+        {"id": "invierno", "tipo": "banner", "visible": True, "props": {"titulo": "Bolsos para el invierno", "texto": "Piel gruesa y forro de lana.", "foto": f_invierno, "boton": "Ver los bolsos", "enlace": "/coleccion/bolsos"}},
+        {"id": "bolsos", "tipo": "rejilla-productos", "visible": True, "props": {"titulo": "Bolsos", "cantidad": 3, "categoria": "bolsos"}},
+        {"id": "dudas", "tipo": "preguntas", "visible": True, "props": {"titulo": "Preguntas frecuentes", "lista": [{"pregunta": "¿Cómo cuido la piel?", "respuesta": "Límpiala con un paño seco y dale crema neutra dos veces al año."}, {"pregunta": "¿Puedo devolverlo?", "respuesta": "Sí, en 14 días desde que lo recibes."}]}},
+        {"id": "intro", "tipo": "intro", "visible": False, "props": {}},
+        {"id": "promesa", "tipo": "promesa", "visible": True, "props": {}},
+    ], "letras": {"titulos": "DM Serif Display"}}
+    panel.pedir("PUT", f"/stores/{tienda}/themes/{activo['id']}/draft", borrador)
+    enlace = panel.pedir("POST", f"/stores/{tienda}/preview-links")["url"].replace("http://localhost:3100", BASE)
+    orden = ["heroe", "texto-y-foto", "banner", "rejilla-productos", "preguntas", "promesa"]
+    for ancho, alto in [(390, 844), (1440, 900)]:
+        subprocess.run(["redis-cli", "-u", os.environ["ZOCO_PRUEBAS_REDIS_URL"], "flushdb"], stdout=subprocess.DEVNULL)
+        ctx = await nav.new_context(viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
+        pag = await ctx.new_page()
+        await pag.goto(f"{BASE}/{tienda}", wait_until="networkidle")
+        comprobar(await pag.locator("[data-seccion=texto-y-foto]").count() == 0, "El borrador del constructor no lo ve el público", ancho)
+        await pag.goto(enlace, wait_until="networkidle")
+        secciones = await pag.eval_on_selector_all("main [data-seccion]", "l => l.map((x) => x.dataset.seccion)")
+        comprobar(secciones == orden, f"La vista previa enseña el borrador, en su orden y sin la sección oculta ({secciones})", ancho)
+        comprobar("cambios sin publicar" in await pag.inner_text(".vista-previa"), "El aviso de arriba dice que son cambios sin publicar", ancho)
+        fotos = await pag.eval_on_selector_all("[data-seccion=texto-y-foto] img, [data-seccion=banner] img", "l => l.map((i) => i.complete && i.naturalWidth > 0)")
+        comprobar(fotos == [True, True], "Las fotos del borrador se ven en la vista previa", ancho)
+        letra = await pag.evaluate("getComputedStyle(document.querySelector('.raiz')).getPropertyValue('--titulos')")
+        comprobar("DM Serif Display" in letra, "La letra de los títulos elegida se aplica", ancho)
+        await pag.click("[data-seccion=preguntas] summary >> nth=0")
+        comprobar("crema neutra" in await pag.inner_text("[data-seccion=preguntas]"), "Las preguntas se abren al tocarlas", ancho)
+        await medir(pag, ancho, "constructor-vista-previa")
+        await ctx.close()
+    panel.pedir("POST", f"/stores/{tienda}/themes/{activo['id']}/draft/publish")
+    panel.pedir("DELETE", f"/stores/{tienda}/preview-links")
+    for ancho, alto in ANCHOS:
+        ctx = await nav.new_context(viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
+        pag = await ctx.new_page()
+        await pag.goto(f"{BASE}/{tienda}", wait_until="networkidle")
+        secciones = await pag.eval_on_selector_all("main [data-seccion]", "l => l.map((x) => x.dataset.seccion)")
+        comprobar(secciones == orden and await pag.locator(".vista-previa").count() == 0 and (await pag.inner_text(".heroe h1")) == "Piel que dura toda la vida",
+                  "Publicado, el público ve la portada nueva", ancho)
+        await medir(pag, ancho, "constructor-portada")
+        await ctx.close()
+    # Se deja la portada como estaba, para lo que se recorre después.
+    panel.pedir("PUT", f"/stores/{tienda}/themes/{activo['id']}/draft", {k: v for k, v in activo.get("designTokens", {}).items()})
+    panel.pedir("POST", f"/stores/{tienda}/themes/{activo['id']}/draft/publish")
 
 
 async def vista_previa(nav, tienda, panel):
@@ -447,6 +533,7 @@ async def main():
         for ancho, alto in [(390, 844), (1440, 900)]:
             subprocess.run(["redis-cli", "-u", os.environ["ZOCO_PRUEBAS_REDIS_URL"], "flushdb"], stdout=subprocess.DEVNULL)
             await pago_en_linea(nav, tienda, ancho, alto)
+        await constructor(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         if os.environ.get("ZOCO_SOLO_LUJO") != "1":
             await plantillas(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         await vista_previa(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))

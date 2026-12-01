@@ -9,6 +9,9 @@
 - Los pedidos con tarjeta o banco que no se pagan en 2 horas se cancelan solos y sueltan el género.
 - Migración 17: el barrido de los pedidos sin pagar y las comprobaciones de las claves cifradas.
 - En el resumen del pago de la tienda ya no queda un hueco grande bajo el texto legal.
+- Constructor visual, por dentro: la portada de cada tienda se puede montar con secciones (portada, presentación, categorías, productos de una categoría, promesas, texto con foto, anuncio con foto y preguntas frecuentes), con colores de fondo y texto y letras propias. Se guarda como borrador, que se ve con el enlace de vista previa (también con la tienda publicada) y no el público, y se publica o se descarta. La pantalla para hacerlo llega cuando elijas una de las tres propuestas.
+- Migración 18: el borrador del tema.
+- En «Mi cuenta» de la tienda, un pedido con tarjeta o banco que se quedó sin pagar se puede pagar ahí mismo con «Pagar ahora», y al volver de pagar se vuelve al pedido en la cuenta.
 
 - «Mi cuenta» en la tienda: entrar con un código por correo (y así darse de alta) o con contraseña; ver los pedidos y su detalle, descargar lo comprado, cambiar el nombre y el teléfono, poner o cambiar la contraseña y salir. Icono de la cuenta en la cabecera. Al pagar, los datos salen ya escritos.
 - Probar cupones y entrar en la cuenta tienen su propio tope de intentos, aparte del de pagar.

@@ -68,6 +68,7 @@ before(async () => {
   await ok(a.nav.patch("/organizations/current", { billing: { legalName: "Bici Sur, S. L.", taxId: "B12345674", line1: "Calle Ancha, 12", postalCode: "13300", city: "Valdepeñas", country: "ES" } }));
   const transferencia = (await a.nav.get(d.T + "/payment-methods")).datos.data.find((f) => f.provider === "transferencia").id;
   await ok(a.nav.patch(`${d.T}/payment-methods/${transferencia}`, { isEnabled: true }));
+  d.transferencia = transferencia;
   await ok(a.nav.patch(d.T + "/settings", { branding: { supportEmail: "hola@bicisur.es" } }));
   await ok(a.nav.post(d.T + "/publish"));
 });
@@ -220,6 +221,38 @@ test("al volver de pagar se pregunta a Stripe, por si su aviso no ha llegado; si
   falso.s.caido = false;
   assert.deepEqual([r.status, r.datos.title, r.datos.detail], [502, "Stripe no responde", "Inténtalo dentro de un momento. No se ha cobrado ni devuelto nada."]);
   assert.equal((await pedidoDe(pedido.name)).paymentStatus, "paid", "si el proveedor no la hace, no se apunta ninguna devolución");
+});
+
+test("desde «Mi cuenta» se paga un pedido propio sin buscar el correo, y se vuelve a la página del pedido en la cuenta", async () => {
+  const { pedido } = await comprar("stripe");
+  await e.olvidarTopes();
+  await ok(anonimo.post(`${d.E}/customers/login-code`, { email: "lucia@ejemplo.es" }));
+  const codigo = /\n(\d{6})\n/.exec([...e.correos].reverse().find((x) => x.para === "lucia@ejemplo.es").texto)[1];
+  const { token } = await ok(anonimo.post(`${d.E}/customers/login`, { email: "lucia@ejemplo.es", code: codigo }));
+  const con = (t) => ({ cabeceras: { "x-zoco-cliente": t } });
+  const numero = pedido.number ?? (await ok(anonimo.get(`${d.E}/customers/me/orders`, con(token)))).data.find((x) => x.name === pedido.name).number;
+  const ruta = `${d.E}/customers/me/orders/${numero}/pay`;
+  const ir = await ok(anonimo.post(ruta, undefined, con(token)));
+  assert.equal(ir.type, "redirect");
+  const sesion = [...falso.s.sesiones.values()].at(-1);
+  assert.deepEqual([sesion.success_url, sesion.cancel_url], [`https://tiendas.zoco.test/${d.tienda}/cuenta/pedido/${numero}?pago=vuelta`, `https://tiendas.zoco.test/${d.tienda}/cuenta/pedido/${numero}?pago=cancelado`]);
+  // Sin sesión, con una sesión que no vale o con un pedido que no es suyo, no se abre nada.
+  await e.olvidarTopes();
+  assert.equal((await anonimo.post(ruta)).status, 401);
+  assert.equal((await anonimo.post(ruta, undefined, con("x".repeat(43)))).status, 401);
+  const carrito = (await ok(anonimo.post(d.E + "/carts"))).token;
+  await ok(anonimo.post(`${d.E}/carts/${carrito}/items`, { variantId: d.guia }));
+  await ok(anonimo.post(`${d.E}/carts/${carrito}/checkout`, { email: "otra@ejemplo.es", paymentMethodId: d.transferencia }));
+  await ok(anonimo.post(`${d.E}/customers/login-code`, { email: "otra@ejemplo.es" }));
+  const otro = /\n(\d{6})\n/.exec([...e.correos].reverse().find((x) => x.para === "otra@ejemplo.es").texto)[1];
+  const ajena = (await ok(anonimo.post(`${d.E}/customers/login`, { email: "otra@ejemplo.es", code: otro }))).token;
+  assert.equal((await anonimo.post(ruta, undefined, con(ajena))).status, 404);
+  assert.equal((await anonimo.post(`${ruta}/check`, undefined, con(ajena))).status, 404);
+  assert.equal([...falso.s.sesiones.values()].at(-1).id, sesion.id, "no se ha abierto otro intento de pago");
+  // Al volver de pagar, la comprobación desde la cuenta da el pedido por pagado.
+  falso.pagarStripe(sesion.id);
+  assert.deepEqual(await ok(anonimo.post(`${ruta}/check`, undefined, con(token))), { paymentStatus: "paid", status: "confirmed" });
+  assert.deepEqual(await ok(anonimo.post(ruta, undefined, con(token))), { type: "paid" });
 });
 
 test("Redsys: formulario firmado hacia el banco, aviso firmado con el resultado, pago rechazado que se puede repetir y devolución por su servicio", async () => {

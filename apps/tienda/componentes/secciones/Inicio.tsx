@@ -13,27 +13,32 @@ export const enFrase = (nombres: string[]): string => nombres.map((n, i) => (i ?
 const destacados = (t: Tienda, cantidad: number) => leer<Lista>(`/storefront/${t.id}/products?limit=${cantidad}&sort=destacados`);
 const raices = (cs: Categoria[]) => cs.filter((c) => c.parentId === null && c.productCount > 0);
 
+/** Una foto del tema por su número (las que sube la tienda para el logo, la portada o una sección). */
+const fotoDelTema = (c: Contexto, id: unknown) => (typeof id === "string" ? c.t.theme?.images?.all?.[id] ?? null : null);
+
 export async function Heroe({ s, c }: { s: Seccion; c: Contexto }) {
-  // Hasta que se pueda elegir la foto de portada (llega con los temas), sale la pieza más cara que quede, que en esta plantilla es la estrella.
+  // Sin foto elegida, sale la pieza más cara que quede, que en esta plantilla es la estrella.
   const [lista, categorias] = await Promise.all([leer<Lista>(`/storefront/${c.t.id}/products?limit=12&sort=precio_desc`), leerCategorias(c.t.id)]);
   const ajustes = c.t.theme?.tokens?.portada;
-  const portada = c.t.theme?.images?.hero ?? (lista?.data.find((p) => p.image && p.available) ?? lista?.data.find((p) => p.image))?.image ?? null;
+  // Lo puesto en la sección del constructor manda; si no, lo del apartado Aspecto; si no, lo de la plantilla.
+  const portada = fotoDelTema(c, s.props.foto) ?? c.t.theme?.images?.hero ?? (lista?.data.find((p) => p.image && p.available) ?? lista?.data.find((p) => p.image))?.image ?? null;
   const etiqueta = raices(categorias).slice(0, 3).map((x) => x.name).join(" · ");
-  const titular = ajustes?.titular ?? c.t.seo.title ?? c.t.name;
+  const titular = texto(s.props, "titular") || ajustes?.titular || c.t.seo.title || c.t.name;
+  const izquierda = texto(s.props, "lado") === "izquierda";
   return (
-    <section className={portada ? "heroe" : "heroe sin-foto-heroe"}>
+    <section className={[portada ? "heroe" : "heroe sin-foto-heroe", izquierda ? "foto-izquierda" : ""].filter(Boolean).join(" ")}>
       {portada ? <Foto foto={portada} nombre={titular} proporcion="var(--prop-heroe)" prioridad tamanos="100vw" /> : null}
       <div className="texto">
         {etiqueta ? <div className="versalitas">{etiqueta}</div> : null}
         <h1 className="serif">{titular}</h1>
-        <a className="boton" href={enlace(c.base, texto(s.props, "to", "/coleccion"))}>{ajustes?.boton ?? texto(s.props, "boton", "Ver la colección")}</a>
+        <a className="boton" href={enlace(c.base, texto(s.props, "to", "/coleccion"))}>{c.t.theme?.tokens?.inicio ? texto(s.props, "boton") || ajustes?.boton || "Ver la colección" : ajustes?.boton ?? texto(s.props, "boton", "Ver la colección")}</a>
       </div>
     </section>
   );
 }
 
-export function Intro({ c }: { s: Seccion; c: Contexto }) {
-  const presentacion = c.t.theme?.tokens?.intro ?? c.t.seo.description;
+export function Intro({ s, c }: { s: Seccion; c: Contexto }) {
+  const presentacion = texto(s.props, "texto") || c.t.theme?.tokens?.intro || c.t.seo.description;
   if (!presentacion) return null;
   return <section className="intro"><p className="serif">{presentacion}</p></section>;
 }
@@ -58,14 +63,17 @@ export async function Categorias({ s, c }: { s: Seccion; c: Contexto }) {
 
 export async function Rejilla({ s, c }: { s: Seccion; c: Contexto }) {
   // Lo agotado no se destaca: se piden de más y se enseñan los primeros que quedan.
-  const cantidad = numero(s.props, "cantidad", 4), lista = await destacados(c.t, cantidad * 3);
+  // Con una categoría elegida en el constructor, los de esa categoría; si no, los destacados de la tienda.
+  const cantidad = numero(s.props, "cantidad", 4), categoria = texto(s.props, "categoria");
+  const lista = categoria ? await leer<Lista>(`/storefront/${c.t.id}/products?limit=${Math.min(cantidad * 3, 48)}&category=${encodeURIComponent(categoria)}`) : await destacados(c.t, cantidad * 3);
   const quedan = lista?.data.filter((p) => p.available).slice(0, cantidad) ?? [];
   if (!quedan.length) return null;
-  const titulo = texto(s.props, "titulo", "Lo más querido");
+  const titulo = texto(s.props, "titulo") || "Lo más querido";
+  const columnas = numero(s.props, "columnas", cantidad % 3 === 0 && cantidad < 8 ? 3 : 4);
   return (
     <section className="contenedor seccion" aria-labelledby={`t-${s.id}`}>
-      <div className="titulo-sec"><h2 className="serif" id={`t-${s.id}`}>{titulo}</h2><a className="subrayado" href={`${c.base}/coleccion`}>{texto(s.props, "enlace", "Ver todo")}</a></div>
-      <div className={`rejilla c${numero(s.props, "columnas", 4)}`}>{quedan.map((p) => <Tarjeta key={p.id} p={p} base={c.base} />)}</div>
+      <div className="titulo-sec"><h2 className="serif" id={`t-${s.id}`}>{titulo}</h2><a className="subrayado" href={`${c.base}/coleccion${categoria ? `/${categoria}` : ""}`}>{texto(s.props, "enlace", "Ver todo")}</a></div>
+      <div className={`rejilla c${columnas}`}>{quedan.map((p) => <Tarjeta key={p.id} p={p} base={c.base} />)}</div>
     </section>
   );
 }
@@ -82,6 +90,55 @@ export function Promesa({ s, c }: { s: Seccion; c: Contexto }) {
   return (
     <section className="contenedor seccion" aria-label={texto(s.props, "titulo", "Comprar aquí")}>
       <ul className="promesa">{piezas.map((p) => <li key={p.titulo}><Icono n={p.icono} tam={26} /><b>{p.titulo}</b><span>{p.detalle}</span></li>)}</ul>
+    </section>
+  );
+}
+
+/** Un texto escrito por la tienda: párrafos separados por una línea en blanco. Siempre como texto, nunca como código. */
+function Parrafos({ texto: t }: { texto: string }) {
+  return <>{t.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}</>;
+}
+/** Un botón de una sección: lleva a una página de la tienda o a una dirección de fuera (que se abre aparte). */
+function BotonDeSeccion({ s, c }: { s: Seccion; c: Contexto }) {
+  const boton = texto(s.props, "boton"), destino = texto(s.props, "enlace");
+  if (!boton || !destino) return null;
+  const fuera = destino.startsWith("https://");
+  return <a className="boton" href={fuera ? destino : enlace(c.base, destino)} {...(fuera ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{boton}</a>;
+}
+
+/** Un apartado con su título, su texto y, si quiere, una foto al lado y un botón (por ejemplo, «Nuestro taller»). */
+export function TextoYFoto({ s, c }: { s: Seccion; c: Contexto }) {
+  const titulo = texto(s.props, "titulo"), cuerpo = texto(s.props, "texto"), foto = fotoDelTema(c, s.props.foto);
+  if (!titulo || !cuerpo) return null;
+  return (
+    <section className={["contenedor seccion texto-y-foto", foto ? "con-foto" : "", texto(s.props, "lado") === "izquierda" ? "foto-izquierda" : ""].filter(Boolean).join(" ")} aria-labelledby={`t-${s.id}`}>
+      {foto ? <Foto foto={foto} nombre={titulo} proporcion="4 / 3" tamanos="(min-width: 760px) 50vw, 100vw" /> : null}
+      <div className="texto"><h2 className="serif" id={`t-${s.id}`}>{titulo}</h2><Parrafos texto={cuerpo} /><BotonDeSeccion s={s} c={c} /></div>
+    </section>
+  );
+}
+
+/** Una foto a lo ancho con su título encima, para anunciar algo (una colección, una temporada). */
+export function Banner({ s, c }: { s: Seccion; c: Contexto }) {
+  const titulo = texto(s.props, "titulo"), foto = fotoDelTema(c, s.props.foto);
+  if (!titulo || !foto) return null;
+  return (
+    <section className="banner" aria-labelledby={`t-${s.id}`}>
+      <Foto foto={foto} nombre={titulo} proporcion="var(--prop-banner)" tamanos="100vw" />
+      <div className="sobre"><h2 className="serif" id={`t-${s.id}`}>{titulo}</h2>{texto(s.props, "texto") ? <p>{texto(s.props, "texto")}</p> : null}<BotonDeSeccion s={s} c={c} /></div>
+    </section>
+  );
+}
+
+/** Preguntas frecuentes, escritas por la tienda. Se abren de una en una, sin código: con el desplegable del navegador. */
+export function Preguntas({ s }: { s: Seccion; c: Contexto }) {
+  const lista = (Array.isArray(s.props.lista) ? s.props.lista : []).filter((x): x is { pregunta: string; respuesta: string } =>
+    Boolean(x) && typeof x === "object" && typeof (x as { pregunta?: unknown }).pregunta === "string" && typeof (x as { respuesta?: unknown }).respuesta === "string");
+  if (!lista.length) return null;
+  return (
+    <section className="contenedor seccion preguntas" aria-labelledby={`t-${s.id}`}>
+      <h2 className="serif" id={`t-${s.id}`}>{texto(s.props, "titulo") || "Preguntas frecuentes"}</h2>
+      {lista.map((x, i) => <details key={i}><summary>{x.pregunta}<Icono n="mas" tam={18} /></summary><Parrafos texto={x.respuesta} /></details>)}
     </section>
   );
 }
