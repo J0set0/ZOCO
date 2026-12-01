@@ -51,14 +51,14 @@
 | 2.0 | Maqueta navegable de las ocho plantillas de la tienda | Hecha |
 | 2.1 | Publicar la tienda y lo que ve el público: datos de la tienda, categorías, productos a la venta y sus fotos | Hecha |
 | 2.2 | Carrito y compra: carrito sin entrar, envíos, pagar por transferencia o contra reembolso y ver el pedido con su enlace | Hecha |
-| 2.2b | Pago con tarjeta: el proveedor que elijas (Redsys o Stripe), con su adaptador y su configuración | Pendiente de que elijas proveedor |
+| 2.2b | Pago con tarjeta: Stripe y Redsys, y cada tienda elige el suyo | Pendiente (decidido: los dos) |
 | 2.3 | El motor de la tienda: una aplicación aparte que pinta la tienda con su plantilla y datos reales (primera plantilla: Lujo sereno) | Hecha |
 | 2.4 | Las otras siete plantillas en el motor, y elegir la plantilla de cada tienda en el panel | Hecha |
 | 2.5 | Temas, páginas, menús, versiones y enlace privado de vista previa, desde el panel | Hecha |
-| 2.6 | Constructor visual: cambiar secciones, textos, fotos y colores viendo el resultado | Pendiente (mejor contigo delante: decisión 167) |
+| 2.6 | Constructor visual: cambiar secciones, textos, fotos y colores viendo el resultado | Siguiente, contigo delante |
 | 2.7 | Dominios propios con su certificado | Hecha (falta probarla con un dominio y un servidor de verdad) |
 | 2.8 | Descuentos y cupones | Hecha |
-| 2.9 | Tarjetas regalo | Pendiente |
+| 2.9 | Tarjetas regalo: se venden en la tienda y también se dan desde el panel | Pendiente |
 | 2.10 | Packs de productos | Pendiente |
 | 2.11 | Traducciones | Pendiente |
-| 2.12 | Cuentas de cliente en la tienda: entrar, sus pedidos y sus descargas | Pendiente |
+| 2.12 | Cuentas de cliente en la tienda: entrar con código por correo o con contraseña, sus pedidos y sus descargas | Pendiente |

@@ -180,6 +180,10 @@ Cada decisión importante se anota aquí con su motivo.
 | 174 | 1 dic 2026 | El primer dominio comprobado queda de principal; por los demás, la tienda lleva al principal con la misma página. Por la dirección de ZOCO la tienda sigue viéndose como siempre | Una sola dirección para los buscadores y para el candado |
 | 175 | 1 dic 2026 | El certificado (el candado) lo pide el servidor web la primera vez que alguien entra, y antes pregunta a ZOCO si ese dominio es de una tienda comprobada y publicada | Certificados sin hacer nada, y nunca para dominios ajenos |
 | 176 | 1 dic 2026 | El correo del pedido lleva el enlace por el dominio principal de la tienda, si tiene | Quien compra ve siempre la dirección de la tienda |
+| 177 | 1 dic 2026 | Pago con tarjeta: se conectan los dos proveedores, Stripe y Redsys, y cada tienda elige el suyo (decidido por Jose Tomas) | Libertad para cada tienda |
+| 178 | 1 dic 2026 | Cuentas de cliente: el cliente puede entrar con un código que le llega por correo o con contraseña, como prefiera (decidido por Jose Tomas) | Comodidad sin obligar a recordar contraseñas |
+| 179 | 1 dic 2026 | Tarjetas regalo: se venden en la tienda como un producto y llegan por correo; también se pueden dar desde el panel (decidido por Jose Tomas) | Una venta más y una forma de compensar a un cliente |
+| 180 | 1 dic 2026 | El constructor visual (2.6) se hace con Jose Tomas delante, eligiendo sobre capturas (decidido por Jose Tomas) | Es criterio visual |
 
 ## Decisiones pendientes de quien dirige
 
