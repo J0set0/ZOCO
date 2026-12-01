@@ -134,11 +134,62 @@ _DIBUJOS = {
     "sombrero": lambda c: f'''<ellipse cx="200" cy="320" rx="140" ry="36" fill="{c}"></ellipse>
 <path d="M130 320c0-80 20-120 70-120s70 40 70 120z" fill="{_tono(c,-.08)}"></path>
 <path d="M132 295h136" stroke="{_tono(c,-.45)}" stroke-width="12"></path>''',
+    # Belleza
+    "bote": lambda c: f'''<rect x="160" y="200" width="80" height="195" rx="18" fill="{c}"></rect>
+<rect x="178" y="170" width="44" height="34" rx="6" fill="{_tono(c,-.35)}"></rect>
+<rect x="194" y="128" width="12" height="44" fill="{_tono(c,-.45)}"></rect>
+<path d="M200 130h40v12h-40z" fill="{_tono(c,-.45)}"></path>
+<rect x="172" y="250" width="56" height="70" rx="4" fill="{_tono(c,.6)}"></rect>
+<path d="M170 215v160" stroke="{_tono(c,.3)}" stroke-width="6" stroke-linecap="round" opacity=".6"></path>''',
+    "tarro": lambda c: f'''<rect x="130" y="290" width="140" height="105" rx="22" fill="{c}"></rect>
+<rect x="138" y="262" width="124" height="36" rx="10" fill="{_tono(c,-.3)}"></rect>
+<rect x="160" y="318" width="80" height="44" rx="4" fill="{_tono(c,.6)}"></rect>
+<path d="M142 300v80" stroke="{_tono(c,.3)}" stroke-width="6" stroke-linecap="round" opacity=".6"></path>''',
+    "pintalabios": lambda c: f'''<rect x="168" y="270" width="64" height="125" rx="6" fill="#d9c7b8"></rect>
+<rect x="176" y="215" width="48" height="60" rx="4" fill="#bfa995"></rect>
+<path d="M182 215v-55l36-30v85z" fill="{c}"></path>
+<path d="M174 285h52" stroke="#bfa995" stroke-width="4"></path>''',
+    "perfume": lambda c: f'''<rect x="135" y="235" width="130" height="160" rx="24" fill="{c}" opacity=".9"></rect>
+<rect x="150" y="250" width="100" height="130" rx="16" fill="{_tono(c,.35)}" opacity=".7"></rect>
+<rect x="180" y="200" width="40" height="38" rx="5" fill="#c9a66b"></rect>
+<rect x="172" y="160" width="56" height="44" rx="10" fill="#2b2b2b"></rect>
+<rect x="165" y="300" width="70" height="30" rx="3" fill="#fff" opacity=".8"></rect>''',
+    # Tecnología
+    "portatil": lambda c: f'''<rect x="95" y="175" width="210" height="140" rx="10" fill="{c}"></rect>
+<rect x="107" y="187" width="186" height="116" rx="4" fill="#1b2a4a"></rect>
+<path d="M107 260l60-40 50 30 76-50v103H107z" fill="#2b5bff" opacity=".55"></path>
+<path d="M70 318h260l-14 28H84z" fill="{_tono(c,-.15)}"></path>
+<rect x="175" y="318" width="50" height="8" rx="4" fill="{_tono(c,-.35)}"></rect>''',
+    "movil": lambda c: f'''<rect x="150" y="125" width="100" height="270" rx="22" fill="{c}"></rect>
+<rect x="158" y="135" width="84" height="250" rx="16" fill="#101a33"></rect>
+<circle cx="200" cy="148" r="4" fill="{c}"></circle>
+<path d="M158 300c30-40 50-10 84-60v130a16 16 0 0 1-16 16h-52a16 16 0 0 1-16-16z" fill="#2b5bff" opacity=".6"></path>''',
+    "reloj": lambda c: f'''<rect x="172" y="120" width="56" height="280" rx="18" fill="{_tono(c,-.2)}"></rect>
+<rect x="140" y="200" width="120" height="130" rx="34" fill="{c}"></rect>
+<rect x="152" y="212" width="96" height="106" rx="26" fill="#101a33"></rect>
+<text x="200" y="272" font-family="sans-serif" font-size="30" font-weight="700" fill="#fff" text-anchor="middle">10:09</text>
+<rect x="260" y="245" width="8" height="24" rx="4" fill="{_tono(c,-.3)}"></rect>''',
+    # Comercio de barrio
+    "taza": lambda c: f'''<path d="M135 245h120v110a40 40 0 0 1-40 40h-40a40 40 0 0 1-40-40z" fill="{c}"></path>
+<path d="M255 270c45 0 45 70 0 70" fill="none" stroke="{c}" stroke-width="16"></path>
+<path d="M170 225c-10-25 10-30 0-55M205 225c-10-25 10-30 0-55" stroke="{_tono(c,-.2)}" stroke-width="6" fill="none" stroke-linecap="round" opacity=".5"></path>
+<ellipse cx="195" cy="245" rx="60" ry="10" fill="{_tono(c,-.3)}"></ellipse>''',
+    "pan": lambda c: f'''<path d="M90 330c0-70 60-110 110-110s110 40 110 110c0 30-30 50-110 50S90 360 90 330z" fill="{c}"></path>
+<path d="M140 270c15 15 15 35 0 50M190 255c15 18 15 42 0 60M240 262c15 15 15 38 0 55" stroke="{_tono(c,.45)}" stroke-width="9" fill="none" stroke-linecap="round"></path>''',
+    "bolsa": lambda c: f'''<path d="M130 210h140l12 185H118z" fill="{c}"></path>
+<path d="M130 210l20-30h100l20 30z" fill="{_tono(c,-.15)}"></path>
+<path d="M170 240c0 30 60 30 60 0" fill="none" stroke="{_tono(c,-.35)}" stroke-width="6"></path>
+<path d="M175 190c10-30 40-30 50 0" fill="none" stroke="#4f8a5b" stroke-width="8" stroke-linecap="round"></path>''',
+    "mochila": lambda c: f'''<path d="M170 150c0-25 60-25 60 0" fill="none" stroke="{_tono(c,-.35)}" stroke-width="10"></path>
+<rect x="130" y="160" width="140" height="235" rx="46" fill="{c}"></rect>
+<rect x="155" y="285" width="90" height="80" rx="16" fill="{_tono(c,-.2)}"></rect>
+<path d="M130 230h140" stroke="{_tono(c,-.25)}" stroke-width="5"></path>
+<rect x="190" y="275" width="20" height="10" rx="3" fill="{_tono(c,.6)}"></rect>''',
 }
 
 def dibujo(tipo, color, fondo, etiqueta, proporcion="4 / 5", ajuste="xMidYMid slice"):
     """Un «foto de estudio» dibujada: fondo liso, sombra suave y el objeto. Ocupa todo el ancho de su caja."""
-    sombra = _tono(fondo, -.12)
+    sombra = "#00000022" if fondo == "transparent" else _tono(fondo, -.12)
     return (f'<svg role="img" aria-label="{etiqueta}" viewBox="0 0 400 500" preserveAspectRatio="{ajuste}" '
             f'style="display: block; width: 100%; aspect-ratio: {proporcion}; height: auto; background: {fondo}">'
             f'<ellipse cx="200" cy="402" rx="120" ry="14" fill="{sombra}" opacity=".9"></ellipse>{_DIBUJOS[tipo](color)}</svg>')

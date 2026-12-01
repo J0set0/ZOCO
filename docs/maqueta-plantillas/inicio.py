@@ -2,7 +2,7 @@
 import pathlib
 from comun import dibujo, pantalla_dc, pantalla_local, CSS_BASE
 
-FUENTES = "family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500&family=Archivo:wght@800&family=Manrope:wght@800&family=Instrument+Serif"
+FUENTES = "family=Inter:wght@400;500;600;700&family=Cormorant+Garamond:wght@500&family=Archivo:wght@800&family=Manrope:wght@800&family=Instrument+Serif&family=Anton&family=DM+Serif+Display&family=Space+Grotesk:wght@700&family=Bricolage+Grotesque:opsz,wght@12..96,800"
 CSS = CSS_BASE + """
 body{background:#F6F5F2}
 .raiz{background:#F6F5F2;color:#16161A;font:400 16px/1.55 Inter,system-ui,sans-serif;padding:48px 20px 64px}
@@ -41,6 +41,14 @@ PLANTILLAS = [
      "Empire, Warehouse, Expanse, Maximize, Hyper, Normcore", "#12306B", "#FFFFFF", "Manrope,sans-serif", "Almacenes Mancha", "12.000 productos", ("taladro", "#f2b705", "#12306B")),
     ("moda", "Moda editorial", "Letra grande como en una revista, fotos que mandan y composiciones asimétricas. Para ropa y marcas con mucha imagen.",
      "Symmetry, Palo Alto, Blum, Split, Pebble, Release, Nexa", "#EFEDE8", "#111111", "'Instrument Serif',serif", "Lino Sur", "Verano lento", ("vestido", "#b4532a", "#D9D1C3")),
+    ("imagen", "Imagen y movimiento", "Fondo oscuro, letra estrecha y enorme, imágenes a sangre y cosas que se mueven. Para marcas que cuentan con vídeo.",
+     "Focal, Motion, Impact, Broadcast", "#0D0D0D", "#F2F2F2", "Anton,sans-serif", "CIERZO", "Hecho para el viento", ("chaqueta", "#3d5a48", "#1D2A24")),
+    ("belleza", "Belleza", "Colores suaves, formas redondas, rutinas e ingredientes a la vista. Para cosmética y cuidado personal.",
+     "Sleek, Be Yours, Eurus, Crush", "#F3E4DE", "#3B1F2B", "'DM Serif Display',serif", "brote", "Tu piel, sin prisas", ("bote", "#e8b4b8", "#F7E6E1")),
+    ("tecno", "Tecnología", "Limpia, con los datos técnicos a la vista, configurador y tabla para comparar. Para electrónica y aparatos.",
+     "Digital, Electro, Woodstock", "#0B1220", "#FFFFFF", "'Space Grotesk',sans-serif", "núcleo", "Ligero de verdad", ("portatil", "#c9ccd3", "#162036")),
+    ("barrio", "Alegre y de barrio", "Colores vivos, pegatinas, horario y recogida en tienda. Para comercios de toda la vida que venden también por internet.",
+     "Shapes, Boost, Local", "#FFF7EA", "#2A1E14", "'Bricolage Grotesque',sans-serif", "La Despensa de Rosa", "Lo bueno del pueblo, a un clic", ("pan", "#c98a3c", "#F7C6C0")),
 ]
 
 def construir(ext):
@@ -50,12 +58,12 @@ def construir(ext):
 <div class="acciones"><a class="boton principal" href="{c}-portada-ordenador.{ext}">Ver en ordenador</a><a class="boton" href="{c}-portada-movil.{ext}">Ver en móvil</a></div></div></article>'''
         for c, n, desc, est, fondo, tinta, letra, tienda, frase, (t, col, fd) in PLANTILLAS)
     return f'''<div class="raiz"><div class="caja"><div class="marca"><i>Z</i>ZOCO · Plantillas de la tienda</div>
-<h1>Cuatro plantillas para elegir</h1>
+<h1>Ocho plantillas para elegir</h1>
 <p class="sub">Cada una trae portada, colección, ficha de producto y cesta, en ordenador y en móvil, y se recorre tocando como en una tienda de verdad. Las tiendas y los productos son de ejemplo.</p>
 <div class="rejilla">{tarjetas}</div>
 <p class="nota">Los dibujos están en lugar de las fotos: en tu tienda irán las tuyas. Son plantillas propias de ZOCO; de los temas que elegiste solo se toma la idea de cómo se ven, sin copiar su código, sus textos ni sus fotos.</p></div></div>'''
 
 if __name__ == "__main__":
-    pathlib.Path("salida/project/Main.dc.html").write_text(pantalla_dc("Plantillas de la tienda", FUENTES, CSS, construir("dc.html"), 1440, 1530), encoding="utf-8")
+    pathlib.Path("salida/project/Main.dc.html").write_text(pantalla_dc("Plantillas de la tienda", FUENTES, CSS, construir("dc.html"), 1440, 2540), encoding="utf-8")
     pathlib.Path("local/inicio.html").write_text(pantalla_local("Plantillas de la tienda", FUENTES, CSS, construir("html")), encoding="utf-8")
     print("hecho")

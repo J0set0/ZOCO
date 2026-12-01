@@ -14,6 +14,10 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Las ocho plantillas de la tienda · 1 dic 2026
+
+Diste el visto bueno a las cuatro primeras, así que el lienzo «Plantillas de la tienda ZOCO» tiene ya las ocho: a las anteriores se suman **Imagen y movimiento** (Cierzo, ropa de montaña: fondo oscuro, letra enorme, una cinta que se mueve y vídeos), **Belleza** (Brote, cosmética natural: tipos de piel, ingredientes, rutina en tres pasos, suscripción con descuento y muestra de regalo), **Tecnología** (Núcleo, electrónica: datos técnicos a la vista, configurador de memoria y disco, tabla para comparar modelos) y **Alegre y de barrio** (La Despensa de Rosa: horario, recogida en tienda o reparto por el pueblo, mapa y nota para la tienda). En total 64 pantallas más la de entrada, revisadas igual que las primeras: sin fallos en 360, 390, 768 y 1440 px, y las cuentas de cada cesta cuadran.
+
 ## Maqueta de las plantillas de la tienda · 30 nov 2026
 
 Con la fase 1 hecha (salvo VeriFactu, que pasa a octubre de 2028), está lista la maqueta navegable que pediste para elegir el aspecto de la tienda pública: **Lujo sereno, Vende rápido, Gran catálogo y Moda editorial**. Cada una con portada, colección, ficha de producto y cesta, en ordenador y en móvil (32 pantallas más la de entrada), enlazadas entre sí para recorrerlas tocando.

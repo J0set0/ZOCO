@@ -9,7 +9,7 @@ def con_valor(html):
     return html
 from comun import pantalla_dc, pantalla_local, CSS_BASE
 
-PLANTILLAS = [m for m in sys.argv[1:]] or ["lujo", "rapido", "catalogo", "moda"]
+PLANTILLAS = [m for m in sys.argv[1:]] or ["lujo", "rapido", "catalogo", "moda", "imagen", "belleza", "tecno", "barrio"]
 PANTALLAS = ["portada", "coleccion", "producto", "carrito"]
 DISPOSITIVOS = {"ordenador": 1440, "movil": 390}
 SALIDA = pathlib.Path("salida/project"); LOCAL = pathlib.Path("local")
