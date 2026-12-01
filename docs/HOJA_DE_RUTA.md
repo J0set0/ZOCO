@@ -55,10 +55,10 @@
 | 2.3 | El motor de la tienda: una aplicación aparte que pinta la tienda con su plantilla y datos reales (primera plantilla: Lujo sereno) | Hecha |
 | 2.4 | Las otras siete plantillas en el motor, y elegir la plantilla de cada tienda en el panel | Hecha |
 | 2.5 | Temas, páginas, menús, versiones y enlace privado de vista previa, desde el panel | Hecha |
-| 2.6 | Constructor visual: cambiar secciones, textos, fotos y colores viendo el resultado | Por dentro hecho (borrador, secciones, colores, letras y vista previa). Falta la pantalla: eliges entre las propuestas A, B y C |
+| 2.6 | Constructor visual: cambiar secciones, textos, fotos y colores viendo el resultado | Por dentro hecho (borrador, secciones, colores, letras y vista previa). Falta la pantalla: elegida la propuesta A, con borrador y «Publicar» |
 | 2.7 | Dominios propios con su certificado | Hecha (falta probarla con un dominio y un servidor de verdad) |
 | 2.8 | Descuentos y cupones | Hecha |
-| 2.9 | Tarjetas regalo: se venden en la tienda y también se dan desde el panel | Pendiente |
+| 2.9 | Tarjetas regalo: se venden en la tienda y también se dan desde el panel | Pendiente (decidido: sin IVA al venderla, IVA al canjearla) |
 | 2.10 | Packs de productos | Hecha |
-| 2.11 | Traducciones | Pendiente |
+| 2.11 | Traducciones | Pendiente (decidido: la IA propone y quien lleva la tienda revisa) |
 | 2.12 | Cuentas de cliente en la tienda: entrar con código por correo o con contraseña, sus pedidos y sus descargas | Hecha |
