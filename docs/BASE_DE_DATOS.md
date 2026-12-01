@@ -108,6 +108,13 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 - `customer_login_codes`: los códigos para entrar, guardados solo como huella firmada con el secreto de la instalación, con sus intentos (como mucho 10) y su caducidad.
 - `customers.password_hash` (ya existía): la contraseña del cliente, cifrada como las del panel.
 
+## Migración 17 · Pago en línea
+
+- `pedidos_sin_pagar()`: dice qué pedidos pagados con tarjeta o desde el banco llevan más de un tiempo sin pagarse (de qué organización y tienda son, nada más), para cancelarlos y soltar su género. Es del usuario aparte de lo público (`zoco_escaparate`), que solo puede leer el número, la organización, la tienda, el proveedor, el estado y la fecha de los cobros, y el estado de los pedidos.
+- `payment_methods.credentials_ref` (ya existía): ahora solo admite las claves cifradas (con el formato del cifrado de ZOCO), nunca en claro.
+- `payment_methods`: una forma de pago con tarjeta o banco no puede estar activa sin claves.
+- `webhook_events` (ya existía): cada aviso de un proveedor se apunta una vez, con lo justo para saber qué pasó.
+
 ## Diseño de las fases 1 a 3
 
 El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 10 del principio suman 97. Las 61 de la fase 1 ya están en la base de datos real (migración 3). Las 26 de las fases 2 y 3 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.

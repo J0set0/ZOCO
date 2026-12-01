@@ -15,6 +15,7 @@ process.env.ZOCO_SECRETO = "secreto-de-pruebas-con-mas-de-treinta-y-dos-caracter
 process.env.ZOCO_CODIGO_INSTALACION = CODIGO;
 process.env.ZOCO_URL_PANEL = "http://localhost:3000";
 delete process.env.SMTP_URL;
+process.env.ZOCO_SIN_BARRIDO = "1"; // el barrido de pedidos sin pagar se lanza a mano en sus pruebas
 // Los archivos de las pruebas van a una carpeta temporal nueva en cada pasada.
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";

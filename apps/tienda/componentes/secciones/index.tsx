@@ -3,13 +3,13 @@ import type { ReactNode } from "react";
 import { pagina, type Seccion } from "../../lib/plantilla";
 import { Cesta } from "./Cesta";
 import { Coleccion, type Filtros } from "./Coleccion";
-import { Pago, Pedido } from "./Compra";
+import { Pago, Pedido, type AvisoDePago } from "./Compra";
 import { Categorias, Heroe, Intro, Promesa, Rejilla, type Contexto } from "./Inicio";
 import { NoEncontrada, TextoLegal } from "./Legal";
 import { Propia } from "./Pagina";
 import { Ficha, Relacionados } from "./Producto";
 
-export interface Datos { slug?: string; filtros?: Filtros; clave?: string; nuevo?: boolean }
+export interface Datos { slug?: string; filtros?: Filtros; clave?: string; nuevo?: boolean; pago?: AvisoDePago }
 
 const CATALOGO: Record<string, (s: Seccion, c: Contexto, d: Datos) => ReactNode> = {
   heroe: (s, c) => <Heroe s={s} c={c} />,
@@ -22,7 +22,7 @@ const CATALOGO: Record<string, (s: Seccion, c: Contexto, d: Datos) => ReactNode>
   relacionados: (s, c, d) => <Relacionados s={s} c={c} slug={d.slug ?? ""} />,
   cesta: (s, c) => <Cesta s={s} c={c} />,
   pago: (s, c) => <Pago s={s} c={c} />,
-  pedido: (s, c, d) => <Pedido s={s} c={c} clave={d.clave ?? ""} nuevo={d.nuevo ?? false} />,
+  pedido: (s, c, d) => <Pedido s={s} c={c} clave={d.clave ?? ""} nuevo={d.nuevo ?? false} pago={d.pago ?? null} />,
   "texto-legal": (s, c) => <TextoLegal s={s} c={c} />,
   "pagina-propia": (s, c, d) => <Propia s={s} c={c} slug={d.slug ?? ""} />,
   "no-encontrada": (s, c) => <NoEncontrada s={s} c={c} />,

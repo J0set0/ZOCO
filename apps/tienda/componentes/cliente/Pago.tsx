@@ -9,9 +9,18 @@ import { Icono } from "../Iconos";
 
 type Campos = Record<"correo" | "nombre" | "direccion" | "direccion2" | "postal" | "ciudad" | "provincia" | "pais" | "telefono" | "razon" | "nif" | "nota", string>;
 /** Qué campo del formulario corresponde a cada dato que señala la API. */
-const DE_LA_API: Record<string, keyof Campos | "envio" | "pago"> = {
+const DE_LA_API: Record<string, keyof Campos | "envio" | "pago" | "paisBanco"> = {
   email: "correo", phone: "telefono", name: "nombre", line1: "direccion", line2: "direccion2", postalCode: "postal", city: "ciudad", region: "provincia", country: "pais",
   company: "razon", taxId: "nif", shippingMethodId: "envio", paymentMethodId: "pago", customerNote: "nota", shippingAddress: "direccion", billingAddress: "direccion",
+  payerCountry: "paisBanco",
+};
+/** Lo que se le explica a quien compra de cada forma de pago. */
+const EXPLICACION: Record<string, string> = {
+  transferencia: "Al terminar te damos los datos para la transferencia.",
+  contra_reembolso: "Pagas al recibir el paquete.",
+  stripe: "Al terminar pagas con tu tarjeta en una página segura. No vemos ni guardamos sus números.",
+  redsys: "Al terminar pagas con tu tarjeta en la página segura de tu banco. No vemos ni guardamos sus números.",
+  gocardless: "Al terminar eliges tu banco y autorizas el pago desde su app o su web.",
 };
 const campoDe = (field: string) => DE_LA_API[field.split(".").at(-1)!] ?? DE_LA_API[field.split(".")[0]!] ?? null;
 
@@ -26,6 +35,7 @@ export function Pago({ t, cesta, base, formasIniciales, cliente }: { t: Tienda; 
   const [cargando, setCargando] = useState(false);
   const pagos = t.paymentMethods.filter((f) => seEnvia || f.provider !== "contra_reembolso");
   const [pago, setPago] = useState(pagos[0]?.id ?? "");
+  const [paisBanco, setPaisBanco] = useState("");
   const [repetir] = useState(() => crypto.randomUUID()); // la misma clave en cada intento: si se pulsa dos veces, sale un solo pedido
   const [estado, enviar, ocupado] = useActionState(hacerPedido.bind(null, t.id), { problema: null, totalNuevo: null, vez: 0 } satisfies EstadoDePago);
 
@@ -53,7 +63,10 @@ export function Pago({ t, cesta, base, formasIniciales, cliente }: { t: Tienda; 
     </div>
   );
   const pideDireccion = seEnvia || empresa;
-  const listo = (!seEnvia || Boolean(forma)) && Boolean(metodo);
+  // El pago desde el banco solo sirve con bancos de algunos países: con dirección, se mira su país; sin ella, se pregunta.
+  const sinPais = (f: (typeof pagos)[number]) => Boolean(f.countries && pideDireccion && !f.countries.includes(v.pais));
+  const pidePaisDelBanco = Boolean(metodo?.countries && !pideDireccion);
+  const listo = (!seEnvia || Boolean(forma)) && Boolean(metodo) && !(metodo && sinPais(metodo)) && (!pidePaisDelBanco || Boolean(paisBanco));
 
   return (
     <form action={enviar} className="pago" noValidate>
@@ -62,6 +75,7 @@ export function Pago({ t, cesta, base, formasIniciales, cliente }: { t: Tienda; 
       <input type="hidden" name="novedades" value={novedades ? "si" : "no"} />
       <input type="hidden" name="envio" value={envio} />
       <input type="hidden" name="pago" value={pago} />
+      <input type="hidden" name="paisBanco" value={pidePaisDelBanco ? paisBanco : ""} />
       <input type="hidden" name="total" value={estado.totalNuevo ?? total} />
       <input type="hidden" name="repetir" value={repetir} />
       <div className="pasos">
@@ -121,14 +135,25 @@ export function Pago({ t, cesta, base, formasIniciales, cliente }: { t: Tienda; 
           <h2 className="serif" id="t-pago">Cómo pagas</h2>
           <div className="opciones" role="radiogroup" aria-labelledby="t-pago">
             {pagos.map((f) => (
-              <label key={f.id} className="casilla opcion-radio">
-                <input type="radio" name="forma-pago" checked={pago === f.id} onChange={() => setPago(f.id)} />
-                <span><b>{f.name}</b><span className="det">{f.provider === "transferencia" ? "Al terminar te damos los datos para la transferencia." : f.provider === "contra_reembolso" ? "Pagas al recibir el paquete." : ""}</span></span>
+              <label key={f.id} className={`casilla opcion-radio${sinPais(f) ? " apagada" : ""}`}>
+                <input type="radio" name="forma-pago" checked={pago === f.id} onChange={() => setPago(f.id)} disabled={sinPais(f)} />
+                <span><b>{f.name}</b><span className="det">{sinPais(f) ? `No está disponible con bancos de ${nombreDePais(v.pais)}.` : EXPLICACION[f.provider] ?? ""}
+                  {f.countries && !sinPais(f) ? ` Con bancos de ${f.countries.map(nombreDePais).join(", ").replace(/, ([^,]*)$/, " y $1")}.` : ""}</span></span>
                 <span className="num">{f.surcharge ? `+ ${euros(f.surcharge, t.currency)}` : ""}</span>
               </label>
             ))}
           </div>
           {errores.has("pago") ? <p className="error">{errores.get("pago")}</p> : null}
+          {pidePaisDelBanco ? (
+            <div className="campo">
+              <label htmlFor="paisBanco">País de tu banco</label>
+              <select id="paisBanco" value={paisBanco} onChange={(e) => setPaisBanco(e.target.value)} aria-invalid={errores.has("paisBanco") || undefined} aria-describedby={errores.has("paisBanco") ? "paisBanco-error" : undefined}>
+                <option value="">Elige el país</option>
+                {metodo!.countries!.map((p) => <option key={p} value={p}>{nombreDePais(p)}</option>)}
+              </select>
+              {errores.has("paisBanco") ? <p className="error" id="paisBanco-error">{errores.get("paisBanco")}</p> : null}
+            </div>
+          ) : null}
           <div className="campo">
             <label htmlFor="nota">Algo que debamos saber <span className="opcional">(opcional)</span></label>
             <textarea id="nota" name="nota" rows={3} maxLength={1000} value={v.nota} onChange={(e) => setV((x) => ({ ...x, nota: e.target.value }))} />
@@ -153,7 +178,8 @@ export function Pago({ t, cesta, base, formasIniciales, cliente }: { t: Tienda; 
           {general ? <p className="problema"><Icono n="aviso" tam={16} />{general.code === "compra.total_cambiado" ? `El total ha cambiado: ahora son ${euros(estado.totalNuevo ?? total, t.currency)}. Si te parece bien, confirma otra vez.` : general.errors?.[0]?.message ?? `${general.title}. ${general.detail ?? ""}`}</p> : null}
           {general && general.errors?.some((e) => e.field.startsWith("items.")) ? <a className="subrayado" href={`${base}/cesta`}>Revisar la cesta</a> : null}
         </div>
-        <button className="boton ancho comprar" type="submit" disabled={ocupado || !listo}>{ocupado ? "Haciendo el pedido…" : "Pedido con obligación de pago"}</button>
+        <button className="boton ancho comprar" type="submit" disabled={ocupado || !listo}>{ocupado ? (metodo?.online ? "Abriendo la página de pago…" : "Haciendo el pedido…") : "Pedido con obligación de pago"}</button>
+        {metodo?.online ? <p className="nota">Después pagas en la página segura {metodo.provider === "gocardless" ? "de GoCardless y de tu banco" : metodo.provider === "redsys" ? "de tu banco" : "de Stripe"}.</p> : null}
         <p className="nota legal">Usamos tus datos para preparar, enviar y cobrar tu pedido.</p>
         <div className="enlaces-legales"><a href={`${base}/privacidad`}>Privacidad</a><a href={`${base}/aviso-legal`}>Aviso legal</a></div>
       </aside>

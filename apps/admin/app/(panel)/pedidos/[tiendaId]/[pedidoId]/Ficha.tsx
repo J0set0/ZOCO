@@ -6,7 +6,7 @@ import { Descargas } from "../../../../../componentes/Descargas";
 import { aEuros, aFechaYHora } from "../../../../../componentes/formato";
 import { Icono } from "../../../../../componentes/Icono";
 import { Hoja } from "../../../../../componentes/Interactivas";
-import { CLASES_DE_FACTURA, ESTADOS_DE_COBRO, ESTADOS_DE_ENVIO, PASOS, nombreDeLinea, sinDatos, type DireccionDePedido, type Envio, type Paso, type Pedido } from "../../../../../componentes/pedidos";
+import { CLASES_DE_FACTURA, EN_LINEA, ESTADOS_DE_COBRO, tarjetaDe, type Cobro, ESTADOS_DE_ENVIO, PASOS, nombreDeLinea, sinDatos, type DireccionDePedido, type Envio, type Paso, type Pedido } from "../../../../../componentes/pedidos";
 import { errorDe, pedir, textoDe } from "../../../../../componentes/pedir";
 import { Alerta, Campo, Fila, Pildora, Seleccion, Tarjeta, Vacio } from "../../../../../componentes/piezas";
 import { aPorcentaje, nombreDePais } from "../../../../../componentes/tiendas";
@@ -27,7 +27,7 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
   const [clave, setClave] = useState("");
   const [envio, setEnvio] = useState<Envio | null>(null);
   const [parte, setParte] = useState(false);
-  const cerrar = () => { setHoja(null); limpiar(); setMalo(""); };
+  const cerrar = () => { setHoja(null); limpiar(); setMalo(""); setADevolver(null); };
   const abrir = (h: Abierta) => { setClave(crypto.randomUUID()); setParte(false); setHoja(h); };
   const general = problema ? textoDe(problema) : "", raiz = `/stores/${tiendaId}`, importe = aEuros(p.total, p.currency);
   const cancelado = p.status === "cancelled", sinCobrar = p.paymentStatus === "unpaid" || p.paymentStatus === "failed";
@@ -41,12 +41,18 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
   const seEnvia = p.items.some((l) => l.delivery === "shipped");
   // Un envío se sigue actualizando mientras el pedido siga vivo; devuelto todo, ya no.
   const actualiza = puedo && seEnvia && p.fulfillmentStatus !== "returned";
-  const devuelto = p.paymentStatus === "refunded", cobrado = p.payments?.find((g) => g.status === "captured" && g.refunds.length === 0) ?? null;
+  const devuelto = p.paymentStatus === "refunded";
+  // El cobro del pedido es el primero que se cobró; si llegó alguno más (el cliente pagó dos veces), se devuelve aparte.
+  const cobrados = (p.payments ?? []).filter((g) => g.status === "captured").sort((x, y) => (x.capturedAt ?? "").localeCompare(y.capturedAt ?? ""));
+  const principal = cobrados[0] ?? null;
+  const [aDevolver, setADevolver] = useState<Cobro | null>(null);
+  const cobrado = aDevolver ?? (principal && principal.refunds.length === 0 ? principal : null);
+  const enLinea = cobrado ? EN_LINEA[cobrado.provider] : undefined;
   const aLaEspera = p.payments?.find((g) => g.status === "pending") ?? null;
   const misma = p.shippingAddress && p.billingAddress && JSON.stringify(p.shippingAddress) === JSON.stringify(p.billingAddress);
 
   const cobrar = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void hacer(() => pedir("POST", `${raiz}/orders/${p.id}/payments`, { paymentMethodId: String(new FormData(e.currentTarget).get("paymentMethodId") ?? "") }, { "idempotency-key": clave }), "Cobro apuntado", cerrar); };
-  const devolver = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); if (cobrado) void hacer(() => pedir("POST", `${raiz}/payments/${cobrado.id}/refunds`, { reason: String(new FormData(e.currentTarget).get("reason") ?? "").trim() || null }, { "idempotency-key": clave }), "Devolución apuntada", cerrar); };
+  const devolver = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); if (cobrado) void hacer(() => pedir("POST", `${raiz}/payments/${cobrado.id}/refunds`, { reason: String(new FormData(e.currentTarget).get("reason") ?? "").trim() || null }, { "idempotency-key": clave }), enLinea ? "Dinero devuelto" : "Devolución apuntada", cerrar); };
   function apuntarDevolucion(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget), vuelve: { orderItemId: string; quantity: number; restock: boolean }[] = [], alAlmacen = f.get("restock") !== "no";
@@ -125,12 +131,25 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
               <ul className="lista plana" style={{ marginBottom: "var(--e3)" }}>
                 {p.payments.map((g) => (
                   <Fila key={g.id} plana larga titulo={<>{g.methodName} · <span className="num">{aEuros(g.amount, g.currency)}</span></>}
-                    detalle={<>{[g.capturedAt ? `Cobrado el ${aFechaYHora(g.capturedAt)}` : `Apuntado el ${aFechaYHora(g.createdAt)}`, ...g.refunds.map((x) => `devuelto el ${aFechaYHora(x.createdAt)}${x.reason ? `: «${x.reason}»` : ""}`)].join(" · ")}
-                      <span className="extra">{g.refunds.length > 0 ? <Pildora>Dinero devuelto</Pildora> : <Pildora tono={ESTADOS_DE_COBRO[g.status].tono}>{ESTADOS_DE_COBRO[g.status].nombre}</Pildora>}</span></>} />
+                    detalle={<>{[g.capturedAt ? `Cobrado el ${aFechaYHora(g.capturedAt)}` : `Apuntado el ${aFechaYHora(g.createdAt)}`, tarjetaDe(g), g.status === "failed" && g.errorMessage ? g.errorMessage : null,
+                      ...g.refunds.map((x) => `devuelto el ${aFechaYHora(x.createdAt)}${x.reason ? `: «${x.reason}»` : ""}`)].filter(Boolean).join(" · ")}
+                      {g.providerPaymentId && EN_LINEA[g.provider] ? <span className="ref">Referencia en {EN_LINEA[g.provider].proveedor}: {g.providerPaymentId}</span> : null}
+                      <span className="extra">{g.refunds.length > 0 ? <Pildora>Dinero devuelto</Pildora> : <Pildora tono={ESTADOS_DE_COBRO[g.status].tono}>{ESTADOS_DE_COBRO[g.status].nombre}</Pildora>}
+                        {g !== principal && g.status === "captured" && g.refunds.length === 0 ? <Pildora tono="aviso">Cobrado de más</Pildora> : null}</span></>}
+                    derecha={cobra && g !== principal && g.status === "captured" && g.refunds.length === 0
+                      ? <button type="button" className="btn mini" onClick={() => { setADevolver(g); abrir("devolver"); }}><Icono n="euro" />Devolver</button> : undefined} />
                 ))}
               </ul>
             )}
-            {cobra && !cancelado && aLaEspera ? (
+            {cobra && !cancelado && sinCobrar && aLaEspera && EN_LINEA[aLaEspera.provider] ? (
+              <>
+                <Alerta tono="info">{`El cliente paga con «${aLaEspera.methodName}» en la tienda. Cuando pague, ${EN_LINEA[aLaEspera.provider].proveedor} lo avisa y el pedido queda cobrado solo. Si no paga, se cancela solo al cabo de unas horas.`}</Alerta>
+                {EN_LINEA[aLaEspera.provider].pregunta
+                  ? <button type="button" className="btn" disabled={ocupado} onClick={() => void hacer(() => pedir("POST", `${raiz}/payments/${aLaEspera.id}/capture`), "Pedido cobrado")}><Icono n="buscar" />{`Preguntar a ${EN_LINEA[aLaEspera.provider].proveedor}`}</button>
+                  : <button type="button" className="btn" onClick={() => abrir("confirmar")}><Icono n="ok" />Lo veo cobrado en Redsys</button>}
+                {!hoja && general ? <Alerta>{general}</Alerta> : null}
+              </>
+            ) : cobra && !cancelado && aLaEspera ? (
               <>
                 <Alerta tono="info">{`Está a la espera de que llegue el dinero por «${aLaEspera.methodName}». Cuando lo veas en tu cuenta, confírmalo aquí.`}</Alerta>
                 <button type="button" className="btn principal" onClick={() => abrir("confirmar")}><Icono n="ok" />Confirmar que ha llegado el dinero</button>
@@ -262,7 +281,7 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
         ) : null}
       </Hoja>
 
-      <Hoja abierta={hoja === "confirmar"} alCerrar={cerrar} titulo="¿Ha llegado el dinero?" sub={`El pedido ${p.name} quedará cobrado: ${importe} por «${aLaEspera?.methodName ?? ""}». Esto no se puede deshacer desde aquí.`}>
+      <Hoja abierta={hoja === "confirmar"} alCerrar={cerrar} titulo="¿Ha llegado el dinero?" sub={`El pedido ${p.name} quedará cobrado: ${importe} por «${aLaEspera?.methodName ?? ""}».${aLaEspera?.provider === "redsys" ? " Hazlo solo si ves el cobro autorizado en el portal de Redsys: normalmente Redsys lo avisa solo." : ""} Esto no se puede deshacer desde aquí.`}>
         {general ? <Alerta>{general}</Alerta> : null}
         <div className="pie">
           <button type="button" className="btn" onClick={cerrar}>Todavía no</button>
@@ -270,14 +289,16 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
         </div>
       </Hoja>
 
-      <Hoja abierta={hoja === "devolver"} alCerrar={cerrar} titulo="¿Has devuelto el dinero?" sub={`Quedará apuntado que has devuelto ${importe} del pedido ${p.name}. ZOCO no mueve el dinero: con una transferencia lo devuelves tú desde tu banco, y con el pago de prueba no hay nada que devolver.`}>
+      <Hoja abierta={hoja === "devolver"} alCerrar={cerrar} titulo={enLinea ? `¿Devolver ${cobrado ? aEuros(cobrado.amount, cobrado.currency) : importe}?` : "¿Has devuelto el dinero?"}
+        sub={enLinea && cobrado ? `${enLinea.proveedor} devolverá ahora ${aEuros(cobrado.amount, cobrado.currency)} ${cobrado.provider === "gocardless" ? "a la cuenta del banco" : "a la tarjeta"} del cliente${cobrado === principal ? ` y el pedido ${p.name} quedará devuelto, con su factura rectificativa` : ` (es un cobro de más: el pedido ${p.name} no cambia)`}. Esto no se puede deshacer.`
+          : `Quedará apuntado que has devuelto ${importe} del pedido ${p.name}. ZOCO no mueve el dinero: con una transferencia lo devuelves tú desde tu banco, y con el pago de prueba no hay nada que devolver.`}>
         {hoja === "devolver" ? (
           <form onSubmit={devolver} noValidate>
             {general ? <Alerta>{general}</Alerta> : null}
             <Campo id="reason" etiqueta="Motivo (opcional)" maxLength={300} autoComplete="off" error={errorDe(problema, "reason")} placeholder="Por ejemplo: lo ha pedido el cliente" />
             <div className="pie">
               <button type="button" className="btn" onClick={cerrar}>Todavía no</button>
-              <button type="submit" className="btn principal" disabled={ocupado}>{ocupado ? "Guardando…" : "Sí, lo he devuelto"}</button>
+              <button type="submit" className="btn principal" disabled={ocupado}>{ocupado ? (enLinea ? "Devolviendo…" : "Guardando…") : enLinea ? "Devolver el dinero" : "Sí, lo he devuelto"}</button>
             </div>
           </form>
         ) : null}
@@ -335,7 +356,7 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
             {porDevolver.map((l) => <Campo key={l.id} id={"vuelve-" + l.id} etiqueta={`${nombreDeLinea(l)} · ${l.shipped - l.returned === 1 ? "queda 1" : `quedan ${l.shipped - l.returned}`} por devolver`} defaultValue="0" inputMode="numeric" autoComplete="off" />)}
             <Seleccion id="restock" etiqueta="¿Vuelve al almacén?" opciones={[{ valor: "si", nombre: "Sí, se puede volver a vender" }, { valor: "no", nombre: "No, llega estropeado o no se puede vender" }]} />
             {cobra && cobradoAun ? <Seleccion id="refund" etiqueta="¿Devuelves el dinero de esas unidades?" opciones={[{ valor: "si", nombre: "Sí, lo devuelvo" }, { valor: "no", nombre: "No devuelvo dinero" }]}
-              ayuda="ZOCO no mueve el dinero: queda apuntado que lo has devuelto tú." /> : null}
+              ayuda={principal && EN_LINEA[principal.provider] ? `${EN_LINEA[principal.provider].proveedor} lo devuelve al cliente en ese momento. Los gastos de envío no se devuelven.` : "ZOCO no mueve el dinero: queda apuntado que lo has devuelto tú."} /> : null}
             <Campo id="reason" etiqueta="Motivo (opcional)" maxLength={300} autoComplete="off" error={errorDe(problema, "reason")} placeholder="Por ejemplo: talla equivocada" />
             <div className="pie">
               <button type="button" className="btn" onClick={cerrar}>Cancelar</button>

@@ -2,6 +2,14 @@
 
 ## 0.5.0 · en curso (fase 2)
 
+- Pago en línea: tarjeta con Stripe o con Redsys (el TPV de tu banco) y pago desde el banco con GoCardless. En la tienda › Pagos se añaden, se conectan con las claves de tu cuenta (se guardan cifradas y no vuelven a la pantalla), se comprueban y se activan. Para Stripe y GoCardless se da la dirección de avisos con botón de copiar; Redsys no la necesita.
+- En la tienda pública: al elegir tarjeta o banco se explica dónde se paga; el pago desde el banco solo se ofrece con bancos de sus países (y lo dice si no). Hecho el pedido, se va directo a la página de pago; al volver, el pedido dice si está pagado, si se espera al banco o si no se completó, con un botón para volver a intentarlo.
+- Los avisos firmados de los proveedores dan el pedido por cobrado (con su factura y sus descargas). Uno sin firma válida se descarta. Si llega un cobro de más, queda a la vista en el pedido para devolverlo con un botón.
+- Devolver el dinero de un cobro con tarjeta o banco (entero o el de unas unidades devueltas) lo hace el proveedor en ese momento. En el pedido se ve la tarjeta (marca y cuatro últimos números, si los da el proveedor) y la referencia del cobro.
+- Los pedidos con tarjeta o banco que no se pagan en 2 horas se cancelan solos y sueltan el género.
+- Migración 17: el barrido de los pedidos sin pagar y las comprobaciones de las claves cifradas.
+- En el resumen del pago de la tienda ya no queda un hueco grande bajo el texto legal.
+
 - «Mi cuenta» en la tienda: entrar con un código por correo (y así darse de alta) o con contraseña; ver los pedidos y su detalle, descargar lo comprado, cambiar el nombre y el teléfono, poner o cambiar la contraseña y salir. Icono de la cuenta en la cabecera. Al pagar, los datos salen ya escritos.
 - Probar cupones y entrar en la cuenta tienen su propio tope de intentos, aparte del de pagar.
 - Migración 16: sesiones y códigos de los clientes.

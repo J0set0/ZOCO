@@ -251,6 +251,58 @@ async def recorrido(nav, tienda, ancho, alto):
         fallos.append((ancho, "consola", sorted(set(errores))[:8]))
     await ctx.close()
 
+async def pago_en_linea(nav, tienda, ancho, alto):
+    """Pagar con tarjeta de punta a punta contra el simulador: Stripe (página de pago), Redsys (formulario firmado), cancelar y volver a intentar."""
+    ctx = await nav.new_context(viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
+    pag = await ctx.new_page()
+    errores = []
+    pag.on("console", lambda m: errores.append(m.text) if m.type == "error" else None)
+    pag.on("pageerror", lambda e: errores.append(str(e)))
+    T = f"{BASE}/{tienda}"
+
+    async def sale(*textos):
+        try:
+            await pag.wait_for_function("ts => { const t = document.body.innerText.split(/\\s+/).join(' ').toLowerCase(); return ts.every((x) => t.includes(x.toLowerCase())); }", arg=list(textos), timeout=8000)
+            return True
+        except Exception:
+            return False
+
+    async def a_pagar(forma):
+        await pag.goto(f"{T}/producto/tarjetero-brisa", wait_until="networkidle")
+        await pag.click("form button.boton.ancho"); await pag.wait_for_selector(".resultado .bien")
+        await pag.goto(f"{T}/pago", wait_until="networkidle")
+        for campo, valor in [("#correo", f"pablo.{ancho}@ejemplo.es"), ("#nombre", "Pablo Ruiz Sánchez"), ("#direccion", "Calle Real, 8"), ("#postal", "13240"), ("#ciudad", "La Solana")]:
+            await pag.fill(campo, valor)
+        await pag.locator("label.opcion-radio").filter(has=pag.locator("b", has_text=re.compile(f"^{re.escape(forma)}$"))).click()
+
+    # ───── Stripe ─────
+    await a_pagar("Tarjeta")
+    comprobar(await sale("Al terminar pagas con tu tarjeta en una página segura", "Después pagas en la página segura de Stripe"), "Al elegir tarjeta se explica que se paga en la página segura de Stripe", ancho)
+    gc = pag.locator("label.opcion-radio", has_text="Pago desde tu banco")
+    comprobar(await gc.locator("input").is_disabled() and await sale("No está disponible con bancos de España"), "El pago desde el banco no se puede elegir con una dirección de España, y lo dice", ancho)
+    await medir(pag, ancho, "pago-con-tarjeta")
+    await pag.click("button.comprar"); await pag.wait_for_url(re.compile(r"/pagar/cs_test_\d+$"), timeout=20000)
+    comprobar(await sale("Stripe de pruebas", "51,90 €"), "Hecho el pedido, se va directo a la página de pago con el importe (45,00 € y 6,90 € de envío)", ancho)
+    await pag.click("button:has-text('Pagar')"); await pag.wait_for_url(re.compile(r"/pedido/[A-Za-z0-9_-]{43}\?pago=vuelta$"), timeout=20000); await pag.wait_for_load_state("networkidle")
+    comprobar(await sale("Pago recibido. Gracias.", "Tarjeta · Pagado", "Confirmado") and await pag.locator(".por-pagar").count() == 0, "Al volver de pagar, el pedido sale pagado y confirmado", ancho)
+    await medir(pag, ancho, "pedido-pagado")
+
+    # ───── Redsys: se cancela en el banco y se vuelve a intentar desde el pedido ─────
+    await a_pagar("Tarjeta (Redsys)")
+    comprobar(await sale("en la página segura de tu banco"), "Con Redsys se explica que se paga en la página del banco", ancho)
+    await pag.click("button.comprar"); await pag.wait_for_url(re.compile(r"/sis/realizarPago$"), timeout=20000)
+    comprobar(await sale("Redsys de pruebas", "51,90 €"), "El formulario firmado lleva a la página del banco con el importe", ancho)
+    await pag.click("text=Cancelar y volver a la tienda"); await pag.wait_for_url(re.compile(r"\?pago=cancelado$"), timeout=20000); await pag.wait_for_load_state("networkidle")
+    comprobar(await sale("No se ha completado el pago. Puedes intentarlo otra vez.", "Falta pagar", "Intentar otra vez", "Sin pagar"), "Si se cancela en el banco, el pedido lo dice y deja volver a intentarlo", ancho)
+    await medir(pag, ancho, "pedido-sin-pagar")
+    await pag.click("button:has-text('Intentar otra vez')"); await pag.wait_for_url(re.compile(r"/sis/realizarPago$"), timeout=20000)
+    await pag.click("button:has-text('Pagar')"); await pag.wait_for_url(re.compile(r"\?pago=vuelta$"), timeout=20000); await pag.wait_for_load_state("networkidle")
+    comprobar(await sale("Pago recibido. Gracias.", "Tarjeta (Redsys) · Pagado"), "Al segundo intento se paga, y el pedido sale pagado", ancho)
+
+    if errores:
+        fallos.append((ancho, "consola del pago", sorted(set(errores))[:8]))
+    await ctx.close()
+
 
 PLANTILLAS = ["lujo-sereno", "vende-rapido", "gran-catalogo", "moda-editorial", "imagen-y-movimiento", "belleza", "tecnologia", "alegre-y-de-barrio"]
 
@@ -392,6 +444,9 @@ async def main():
         for ancho, alto in ANCHOS:
             subprocess.run(["redis-cli", "-u", os.environ["ZOCO_PRUEBAS_REDIS_URL"], "flushdb"], stdout=subprocess.DEVNULL)  # cada ancho empieza sin intentos gastados
             await recorrido(nav, tienda, ancho, alto)
+        for ancho, alto in [(390, 844), (1440, 900)]:
+            subprocess.run(["redis-cli", "-u", os.environ["ZOCO_PRUEBAS_REDIS_URL"], "flushdb"], stdout=subprocess.DEVNULL)
+            await pago_en_linea(nav, tienda, ancho, alto)
         if os.environ.get("ZOCO_SOLO_LUJO") != "1":
             await plantillas(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         await vista_previa(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))

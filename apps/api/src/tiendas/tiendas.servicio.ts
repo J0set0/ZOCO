@@ -7,6 +7,8 @@ import { contextoDe, type Quien } from "../nucleo/acceso.js";
 import { anotar, anunciar, enPagina, trozo, type Pagina } from "../nucleo/comun.js";
 import { choca, noEncontrado, noValido, sinPermiso } from "../nucleo/errores.js";
 import { Bd } from "../nucleo/servicios.js";
+import { Pasarelas } from "../pagos/pasarelas.servicio.js";
+import { PAISES_DE_GOCARDLESS } from "../pagos/gocardless.js";
 
 export type TipoDeTienda = "physical" | "dropshipping" | "digital" | "mixed";
 const nombreDePais = new Intl.DisplayNames(["es"], { type: "region" });
@@ -21,11 +23,17 @@ export const ZONAS_HORARIAS = new Set([...Intl.supportedValuesOf("timeZone"), "U
 /** Tiendas que mandan paquetes: todas menos las de solo productos digitales. */
 export const envia = (tipo: TipoDeTienda): boolean => tipo !== "digital";
 
-/** Formas de pago que ZOCO sabe cobrar hoy. Las pasarelas con tarjeta llegan con las integraciones (fase 7). */
-export const PROVEEDORES: Record<string, { nombre: string; soloPruebas: boolean; conEnvio: boolean }> = {
+/**
+ * Formas de pago que ZOCO sabe cobrar. Las «en línea» (tarjeta con Stripe o Redsys, pago desde el banco con GoCardless) cobran en la
+ * página del proveedor con las claves de cada tienda: no se crean solas con la tienda, se añaden y se conectan en el panel.
+ */
+export const PROVEEDORES: Record<string, { nombre: string; soloPruebas: boolean; conEnvio: boolean; enLinea?: boolean }> = {
   prueba: { nombre: "Pago de prueba", soloPruebas: true, conEnvio: false },
   transferencia: { nombre: "Transferencia bancaria", soloPruebas: false, conEnvio: false },
   contra_reembolso: { nombre: "Contra reembolso", soloPruebas: false, conEnvio: true },
+  stripe: { nombre: "Tarjeta (Stripe)", soloPruebas: false, conEnvio: false, enLinea: true },
+  redsys: { nombre: "Tarjeta (Redsys)", soloPruebas: false, conEnvio: false, enLinea: true },
+  gocardless: { nombre: "Pago desde tu banco (GoCardless)", soloPruebas: false, conEnvio: false, enLinea: true },
 };
 /** El IVA de España, para que una tienda nueva no empiece con los impuestos en blanco. */
 const IVA_DE_ESPANA = [
@@ -51,7 +59,7 @@ export interface DatosDeEnvio { zoneId?: string; name?: string; carrier?: string
 
 @Injectable()
 export class TiendasServicio {
-  constructor(private readonly bd: Bd) {}
+  constructor(private readonly bd: Bd, private readonly pasarelas: Pasarelas) {}
 
   // ───────────── Ayudas ─────────────
   /** La tienda, si es de esta organización y quien llama puede verla. */
@@ -86,6 +94,7 @@ export class TiendasServicio {
       await tx.taxClass.create({ data: { ...base, key: "general", name: "Impuesto general" } });
     }
     for (const [clave, p] of Object.entries(PROVEEDORES)) {
+      if (p.enLinea) continue; // sin claves no cobran: se añaden y se conectan desde el panel
       if (p.conEnvio && (t.kind === "digital" || t.kind === "dropshipping")) continue; // sin paquete propio no hay contra reembolso
       await tx.paymentMethod.create({ data: { ...base, ...alta(), provider: clave, displayName: p.nombre, isEnabled: p.soloPruebas, isTestMode: p.soloPruebas } });
     }
@@ -384,10 +393,11 @@ export class TiendasServicio {
   }
 
   // ───────────── Formas de pago ─────────────
-  // Nunca se devuelve dónde están guardadas las credenciales: solo si las hay.
-  private readonly PAGO = { id: true, provider: true, displayName: true, isEnabled: true, isTestMode: true, config: true, credentialsRef: true, createdAt: true } as const;
-  private verPago<P extends { credentialsRef: string | null; provider: string }>({ credentialsRef, ...p }: P) {
-    return { ...p, providerName: PROVEEDORES[p.provider]?.nombre ?? p.provider, connected: credentialsRef !== null };
+  // Nunca se devuelven las credenciales ni dónde están guardadas: solo si las hay y, de las de un proveedor, los datos que no son secretos.
+  private readonly PAGO = { id: true, storeId: true, provider: true, displayName: true, isEnabled: true, isTestMode: true, config: true, credentialsRef: true, createdAt: true } as const;
+  private verPago<P extends { credentialsRef: string | null; provider: string; storeId: string }>({ credentialsRef, storeId, ...p }: P) {
+    const enLinea = this.pasarelas.ficha(p.provider, storeId, credentialsRef);
+    return { ...p, providerName: PROVEEDORES[p.provider]?.nombre ?? p.provider, connected: credentialsRef !== null, online: enLinea };
   }
 
   async formasDePago(quien: Quien, id: string, pagina: Pagina) {
@@ -398,13 +408,31 @@ export class TiendasServicio {
     });
   }
 
+  /**
+   * Lo que se guarda de cada forma de pago: los ajustes nuevos sustituyen a los de antes, y a cada proveedor solo se le guarda lo suyo.
+   * Los países del pago desde el banco, si no se dicen, siguen como estaban (o los que documenta GoCardless).
+   */
+  private ajustesDePago(proveedor: string, config: Record<string, unknown>, antes: Record<string, unknown> = {}): Record<string, unknown> {
+    const nuevos = { ...config };
+    if (proveedor !== "transferencia") delete nuevos.instructions;
+    if (proveedor !== "contra_reembolso") delete nuevos.surcharge;
+    if (proveedor !== "gocardless") delete nuevos.countries;
+    else if (!Array.isArray(nuevos.countries)) nuevos.countries = Array.isArray(antes.countries) ? antes.countries : PAISES_DE_GOCARDLESS;
+    return Object.fromEntries(Object.entries(nuevos).filter(([, v]) => v !== null && v !== undefined));
+  }
+
   async crearFormaDePago(quien: Quien, id: string, datos: { provider: string; displayName?: string; isEnabled: boolean; config: Record<string, unknown> }) {
     const proveedor = PROVEEDORES[datos.provider]!;
+    const pasarela = this.pasarelas.de(datos.provider);
     try {
       return await this.bd.con(contextoDe(quien), async (tx) => {
         const t = await this.tiendaViva(tx, quien, id);
         if (proveedor.conEnvio && !envia(t.kind)) throw noValido([{ field: "provider", message: "Una tienda de productos digitales no envía paquetes: no puede cobrar contra reembolso" }]);
-        const p = await tx.paymentMethod.create({ data: { ...this.base(quien, id), provider: datos.provider, displayName: datos.displayName ?? proveedor.nombre, isEnabled: datos.isEnabled, isTestMode: proveedor.soloPruebas, config: datos.config as object }, select: this.PAGO });
+        if (pasarela?.monedas && !pasarela.monedas.includes(t.defaultCurrency))
+          throw noValido([{ field: "provider", message: `${pasarela.nombre} no cobra en ${t.defaultCurrency}: solo en ${pasarela.monedas.join(" o ")}` }]);
+        if (pasarela && datos.isEnabled) throw noValido([{ field: "isEnabled", message: `Conecta antes ${pasarela.nombre} con tus claves para poder activarla` }]);
+        const p = await tx.paymentMethod.create({ data: { ...this.base(quien, id), provider: datos.provider, displayName: datos.displayName ?? (pasarela ? pasarela.paraQuienCompra : proveedor.nombre), isEnabled: datos.isEnabled,
+          isTestMode: proveedor.soloPruebas || Boolean(pasarela), config: this.ajustesDePago(datos.provider, datos.config) as object }, select: this.PAGO });
         await anotar(tx, quien, "forma_de_pago.crear", "forma_de_pago", p.id, { nombre: p.displayName }, id);
         return this.verPago(p);
       });
@@ -417,12 +445,73 @@ export class TiendasServicio {
   async cambiarFormaDePago(quien: Quien, id: string, formaId: string, datos: { displayName?: string; isEnabled?: boolean; config?: Record<string, unknown> }) {
     return this.bd.con(contextoDe(quien), async (tx) => {
       await this.tiendaViva(tx, quien, id);
-      if (!(await tx.paymentMethod.findFirst({ where: { id: formaId, storeId: id }, select: { id: true } }))) throw noEncontrado("Esa forma de pago");
+      const antes = await tx.paymentMethod.findFirst({ where: { id: formaId, storeId: id }, select: { provider: true, credentialsRef: true, config: true } });
+      if (!antes) throw noEncontrado("Esa forma de pago");
+      const pasarela = this.pasarelas.de(antes.provider);
+      if (pasarela && datos.isEnabled && !antes.credentialsRef) throw noValido([{ field: "isEnabled", message: `Conecta antes ${pasarela.nombre} con tus claves para poder activarla` }]);
       const p = await tx.paymentMethod.update({ where: { id: formaId }, data: { ...(datos.displayName !== undefined ? { displayName: datos.displayName } : {}), ...(datos.isEnabled !== undefined ? { isEnabled: datos.isEnabled } : {}),
-        ...(datos.config !== undefined ? { config: datos.config as object } : {}), updatedAt: new Date() }, select: this.PAGO });
+        ...(datos.config !== undefined ? { config: this.ajustesDePago(antes.provider, datos.config, (antes.config ?? {}) as Record<string, unknown>) as object } : {}), updatedAt: new Date() }, select: this.PAGO });
       await anotar(tx, quien, "forma_de_pago.cambiar", "forma_de_pago", p.id, { nombre: p.displayName, activa: p.isEnabled }, id);
       return this.verPago(p);
     });
+  }
+
+  /**
+   * Conecta una forma de pago en línea con las claves de su proveedor. Lo que se deja en blanco y ya estaba puesto se queda como estaba
+   * (así se puede cambiar el entorno sin volver a escribir la clave). Las claves se guardan cifradas y no se vuelven a enseñar.
+   */
+  async conectarFormaDePago(quien: Quien, id: string, formaId: string, claves: Record<string, string>) {
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      await this.tiendaViva(tx, quien, id);
+      const antes = await tx.paymentMethod.findFirst({ where: { id: formaId, storeId: id }, select: { provider: true, credentialsRef: true, displayName: true } });
+      if (!antes) throw noEncontrado("Esa forma de pago");
+      const pasarela = this.pasarelas.de(antes.provider);
+      if (!pasarela) throw choca(`«${antes.displayName}» no necesita claves`, "Solo se conectan las formas de pago con tarjeta o desde el banco.");
+      const juntas: Record<string, string> = { ...(this.pasarelas.claves(antes.credentialsRef) ?? {}) };
+      const errores: { field: string; message: string }[] = [];
+      for (const campo of pasarela.campos) {
+        const valor = claves[campo.clave]?.trim();
+        if (valor) {
+          if (!campo.patron.test(valor)) errores.push({ field: `credentials.${campo.clave}`, message: campo.mensaje });
+          else juntas[campo.clave] = valor;
+        } else if (!juntas[campo.clave]) errores.push({ field: `credentials.${campo.clave}`, message: `Falta: ${campo.etiqueta.toLowerCase()}` });
+      }
+      const sobran = Object.keys(claves).filter((k) => !pasarela.campos.some((c) => c.clave === k));
+      for (const k of sobran) errores.push({ field: `credentials.${k}`, message: `${pasarela.nombre} no usa este dato` });
+      if (errores.length) throw noValido(errores);
+      const p = await tx.paymentMethod.update({ where: { id: formaId }, data: { credentialsRef: this.pasarelas.cifrar(juntas), isTestMode: pasarela.enPruebas(juntas), updatedAt: new Date() }, select: this.PAGO });
+      // En el registro de actividad queda quién la conectó y en qué modo, nunca las claves.
+      await anotar(tx, quien, "forma_de_pago.conectar", "forma_de_pago", p.id, { nombre: p.displayName, proveedor: pasarela.nombre, pruebas: p.isTestMode }, id);
+      return this.verPago(p);
+    });
+  }
+
+  /** Quita las claves: la forma de pago se desactiva y deja de ofrecerse hasta que se vuelva a conectar. */
+  async desconectarFormaDePago(quien: Quien, id: string, formaId: string) {
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      await this.tiendaViva(tx, quien, id);
+      const antes = await tx.paymentMethod.findFirst({ where: { id: formaId, storeId: id }, select: { provider: true } });
+      if (!antes) throw noEncontrado("Esa forma de pago");
+      if (!this.pasarelas.de(antes.provider)) throw choca("Esta forma de pago no tiene claves que quitar");
+      const p = await tx.paymentMethod.update({ where: { id: formaId }, data: { credentialsRef: null, isEnabled: false, updatedAt: new Date() }, select: this.PAGO });
+      await anotar(tx, quien, "forma_de_pago.desconectar", "forma_de_pago", p.id, { nombre: p.displayName }, id);
+      return this.verPago(p);
+    });
+  }
+
+  /** Prueba las claves con el proveedor. Si no valen, el error lo cuenta; si valen, dice qué se ha podido comprobar. */
+  async probarFormaDePago(quien: Quien, id: string, formaId: string) {
+    const { proveedor, claves } = await this.bd.con(contextoDe(quien), async (tx) => {
+      await this.tienda(tx, quien, id);
+      const f = await tx.paymentMethod.findFirst({ where: { id: formaId, storeId: id }, select: { provider: true, credentialsRef: true, displayName: true } });
+      if (!f) throw noEncontrado("Esa forma de pago");
+      if (!this.pasarelas.de(f.provider)) throw choca(`«${f.displayName}» no tiene nada que comprobar`);
+      const c = this.pasarelas.claves(f.credentialsRef);
+      if (!c) throw choca(`«${f.displayName}» no está conectada`, "Pon antes sus claves.");
+      return { proveedor: f.provider, claves: c };
+    });
+    // La llamada al proveedor va fuera de la base de datos: puede tardar unos segundos.
+    return { ok: true, message: await this.pasarelas.de(proveedor)!.probar(claves) };
   }
 
   async borrarFormaDePago(quien: Quien, id: string, formaId: string): Promise<void> {

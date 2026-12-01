@@ -8,5 +8,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tu pedido", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 export default async function Pedido({ params, searchParams }: Props) {
-  return <Pagina id="pedido" c={await contexto(params)} d={{ clave: (await params).clave, nuevo: (await searchParams).nuevo === "1" }} />;
+  const q = await searchParams;
+  const pago = q.pago === "vuelta" || q.pago === "cancelado" || q.pago === "error" ? q.pago : null;
+  return <Pagina id="pedido" c={await contexto(params)} d={{ clave: (await params).clave, nuevo: q.nuevo === "1", pago }} />;
 }

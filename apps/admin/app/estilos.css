@@ -509,3 +509,12 @@ fieldset.sin-marco{border:0;padding:0;margin:0;min-width:0}
 .registro dd{margin:0;overflow-wrap:anywhere}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 @media(max-width:620px){.registro{grid-template-columns:minmax(0,1fr) auto}.registro dl{grid-column:1 / -1;grid-row:2}}
+/* Conectar un proveedor de pagos */
+.pasos-conexion{list-style:decimal;margin:0 0 var(--e4);padding-left:1.3em;display:grid;gap:var(--e2);color:var(--claro);font-size:var(--t-mini)}
+.direccion-avisos{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--e1) var(--e3);align-items:center;padding:var(--e3);margin:0 0 var(--e4);background:var(--fondo);border-radius:var(--radio-ctrl)}
+.direccion-avisos .etq{grid-column:1/-1;color:var(--apagado);font-size:var(--t-mini)}
+.direccion-avisos code{overflow-wrap:anywhere;font-size:var(--t-mini)}
+.direccion-avisos .btn{justify-self:end}
+.ayuda-suelta{color:var(--apagado);font-size:var(--t-mini);margin:calc(-1 * var(--e2)) 0 var(--e4)}
+.fila .ref{display:block;color:var(--apagado);font-size:var(--t-mini);overflow-wrap:anywhere}
+.fila .proveedor{font-weight:600;color:var(--texto)}

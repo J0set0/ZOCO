@@ -9,7 +9,7 @@ import { AppModulo } from "./app.modulo.js";
 import { CABECERA_DE_VISTA, peticionPublica } from "./nucleo/vista-previa.js";
 
 export async function crearApi(): Promise<NestExpressApplication> {
-  const api = await NestFactory.create<NestExpressApplication>(AppModulo, { logger: ["error", "warn"] });
+  const api = await NestFactory.create<NestExpressApplication>(AppModulo, { logger: ["error", "warn"], rawBody: true });
   api.setGlobalPrefix("api/v1");
   api.enableShutdownHooks();
   // El panel llama a la API desde el mismo servidor: su dirección de internet real viene en una cabecera de confianza.

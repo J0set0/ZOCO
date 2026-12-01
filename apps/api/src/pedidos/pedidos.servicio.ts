@@ -11,6 +11,8 @@ import { ArchivosServicio } from "../archivos/archivos.servicio.js";
 import { FacturasServicio } from "../facturas/facturas.servicio.js";
 import { DescuentosServicio, type DescuentoElegido } from "../descuentos/descuentos.servicio.js";
 import { PROVEEDORES, TiendasServicio, pais as nombreDePais } from "../tiendas/tiendas.servicio.js";
+import { Pasarelas } from "../pagos/pasarelas.servicio.js";
+import type { Resultado } from "../pagos/pasarelas.js";
 
 type Decimal = { toFixed(n: number): string };
 export interface DireccionDePedido { name: string; company?: string | null; taxId?: string | null; line1: string; line2?: string | null; city: string; region?: string | null; postalCode: string; country: string; phone?: string | null }
@@ -20,7 +22,7 @@ export interface DatosDePedido {
 }
 const PEDIDO = { id: true, number: true, email: true, status: true, paymentStatus: true, fulfillmentStatus: true, currency: true, pricesIncludeTax: true, subtotal: true, discountTotal: true, shippingTotal: true, taxTotal: true, total: true,
   customerId: true, customerNote: true, shippingMethodName: true, source: true, placedAt: true, paidAt: true, cancelledAt: true, cancelReason: true, customer: { select: { firstName: true, lastName: true, anonymizedAt: true } } } as const;
-const PAGO = { id: true, provider: true, status: true, amount: true, currency: true, capturedAt: true, createdAt: true, paymentMethod: { select: { displayName: true } },
+const PAGO = { id: true, provider: true, status: true, amount: true, currency: true, capturedAt: true, createdAt: true, cardBrand: true, cardLast4: true, providerPaymentId: true, errorMessage: true, paymentMethod: { select: { displayName: true } },
   refunds: { where: { status: "succeeded" }, orderBy: { createdAt: "asc" }, select: { amount: true, reason: true, createdAt: true } } } as const;
 const ENVIO = { id: true, carrier: true, trackingNumber: true, trackingUrl: true, status: true, shippedAt: true, deliveredAt: true, warehouse: { select: { name: true } },
   shipmentItems: { select: { orderItemId: true, quantity: true } } } as const;
@@ -59,7 +61,7 @@ export function impuestoQueLleva(importe: number, lineas: { bruto: number; tipo:
 @Injectable()
 export class PedidosServicio {
   constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio, private readonly existencias: ExistenciasServicio, private readonly facturas: FacturasServicio, private readonly archivos: ArchivosServicio,
-    private readonly descuentos: DescuentosServicio) {}
+    private readonly descuentos: DescuentosServicio, private readonly pasarelas: Pasarelas) {}
 
   private ver<P extends Fila>({ customer, number, subtotal, discountTotal, shippingTotal, taxTotal, total, ...p }: P) {
     const nombre = customer && !customer.anonymizedAt ? [customer.firstName, customer.lastName].filter(Boolean).join(" ") : "";
@@ -245,23 +247,57 @@ export class PedidosServicio {
 
   /** Cancelar suelta el género apartado. Un pedido cobrado no se cancela sin devolver antes el dinero. */
   async cancelar(quien: Quien, tiendaId: string, id: string, motivo: string | null) {
-    return this.bd.con(contextoDe(quien), async (tx) => {
+    const { como, pedido } = await this.bd.con(contextoDe(quien), async (tx) => {
       await this.tiendas.abrir(tx, quien, tiendaId);
-      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
-      const antes = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: { status: true, paymentStatus: true, fulfillmentStatus: true, number: true } });
-      if (!antes) throw noEncontrado("Ese pedido");
-      if (antes.status === "cancelled") return this.entero(tx, tiendaId, id, quien);
-      if (antes.fulfillmentStatus !== "unfulfilled") throw choca("Ese pedido ya ha salido", "Lo que ya se ha entregado se gestiona como una devolución.");
-      if (antes.paymentStatus !== "unpaid" && antes.paymentStatus !== "failed" && antes.paymentStatus !== "refunded") throw choca("Ese pedido está cobrado", "Devuelve antes el dinero al cliente.");
-      await this.soltar(tx, id);
-      await tx.payment.updateMany({ where: { orderId: id, status: "pending" }, data: { status: "cancelled", updatedAt: new Date() } });
-      await tx.order.update({ where: { id }, data: { status: "cancelled", cancelledAt: new Date(), cancelReason: motivo, updatedAt: new Date() } });
-      await this.archivos.anularEnlaces(tx, id);
-      await this.apuntar(tx, quien, tiendaId, id, antes.status, "cancelled", motivo);
-      await anotar(tx, quien, "pedido.cancelar", "pedido", id, { numero: Number(antes.number) }, tiendaId);
-      await anunciar(tx, quien, "order.cancelled", "order", id, { number: Number(antes.number) }, tiendaId);
-      return this.entero(tx, tiendaId, id, quien);
+      const como = await this.cancelarEn(tx, quien, tiendaId, id, motivo);
+      return { como, pedido: await this.entero(tx, tiendaId, id, quien) };
     });
+    // Lo que se ha sabido del proveedor ya está guardado; ahora se cuenta por qué no se ha cancelado.
+    if (como === "cobrado") throw choca("Ese pedido se acaba de pagar", "El cobro ha llegado justo ahora. Si no sigue adelante, devuelve antes el dinero.");
+    if (como === "en_camino") throw choca("El pago de ese pedido está en camino", "El banco lo está confirmando. Espera unos minutos y vuelve a mirarlo.");
+    return pedido;
+  }
+  /**
+   * Cancela un pedido dentro de una transacción ya abierta (también lo usa el barrido de los pedidos sin pagar). Antes, cierra en su
+   * proveedor los intentos de pago en línea que sigan abiertos: si alguno resulta que se acaba de pagar, el pedido queda cobrado y no se cancela.
+   */
+  async cancelarEn(tx: Tx, quien: Quien, tiendaId: string, id: string, motivo: string | null): Promise<"cancelado" | "cobrado" | "en_camino"> {
+    await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
+    const antes = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: { status: true, paymentStatus: true, fulfillmentStatus: true, number: true } });
+    if (!antes) throw noEncontrado("Ese pedido");
+    if (antes.status === "cancelled") return "cancelado";
+    if (antes.fulfillmentStatus !== "unfulfilled") throw choca("Ese pedido ya ha salido", "Lo que ya se ha entregado se gestiona como una devolución.");
+    if (antes.paymentStatus !== "unpaid" && antes.paymentStatus !== "failed" && antes.paymentStatus !== "refunded") throw choca("Ese pedido está cobrado", "Devuelve antes el dinero al cliente.");
+    // Si al cerrar los intentos resulta que está pagado o que el pago está en camino, no se cancela (y lo sabido queda guardado).
+    const intentos = await this.cerrarIntentos(tx, quien, tiendaId, id);
+    if (intentos !== "cerrado") return intentos;
+    await this.soltar(tx, id);
+    await tx.payment.updateMany({ where: { orderId: id, status: "pending" }, data: { status: "cancelled", updatedAt: new Date() } });
+    await tx.order.update({ where: { id }, data: { status: "cancelled", cancelledAt: new Date(), cancelReason: motivo, updatedAt: new Date() } });
+    await this.archivos.anularEnlaces(tx, id);
+    await this.apuntar(tx, quien, tiendaId, id, antes.status, "cancelled", motivo);
+    await anotar(tx, quien, "pedido.cancelar", "pedido", id, { numero: Number(antes.number) }, tiendaId);
+    await anunciar(tx, quien, "order.cancelled", "order", id, { number: Number(antes.number) }, tiendaId);
+    return "cancelado";
+  }
+  /**
+   * Cierra en su proveedor los intentos de pago en línea de un pedido que siguen abiertos, para que nadie pueda pagar algo que ya no
+   * sigue adelante. Si el proveedor dice que alguno ya está pagado, se apunta el cobro; si el dinero ya está en camino (el banco lo
+   * está confirmando), ese intento se deja abierto. Devuelve cómo ha quedado.
+   */
+  async cerrarIntentos(tx: Tx, quien: Quien, tiendaId: string, pedidoId: string, salvo?: string): Promise<"cerrado" | "cobrado" | "en_camino"> {
+    const abiertos = await tx.payment.findMany({ where: { orderId: pedidoId, status: "pending", providerPaymentId: { not: null }, ...(salvo ? { id: { not: salvo } } : {}) },
+      select: { id: true, provider: true, providerPaymentId: true, paymentMethod: { select: { credentialsRef: true } } } });
+    let como: "cerrado" | "cobrado" | "en_camino" = "cerrado";
+    for (const g of abiertos) {
+      const p = this.pasarelas.de(g.provider), claves = this.pasarelas.claves(g.paymentMethod?.credentialsRef ?? null);
+      // Redsys no deja cerrar una página de pago abierta: el intento se da por cerrado aquí (si aun así se pagara, llegaría como cobro de más).
+      const r = p?.anular && claves ? await p.anular(claves, g.providerPaymentId!) : { estado: "cancelado" as const, motivo: "Se cerró al abrir otro intento de pago o al cancelar el pedido" };
+      await this.cobroEnLinea(tx, quien, tiendaId, g.id, r);
+      if (r.estado === "cobrado") como = "cobrado";
+      else if (r.estado === "pendiente" && como !== "cobrado") como = "en_camino";
+    }
+    return como;
   }
 
   // ───────────── Salida del género ─────────────
@@ -366,7 +402,7 @@ export class PedidosServicio {
   }
   /**
    * Empieza el cobro de un pedido con una forma de pago de la tienda. El pago de prueba se cobra al momento; la transferencia y el
-   * contra reembolso quedan a la espera hasta que se confirma que el dinero ha llegado. Los proveedores de tarjeta aún no están conectados.
+   * contra reembolso quedan a la espera hasta que se confirma que el dinero ha llegado. Con tarjeta o desde el banco paga el cliente en la tienda.
    */
   async cobrar(quien: Quien, tiendaId: string, id: string, formaId: string, clave: string | undefined) {
     return this.bd.con(contextoDe(quien), async (tx) => {
@@ -381,6 +417,7 @@ export class PedidosServicio {
       if (!forma) throw noValido([{ field: "paymentMethodId", message: "Esa forma de pago no existe en esta tienda" }]);
       if (!forma.isEnabled) throw noValido([{ field: "paymentMethodId", message: `«${forma.displayName}» está desactivada en esta tienda` }]);
       if (!PROVEEDORES[forma.provider]) throw noValido([{ field: "paymentMethodId", message: `«${forma.displayName}» todavía no está conectada: no se puede cobrar con ella` }]);
+      if (this.pasarelas.de(forma.provider)) throw noValido([{ field: "paymentMethodId", message: `Con «${forma.displayName}» paga el cliente desde la tienda: el panel no puede cobrar una tarjeta ni un banco` }]);
       const alMomento = forma.provider === "prueba", ahora = new Date();
       const g = await tx.payment.create({ data: { organizationId: quien.organizacionId!, storeId: tiendaId, orderId: id, paymentMethodId: forma.id, provider: forma.provider, methodType: forma.provider, amount: pedido.total, currency: pedido.currency,
         idempotencyKey: clave ? `${id}:${clave}` : randomUUID(), status: alMomento ? "captured" : "pending", ...(alMomento ? { authorizedAt: ahora, capturedAt: ahora } : {}) }, select: PAGO });
@@ -388,45 +425,121 @@ export class PedidosServicio {
       return this.verPago(g);
     });
   }
-  /** Confirma que el dinero de un cobro a la espera (transferencia, contra reembolso) ha llegado. */
+  /**
+   * Confirma que el dinero de un cobro a la espera ha llegado. Con transferencia o contra reembolso lo dice quien lleva la tienda.
+   * Con Stripe o GoCardless se le pregunta al proveedor y vale lo que diga; con Redsys, que no deja preguntar, lo confirma quien lo ha
+   * visto en el portal de Redsys.
+   */
   async confirmar(quien: Quien, tiendaId: string, pagoId: string) {
     return this.bd.con(contextoDe(quien), async (tx) => {
       await this.tiendas.abrir(tx, quien, tiendaId, true);
       await tx.$queryRaw`SELECT id FROM payments WHERE id = ${pagoId}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
-      const g = await tx.payment.findFirst({ where: { id: pagoId, storeId: tiendaId }, select: { ...PAGO, orderId: true } });
+      const g = await tx.payment.findFirst({ where: { id: pagoId, storeId: tiendaId }, select: { ...PAGO, orderId: true, paymentMethod: { select: { displayName: true, credentialsRef: true } } } });
       if (!g) throw noEncontrado("Ese cobro");
-      if (g.status === "captured") { const { orderId: _pedido, ...igual } = g; return this.verPago(igual); }
-      if (g.status !== "pending") throw choca("Ese cobro ya no está a la espera", g.status === "cancelled" ? "Se anuló al cancelar el pedido." : undefined);
+      const ver = () => tx.payment.findFirstOrThrow({ where: { id: pagoId }, select: PAGO }).then((x) => this.verPago(x));
+      if (g.status === "captured") return ver();
+      if (g.status !== "pending") throw choca("Ese cobro ya no está a la espera", g.status === "cancelled" ? "Se anuló al cancelar el pedido o al empezar otro intento de pago." : undefined);
+      const p = this.pasarelas.de(g.provider);
+      if (p?.consultar) {
+        const claves = this.pasarelas.claves(g.paymentMethod?.credentialsRef ?? null);
+        if (!claves) throw choca(`${p.nombre} está desconectada`, "Vuelve a poner sus claves en la tienda (Pagos) para poder preguntarle.");
+        if (!g.providerPaymentId) throw choca("El cliente todavía no ha empezado a pagar", "Cuando pague en la tienda, el cobro se apuntará solo.");
+        const r = await p.consultar(claves, g.providerPaymentId);
+        await this.cobroEnLinea(tx, quien, tiendaId, g.id, r);
+        if (r.estado !== "cobrado") throw choca(`${p.nombre} dice que todavía no está pagado`, r.estado === "pendiente" ? "Si el cliente acaba de pagar, espera unos minutos." : r.motivo ?? "El intento de pago no ha salido bien.");
+        return ver();
+      }
       const pedido = await tx.order.findFirst({ where: { id: g.orderId }, select: { id: true, status: true, fulfillmentStatus: true, number: true } });
       const ahora = new Date();
-      const { orderId: _pedido, ...hecho } = await tx.payment.update({ where: { id: pagoId }, data: { status: "captured", authorizedAt: ahora, capturedAt: ahora, updatedAt: ahora }, select: { ...PAGO, orderId: true } });
+      await tx.payment.update({ where: { id: pagoId }, data: { status: "captured", authorizedAt: ahora, capturedAt: ahora, updatedAt: ahora } });
       await this.darPorCobrado(tx, quien, tiendaId, pedido!, g.paymentMethod?.displayName ?? g.provider);
-      return this.verPago(hecho);
+      return ver();
     });
   }
 
   /**
-   * Apunta que se ha devuelto al cliente el dinero de un cobro, entero. Con el pago de prueba no se mueve nada; con transferencia
-   * o contra reembolso, el dinero lo devuelve quien lleva la tienda y aquí queda constancia. Solo antes de que el pedido salga:
-   * después es una devolución de género, que va por otro camino.
+   * Apunta lo que dice el proveedor de un intento de pago en línea (por su aviso o porque se le ha preguntado). Cobrado: el pedido
+   * queda cobrado, con su factura y sus descargas. Si el pedido ya estaba cobrado por otro intento o se había cancelado, el dinero
+   * ha llegado igual: queda apuntado para devolverlo desde el pedido. Se puede llamar varias veces con lo mismo sin repetir nada.
+   */
+  async cobroEnLinea(tx: Tx, quien: Quien, tiendaId: string, pagoId: string, r: Resultado): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM payments WHERE id = ${pagoId}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
+    const g = await tx.payment.findFirst({ where: { id: pagoId, storeId: tiendaId }, select: { id: true, status: true, amount: true, currency: true, orderId: true, provider: true, providerPaymentId: true, paymentMethod: { select: { displayName: true } } } });
+    if (!g) return;
+    const nombre = g.paymentMethod?.displayName ?? PROVEEDORES[g.provider]?.nombre ?? g.provider, ahora = new Date();
+    if (r.estado === "pendiente") {
+      if (g.status === "pending" && r.referencia && r.referencia !== g.providerPaymentId) await tx.payment.update({ where: { id: g.id }, data: { providerPaymentId: r.referencia, updatedAt: ahora } });
+      return;
+    }
+    if (r.estado === "fallido" || r.estado === "cancelado") {
+      if (g.status !== "pending") return;
+      await tx.payment.update({ where: { id: g.id }, data: { status: r.estado === "fallido" ? "failed" : "cancelled", errorMessage: r.motivo?.slice(0, 300) ?? null, updatedAt: ahora } });
+      // Si no queda otro intento abierto ni cobrado, el pedido queda «pago fallido»: quien compra puede volver a intentarlo desde su pedido.
+      const otro = await tx.payment.findFirst({ where: { orderId: g.orderId, id: { not: g.id }, status: { in: ["pending", "captured"] } }, select: { id: true } });
+      if (r.estado === "fallido" && !otro) await tx.order.updateMany({ where: { id: g.orderId, paymentStatus: "unpaid" }, data: { paymentStatus: "failed", updatedAt: ahora } });
+      return;
+    }
+    // Cobrado.
+    if (g.status === "captured") return;
+    await tx.$queryRaw`SELECT id FROM orders WHERE id = ${g.orderId}::uuid FOR UPDATE`;
+    const pedido = (await tx.order.findFirst({ where: { id: g.orderId }, select: { id: true, status: true, paymentStatus: true, fulfillmentStatus: true, number: true } }))!;
+    if (r.importe !== undefined && r.importe !== centimos(g.amount)) {
+      // Lo cobrado no cuadra con el pedido: no se da por pagado, y queda a la vista para revisarlo.
+      await this.apuntar(tx, quien, tiendaId, g.orderId, pedido.status, pedido.status, `${nombre} dice que se han cobrado ${euros(r.importe)} ${g.currency} y el pedido es de ${g.amount.toFixed(2)}. Revísalo en el panel del proveedor.`);
+      await anotar(tx, quien, "pedido.cobro_no_cuadra", "pedido", g.orderId, { numero: Number(pedido.number), forma: nombre, cobrado: euros(r.importe) }, tiendaId);
+      return;
+    }
+    await tx.payment.update({ where: { id: g.id }, data: { status: "captured", authorizedAt: ahora, capturedAt: ahora, providerPaymentId: r.referencia ?? g.providerPaymentId,
+      cardBrand: r.marca ?? null, cardLast4: r.ultimos4 ?? null, errorMessage: null, updatedAt: ahora } });
+    const yaCobrado = await tx.payment.findFirst({ where: { orderId: g.orderId, id: { not: g.id }, status: "captured" }, select: { id: true } });
+    if (pedido.status === "cancelled" || yaCobrado || pedido.paymentStatus !== "unpaid" && pedido.paymentStatus !== "failed") {
+      const por = pedido.status === "cancelled" ? "un pedido cancelado" : "un pedido que ya estaba cobrado";
+      await this.apuntar(tx, quien, tiendaId, g.orderId, pedido.status, pedido.status, `Ha llegado un cobro de ${g.amount.toFixed(2).replace(".", ",")} ${g.currency} con ${nombre} de ${por}. Devuélvelo desde los cobros del pedido.`);
+      await anotar(tx, quien, "pedido.cobro_de_mas", "pedido", g.orderId, { numero: Number(pedido.number), forma: nombre }, tiendaId);
+      await anunciar(tx, quien, "payment.unexpected", "order", g.orderId, { number: Number(pedido.number) }, tiendaId);
+      return;
+    }
+    await this.darPorCobrado(tx, quien, tiendaId, pedido, nombre);
+    // Los demás intentos que quedaran abiertos ya no hacen falta (si alguno se pagara, llegaría como cobro de más).
+    await tx.payment.updateMany({ where: { orderId: g.orderId, id: { not: g.id }, status: "pending" }, data: { status: "cancelled", errorMessage: "El pedido ya está pagado con otro intento", updatedAt: ahora } });
+  }
+
+  /**
+   * Devuelve al cliente el dinero de un cobro, entero. Con tarjeta o desde el banco, lo devuelve el proveedor en ese momento (si no
+   * puede, no se apunta nada). Con transferencia o contra reembolso, el dinero lo devuelve quien lleva la tienda y aquí queda constancia.
+   * Solo antes de que el pedido salga: después es una devolución de género, que va por otro camino. Un cobro que llegó de más (de un
+   * pedido cancelado o ya cobrado) se devuelve sin tocar el pedido ni su factura.
    */
   async devolver(quien: Quien, tiendaId: string, pagoId: string, motivo: string | null, clave: string | undefined) {
     return this.bd.con(contextoDe(quien), async (tx) => {
       await this.tiendas.abrir(tx, quien, tiendaId, true);
       await tx.$queryRaw`SELECT id FROM payments WHERE id = ${pagoId}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
-      const g = await tx.payment.findFirst({ where: { id: pagoId, storeId: tiendaId }, select: { id: true, status: true, amount: true, currency: true, provider: true, orderId: true, paymentMethod: { select: { displayName: true } }, refunds: { where: { status: "succeeded" }, select: { id: true } } } });
+      const g = await tx.payment.findFirst({ where: { id: pagoId, storeId: tiendaId }, select: { id: true, status: true, amount: true, currency: true, provider: true, providerPaymentId: true, paymentMethodId: true, orderId: true,
+        paymentMethod: { select: { displayName: true } }, refunds: { where: { status: "succeeded" }, select: { amount: true } } } });
       if (!g) throw noEncontrado("Ese cobro");
       if (g.refunds.length === 0) {
         if (g.status !== "captured") throw choca("Ese cobro no llegó a cobrarse", "No hay dinero que devolver.");
+        await tx.$queryRaw`SELECT id FROM orders WHERE id = ${g.orderId}::uuid FOR UPDATE`;
         const pedido = await tx.order.findFirst({ where: { id: g.orderId }, select: { status: true, fulfillmentStatus: true, number: true } });
-        if (pedido!.fulfillmentStatus !== "unfulfilled") throw choca("Ese pedido ya ha salido", "Devolver el dinero de algo ya entregado es una devolución de género.");
-        await tx.refund.create({ data: { organizationId: quien.organizacionId!, storeId: tiendaId, paymentId: g.id, orderId: g.orderId, createdById: quien.usuarioId, amount: g.amount, currency: g.currency, reason: motivo, status: "succeeded", idempotencyKey: clave ? `${pagoId}:${clave}` : randomUUID() } });
-        await tx.order.update({ where: { id: g.orderId }, data: { paymentStatus: "refunded", updatedAt: new Date() } });
-        await this.apuntar(tx, quien, tiendaId, g.orderId, pedido!.status, "refunded", motivo);
-        await this.facturas.rectificar(tx, quien, tiendaId, g.orderId, { todo: true }, motivo);
-        await this.archivos.anularEnlaces(tx, g.orderId);
-        await anotar(tx, quien, "pedido.devolver", "pedido", g.orderId, { numero: Number(pedido!.number), forma: g.paymentMethod?.displayName ?? g.provider }, tiendaId);
-        await anunciar(tx, quien, "order.refunded", "order", g.orderId, { number: Number(pedido!.number) }, tiendaId);
+        // ¿Es el cobro del pedido, o uno que llegó de más? El del pedido es el primero que se cobró; los demás, y cualquiera de un pedido cancelado, son de más.
+        const principal = await tx.payment.findFirst({ where: { orderId: g.orderId, status: "captured" }, orderBy: [{ capturedAt: "asc" }, { id: "asc" }], select: { id: true } });
+        const deMas = pedido!.status === "cancelled" || principal?.id !== g.id;
+        if (!deMas && pedido!.fulfillmentStatus !== "unfulfilled") throw choca("Ese pedido ya ha salido", "Devolver el dinero de algo ya entregado es una devolución de género.");
+        const idem = clave ? `${pagoId}:${clave}` : randomUUID();
+        const referencia = this.pasarelas.de(g.provider) ? await this.pasarelas.devolver(tx, g, centimos(g.amount), idem) : null;
+        await tx.refund.create({ data: { organizationId: quien.organizacionId!, storeId: tiendaId, paymentId: g.id, orderId: g.orderId, createdById: quien.usuarioId, amount: g.amount, currency: g.currency, reason: motivo, status: "succeeded", providerRefundId: referencia, idempotencyKey: idem } });
+        const forma = g.paymentMethod?.displayName ?? g.provider;
+        if (deMas) {
+          await this.apuntar(tx, quien, tiendaId, g.orderId, pedido!.status, pedido!.status, `Devuelto el cobro de más (${g.amount.toFixed(2).replace(".", ",")} ${g.currency}, ${forma})`);
+          await anotar(tx, quien, "pedido.devolver", "pedido", g.orderId, { numero: Number(pedido!.number), forma, deMas: true }, tiendaId);
+        } else {
+          await tx.order.update({ where: { id: g.orderId }, data: { paymentStatus: "refunded", updatedAt: new Date() } });
+          await this.apuntar(tx, quien, tiendaId, g.orderId, pedido!.status, "refunded", motivo);
+          await this.facturas.rectificar(tx, quien, tiendaId, g.orderId, { todo: true }, motivo);
+          await this.archivos.anularEnlaces(tx, g.orderId);
+          await anotar(tx, quien, "pedido.devolver", "pedido", g.orderId, { numero: Number(pedido!.number), forma }, tiendaId);
+          await anunciar(tx, quien, "order.refunded", "order", g.orderId, { number: Number(pedido!.number) }, tiendaId);
+        }
       }
       return this.verPago((await tx.payment.findFirst({ where: { id: pagoId }, select: PAGO }))!);
     });
@@ -434,7 +547,8 @@ export class PedidosServicio {
 
   /**
    * Apunta una devolución de género ya entregado: lo que vuelve entra otra vez en el almacén (si está para venderse) y, si se pide,
-   * queda apuntado que se ha devuelto al cliente el importe de esas unidades. Los gastos de envío no se devuelven. ZOCO no mueve el dinero.
+   * se devuelve al cliente el importe de esas unidades: con tarjeta o desde el banco lo devuelve el proveedor; con los demás, lo devuelve
+   * quien lleva la tienda y aquí queda apuntado. Los gastos de envío no se devuelven.
    */
   async devolverGenero(quien: Quien, tiendaId: string, id: string, datos: { items: { orderItemId: string; quantity: number; restock?: boolean }[]; reason?: string | null; refund: boolean }, clave: string | undefined) {
     return this.bd.con(contextoDe(quien), async (tx) => {
@@ -472,12 +586,15 @@ export class PedidosServicio {
       // El dinero: el importe de las unidades devueltas, sin pasar nunca de lo que queda cobrado.
       let devueltoAhora = 0;
       if (datos.refund) {
-        const cobro = await tx.payment.findFirst({ where: { orderId: id, status: "captured" }, orderBy: { createdAt: "asc" }, select: { id: true, amount: true, refunds: { where: { status: "succeeded" }, select: { amount: true } } } });
+        const cobro = await tx.payment.findFirst({ where: { orderId: id, status: "captured" }, orderBy: [{ capturedAt: "asc" }, { id: "asc" }], select: { id: true, amount: true, provider: true, providerPaymentId: true, currency: true, paymentMethodId: true, refunds: { where: { status: "succeeded" }, select: { amount: true } } } });
         if (!cobro) throw noValido([{ field: "refund", message: "Este pedido no está cobrado: no hay dinero que devolver" }]);
         const queda = centimos(cobro.amount) - cobro.refunds.reduce((n, x) => n + centimos(x.amount), 0);
         devueltoAhora = Math.min(queda, datos.items.reduce((n, d) => { const l = lineas.find((x) => x.id === d.orderItemId)!; return n + Math.round((centimos(l.total) * d.quantity) / l.quantity); }, 0));
         if (devueltoAhora > 0) {
-          await tx.refund.create({ data: { ...base, paymentId: cobro.id, orderId: id, returnId: dev.id, createdById: quien.usuarioId, amount: euros(devueltoAhora), currency: p.currency, reason: datos.reason ?? null, status: "succeeded", idempotencyKey: clave ? `${dev.id}:${clave}` : randomUUID() } });
+          // Con tarjeta o desde el banco, el dinero lo devuelve el proveedor ahora mismo; si no puede, no se apunta nada de esta devolución.
+          const idem = clave ? `${id}:devolucion:${clave}` : randomUUID();
+          const referencia = this.pasarelas.de(cobro.provider) ? await this.pasarelas.devolver(tx, cobro, devueltoAhora, idem) : null;
+          await tx.refund.create({ data: { ...base, paymentId: cobro.id, orderId: id, returnId: dev.id, createdById: quien.usuarioId, amount: euros(devueltoAhora), currency: p.currency, reason: datos.reason ?? null, status: "succeeded", providerRefundId: referencia, idempotencyKey: idem } });
           await tx.return.update({ where: { id: dev.id }, data: { status: "refunded", updatedAt: ahora } });
           await tx.order.update({ where: { id }, data: { paymentStatus: devueltoAhora === queda ? "refunded" : "partially_refunded", updatedAt: ahora } });
           await this.facturas.rectificar(tx, quien, tiendaId, id, { unidades: datos.items.map((d) => ({ orderItemId: d.orderItemId, quantity: d.quantity })), importe: devueltoAhora }, datos.reason ?? null);

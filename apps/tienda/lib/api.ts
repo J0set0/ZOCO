@@ -14,7 +14,8 @@ export interface Tienda {
   id: string; name: string; slug: string; kind: string; country: string; language: string; currency: string;
   branding: { primaryColor: string | null; accentColor: string | null }; contact: { email: string | null; phone: string | null };
   seo: { title: string | null; description: string | null }; legal: { name: string | null; taxId: string | null; address: string | null };
-  paymentMethods: { id: string; provider: string; name: string; surcharge: string | null }[]; shipsTo: string[]; hasCategories: boolean;
+  /** Las de tarjeta o banco («online») se pagan en la página del proveedor; el pago desde el banco, solo con bancos de «countries». */
+  paymentMethods: { id: string; provider: string; name: string; surcharge: string | null; online: boolean; countries: string[] | null }[]; shipsTo: string[]; hasCategories: boolean;
   shipping: { freeOver: string | null; minDays: number | null; maxDays: number | null } | null;
   theme: { template: string; tokens: AjustesDeTema; images: { logo: Foto | null; hero: Foto | null } };
   pages: { title: string; slug: string }[];
@@ -48,7 +49,8 @@ export interface Pedido {
   subtotal: string; shippingTotal: string; taxTotal: string; total: string; shippingMethodName: string | null; customerNote: string | null;
   discountTotal?: string; discount?: { name: string; code: string | null } | null;
   shippingAddress: Direccion | null; billingAddress: Direccion | null;
-  payment: { provider: string; name: string; status: string; instructions: string | null } | null;
+  /** «canPay»: se paga con tarjeta o desde el banco y todavía se puede (volver a) pagar desde la tienda. */
+  payment: { provider: string; name: string; status: string; instructions: string | null; online?: boolean; canPay?: boolean } | null;
   shipments: { carrier: string | null; trackingNumber: string | null; trackingUrl: string | null; status: string; shippedAt: string | null; deliveredAt: string | null }[];
 }
 export interface Problema { status: number; code?: string; title: string; detail?: string; errors?: { field: string; message: string }[] }
@@ -59,7 +61,8 @@ export type Respuesta<T> = { ok: true; datos: T } | { ok: false; problema: Probl
  * Pide algo a la API. Pasa la dirección de internet de quien compra, para que los límites de la API cuenten a cada persona
  * y no a esta aplicación (la API solo se la cree a quien llama desde el mismo servidor).
  */
-export async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, extra: Record<string, string> = {}): Promise<Respuesta<T>> {
+/** Pide algo a la API. Lo normal es que responda enseguida; ir a pagar puede tardar más, porque la API habla con el proveedor de pagos. */
+export async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, extra: Record<string, string> = {}, segundos = 8): Promise<Respuesta<T>> {
   const cabeceras: Record<string, string> = { accept: "application/json", ...extra };
   const origen = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim();
   if (origen) cabeceras["x-forwarded-for"] = origen;
@@ -72,7 +75,7 @@ export async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, e
   if (tienda && /^\/storefront\/[0-9a-f-]{36}\/customers\//i.test(ruta)) { const sesion = await claveDeCliente(tienda); if (sesion) cabeceras["x-zoco-cliente"] = sesion; }
   let r: Response;
   try {
-    r = await fetch(`${BASE}/api/v1${ruta}`, { method: metodo, headers: cabeceras, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo), cache: "no-store", signal: AbortSignal.timeout(8000) });
+    r = await fetch(`${BASE}/api/v1${ruta}`, { method: metodo, headers: cabeceras, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo), cache: "no-store", signal: AbortSignal.timeout(segundos * 1000) });
   } catch {
     return { ok: false, problema: { status: 503, title: "La tienda no responde", detail: "Inténtalo dentro de un momento." } };
   }

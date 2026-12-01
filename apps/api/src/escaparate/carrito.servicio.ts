@@ -9,9 +9,10 @@ import { choca, noEncontrado, noValido, Problema, type CampoConError } from "../
 import { Idempotencia } from "../nucleo/idempotencia.js";
 import { Correo, type Mensaje } from "../nucleo/servicios.js";
 import { costeDeEnvio, FORMA_DE_ENVIO, PedidosServicio, type DireccionDePedido } from "../pedidos/pedidos.servicio.js";
-import { envia, PROVEEDORES } from "../tiendas/tiendas.servicio.js";
-import { EscaparateServicio, type Tienda } from "./escaparate.servicio.js";
+import { envia, pais as nombreDePais, PROVEEDORES } from "../tiendas/tiendas.servicio.js";
+import { direccionPublica, EscaparateServicio, type Tienda } from "./escaparate.servicio.js";
 import { DescuentosServicio } from "../descuentos/descuentos.servicio.js";
+import { horas } from "../pagos/pagos.servicio.js";
 
 /** Un carrito sin tocar durante este tiempo deja de valer. */
 const DIAS_DE_CARRITO = 30;
@@ -22,6 +23,8 @@ const centimos = (d: { toFixed(n: number): string }): number => Math.round(Numbe
 export interface DatosDeCompra {
   email: string; phone?: string | null; shippingAddress?: DireccionDePedido; billingAddress?: DireccionDePedido; shippingMethodId?: string; paymentMethodId: string;
   customerNote?: string | null; acceptsMarketing?: boolean; expectedTotal?: string;
+  /** El país del banco de quien paga, para el pago desde el banco cuando el pedido no lleva dirección. */
+  payerCountry?: string;
 }
 type Carrito = { id: string; storeId: string; currency: string; status: string; email: string | null; couponId: string | null; updatedAt: Date };
 type Linea = { id: string; variantId: string; quantity: number; createdAt: Date };
@@ -157,9 +160,16 @@ export class CarritoServicio {
       const errores: CampoConError[] = vista.items.filter((l) => l.problem).map((l) => ({ field: `items.${l.id}`, message: l.problem! }));
       if (errores.length) throw noValido(errores, "Hay algo en el carrito que no se puede comprar así");
 
-      const forma = await tx.paymentMethod.findFirst({ where: { id: datos.paymentMethodId, storeId: t.id, isEnabled: true }, select: { id: true, provider: true, displayName: true, config: true } });
+      const forma = await tx.paymentMethod.findFirst({ where: { id: datos.paymentMethodId, storeId: t.id, isEnabled: true }, select: { id: true, provider: true, displayName: true, config: true, credentialsRef: true } });
       const proveedor = forma ? PROVEEDORES[forma.provider] : undefined;
-      if (!forma || !proveedor || proveedor.soloPruebas) throw noValido([{ field: "paymentMethodId", message: "Esa forma de pago no está disponible en esta tienda" }]);
+      if (!forma || !proveedor || proveedor.soloPruebas || (proveedor.enLinea && !forma.credentialsRef)) throw noValido([{ field: "paymentMethodId", message: "Esa forma de pago no está disponible en esta tienda" }]);
+      if (forma.provider === "gocardless") {
+        // El pago desde el banco solo funciona con bancos de los países que tiene la tienda para esa forma de pago.
+        const pais = datos.billingAddress?.country ?? datos.shippingAddress?.country ?? datos.payerCountry;
+        const paises = ((forma.config ?? {}) as { countries?: string[] }).countries ?? [];
+        if (!pais) throw noValido([{ field: "payerCountry", message: "Elige el país de tu banco" }]);
+        if (!paises.includes(pais)) throw noValido([{ field: "paymentMethodId", message: `«${forma.displayName}» no está disponible con bancos de ${nombreDePais(pais) ?? pais}` }]);
+      }
       if (proveedor.conEnvio && !vista.requiresShipping) throw noValido([{ field: "paymentMethodId", message: `«${forma.displayName}» solo vale para pedidos que se envían` }]);
       if (vista.requiresShipping) {
         const faltan: CampoConError[] = [];
@@ -191,7 +201,8 @@ export class CarritoServicio {
       if (datos.expectedTotal !== undefined && datos.expectedTotal !== p.total)
         throw new Problema(409, "compra.total_cambiado", "El total ha cambiado", `Ahora son ${p.total.replace(".", ",")} ${t.defaultCurrency}. Revisa el pedido y vuelve a confirmarlo.`, [{ field: "expectedTotal", message: p.total }]);
 
-      // El cobro queda a la espera: con transferencia, hasta que llegue el dinero; contra reembolso, hasta que se entregue y se cobre.
+      // El cobro queda a la espera: con transferencia, hasta que llegue el dinero; contra reembolso, hasta que se entregue y se cobre;
+      // con tarjeta o desde el banco, hasta que quien compra pague en la página del proveedor (adonde se le manda ahora).
       await tx.payment.create({ data: { organizationId: t.organizationId, storeId: t.id, orderId: p.id, paymentMethodId: forma.id, provider: forma.provider, methodType: forma.provider,
         amount: p.total, currency: t.defaultCurrency, idempotencyKey: `${p.id}:compra`, status: "pending" } });
       await tx.cart.update({ where: { id: c.id }, data: { status: "converted", email: datos.email, customerId: cliente, updatedAt: new Date(), lastActivityAt: new Date() } });
@@ -206,8 +217,7 @@ export class CarritoServicio {
     const marca = (ajustes?.branding ?? {}) as { displayName?: string; supportEmail?: string };
     const nombre = marca.displayName || t.name, dinero = (x: string) => `${x.replace(".", ",")} €`;
     // El enlace va por el dominio principal de la tienda, si tiene uno comprobado; si no, por la dirección de ZOCO.
-    const dominio = await tx.storeDomain.findFirst({ where: { storeId: t.id, isPrimary: true, verifiedAt: { not: null } }, select: { hostname: true } });
-    const base = dominio ? `https://${dominio.hostname}` : `${this.cfg.urlTienda}/${t.id}`;
+    const base = await direccionPublica(tx, t.id, this.cfg.urlTienda);
     const quien = (p.billingAddress ?? p.shippingAddress)?.name.split(/\s+/)[0];
     const lineas = p.items.map((l) => `${l.quantity} × ${l.title}${l.variantTitle ? ` (${l.variantTitle})` : ""}: ${dinero(l.total)}`);
     const texto = [
@@ -217,7 +227,8 @@ export class CarritoServicio {
       ...(Number(p.discountTotal) ? [`Descuento${p.discount?.code ? ` (${p.discount.code})` : p.discount ? ` (${p.discount.name})` : ""}: −${dinero(p.discountTotal)}`] : []),
       ...(p.shippingMethodName ? [`Envío (${p.shippingMethodName}): ${Number(p.shippingTotal) ? dinero(p.shippingTotal) : "gratis"}`] : []),
       `Total: ${dinero(p.total)}, impuestos incluidos.`, "",
-      ...(p.payment ? [`Cómo pagar: ${p.payment.name}.`, ...(p.payment.instructions ? [p.payment.instructions] : []), ""] : []),
+      ...(p.payment ? [`Cómo pagar: ${p.payment.name}.`, ...(p.payment.instructions ? [p.payment.instructions] : []),
+        ...(p.payment.canPay ? [`Si no terminaste de pagar, puedes hacerlo desde el enlace de tu pedido. Si no se paga en ${horas(this.cfg.minutosParaPagar)}, el pedido se cancela solo.`] : []), ""] : []),
       "Puedes ver cómo va tu pedido en este enlace:", `${base}/pedido/${clave}`, "",
       ...(marca.supportEmail ? [`Si tienes cualquier duda, responde a este correo o escríbenos a ${marca.supportEmail}.`, ""] : []),
       nombre,
@@ -256,7 +267,7 @@ export class CarritoServicio {
         discountRedemptions: { take: 1, select: { discount: { select: { name: true } }, coupon: { select: { code: true } } } }, shippingMethodName: true, customerNote: true, placedAt: true, cancelledAt: true } }),
       tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { productTitle: true, variantTitle: true, delivery: true, quantity: true, total: true, discountAmount: true, taxRate: true, variant: { select: { product: { select: { slug: true } } } } } }),
       tx.orderAddress.findMany({ where: { orderId: id }, select: { kind: true, name: true, company: true, line1: true, line2: true, city: true, region: true, postalCode: true, country: true, phone: true } }),
-      tx.payment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1, select: { provider: true, status: true, paymentMethod: { select: { displayName: true, config: true } } } }),
+      tx.payment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1, select: { provider: true, status: true, paymentMethod: { select: { displayName: true, config: true, isEnabled: true } } } }),
       tx.shipment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { carrier: true, trackingNumber: true, trackingUrl: true, status: true, shippedAt: true, deliveredAt: true } }),
     ]);
     // Todo con los impuestos dentro, como lo ve quien compra: el envío es lo que queda del total tras los productos.
@@ -274,7 +285,10 @@ export class CarritoServicio {
         unitPrice: euros(Math.round((centimos(l.total) + rebaja(l)) / l.quantity)), total: euros(centimos(l.total) + rebaja(l)) })),
       subtotal: euros(productos + descuento), discountTotal: euros(descuento), discount: canje ? { name: canje.discount.name, code: canje.coupon?.code ?? null } : null, shippingTotal: euros(total - productos), taxTotal: p.taxTotal.toFixed(2), total: euros(total), shippingMethodName: p.shippingMethodName, customerNote: p.customerNote,
       shippingAddress: direccion("shipping"), billingAddress: direccion("billing"),
-      payment: pago ? { provider: pago.provider, name: pago.paymentMethod?.displayName ?? PROVEEDORES[pago.provider]?.nombre ?? pago.provider, status: pago.status, instructions: instrucciones } : null,
+      // Con tarjeta o desde el banco, quien compra puede (volver a) pagar mientras el pedido siga pendiente de pago.
+      payment: pago ? { provider: pago.provider, name: pago.paymentMethod?.displayName ?? PROVEEDORES[pago.provider]?.nombre ?? pago.provider, status: pago.status, instructions: instrucciones,
+        online: Boolean(PROVEEDORES[pago.provider]?.enLinea),
+        canPay: Boolean(PROVEEDORES[pago.provider]?.enLinea) && !p.cancelledAt && (p.paymentStatus === "unpaid" || p.paymentStatus === "failed") && pago.status !== "captured" && Boolean(pago.paymentMethod?.isEnabled) } : null,
       shipments: envios,
     };
   }

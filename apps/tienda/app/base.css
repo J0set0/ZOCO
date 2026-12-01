@@ -178,6 +178,8 @@ img{display:block;max-width:100%;height:auto}
 .resumen .total{font-size:20px;color:var(--texto);padding-top:14px;border-top:1px solid var(--linea)}
 .nota{color:var(--apagado);font-size:13px;text-align:center;margin:14px 0 0}
 .nota.legal{text-align:left}
+/* La nota legal del resumen no es la página «.legal»: sin sus márgenes de página. */
+.resumen .nota.legal{padding:0;max-width:none;margin-top:16px}
 .enlaces-legales{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:4px}
 .enlaces-legales a,.enlace-legal{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:4px;font-size:14px}
 .mini-lineas{list-style:none;margin:0 0 16px;padding:0 0 12px;border-bottom:1px solid var(--linea);display:grid;gap:8px;font-size:14px}
@@ -339,3 +341,10 @@ img{display:block;max-width:100%;height:auto}
 .cuenta p.bien{color:var(--texto);font-size:14px;margin:0 0 12px}
 .cuenta p.error{margin:0 0 12px}
 @media (max-width:560px){.lista-cuenta li.descarga{flex-wrap:wrap}.lista-cuenta li.descarga form{width:100%}.lista-cuenta li.descarga .boton{width:100%}}
+/* Pago con tarjeta o desde el banco */
+.opcion-radio.apagada{opacity:.55;cursor:not-allowed}
+.bien-pago{display:flex;gap:8px;align-items:flex-start;color:var(--acento);font-size:14px;margin:8px 0}
+.bien-pago .ico{flex:0 0 auto;margin-top:3px}
+.por-pagar .pagar-ahora{margin:14px 0 6px}
+.pagar-ahora .boton{display:inline-flex;align-items:center;gap:8px;min-height:48px}
+.ir-al-banco{display:grid;justify-items:center;gap:16px;padding:64px 16px;text-align:center}

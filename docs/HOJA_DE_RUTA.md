@@ -51,7 +51,7 @@
 | 2.0 | Maqueta navegable de las ocho plantillas de la tienda | Hecha |
 | 2.1 | Publicar la tienda y lo que ve el público: datos de la tienda, categorías, productos a la venta y sus fotos | Hecha |
 | 2.2 | Carrito y compra: carrito sin entrar, envíos, pagar por transferencia o contra reembolso y ver el pedido con su enlace | Hecha |
-| 2.2b | Pago con tarjeta: Stripe y Redsys, y cada tienda elige el suyo | Pendiente (decidido: los dos) |
+| 2.2b | Pago en línea: tarjeta con Stripe o Redsys y pago desde el banco con GoCardless; cada tienda conecta el suyo. Probado contra simuladores, falta probarlo con cuentas de verdad | Hecha (sin probar con los proveedores de verdad) |
 | 2.3 | El motor de la tienda: una aplicación aparte que pinta la tienda con su plantilla y datos reales (primera plantilla: Lujo sereno) | Hecha |
 | 2.4 | Las otras siete plantillas en el motor, y elegir la plantilla de cada tienda en el panel | Hecha |
 | 2.5 | Temas, páginas, menús, versiones y enlace privado de vista previa, desde el panel | Hecha |

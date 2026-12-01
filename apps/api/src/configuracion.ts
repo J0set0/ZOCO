@@ -23,6 +23,13 @@ export interface Configuracion {
   bandejaDePruebas: string | null;
   /** Dónde se guardan las fotos y los archivos: en un almacén compatible con S3 o en una carpeta del servidor. */
   almacen: AlmacenLocal | AlmacenS3;
+  /**
+   * Dónde están los proveedores de pago. Por defecto, sus direcciones de verdad; las pruebas las cambian por un servidor de mentira.
+   * Cada tienda pone sus propias claves en el panel: aquí no hay ninguna.
+   */
+  pasarelas: { stripe: string; redsysPruebas: string; redsysReal: string; gocardlessPruebas: string; gocardlessReal: string };
+  /** Minutos que espera un pedido a que se pague con tarjeta o desde el banco antes de cancelarse solo y soltar el género. */
+  minutosParaPagar: number;
 }
 export interface AlmacenLocal { tipo: "local"; carpeta: string }
 export interface AlmacenS3 { tipo: "s3"; direccion: string; region: string; cubo: string; clave: string; secreto: string }
@@ -52,8 +59,18 @@ export function leerConfiguracion(entorno: NodeJS.ProcessEnv = process.env): Con
     remitente: entorno.CORREO_REMITENTE ?? "ZOCO <no-responder@localhost>",
     bandejaDePruebas: entorno.ZOCO_BANDEJA_DE_PRUEBAS?.trim() || null,
     almacen: leerAlmacen(entorno),
+    pasarelas: {
+      stripe: direccion(entorno.ZOCO_STRIPE_API, "https://api.stripe.com"),
+      redsysPruebas: direccion(entorno.ZOCO_REDSYS_PRUEBAS, "https://sis-t.redsys.es:25443"),
+      redsysReal: direccion(entorno.ZOCO_REDSYS_REAL, "https://sis.redsys.es"),
+      gocardlessPruebas: direccion(entorno.ZOCO_GOCARDLESS_PRUEBAS, "https://api-sandbox.gocardless.com"),
+      gocardlessReal: direccion(entorno.ZOCO_GOCARDLESS_REAL, "https://api.gocardless.com"),
+    },
+    minutosParaPagar: Math.max(30, Number(entorno.ZOCO_MINUTOS_PARA_PAGAR ?? 120) || 120),
   };
 }
+
+const direccion = (valor: string | undefined, porDefecto: string): string => (valor?.trim() || porDefecto).replace(/\/$/, "");
 
 /**
  * El almacén de archivos. Con ZOCO_ALMACEN=s3 (o, si no se dice, cuando hay S3_ENDPOINT) se usa un almacén compatible con S3:

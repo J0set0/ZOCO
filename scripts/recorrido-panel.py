@@ -26,6 +26,8 @@ CODIGO = os.environ["ZOCO_CODIGO_INSTALACION"]
 BANDEJA = pathlib.Path(os.environ["ZOCO_BANDEJA_DE_PRUEBAS"])
 REDIS = os.environ.get("ZOCO_PRUEBAS_REDIS_URL", "redis://localhost:6379/0")
 ANCHOS = [(360, 740), (390, 844), (768, 1024), (1100, 800), (1440, 900)]
+# Las claves de pruebas del simulador de pagos (apps/api/pruebas/_pasarelas-de-mentira.mjs): solo valen contra él.
+STRIPE_BUENA, SECRETO_STRIPE, CLAVE_REDSYS = "sk_test_ZocoDePruebas1234567890", "whsec_ZocoDePruebasSecreto123", "sq7HjrUOBfKmC576ILgskD5srU870gJ7"
 CORREO, NOMBRE, ORG = "jose@ejemplo.es", "Jose Tomas Fernández de la Vega", "Mis Tiendas Online, Sociedad Limitada"
 CLAVE, CLAVE_NUEVA = "una frase larga para entrar", "otra frase distinta y larga"
 SECCIONES = ["tiendas", "productos", "pedidos", "clientes", "marketing", "automatizaciones", "analisis", "plantillas", "apps"]
@@ -529,9 +531,56 @@ async def recorrido(nav, ancho, alto, primera):
     await medir(pag, ancho, "pagos-configurados")
     await reembolso.locator("text=Quitar").click(); await pag.wait_for_selector(".hoja"); await pag.click(".hoja .btn.principal"); await aviso("Forma de pago quitada")
     await pag.click("main >> text=Añadir >> nth=0"); await pag.wait_for_selector(".hoja .opcion")
-    comprobar(await pag.locator(".hoja .opcion").count() == 1, "Solo se ofrece añadir la forma de pago que falta", ancho)
+    await pag.wait_for_function("() => document.querySelectorAll('.hoja .opcion').length === 4", timeout=6000)
+    opciones = [t.strip() for t in await pag.locator(".hoja .opcion b").all_inner_texts()]
+    comprobar(opciones == ["Contra reembolso", "Tarjeta con Stripe", "Tarjeta con Redsys", "Pago desde el banco con GoCardless"], "Se ofrece añadir la que falta y las de tarjeta o banco", ancho)
     await medir(pag, ancho, "hoja-anadir-pago", completa=False)
-    await pag.click(".hoja .opcion"); await aviso("Contra reembolso: añadida")
+    await pag.click(".hoja .opcion >> nth=0"); await aviso("Contra reembolso: añadida")
+
+    # Tarjeta con Stripe: se añade sin conectar, se conecta con sus claves (que no vuelven a la pantalla) y se comprueba.
+    await pag.click("main >> text=Añadir >> nth=0"); await pag.wait_for_selector(".hoja .opcion")
+    await pag.click(".hoja .opcion:has-text('Tarjeta con Stripe')"); await aviso("Tarjeta con Stripe: añadida")
+    stripe = pag.locator(".fila", has_text="Tarjeta con Stripe")
+    await stripe.locator("button:has-text('Conectar')").wait_for()
+    comprobar(await stripe.locator("text=Sin conectar").count() == 1 and await stripe.locator("[role=switch]").count() == 0, "Stripe sale sin conectar, y sin interruptor hasta que se conecte", ancho)
+    await stripe.locator("button:has-text('Conectar')").click(); await pag.wait_for_selector(".hoja .direccion-avisos")
+    comprobar(await sale_en_hoja("Claves de API", "checkout.session.completed", "Dirección de avisos", "/api/v1/payments/webhooks/stripe?store="), "Conectar explica los pasos y da la dirección de avisos para Stripe", ancho)
+    await medir(pag, ancho, "hoja-conectar-stripe", completa=False)
+    await pag.fill(".hoja #c-secretKey", "pk_test_esto-no-es-una-clave"); await pag.click(".hoja button[type=submit]"); await pag.wait_for_selector(".hoja .campo .err")
+    comprobar(await sale_en_hoja("Tiene que empezar por sk_test_", "Falta: secreto de firma de los avisos"), "Una clave mal puesta y otra que falta se señalan en su campo", ancho)
+    await medir(pag, ancho, "hoja-conectar-stripe-error", completa=False)
+    await pag.fill(".hoja #c-secretKey", STRIPE_BUENA); await pag.fill(".hoja #c-webhookSecret", SECRETO_STRIPE); await pag.click(".hoja button[type=submit]")
+    await aviso("Tarjeta con Stripe: conectada. Pulsa «Comprobar» para probar las claves")
+    comprobar(STRIPE_BUENA not in await pag.content() and SECRETO_STRIPE not in await pag.content(), "Las claves no vuelven a la pantalla", ancho)
+    await stripe.locator("button:has-text('Comprobar')").click(); await pag.wait_for_selector("main .alerta:has-text('Stripe acepta la clave secreta')")
+    comprobar(await sale("Conectada", "En pruebas", "Está en modo de pruebas: no cobra de verdad."), "Comprobada: conectada y en pruebas", ancho)
+    await stripe.locator("[role=switch]").click(); await aviso("Tarjeta: activada")
+    await medir(pag, ancho, "pagos-stripe-conectada")
+    await stripe.locator("button:has-text('Claves')").click(); await pag.wait_for_selector(".hoja #c-secretKey")
+    comprobar(await pag.input_value(".hoja #c-secretKey") == "" and await pag.get_attribute(".hoja #c-secretKey", "placeholder") == "Guardada · déjala en blanco para no cambiarla", "Al volver a abrirla, la clave no se enseña: solo se dice que está guardada", ancho)
+    await pag.click(".hoja button:has-text('Cancelar')")
+
+    # Redsys: número de comercio y terminal a la vista, la clave no; sin dirección de avisos que dar de alta.
+    await pag.click("main >> text=Añadir >> nth=0"); await pag.wait_for_selector(".hoja .opcion")
+    await pag.click(".hoja .opcion:has-text('Tarjeta con Redsys')"); await aviso("Tarjeta con Redsys: añadida")
+    redsys = pag.locator(".fila", has_text="Tarjeta con Redsys")
+    await redsys.locator("button:has-text('Conectar')").click(); await pag.wait_for_selector(".hoja #c-merchantCode")
+    comprobar(await pag.locator(".hoja .direccion-avisos").count() == 0 and await sale_en_hoja("No hay que dar de alta ninguna dirección"), "Redsys no pide dar de alta una dirección de avisos", ancho)
+    await pag.fill(".hoja #c-merchantCode", "999008881"); await pag.fill(".hoja #c-terminal", "1"); await pag.fill(".hoja #c-secretKey", CLAVE_REDSYS)
+    await medir(pag, ancho, "hoja-conectar-redsys", completa=False)
+    await pag.click(".hoja button[type=submit]"); await aviso("Tarjeta con Redsys: conectada. Pulsa «Comprobar» para probar las claves")
+    await redsys.locator("button:has-text('Comprobar')").click(); await pag.wait_for_selector("main .alerta:has-text('formato de Redsys')")
+
+    # Pago desde el banco: los países de los bancos se eligen al cambiarla.
+    await pag.click("main >> text=Añadir >> nth=0"); await pag.wait_for_selector(".hoja .opcion")
+    await pag.click(".hoja .opcion:has-text('GoCardless')"); await aviso("Pago desde el banco con GoCardless: añadida")
+    banco = pag.locator(".fila", has_text="Pago desde el banco con GoCardless")
+    comprobar(await sale("Bancos de: Alemania, Francia, Irlanda."), "El pago desde el banco empieza con los países que documenta GoCardless", ancho)
+    await banco.locator("text=Cambiar").click(); await pag.wait_for_selector(".hoja input[name=countries]")
+    await medir(pag, ancho, "hoja-paises-del-banco", completa=False)
+    await pag.click(".hoja label.casilla:has-text('Irlanda')"); await pag.click(".hoja button[type=submit]"); await aviso("Forma de pago guardada")
+    comprobar(await sale("Bancos de: Alemania, Francia."), "Quitar un país se guarda", ancho)
+    await medir(pag, ancho, "pagos-en-linea")
 
     # Envíos
     await pag.click(".pestanas >> text=Envíos"); await pag.wait_for_url("**/envios")
@@ -608,7 +657,10 @@ async def recorrido(nav, ancho, alto, primera):
     comprobar("no envía paquetes" in await pag.inner_text("main") and await pag.locator("text=Crear zona").count() == 0, "Una tienda digital no ofrece crear zonas de envío", ancho)
     await medir(pag, ancho, "envios-digital")
     await pag.goto(f"{BASE}/tiendas/{digital}/pagos", wait_until="networkidle")
-    comprobar("Contra reembolso" not in await pag.inner_text("main") and await pag.locator("main >> text=Añadir").count() == 0, "Una tienda digital no tiene ni puede añadir contra reembolso", ancho)
+    comprobar("Contra reembolso" not in await pag.inner_text("main"), "Una tienda digital no tiene contra reembolso", ancho)
+    await pag.click("main >> text=Añadir >> nth=0"); await pag.wait_for_selector(".hoja .opcion")
+    comprobar("Contra reembolso" not in await pag.inner_text(".hoja"), "Una tienda digital tampoco puede añadirlo", ancho)
+    await pag.click(".hoja button:has-text('Cancelar')")
     await pag.goto(BASE + "/tiendas", wait_until="networkidle")
     await medir(pag, ancho, "tiendas-con-varias")
     await pag.goto(BASE + "/tiendas/00000000-0000-4000-8000-000000000000", wait_until="networkidle")

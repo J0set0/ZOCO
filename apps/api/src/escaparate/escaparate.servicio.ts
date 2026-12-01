@@ -20,6 +20,11 @@ const euros = (c: number): string => (c / 100).toFixed(2);
 export const ORDENES = ["destacados", "novedades", "precio_asc", "precio_desc", "nombre"] as const;
 export type Orden = (typeof ORDENES)[number];
 export interface Busqueda { limit: number; cursor?: string; q?: string; category?: string; sort?: Orden }
+/** La dirección pública de una tienda: su dominio principal, si tiene uno comprobado; si no, la de ZOCO con su número. */
+export async function direccionPublica(tx: Tx, tiendaId: string, urlTienda: string): Promise<string> {
+  const dominio = await tx.storeDomain.findFirst({ where: { storeId: tiendaId, isPrimary: true, verifiedAt: { not: null } }, select: { hostname: true } });
+  return dominio ? `https://${dominio.hostname}` : `${urlTienda}/${tiendaId}`;
+}
 export type Tienda = { id: string; organizationId: string; name: string; slug: string; kind: TipoDeTienda; country: string; defaultLanguage: string; defaultCurrency: string; pricesIncludeTax: boolean; timezone: string; enVista?: boolean };
 
 @Injectable()
@@ -73,7 +78,7 @@ export class EscaparateServicio {
         tx.storeLanguage.findMany({ where: { storeId: t.id }, orderBy: [{ isDefault: "desc" }, { language: "asc" }], select: { language: true } }),
         tx.storeCurrency.findMany({ where: { storeId: t.id }, orderBy: [{ isDefault: "desc" }, { currency: "asc" }], select: { currency: true } }),
         tx.organization.findUnique({ where: { id: t.organizationId }, select: { billing: true } }),
-        tx.paymentMethod.findMany({ where: { storeId: t.id, isEnabled: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, provider: true, displayName: true, config: true } }),
+        tx.paymentMethod.findMany({ where: { storeId: t.id, isEnabled: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, provider: true, displayName: true, config: true, credentialsRef: true } }),
         envia(t.kind) ? tx.shippingZone.findMany({ where: { storeId: t.id }, select: { countries: true, shippingMethods: { where: { isEnabled: true }, select: { freeOver: true, minDays: true, maxDays: true } } } }) : Promise.resolve([]),
         tx.productCategory.count({ where: { storeId: t.id } }),
         tx.theme.findFirst({ where: { storeId: t.id, isActive: true }, select: { templateKey: true, designTokens: true } }),
@@ -97,10 +102,13 @@ export class EscaparateServicio {
         legal: { name: fiscales.legalName ?? null, taxId: fiscales.taxId ?? null,
           address: [fiscales.line1, fiscales.line2, [fiscales.postalCode, fiscales.city].filter(Boolean).join(" "), fiscales.region].filter(Boolean).join(", ") || null },
         // Las formas de pago de prueba no se ofrecen al público: con ellas se daría por cobrado un pedido sin cobrar nada.
-        paymentMethods: formas.filter((f) => !PROVEEDORES[f.provider]?.soloPruebas).map((f) => {
+        // Las de tarjeta o banco, solo si están conectadas con sus claves.
+        paymentMethods: formas.filter((f) => !PROVEEDORES[f.provider]?.soloPruebas && (!PROVEEDORES[f.provider]?.enLinea || f.credentialsRef)).map((f) => {
           // El recargo (el del contra reembolso) se suma a los gastos de envío del pedido: quien compra lo ve antes de elegir.
           const recargo = PROVEEDORES[f.provider]?.conEnvio ? (f.config as { surcharge?: string } | null)?.surcharge : undefined;
-          return { id: f.id, provider: f.provider, name: f.displayName, surcharge: recargo && Number(recargo) > 0 ? Number(recargo).toFixed(2) : null };
+          // El pago desde el banco solo vale con bancos de algunos países: quien compra los ve antes de elegir.
+          const paises = f.provider === "gocardless" ? ((f.config ?? {}) as { countries?: string[] }).countries ?? [] : null;
+          return { id: f.id, provider: f.provider, name: f.displayName, surcharge: recargo && Number(recargo) > 0 ? Number(recargo).toFixed(2) : null, online: Boolean(PROVEEDORES[f.provider]?.enLinea), countries: paises };
         }),
         shipsTo: [...new Set(envios.filter((z) => z.shippingMethods.length > 0).flatMap((z) => z.countries))].sort(),
         shipping: promesaDeEnvio(envios.filter((z) => z.countries.includes(t.country)).flatMap((z) => z.shippingMethods), t.pricesIncludeTax),

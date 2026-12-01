@@ -25,6 +25,7 @@ const Compra = z.object({
   email: correo, phone: textoLibre(30).optional(), shippingAddress: Direccion.optional(), billingAddress: Direccion.optional(),
   shippingMethodId: z.uuid("Esa forma de envío no existe").optional(), paymentMethodId: z.uuid("Elige cómo quieres pagar"),
   customerNote: textoLibre(1000).optional(), acceptsMarketing: z.boolean().optional(), expectedTotal: importe.transform((v) => Number(v).toFixed(2)).optional(),
+  payerCountry: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, "Elige el país de tu banco").optional(),
 });
 const ip = (peticion: Peticion) => { const d = direccionDe(peticion); return isIP(d) ? d : null; };
 

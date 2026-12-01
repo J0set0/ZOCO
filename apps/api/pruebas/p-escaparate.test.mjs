@@ -72,7 +72,7 @@ test("publicada, la tienda enseña sus datos públicos: marca, contacto, aviso l
   const t = r.datos;
   assert.deepEqual([t.name, t.currency, t.language, t.pricesIncludeTax, t.branding.primaryColor, t.contact, t.legal, t.paymentMethods.map(({ id: _id, surcharge: _recargo, ...f }) => f), t.shipsTo, t.hasCategories],
     ["Bici Sur", "EUR", "es", true, "#0A7F5A", { email: "hola@bicisur.es", phone: "926 00 00 00" },
-      { name: "Bici Sur, S. L.", taxId: "B12345674", address: "Calle Ancha, 12, 13300 Valdepeñas, Ciudad Real" }, [{ provider: "transferencia", name: "Transferencia bancaria" }], ["ES"], true]);
+      { name: "Bici Sur, S. L.", taxId: "B12345674", address: "Calle Ancha, 12, 13300 Valdepeñas, Ciudad Real" }, [{ provider: "transferencia", name: "Transferencia bancaria", online: false, countries: null }], ["ES"], true]);
   assert.match(r.cabeceras.get("cache-control"), /public, max-age=30/);
   assert.equal((await a.nav.get(d.T)).datos.status, "published", "el panel la ve publicada");
   const abierta = (await a.nav.get(d.T + "/publish")).datos.publishedAt;

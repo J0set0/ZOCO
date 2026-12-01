@@ -44,6 +44,9 @@ export const TOPES = {
   // Probar cupones y entrar en «Mi cuenta» tienen su propio tope: probar códigos a ciegas sale caro, pero no le quita intentos a la compra.
   cupon: { nombre: "cupon", maximo: 15, segundos: 600, siFalla: "abrir" },
   cuenta: { nombre: "cuenta", maximo: 20, segundos: 600, siFalla: "abrir" },
+  // Ir a pagar abre un intento en el proveedor: cada uno cuesta una llamada. Los avisos de los proveedores llegan de pocas direcciones y a ráfagas.
+  pago: { nombre: "pago", maximo: 20, segundos: 600, siFalla: "abrir" },
+  aviso: { nombre: "aviso", maximo: 600, segundos: 60, siFalla: "abrir" },
   // Por persona. Una pantalla del panel hace varias lecturas, y el navegador adelanta las de los enlaces a la vista: 300 se quedaba corto.
   panel: { nombre: "panel", maximo: 600, segundos: 60, siFalla: "abrir" },
   claves: { nombre: "claves", maximo: 600, segundos: 60, siFalla: "abrir" },

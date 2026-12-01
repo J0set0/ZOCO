@@ -18,11 +18,15 @@ redis-cli -u "$ZOCO_PRUEBAS_REDIS_URL" flushdb >/dev/null
 BD_APP="$(node -e 'const u=new URL(process.argv[1]);u.username="zoco_app";u.password="zoco_app_pruebas";u.pathname="/zoco_recorrido_tienda";console.log(u.toString())' "$ADMIN")"
 BD_RAIZ="$(node -e 'const u=new URL(process.argv[1]);u.pathname="/zoco_recorrido_tienda";console.log(u.toString())' "$ADMIN")"
 
-if curl -s -o /dev/null http://localhost:4103/api/v1/salud || curl -s -o /dev/null http://localhost:3103/; then
-  echo "Los puertos 4103 o 3103 están ocupados por otro programa. Ciérralo y vuelve a intentarlo." >&2; exit 1
+if curl -s -o /dev/null http://localhost:4103/api/v1/salud || curl -s -o /dev/null http://localhost:3103/ || curl -s -o /dev/null http://127.0.0.1:4199/; then
+  echo "Los puertos 4103, 3103 o 4199 están ocupados por otro programa. Ciérralo y vuelve a intentarlo." >&2; exit 1
 fi
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+# Un simulador de Stripe, Redsys y GoCardless (no cobra nada ni sale a internet), para recorrer el pago en línea de punta a punta.
+(cd apps/api && exec node pruebas/_pasarelas-de-mentira.mjs 4199 >/tmp/zoco-recorrido-pasarelas.log 2>&1) &
+export ZOCO_SEMBRAR_PAGOS_EN_LINEA=1
 (cd apps/api && exec env DATABASE_URL_APP="$BD_APP" REDIS_URL="$ZOCO_PRUEBAS_REDIS_URL" PUERTO_API=4103 ZOCO_URL_PANEL=http://localhost:3102 ZOCO_URL_TIENDA=http://localhost:3103 \
+  ZOCO_STRIPE_API=http://127.0.0.1:4199 ZOCO_REDSYS_PRUEBAS=http://127.0.0.1:4199 ZOCO_GOCARDLESS_PRUEBAS=http://127.0.0.1:4199 ZOCO_SIN_BARRIDO=1 \
   ZOCO_SECRETO="secreto-del-recorrido-de-mas-de-treinta-y-dos-caracteres" ZOCO_ALMACEN=local ZOCO_CARPETA_DE_ARCHIVOS="$(mktemp -d)" S3_ENDPOINT= node dist/main.js >/tmp/zoco-recorrido-tienda-api.log 2>&1) &
 (cd apps/tienda && exec env API_URL=http://localhost:4103 node node_modules/next/dist/bin/next start -p 3103 >/tmp/zoco-recorrido-tienda.log 2>&1) &
 for i in $(seq 1 60); do curl -sf http://localhost:4103/api/v1/salud >/dev/null && curl -s -o /dev/null http://localhost:3103/ && break; sleep 0.5; done

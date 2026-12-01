@@ -23,6 +23,17 @@ await ok(nav.patch("/organizations/current", { billing: { legalName: "Casa Albar
 const formas = (await ok(nav.get(T + "/payment-methods"), "formas de pago")).data;
 await ok(nav.patch(`${T}/payment-methods/${formas.find((f) => f.provider === "transferencia").id}`, { isEnabled: true, config: { instructions: "Haz la transferencia a la cuenta ES12 3456 7890 1234 5678 9012 (Casa Albar Marroquinería) e indica el número de pedido en el concepto." } }), "transferencia");
 await ok(nav.patch(`${T}/payment-methods/${formas.find((f) => f.provider === "contra_reembolso").id}`, { isEnabled: true, config: { surcharge: "3" } }), "contra reembolso");
+// Con el simulador de pagos en marcha (ZOCO_SEMBRAR_PAGOS_EN_LINEA=1), también tarjeta con Stripe y con Redsys, y el pago desde el banco.
+if (process.env.ZOCO_SEMBRAR_PAGOS_EN_LINEA === "1") {
+  const { CLAVE_REDSYS, STRIPE_BUENA, GOCARDLESS_BUENO, SECRETO_STRIPE, SECRETO_GC } = await import("./_pasarelas-de-mentira.mjs");
+  for (const [provider, displayName, credentials] of [["stripe", "Tarjeta", { secretKey: STRIPE_BUENA, webhookSecret: SECRETO_STRIPE }],
+    ["redsys", "Tarjeta (Redsys)", { merchantCode: "999008881", terminal: "1", secretKey: CLAVE_REDSYS, environment: "pruebas" }],
+    ["gocardless", "Pago desde tu banco", { accessToken: GOCARDLESS_BUENO, webhookSecret: SECRETO_GC }]]) {
+    const f = await ok(nav.post(T + "/payment-methods", { provider, displayName }), provider);
+    await ok(nav.put(`${T}/payment-methods/${f.id}/credentials`, { credentials }), "claves de " + provider);
+    await ok(nav.patch(`${T}/payment-methods/${f.id}`, { isEnabled: true }), "activar " + provider);
+  }
+}
 
 const color = await ok(nav.post(T + "/attributes", { name: "Color", values: ["Coñac", "Negro", "Arena", "Oliva", "Burdeos"] }), "color");
 const talla = await ok(nav.post(T + "/attributes", { name: "Talla", values: ["85", "90", "95"] }), "talla");

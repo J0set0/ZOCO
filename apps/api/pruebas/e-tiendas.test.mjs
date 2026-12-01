@@ -199,9 +199,12 @@ test("los impuestos: tipos y porcentajes por país, sin repetidos y sin dejar la
 });
 
 test("las formas de pago: solo las que ZOCO sabe cobrar, una de cada, y nunca con credenciales por aquí", async () => {
-  let r = await a.nav.post(`/stores/${d.fisica}/payment-methods`, { provider: "stripe" });
+  let r = await a.nav.post(`/stores/${d.fisica}/payment-methods`, { provider: "paypal" });
   assert.equal(r.status, 422);
   assert.equal(r.datos.errors[0].message, "Esa forma de pago todavía no está disponible en ZOCO");
+  // Las de tarjeta o banco se añaden sin activar: sin sus claves no sabrían cobrar (las claves van por su propia dirección, ver ya-pagos).
+  r = await a.nav.post(`/stores/${d.fisica}/payment-methods`, { provider: "stripe", isEnabled: true });
+  assert.deepEqual([r.status, r.datos.errors[0].message], [422, "Conecta antes Stripe con tus claves para poder activarla"]);
   r = await a.nav.post(`/stores/${d.fisica}/payment-methods`, { provider: "transferencia" });
   assert.equal(r.status, 422);
   assert.equal(r.datos.errors[0].message, "La tienda ya tiene esa forma de pago");

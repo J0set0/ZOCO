@@ -17,11 +17,23 @@ Probado sobre PostgreSQL. Falta la parte de la API, que llega con las entregas d
 - **Una sesión deja de valer** al caducar, al cerrarla o al desactivar a la persona.
 - **Cada persona ve solo a quienes comparten su organización**, y solo puede cambiar su propio nombre.
 - **Ninguna referencia puede cruzar** de una organización a otra ni de una tienda a otra.
-- **Nunca se guarda una tarjeta**: solo la referencia del proveedor y los cuatro últimos números.
+- **Nunca se guarda una tarjeta**: solo la referencia del proveedor y los cuatro últimos números. Quien compra paga siempre en la página del proveedor.
 - **Los archivos de cada organización van en su carpeta**; la base de datos rechaza apuntar uno en la carpeta de otra.
 - **Facturas, movimientos de existencias y permisos de clientes** solo se pueden añadir.
 - **Códigos de tarjetas regalo, claves de la API, enlaces de un solo uso y sesiones**: se guarda su huella, nunca el valor.
 - **La API**: solo es pública la tienda, la entrada, el estado y el aviso de pagos (con firma); todo lo que mueve dinero exige una clave que impide repetirlo.
+
+## Pago en línea (entrega 2.2b, construida y probada contra simuladores)
+
+- **Las claves de Stripe, Redsys y GoCardless** se guardan cifradas (AES-256-GCM con una clave sacada del secreto del servidor) y nunca vuelven a la pantalla ni salen en el registro de actividad. La base de datos rechaza guardarlas sin cifrar. De lo que no es secreto (número de comercio, terminal, entorno) sí se enseña lo puesto.
+- **Ningún pedido se da por pagado por la vuelta de quien compra**: solo por el aviso firmado del proveedor o preguntándole a él. La firma se comprueba con el secreto de la tienda antes de tocar nada: Stripe (HMAC SHA-256 con la hora, y se descartan los de más de 5 minutos), Redsys (HMAC SHA-256 con la clave diversificada por pedido, y además tiene que ser del mismo comercio y terminal) y GoCardless (HMAC SHA-256 del cuerpo). Un aviso sin firma válida no se guarda.
+- **Cada aviso se atiende una vez**, aunque llegue repetido o dos a la vez. De él se guarda lo justo (tipo, referencias y resultado), sin datos de quien compra.
+- **Si el importe cobrado no cuadra** con el pedido, no se da por pagado.
+- **Pagar dos veces** queda a la vista como «cobrado de más» y se devuelve con un botón; cada intento nuevo cierra el anterior en el proveedor.
+- **Las devoluciones** las hace el proveedor con una clave que evita hacerlas dos veces si se repite la petición; si el proveedor no la hace, no se apunta nada.
+- **Los avisos entran por la tienda pública**, que los pasa a la API tal cual: la API no tiene que estar abierta a internet.
+- **El enlace del pedido no se filtra** a la página de pago: las páginas de ir a pagar y del pedido no mandan la dirección de donde se viene.
+- **Lo que no se ha podido probar:** contra Stripe, Redsys y GoCardless de verdad. Se ha probado contra simuladores hechos según su documentación pública; la firma de Redsys, además, contra una calculada aparte con OpenSSL.
 
 ## Entrada al programa (entrega 1.2, construida y probada)
 

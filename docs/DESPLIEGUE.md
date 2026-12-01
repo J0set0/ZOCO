@@ -75,3 +75,17 @@ Caddy pregunta `…/storefront/domains/tls-allowed?domain=mitienda.es` y solo pi
 3. En el panel, en la tienda, apartado «Dominios»: se añade el dominio, se ponen en su DNS los dos registros que salen (el TXT que demuestra que es tuyo y el A o CNAME que lo trae aquí) y se pulsa «Comprobar». Los cambios del DNS pueden tardar unas horas en verse.
 
 Lo que no se ha podido probar todavía: el DNS de verdad y Caddy pidiendo un certificado real. Las pruebas usan un DNS de pruebas y piden la tienda con la cabecera del dominio.
+
+## Pago con tarjeta y desde el banco
+
+Cada tienda conecta su propia cuenta en el panel (tienda › Pagos): en el servidor no hay que poner ninguna clave de Stripe, Redsys ni GoCardless.
+
+1. `ZOCO_URL_TIENDA` tiene que ser la dirección pública de las tiendas con https. Con ella se hacen las direcciones de vuelta y la de los avisos: `https://<tiendas>/api/v1/payments/webhooks/<proveedor>?store=<tienda>`. La tienda pública los pasa a la API, así que la API no necesita estar abierta a internet.
+2. **Stripe:** en el panel de Stripe, Desarrolladores › Webhooks, se da de alta la dirección que enseña ZOCO al conectar, con los avisos `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` y `checkout.session.expired`. Su secreto (`whsec_…`) va en ZOCO junto a la clave secreta.
+3. **Redsys:** no hay que dar de alta ninguna dirección: ZOCO se la dice a Redsys en cada cobro. Se pone el número de comercio, el terminal, la clave SHA-256 y el entorno (pruebas o real). El paso a real lo da el banco.
+4. **GoCardless:** en Desarrolladores › Webhooks se da de alta la dirección que enseña ZOCO y un secreto, que va en ZOCO junto al token de acceso.
+5. Los pedidos pagados en línea que no se pagan en 2 horas se cancelan solos. Se cambia con `ZOCO_MINUTOS_PARA_PAGAR` (mínimo 30).
+
+Las variables `ZOCO_STRIPE_API`, `ZOCO_REDSYS_PRUEBAS`, `ZOCO_REDSYS_REAL`, `ZOCO_GOCARDLESS_PRUEBAS` y `ZOCO_GOCARDLESS_REAL` solo sirven para las pruebas (apuntan a un simulador). En un servidor de verdad no se ponen.
+
+Lo que no se ha podido probar todavía: un cobro real con Stripe, Redsys o GoCardless. Hay que hacer una compra con las claves de pruebas de cada proveedor antes de usarlo con clientes.

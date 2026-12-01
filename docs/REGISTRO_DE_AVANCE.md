@@ -14,6 +14,22 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 2.2b · 1 de diciembre de 2026 · Pago con tarjeta y desde el banco
+
+**Qué funciona**
+
+- **Tres proveedores, y cada tienda conecta el suyo.** Tarjeta con Stripe, tarjeta con Redsys (el TPV virtual de tu banco) y «Pago desde tu banco» con GoCardless. En la tienda › Pagos se añaden, se pulsa «Conectar», se pegan las claves de tu cuenta, se pulsa «Comprobar» y se activan. Las claves se guardan cifradas y no vuelven a verse.
+- **Quien compra paga en la página del proveedor.** Al terminar el pedido va directo a la página de pago (Stripe o GoCardless) o a la de su banco (Redsys). Al volver, su pedido dice si está pagado, si se espera al banco o si no se completó, con un botón para volver a intentarlo. ZOCO nunca ve los números de la tarjeta.
+- **El pedido se da por cobrado solo**, con su factura y sus descargas, cuando llega el aviso firmado del proveedor. Uno falso se descarta.
+- **Devolver el dinero** con tarjeta o banco lo hace el proveedor en ese momento, entero o el de unas unidades devueltas.
+- **Lo raro queda a la vista:** si alguien paga dos veces, el cobro de más sale marcado en el pedido con un botón para devolverlo; si el importe no cuadra, no se da por pagado.
+- **Pedidos abandonados:** los que no se pagan en 2 horas se cancelan solos y su género vuelve a estar a la venta.
+- **GoCardless:** solo se ofrece con bancos de los países que elijas; de serie Alemania, Francia e Irlanda, que es lo que GoCardless documenta hoy. Con una dirección de España la tienda lo enseña como no disponible.
+
+**Pruebas:** 324 de 324 superadas (10 nuevas del pago en línea). **Recorrido del panel:** 1.445 comprobaciones y 1.285 vistas, sin fallos, conectando y comprobando Stripe, Redsys y GoCardless en los cinco anchos. **Recorrido de la tienda:** 325 comprobaciones y 334 vistas, sin fallos, con dos compras pagadas con tarjeta de punta a punta (Stripe y Redsys, cancelando en el banco y volviendo a intentarlo) en móvil y en ordenador.
+
+**Lo que no se ha podido probar:** ningún cobro con Stripe, Redsys ni GoCardless de verdad. Todo se ha probado contra simuladores hechos según su documentación pública (la firma de Redsys, además, contra una calculada aparte con OpenSSL). Antes de vender hay que hacer una compra con las claves de pruebas de cada proveedor que vayas a usar.
+
 ## Entrega 2.12 · 1 de diciembre de 2026 · «Mi cuenta» en la tienda
 
 **Qué funciona**

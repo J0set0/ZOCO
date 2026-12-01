@@ -10,7 +10,15 @@ export interface PedidoEnLista {
 }
 export interface LineaDePedido { id: string; variantId: string | null; productTitle: string; variantTitle: string | null; sku: string | null; delivery: "shipped" | "download"; quantity: number; unitPrice: string; taxRate: string; taxAmount: string; total: string; discountAmount?: string; returned: number; shipped: number; reserved: { warehouseName: string; quantity: number }[] }
 export interface DireccionDePedido { name: string; company: string | null; taxId: string | null; line1: string; line2: string | null; city: string; region: string | null; postalCode: string; country: string; phone: string | null }
-export interface Cobro { id: string; provider: string; status: "pending" | "authorized" | "captured" | "failed" | "cancelled"; amount: string; currency: string; capturedAt: string | null; createdAt: string; methodName: string; refunds: { amount: string; reason: string | null; createdAt: string }[] }
+export interface Cobro { id: string; provider: string; status: "pending" | "authorized" | "captured" | "failed" | "cancelled"; amount: string; currency: string; capturedAt: string | null; createdAt: string; methodName: string;
+  cardBrand?: string | null; cardLast4?: string | null; providerPaymentId?: string | null; errorMessage?: string | null; refunds: { amount: string; reason: string | null; createdAt: string }[] }
+/** Los cobros con tarjeta o desde el banco: los hace el cliente en la tienda, y el dinero lo devuelve su proveedor. */
+export const EN_LINEA: Record<string, { proveedor: string; pregunta: boolean }> = {
+  stripe: { proveedor: "Stripe", pregunta: true }, redsys: { proveedor: "Redsys", pregunta: false }, gocardless: { proveedor: "GoCardless", pregunta: true },
+};
+const MARCAS: Record<string, string> = { visa: "Visa", mastercard: "Mastercard", amex: "American Express", diners: "Diners", jcb: "JCB" };
+/** «Visa ···· 4242», si se sabe. */
+export const tarjetaDe = (g: Cobro): string | null => (g.cardBrand || g.cardLast4 ? [g.cardBrand ? MARCAS[g.cardBrand] ?? g.cardBrand : "Tarjeta", g.cardLast4 ? `···· ${g.cardLast4}` : ""].filter(Boolean).join(" ") : null);
 export interface Envio { id: string; carrier: string | null; trackingNumber: string | null; trackingUrl: string | null; status: "pending" | "shipped" | "in_transit" | "delivered" | "failed" | "returned"; shippedAt: string | null; deliveredAt: string | null;
   warehouseName: string | null; items: { orderItemId: string; quantity: number }[] }
 /** Cómo va cada paquete. */

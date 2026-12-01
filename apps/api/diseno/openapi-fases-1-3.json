@@ -3722,6 +3722,221 @@
     ]
    }
   },
+  "/stores/{storeId}/payment-methods/{formaDePagoId}/credentials": {
+   "put": {
+    "operationId": "putStoresStoreidPaymentMethodsFormadepagoidCredentials",
+    "summary": "Conectar una forma de pago con tarjeta o banco con las claves de su proveedor (se guardan cifradas y no se vuelven a enseñar)",
+    "tags": [
+     "Tiendas"
+    ],
+    "x-zoco-permiso": "tiendas.gestionar",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "formaDePagoId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   },
+   "delete": {
+    "operationId": "deleteStoresStoreidPaymentMethodsFormadepagoidCredentials",
+    "summary": "Desconectar una forma de pago: se borran sus claves y se desactiva",
+    "tags": [
+     "Tiendas"
+    ],
+    "x-zoco-permiso": "tiendas.gestionar",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "formaDePagoId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Hecho"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/stores/{storeId}/payment-methods/{formaDePagoId}/test": {
+   "post": {
+    "operationId": "postStoresStoreidPaymentMethodsFormadepagoidTest",
+    "summary": "Comprobar con el proveedor que las claves de una forma de pago valen",
+    "tags": [
+     "Tiendas"
+    ],
+    "x-zoco-permiso": "tiendas.gestionar",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "formaDePagoId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
   "/stores/{storeId}/shipping-zones": {
    "get": {
     "operationId": "getStoresStoreidShippingZones",
@@ -17100,6 +17315,140 @@
      },
      "500": {
       "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": []
+   }
+  },
+  "/storefront/{storeId}/orders/{orderToken}/pay": {
+   "post": {
+    "operationId": "postStorefrontStoreidOrdersOrdertokenPay",
+    "summary": "Empezar (o volver a intentar) el pago con tarjeta o desde el banco de un pedido: dice adónde mandar a quien compra",
+    "tags": [
+     "Tienda pública"
+    ],
+    "x-zoco-permiso": "publico",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "orderToken",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/storefront/{storeId}/orders/{orderToken}/pay/check": {
+   "post": {
+    "operationId": "postStorefrontStoreidOrdersOrdertokenPayCheck",
+    "summary": "Preguntar al proveedor cómo va el pago de un pedido (al volver de su página)",
+    "tags": [
+     "Tienda pública"
+    ],
+    "x-zoco-permiso": "publico",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "orderToken",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
      }
     },
     "security": []

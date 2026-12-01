@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Param, Patch, Post, Put, Query } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Llama, Permiso, type Quien } from "../nucleo/acceso.js";
 import { Identificador, Pagina } from "../nucleo/comun.js";
@@ -60,7 +60,11 @@ const DePorcentajes = Pagina.extend({ taxClassId: z.uuid("Ese tipo de impuesto n
 
 const proveedor = z.string({ error: "Elige una forma de pago" }).refine((p) => p in PROVEEDORES, "Esa forma de pago todavía no está disponible en ZOCO");
 /** Lo que se puede guardar de cada forma de pago. Nunca credenciales: esas no viajan por aquí. */
-const configuracionDePago = z.object({ instructions: textoLibre(1000), surcharge: importe.nullable() }).partial().strict();
+const configuracionDePago = z.object({ instructions: textoLibre(1000), surcharge: importe.nullable(),
+  // Pago desde el banco: los países de quien compra en los que se ofrece.
+  countries: z.array(codigoDePais).min(1, "Elige al menos un país").max(40, "Demasiados países").refine((l) => new Set(l).size === l.length, "Hay países repetidos") }).partial().strict();
+/** Las claves del proveedor solo viajan por aquí, hacia la API: se guardan cifradas y no vuelven nunca. Cada proveedor comprueba las suyas. */
+const ConectarFormaDePago = z.object({ credentials: z.record(z.string().regex(/^[a-zA-Z]{1,40}$/), z.string().max(400, "Demasiado largo"), { error: "Faltan las claves" }) }).strict();
 const CrearFormaDePago = z.object({ provider: proveedor, displayName: textoCorto("el nombre que verá el cliente", 60).optional(), isEnabled: z.boolean().default(false), config: configuracionDePago.default({}) });
 const CambiarFormaDePago = z.object({ displayName: textoCorto("el nombre que verá el cliente", 60), isEnabled: z.boolean(), config: configuracionDePago }).partial().refine((d) => Object.keys(d).length > 0, "No hay nada que cambiar");
 
@@ -173,6 +177,20 @@ export class TiendasControlador {
   @Patch(":storeId/payment-methods/:formaDePagoId") @Permiso("tiendas.gestionar")
   @ApiOperation({ summary: "Cambiar una forma de pago" })
   cambiarPago(@Llama() quien: Quien, @Param("storeId") tienda: string, @Param("formaDePagoId") forma: string, @Body() cuerpo: unknown) { return this.tiendas.cambiarFormaDePago(quien, id(tienda), id(forma), leer(CambiarFormaDePago, cuerpo)); }
+
+  @Put(":storeId/payment-methods/:formaDePagoId/credentials") @Permiso("tiendas.gestionar") @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Conectar una forma de pago con las claves de su proveedor (se guardan cifradas y no se vuelven a enseñar)" })
+  conectarPago(@Llama() quien: Quien, @Param("storeId") tienda: string, @Param("formaDePagoId") forma: string, @Body() cuerpo: unknown) {
+    return this.tiendas.conectarFormaDePago(quien, id(tienda), id(forma), leer(ConectarFormaDePago, cuerpo).credentials);
+  }
+
+  @Delete(":storeId/payment-methods/:formaDePagoId/credentials") @Permiso("tiendas.gestionar")
+  @ApiOperation({ summary: "Desconectar una forma de pago: se borran sus claves y se desactiva" })
+  desconectarPago(@Llama() quien: Quien, @Param("storeId") tienda: string, @Param("formaDePagoId") forma: string) { return this.tiendas.desconectarFormaDePago(quien, id(tienda), id(forma)); }
+
+  @Post(":storeId/payment-methods/:formaDePagoId/test") @HttpCode(200) @Permiso("tiendas.gestionar")
+  @ApiOperation({ summary: "Comprobar con el proveedor que las claves de una forma de pago valen" })
+  probarPago(@Llama() quien: Quien, @Param("storeId") tienda: string, @Param("formaDePagoId") forma: string) { return this.tiendas.probarFormaDePago(quien, id(tienda), id(forma)); }
 
   @Delete(":storeId/payment-methods/:formaDePagoId") @HttpCode(204) @Permiso("tiendas.gestionar")
   @ApiOperation({ summary: "Borrar una forma de pago" })

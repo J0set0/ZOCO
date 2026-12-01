@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**300 direcciones**: 1 ya construida, 181 de la fase 1, 92 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**305 direcciones**: 1 ya construida, 181 de la fase 1, 97 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -100,6 +100,9 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | POST | `/stores/{storeId}/payment-methods` | Crear una forma de pago | `tiendas.gestionar` | 1 |  |
 | PATCH | `/stores/{storeId}/payment-methods/{formaDePagoId}` | Cambiar una forma de pago | `tiendas.gestionar` | 1 |  |
 | DELETE | `/stores/{storeId}/payment-methods/{formaDePagoId}` | Borrar una forma de pago | `tiendas.gestionar` | 1 |  |
+| PUT | `/stores/{storeId}/payment-methods/{formaDePagoId}/credentials` | Conectar una forma de pago con tarjeta o banco con las claves de su proveedor (se guardan cifradas y no se vuelven a enseñar) | `tiendas.gestionar` | 2 |  |
+| DELETE | `/stores/{storeId}/payment-methods/{formaDePagoId}/credentials` | Desconectar una forma de pago: se borran sus claves y se desactiva | `tiendas.gestionar` | 2 |  |
+| POST | `/stores/{storeId}/payment-methods/{formaDePagoId}/test` | Comprobar con el proveedor que las claves de una forma de pago valen | `tiendas.gestionar` | 2 |  |
 | GET | `/stores/{storeId}/shipping-zones` | Lista de zonas de envío | `tiendas.ver` | 1 | Por páginas |
 | POST | `/stores/{storeId}/shipping-zones` | Crear una zona de envío | `tiendas.gestionar` | 1 |  |
 | PATCH | `/stores/{storeId}/shipping-zones/{zonaId}` | Cambiar una zona de envío | `tiendas.gestionar` | 1 |  |
@@ -353,6 +356,8 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | GET | `/storefront/{storeId}/carts/{cartToken}/shipping-options` | Formas de envío posibles para una dirección | Cualquiera | 2 |  |
 | POST | `/storefront/{storeId}/carts/{cartToken}/checkout` | Pasar el carrito a pedido y empezar el pago | Cualquiera | 2 | No se repite |
 | GET | `/storefront/{storeId}/orders/{orderToken}` | Ver un pedido con el enlace recibido por correo | Cualquiera | 2 |  |
+| POST | `/storefront/{storeId}/orders/{orderToken}/pay` | Empezar (o volver a intentar) el pago con tarjeta o desde el banco de un pedido: dice adónde mandar a quien compra | Cualquiera | 2 |  |
+| POST | `/storefront/{storeId}/orders/{orderToken}/pay/check` | Preguntar al proveedor cómo va el pago de un pedido (al volver de su página) | Cualquiera | 2 |  |
 | GET | `/storefront/{storeId}/downloads/{downloadToken}` | Descargar un producto digital comprado | Cualquiera | 1 |  |
 | POST | `/storefront/{storeId}/customers/register` | Crear una cuenta de cliente | Cualquiera | 2 |  |
 | POST | `/storefront/{storeId}/customers/login-code` | Mandar un código por correo para entrar como cliente | Cualquiera | 2 |  |

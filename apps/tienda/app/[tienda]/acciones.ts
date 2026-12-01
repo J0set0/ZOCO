@@ -78,7 +78,10 @@ export async function formasDeEnvio(tiendaId: string, pais: string): Promise<For
   return r.ok ? r.datos.data : [];
 }
 
+/** Lo que hace falta para mandar a quien compra a la página de su banco (Redsys pide un formulario firmado, no un enlace). */
+export interface FormularioDePago { action: string; fields: Record<string, string> }
 export interface EstadoDePago { problema: Problema | null; totalNuevo: string | null; vez: number }
+type IrAPagar = { type: "redirect"; url: string } | { type: "form"; action: string; fields: Record<string, string> } | { type: "paid" };
 const campo = (d: FormData, n: string) => String(d.get(n) ?? "").trim();
 const oNulo = (d: FormData, n: string) => campo(d, n) || null;
 
@@ -96,6 +99,7 @@ export async function hacerPedido(tiendaId: string, antes: EstadoDePago, d: Form
     email: campo(d, "correo"), phone: oNulo(d, "telefono"), paymentMethodId: campo(d, "pago"), customerNote: oNulo(d, "nota"), acceptsMarketing: d.get("novedades") === "si",
     ...(seEnvia ? { shippingAddress: direccion, shippingMethodId: campo(d, "envio") || undefined } : empresa ? { billingAddress: direccion } : {}),
     ...(campo(d, "total") ? { expectedTotal: campo(d, "total") } : {}),
+    ...(campo(d, "paisBanco") ? { payerCountry: campo(d, "paisBanco") } : {}),
   };
   const r = await pedir<{ orderToken: string; order: Pedido }>("POST", ruta(tiendaId, `/carts/${clave}/checkout`), cuerpo, { "idempotency-key": campo(d, "repetir") || crypto.randomUUID() });
   if (!r.ok) {
@@ -104,5 +108,25 @@ export async function hacerPedido(tiendaId: string, antes: EstadoDePago, d: Form
   }
   await guardarCesta(tiendaId, null);
   revalidatePath(`/${tiendaId}`, "layout");
-  redirect(`${await baseDe(tiendaId)}/pedido/${r.datos.orderToken}?nuevo=1`);
+  const pedido = `${await baseDe(tiendaId)}/pedido/${r.datos.orderToken}`;
+  // Con tarjeta o desde el banco, quien compra va directo a pagar (si la página de pago no se abre, ve su pedido y puede reintentarlo).
+  redirect(r.datos.order.payment?.canPay ? `${pedido}/pagar` : `${pedido}?nuevo=1`);
+}
+
+async function irAPagar(tiendaId: string, clave: string): Promise<IrAPagar | { type: "error"; problema: Problema }> {
+  const r = await pedir<IrAPagar>("POST", ruta(tiendaId, `/orders/${clave}/pay`), {}, {}, 40);
+  return r.ok ? r.datos : { type: "error", problema: r.problema };
+}
+
+export interface EstadoDeIrAPagar { mensaje: string | null; formulario: FormularioDePago | null; vez: number }
+/** «Pagar ahora» desde el pedido: abre otro intento de pago (el anterior se cierra) y manda a quien compra a la página del proveedor. */
+export async function pagarPedido(tiendaId: string, clave: string, antes: EstadoDeIrAPagar): Promise<EstadoDeIrAPagar> {
+  const vez = antes.vez + 1;
+  if (!/^[A-Za-z0-9_-]{43}$/.test(clave)) return { mensaje: "Ese pedido no existe.", formulario: null, vez };
+  const ir = await irAPagar(tiendaId, clave);
+  if (ir.type === "redirect") redirect(ir.url);
+  if (ir.type === "form") return { mensaje: null, formulario: { action: ir.action, fields: ir.fields }, vez };
+  if (ir.type === "paid") { revalidatePath(`/${tiendaId}`, "layout"); return { mensaje: null, formulario: null, vez }; }
+  const p = ir.problema;
+  return { mensaje: p.status === 429 ? "Demasiados intentos. Espera unos minutos y vuelve a probar." : [p.title, p.detail].filter(Boolean).join(". "), formulario: null, vez };
 }
