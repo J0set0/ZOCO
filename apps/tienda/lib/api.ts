@@ -9,6 +9,8 @@ export const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 // ───────────── Lo que devuelve la API pública ─────────────
 export interface Foto { id: string; url: string; alt: string | null; width: number | null; height: number | null; variantId: string | null }
 export interface Tienda {
+  /** Vista previa de una tienda sin publicar: se ve con un enlace privado, pero aún no se puede comprar. */
+  preview?: boolean;
   id: string; name: string; slug: string; kind: string; country: string; language: string; currency: string;
   branding: { primaryColor: string | null; accentColor: string | null }; contact: { email: string | null; phone: string | null };
   seo: { title: string | null; description: string | null }; legal: { name: string | null; taxId: string | null; address: string | null };
@@ -16,6 +18,8 @@ export interface Tienda {
   shipping: { freeOver: string | null; minDays: number | null; maxDays: number | null } | null;
   theme: { template: string; tokens: AjustesDeTema; images: { logo: Foto | null; hero: Foto | null } };
   pages: { title: string; slug: string }[];
+  /** Los menús propios de la tienda: null en el que no tiene, y entonces se pinta el de siempre. */
+  menus?: { principal: EnlaceDeMenu[] | null; pie: EnlaceDeMenu[] | null };
 }
 /** Lo que cada tienda ajusta de su plantilla desde el apartado «Aspecto» del panel. */
 export interface AjustesDeTema { acento?: string; logo?: string; intro?: string; anuncio?: boolean; portada?: { titular?: string; boton?: string; foto?: string } }
@@ -52,6 +56,10 @@ export async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, e
   const origen = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim();
   if (origen) cabeceras["x-forwarded-for"] = origen;
   if (cuerpo !== undefined) cabeceras["content-type"] = "application/json";
+  // Quien abrió un enlace de vista previa de esta tienda lleva su clave en una cookie: se pasa a la API para ver la tienda sin publicar.
+  const tienda = /^\/storefront\/([0-9a-f-]{36})(\/|$)/i.exec(ruta)?.[1];
+  const vista = tienda ? await claveDeVista(tienda) : null;
+  if (vista) cabeceras["x-zoco-vista"] = vista;
   let r: Response;
   try {
     r = await fetch(`${BASE}/api/v1${ruta}`, { method: metodo, headers: cabeceras, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo), cache: "no-store", signal: AbortSignal.timeout(8000) });
@@ -69,6 +77,15 @@ export const leer = <T>(ruta: string): Promise<T | null> => leerUnaVez(ruta) as 
 
 export const leerTienda = (id: string) => (ES_UUID.test(id) ? leer<Tienda>(`/storefront/${id}`) : Promise.resolve(null));
 export const leerCategorias = (id: string) => leer<{ data: Categoria[] }>(`/storefront/${id}/categories`).then((r) => r?.data ?? []);
+
+// ───────────── La vista previa ─────────────
+/** La clave del enlace privado de vista previa: va en una cookie que solo lee el servidor, una por tienda. */
+export const COOKIE_DE_VISTA = "zoco_vista";
+export const CLAVE_DE_VISTA = /^[0-9a-f]{32}\.[0-9a-z]{1,10}\.[0-9a-z]{1,10}\.[A-Za-z0-9_-]{43}$/;
+export async function claveDeVista(tiendaId: string): Promise<string | null> {
+  const valor = (await cookies()).get(`${COOKIE_DE_VISTA}_${tiendaId.replaceAll("-", "")}`)?.value ?? null;
+  return valor && CLAVE_DE_VISTA.test(valor) ? valor : null;
+}
 
 // ───────────── La cesta de quien mira ─────────────
 /** La cesta va en una cookie que solo lee el servidor, una por tienda. */
@@ -89,3 +106,6 @@ export const leerCesta = cache(async (tiendaId: string): Promise<Cesta | null> =
   const r = await pedir<Cesta>("GET", `/storefront/${tiendaId}/carts/${clave}`);
   return r.ok ? r.datos : null;
 });
+
+/** Un enlace de un menú propio: o una dirección de la tienda («/coleccion/bolsos») o una de fuera, siempre con https. */
+export interface EnlaceDeMenu { label: string; kind: "page" | "product" | "category" | "url"; path: string | null; url: string | null }

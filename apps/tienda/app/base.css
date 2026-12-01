@@ -289,3 +289,8 @@ img{display:block;max-width:100%;height:auto}
   .tarjeta .foto img{transition:transform .6s ease}
   .tarjeta:hover .foto img{transform:scale(1.03)}
 }
+
+/* Vista previa de una tienda sin publicar: aviso propio de ZOCO, igual en todas las plantillas */
+.vista-previa{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;padding:10px 16px;background:#FFF1BF;color:#3B2F00;border-bottom:1px solid #E5D48A;font:400 14px/1.45 var(--letra);text-align:center}
+.vista-previa b{font-weight:600}
+.aviso-vista{margin:0 0 24px;padding:12px 16px;border-radius:var(--radio-ctrl,8px);background:#FFF1BF;color:#3B2F00;border:1px solid #E5D48A;font:400 14px/1.5 var(--letra)}

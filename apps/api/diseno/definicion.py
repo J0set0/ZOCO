@@ -213,9 +213,13 @@ ruta("POST", f"{A}/versions/{{versionId}}/restore", "Recuperar una versión ante
 fichero(f"{T}/sections", "una sección guardada", "secciones guardadas", "tiendas.ver", "diseno.editar", 2, G, clave="seccionId")
 ruta("GET", "/components", "Catálogo de piezas para montar páginas", "sesion", 2, G)
 ruta("GET", "/templates", "Plantillas que se pueden elegir para una tienda", "sesion", 2, G)
-fichero(f"{T}/menus", "un menú", "menús", "tiendas.ver", "diseno.editar", 2, G)
+ruta("GET", f"{T}/menus", "Los dos menús de la tienda (el de arriba y el del pie)", "tiendas.ver", 2, G)
+ruta("GET", f"{T}/menus/{{menu}}", "Ver un menú («principal» o «pie»)", "tiendas.ver", 2, G)
+ruta("PUT", f"{T}/menus/{{menu}}", "Guardar un menú entero, con sus enlaces en orden", "diseno.editar", 2, G)
+ruta("DELETE", f"{T}/menus/{{menu}}", "Quitar el menú propio: la tienda vuelve al de siempre", "diseno.editar", 2, G)
 fichero(f"{T}/redirects", "una redirección", "redirecciones", "tiendas.ver", "diseno.editar", 2, G, sin=("ver",))
 ruta("POST", f"{T}/preview-links", "Crear un enlace privado para ver la tienda sin publicarla", "diseno.editar", 2, G)
+ruta("DELETE", f"{T}/preview-links", "Anular todos los enlaces de vista previa dados hasta ahora", "diseno.editar", 2, G)
 
 # ───────────────────────── Tienda pública ─────────────────────────
 G = "Tienda pública"

@@ -317,16 +317,16 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | DELETE | `/stores/{storeId}/sections/{seccionId}` | Borrar una sección guardada | `diseno.editar` | 2 |  |
 | GET | `/components` | Catálogo de piezas para montar páginas | Quien haya entrado | 2 |  |
 | GET | `/templates` | Plantillas que se pueden elegir para una tienda | Quien haya entrado | 2 |  |
-| GET | `/stores/{storeId}/menus` | Lista de menús | `tiendas.ver` | 2 | Por páginas |
-| POST | `/stores/{storeId}/menus` | Crear un menú | `diseno.editar` | 2 |  |
-| GET | `/stores/{storeId}/menus/{menuId}` | Ver un menú | `tiendas.ver` | 2 |  |
-| PATCH | `/stores/{storeId}/menus/{menuId}` | Cambiar un menú | `diseno.editar` | 2 |  |
-| DELETE | `/stores/{storeId}/menus/{menuId}` | Borrar un menú | `diseno.editar` | 2 |  |
+| GET | `/stores/{storeId}/menus` | Los dos menús de la tienda (el de arriba y el del pie) | `tiendas.ver` | 2 |  |
+| GET | `/stores/{storeId}/menus/{menu}` | Ver un menú («principal» o «pie») | `tiendas.ver` | 2 |  |
+| PUT | `/stores/{storeId}/menus/{menu}` | Guardar un menú entero, con sus enlaces en orden | `diseno.editar` | 2 |  |
+| DELETE | `/stores/{storeId}/menus/{menu}` | Quitar el menú propio: la tienda vuelve al de siempre | `diseno.editar` | 2 |  |
 | GET | `/stores/{storeId}/redirects` | Lista de redirecciones | `tiendas.ver` | 2 | Por páginas |
 | POST | `/stores/{storeId}/redirects` | Crear una redirección | `diseno.editar` | 2 |  |
 | PATCH | `/stores/{storeId}/redirects/{redireccionId}` | Cambiar una redirección | `diseno.editar` | 2 |  |
 | DELETE | `/stores/{storeId}/redirects/{redireccionId}` | Borrar una redirección | `diseno.editar` | 2 |  |
 | POST | `/stores/{storeId}/preview-links` | Crear un enlace privado para ver la tienda sin publicarla | `diseno.editar` | 2 |  |
+| DELETE | `/stores/{storeId}/preview-links` | Anular todos los enlaces de vista previa dados hasta ahora | `diseno.editar` | 2 |  |
 
 ## Tienda pública
 

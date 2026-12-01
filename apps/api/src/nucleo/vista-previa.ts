@@ -1,0 +1,32 @@
+// ZOCO · Enlace privado para ver una tienda antes de publicarla. La clave va firmada con el secreto de la instalación (nadie
+// puede fabricarla), lleva la tienda y cuándo caduca, y se puede anular de golpe para todos los enlaces dados hasta ese momento.
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
+import type { Response } from "express";
+
+/** Lo que trae cada petición pública: la clave de vista previa (si la hay) y la respuesta, para no dejar guardar en caché lo privado. */
+export const peticionPublica = new AsyncLocalStorage<{ vista: string | null; respuesta: Response; usada?: boolean }>();
+export const CABECERA_DE_VISTA = "x-zoco-vista";
+
+const firma = (secreto: string, texto: string): Buffer =>
+  createHmac("sha256", Buffer.from(hkdfSync("sha256", secreto, "zoco", "vista-previa", 32))).update(texto).digest();
+
+/** Una clave nueva para una tienda: vale hasta `caduca`. */
+export function claveDeVista(secreto: string, tiendaId: string, emitida: Date, caduca: Date): string {
+  const cuerpo = `${tiendaId.replace(/-/g, "")}.${Math.floor(emitida.getTime() / 1000).toString(36)}.${Math.floor(caduca.getTime() / 1000).toString(36)}`;
+  return `${cuerpo}.${firma(secreto, cuerpo).toString("base64url")}`;
+}
+
+/** Comprueba una clave: que es de esta tienda, que la firmó esta instalación y que no ha caducado. Devuelve cuándo se dio. */
+export function leerClaveDeVista(secreto: string, clave: string | null | undefined, tiendaId: string, ahora = new Date()): { emitida: Date; caduca: Date } | null {
+  if (!clave || clave.length > 200) return null;
+  const partes = clave.split(".");
+  if (partes.length !== 4) return null;
+  const [tienda, emitida, caduca, sello] = partes as [string, string, string, string];
+  if (tienda !== tiendaId.replace(/-/g, "")) return null;
+  const esperado = firma(secreto, `${tienda}.${emitida}.${caduca}`), recibido = Buffer.from(sello, "base64url");
+  if (recibido.length !== esperado.length || !timingSafeEqual(recibido, esperado)) return null;
+  const e = new Date(parseInt(emitida, 36) * 1000), c = new Date(parseInt(caduca, 36) * 1000);
+  if (Number.isNaN(e.getTime()) || Number.isNaN(c.getTime()) || c <= ahora) return null;
+  return { emitida: e, caduca: c };
+}

@@ -107,6 +107,7 @@ export class CarritoServicio {
   async pagar(tiendaId: string, token: string, datos: DatosDeCompra, ip: string | null, clave: string | undefined) {
     // La organización hace falta para guardar la clave que evita repetir la compra: se abre la tienda una vez solo para saberla.
     const { org, carrito } = await this.escaparate.con(tiendaId, async (tx, t) => {
+      if (t.enVista) throw choca("En la vista previa no se puede comprar", "La tienda aún no está publicada. Cuando la publiques, se podrá comprar de verdad.");
       const c = await tx.cart.findFirst({ where: { tokenHash: huella(token), storeId: t.id }, select: { id: true } });
       if (!c) throw noEncontrado("Ese carrito");
       return { org: t.organizationId, carrito: c.id };
@@ -121,6 +122,7 @@ export class CarritoServicio {
 
   private comprar(tiendaId: string, token: string, carrito: string, datos: DatosDeCompra, ip: string | null) {
     return this.escaparate.con(tiendaId, async (tx, t) => {
+      if (t.enVista) throw choca("En la vista previa no se puede comprar", "La tienda aún no está publicada. Cuando la publiques, se podrá comprar de verdad.");
       const quien = visitante(t.organizationId, t.id);
       // Dos compras del mismo carrito a la vez: la segunda espera y después ve el carrito ya convertido.
       await tx.$queryRaw`SELECT id FROM carts WHERE id = ${carrito}::uuid FOR UPDATE`;

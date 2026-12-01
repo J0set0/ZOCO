@@ -6,6 +6,7 @@ import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { NextFunction, Request, Response } from "express";
 import { AppModulo } from "./app.modulo.js";
+import { CABECERA_DE_VISTA, peticionPublica } from "./nucleo/vista-previa.js";
 
 export async function crearApi(): Promise<NestExpressApplication> {
   const api = await NestFactory.create<NestExpressApplication>(AppModulo, { logger: ["error", "warn"] });
@@ -20,7 +21,9 @@ export async function crearApi(): Promise<NestExpressApplication> {
     respuesta.setHeader("X-Content-Type-Options", "nosniff");
     respuesta.setHeader("Referrer-Policy", "no-referrer");
     if (!peticion.path.startsWith("/api/docs")) respuesta.setHeader("Cache-Control", "no-store");
-    siguiente();
+    // La clave de vista previa solo cuenta en lo público de la tienda; el resto de la API la ignora.
+    const vista = peticion.path.startsWith("/api/v1/storefront/") ? peticion.get(CABECERA_DE_VISTA) ?? null : null;
+    peticionPublica.run({ vista, respuesta, usada: false }, siguiente);
   });
   const documento = SwaggerModule.createDocument(
     api,

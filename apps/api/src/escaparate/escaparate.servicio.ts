@@ -7,7 +7,10 @@ import { ordenDeOpciones } from "../catalogo/catalogo.servicio.js";
 import { ALMACEN, type Almacen } from "../archivos/almacen.js";
 import { noEncontrado } from "../nucleo/errores.js";
 import { Bd } from "../nucleo/servicios.js";
+import { leerClaveDeVista, peticionPublica } from "../nucleo/vista-previa.js";
+import { CONFIGURACION, type Configuracion } from "../configuracion.js";
 import { PLANTILLA_DE_PARTIDA } from "../diseno/temas.servicio.js";
+import { MenusServicio, type ClaveDeMenu } from "../diseno/menus.servicio.js";
 import { envia, PROVEEDORES, type TipoDeTienda } from "../tiendas/tiendas.servicio.js";
 
 /** Pocas unidades: a partir de aquí la tienda puede decir «quedan pocas». */
@@ -17,11 +20,11 @@ const euros = (c: number): string => (c / 100).toFixed(2);
 export const ORDENES = ["destacados", "novedades", "precio_asc", "precio_desc", "nombre"] as const;
 export type Orden = (typeof ORDENES)[number];
 export interface Busqueda { limit: number; cursor?: string; q?: string; category?: string; sort?: Orden }
-export type Tienda = { id: string; organizationId: string; name: string; slug: string; kind: TipoDeTienda; country: string; defaultLanguage: string; defaultCurrency: string; pricesIncludeTax: boolean; timezone: string };
+export type Tienda = { id: string; organizationId: string; name: string; slug: string; kind: TipoDeTienda; country: string; defaultLanguage: string; defaultCurrency: string; pricesIncludeTax: boolean; timezone: string; enVista?: boolean };
 
 @Injectable()
 export class EscaparateServicio {
-  constructor(private readonly bd: Bd, @Inject(ALMACEN) private readonly almacen: Almacen) {}
+  constructor(private readonly bd: Bd, @Inject(ALMACEN) private readonly almacen: Almacen, @Inject(CONFIGURACION) private readonly cfg: Configuracion) {}
 
   // ───────────── Abrir la tienda ─────────────
   /**
@@ -30,13 +33,28 @@ export class EscaparateServicio {
    */
   async con<T>(tiendaId: string, tarea: (tx: Tx, t: Tienda) => Promise<T>, aunqueRetirada = false): Promise<T> {
     const [fila] = await this.bd.cliente.$queryRaw<{ organization_id: string; publicada: boolean }[]>`SELECT * FROM tienda_publica(${tiendaId}::uuid)`;
-    if (!fila || (!fila.publicada && !aunqueRetirada)) throw noEncontrado("Esa tienda");
+    if (!fila) throw noEncontrado("Esa tienda");
     return this.bd.con({ organizationId: fila.organization_id }, async (tx) => {
-      const t = await tx.store.findFirst({ where: { id: tiendaId, deletedAt: null, ...(aunqueRetirada ? {} : { status: "published" as const }) },
+      // Una tienda en borrador solo se ve con un enlace de vista previa válido (firmado, sin caducar y sin anular).
+      const vista = !fila.publicada && !aunqueRetirada && (await this.vistaValida(tx, tiendaId));
+      if (!fila.publicada && !aunqueRetirada && !vista) throw noEncontrado("Esa tienda");
+      const t = await tx.store.findFirst({ where: { id: tiendaId, deletedAt: null, ...(aunqueRetirada ? {} : { status: vista ? ("draft" as const) : ("published" as const) }) },
         select: { id: true, organizationId: true, name: true, slug: true, kind: true, country: true, defaultLanguage: true, defaultCurrency: true, pricesIncludeTax: true, timezone: true } });
       if (!t) throw noEncontrado("Esa tienda");
-      return tarea(tx, t as Tienda);
+      if (vista) {
+        // Lo que se ve en vista previa es privado: que ningún almacén intermedio lo guarde.
+        const p = peticionPublica.getStore();
+        if (p) { p.usada = true; p.respuesta.setHeader("Cache-Control", "private, no-store"); }
+      }
+      return tarea(tx, { ...(t as Tienda), enVista: vista });
     });
+  }
+
+  private async vistaValida(tx: Tx, tiendaId: string): Promise<boolean> {
+    const datos = leerClaveDeVista(this.cfg.secreto, peticionPublica.getStore()?.vista, tiendaId);
+    if (!datos) return false;
+    const ajustes = await tx.storeSettings.findUnique({ where: { storeId: tiendaId }, select: { previewsValidFrom: true } });
+    return !ajustes?.previewsValidFrom || datos.emitida >= ajustes.previewsValidFrom;
   }
 
   /** El tipo de impuesto de cada clase en el país de la tienda, para enseñar los precios con impuestos incluidos. */
@@ -61,13 +79,16 @@ export class EscaparateServicio {
         tx.theme.findFirst({ where: { storeId: t.id, isActive: true }, select: { templateKey: true, designTokens: true } }),
         tx.page.findMany({ where: { storeId: t.id, kind: "custom", status: "published", deletedAt: null }, orderBy: [{ title: "asc" }, { id: "asc" }], take: 30, select: { title: true, slug: true } }),
       ]);
+      const [arriba, abajo] = [await MenusServicio.publico(tx, t.id, "principal"), await MenusServicio.publico(tx, t.id, "pie")];
       const marca = (ajustes?.branding ?? {}) as { displayName?: string; primaryColor?: string; accentColor?: string; supportEmail?: string; supportPhone?: string };
       const seo = (ajustes?.seo ?? {}) as { title?: string; description?: string };
       // El aviso legal sale de los datos fiscales con los que factura la tienda: los suyos propios o los de la organización.
       const propios = ((ajustes?.billing ?? {}) as { own?: Record<string, string> }).own;
       const fiscales = (propios ?? org?.billing ?? {}) as { legalName?: string; taxId?: string; line1?: string; line2?: string; postalCode?: string; city?: string; region?: string; country?: string };
       return {
-        id: t.id, name: marca.displayName || t.name, slug: t.slug, kind: t.kind, country: t.country, timezone: t.timezone,
+        id: t.id, name: marca.displayName || t.name, slug: t.slug,
+        // Vista previa de una tienda sin publicar: se ve con un enlace privado, pero aún no se puede comprar.
+        preview: t.enVista === true, kind: t.kind, country: t.country, timezone: t.timezone,
         language: t.defaultLanguage, languages: idiomas.map((i) => i.language), currency: t.defaultCurrency, currencies: monedas.map((m) => m.currency),
         pricesIncludeTax: true, // los precios que da esta API llevan siempre los impuestos dentro
         branding: { primaryColor: marca.primaryColor ?? null, accentColor: marca.accentColor ?? null },
@@ -86,6 +107,8 @@ export class EscaparateServicio {
         hasCategories: categorias > 0,
         // Las páginas propias publicadas, para el pie de la tienda.
         pages: paginas,
+        // Los menús propios de la tienda; null en el que no tiene, para que la tienda pinte el de siempre.
+        menus: { principal: arriba, pie: abajo },
         // La plantilla con la que se pinta: la del tema activo o, si no hay ninguno, la de partida.
         theme: { template: tema?.templateKey ?? PLANTILLA_DE_PARTIDA, tokens: (tema?.designTokens ?? {}) as Record<string, unknown>, images: await this.fotosDelTema(tx, t.id, tema?.designTokens) },
       };
@@ -99,6 +122,11 @@ export class EscaparateServicio {
     const filas = ids.length ? await tx.asset.findMany({ where: { id: { in: ids }, storeId: tiendaId, kind: "image", deletedAt: null, uploadedAt: { not: null } }, select: { id: true, width: true, height: true } }) : [];
     const ver = (id?: string) => { const f = filas.find((x) => x.id === id); return f ? { id: f.id, url: `/api/v1/storefront/${tiendaId}/images/${f.id}`, alt: null, width: f.width, height: f.height, variantId: null } : null; };
     return { logo: ver(a.logo), hero: ver(a.portada?.foto) };
+  }
+
+  /** Un menú de la tienda («principal» o «pie»): sus enlaces, o null si no tiene uno propio. */
+  async menu(tiendaId: string, clave: ClaveDeMenu) {
+    return this.con(tiendaId, async (tx, t) => ({ key: clave, items: await MenusServicio.publico(tx, t.id, clave) }));
   }
 
   /** Una página propia publicada: su título y su contenido publicado. */

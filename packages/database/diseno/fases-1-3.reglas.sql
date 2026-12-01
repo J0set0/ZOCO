@@ -85,18 +85,6 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON "sections" TO zoco_app;
 CREATE POLICY sections_propia ON "sections" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
 
 
--- navigation_menus · Menús de la tienda: el principal y el del pie
-ALTER TABLE "navigation_menus" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "navigation_menus" FORCE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE, DELETE ON "navigation_menus" TO zoco_app;
-CREATE POLICY navigation_menus_propia ON "navigation_menus" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
-
--- navigation_items · Enlaces de cada menú, que pueden ir unos dentro de otros
-ALTER TABLE "navigation_items" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "navigation_items" FORCE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE, DELETE ON "navigation_items" TO zoco_app;
-CREATE POLICY navigation_items_propia ON "navigation_items" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
-
 -- store_publications · Cada publicación de la tienda. Permite volver a una anterior
 ALTER TABLE "store_publications" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "store_publications" FORCE ROW LEVEL SECURITY;

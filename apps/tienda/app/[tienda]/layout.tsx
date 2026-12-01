@@ -15,7 +15,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: { default: t.seo.title ?? t.name, template: `%s · ${t.name}` },
     description: t.seo.description ?? undefined,
-    robots: { index: true, follow: true },
+    // Una tienda en vista previa no la deben guardar los buscadores.
+    robots: t.preview ? { index: false, follow: false } : { index: true, follow: true },
     openGraph: { siteName: t.name, locale: "es_ES", type: "website" },
   };
 }
@@ -30,6 +31,7 @@ export default async function LayoutDeTienda({ children, params }: Props & { chi
     <div className={`raiz p-${p.metadata.id}`} style={v as CSSProperties} lang={t.language}>
       {/* El fondo de la página entera, también lo que asoma al estirar la pantalla del móvil. */}
       <style>{`html,body{background:${v["--fondo"]}}`}</style>
+      {t.preview ? <div className="vista-previa" role="status"><b>Vista previa</b> Así se verá la tienda. Aún no está publicada: solo la ve quien tiene este enlace y no se puede comprar.</div> : null}
       <Cabecera t={t} p={p} base={base} categorias={categorias} unidades={cesta?.itemCount ?? 0} />
       <main id="contenido">{children}</main>
       <Pie t={t} p={p} base={base} categorias={categorias} />

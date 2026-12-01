@@ -14,15 +14,17 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
-## Entregas 2.4 y 2.5 (primera parte) · 1 de diciembre de 2026 · El aspecto y las páginas de cada tienda
+## Entregas 2.4 y 2.5 · 1 de diciembre de 2026 · El aspecto, las páginas, los menús y la vista previa de cada tienda
 
 **Qué funciona**
 
 - **Elegir plantilla (2.4).** Cada tienda tiene el apartado «Aspecto» con las ocho plantillas y su miniatura. Cambiar de plantilla pide confirmación y el público la ve al momento; volver a una que ya se usó la recupera tal como estaba.
 - **Ajustar la plantilla (2.5).** En el mismo apartado: el logo, la foto y el titular de la portada, el texto del botón, la presentación, el color de acento (si no se lee bien con letra blanca encima, se rechaza en su campo) y si se enseña arriba el aviso de envíos.
 - **Páginas propias (2.5).** Nuevo apartado «Páginas»: crear una en blanco o desde un modelo (Sobre nosotros, Envíos y devoluciones, Preguntas frecuentes), escribirla por bloques de título y texto, ordenarlos, guardar, publicar y retirar. Cada guardado es una versión que no se puede cambiar; lo guardado después de publicar se avisa como «cambios sin publicar» y el público no lo ve hasta publicarlo. Se puede recuperar cualquier versión. Las publicadas salen en el pie de la tienda. La dirección se limpia sola.
+- **Menús (2.5).** Nuevo apartado «Menús»: el de arriba y el del pie, con enlaces a categorías, productos, páginas o direcciones (de la tienda o de fuera con https), en el orden que quieras. Mientras no haces uno, la tienda enseña sus categorías. El panel avisa de los enlaces que el público no puede ver (una página retirada, un producto que no está a la venta).
+- **Vista previa (2.5).** En la tarjeta «Publicación» de una tienda sin publicar: un enlace privado que vale 7 días para verla como la verá el público, con un aviso arriba, la cesta de prueba y sin poder comprar. Se pueden anular todos los enlaces dados.
 
-**Pruebas:** 295 de 295 superadas. **Recorrido del panel:** 1.295 comprobaciones y 1.185 vistas medidas en cinco anchos, sin fallos; ahora también elige plantilla, ajusta el aspecto y crea, publica, cambia, recupera y borra una página. **Recorrido de la tienda pública:** 223 comprobaciones y 293 vistas, sin fallos, con las ocho plantillas, la tienda ajustada y una página propia leída desde el pie.
+**Pruebas:** 299 de 299 superadas. **Recorrido del panel:** 1.335 comprobaciones y 1.215 vistas medidas en cinco anchos, sin fallos; ahora también elige plantilla, ajusta el aspecto, crea, publica, cambia, recupera y borra una página, hace un menú y saca y anula un enlace de vista previa. **Recorrido de la tienda pública:** 254 comprobaciones y 303 vistas, sin fallos, con las ocho plantillas, la tienda ajustada, el menú propio, una página propia y la vista previa.
 
 **Lo que no se ha podido probar**
 
@@ -30,7 +32,7 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 **Límites conocidos**
 
-- Faltan los menús propios y el enlace privado para ver la tienda antes de publicarla (resto de la 2.5).
+- Los menús son de un solo nivel (sin submenús).
 - Las páginas solo llevan texto: fotos y otros bloques llegarán con el editor de secciones.
 
 ## Entregas 2.1, 2.2 y 2.3 · noche del 30 de noviembre al 1 de diciembre de 2026 · La tienda abre al público

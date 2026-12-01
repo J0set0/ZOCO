@@ -17,7 +17,7 @@ const general = (p: Problema | null) => (p ? textoDe(p) : "");
 
 export interface Facturacion { prefix?: string; own?: Fiscales; facturas: number; deLaOrganizacion: Partial<Fiscales> | null }
 
-export function General({ tienda: t, marca, facturacion: fa, puedo, puedoCrear, gestiona, publicacion, publica }: { tienda: Tienda; marca: Record<string, string>; facturacion: Facturacion; puedo: boolean; puedoCrear: boolean; gestiona: boolean; publicacion: EstadoDePublicacion | null; publica: boolean }) {
+export function General({ tienda: t, marca, facturacion: fa, puedo, puedoCrear, gestiona, publicacion, publica, disena, urlTienda }: { tienda: Tienda; marca: Record<string, string>; facturacion: Facturacion; puedo: boolean; puedoCrear: boolean; gestiona: boolean; publicacion: EstadoDePublicacion | null; publica: boolean; disena: boolean; urlTienda: string }) {
   const router = useRouter();
   const datos = useAccion(), idiomas = useAccion(), contacto = useAccion(), accion = useAccion(), facturas = useAccion();
   const [propios, setPropios] = useState(Boolean(fa.own));
@@ -121,7 +121,7 @@ export function General({ tienda: t, marca, facturacion: fa, puedo, puedoCrear, 
         </div>
       </div>
 
-      {publicacion ? <div className="bloque"><Publicacion tiendaId={t.id} nombre={t.name} estado={publicacion} publica={publica} /></div> : null}
+      {publicacion ? <div className="bloque"><Publicacion tiendaId={t.id} nombre={t.name} estado={publicacion} publica={publica} disena={disena} urlTienda={urlTienda} /></div> : null}
 
       <div className="bloque">
         <Tarjeta titulo="Facturas de esta tienda">

@@ -23,7 +23,7 @@ export default async function Tienda({ children, params }: Props & { children: R
       <Cabecera titulo={tienda.name} sub={`${TIPOS[tienda.kind].nombre} · ${nombreDePais(tienda.country)}`}>
         <Pildora tono={ESTADOS[tienda.status].tono} punto>{ESTADOS[tienda.status].nombre}</Pildora>
       </Cabecera>
-      <Apartados nombre="Apartados de la tienda" enlaces={[{ ruta: raiz, nombre: "General" }, { ruta: raiz + "/impuestos", nombre: "Impuestos" }, { ruta: raiz + "/pagos", nombre: "Pagos" }, { ruta: raiz + "/envios", nombre: "Envíos" }, { ruta: raiz + "/aspecto", nombre: "Aspecto" }, { ruta: raiz + "/paginas", nombre: "Páginas" }]} />
+      <Apartados nombre="Apartados de la tienda" enlaces={[{ ruta: raiz, nombre: "General" }, { ruta: raiz + "/impuestos", nombre: "Impuestos" }, { ruta: raiz + "/pagos", nombre: "Pagos" }, { ruta: raiz + "/envios", nombre: "Envíos" }, { ruta: raiz + "/aspecto", nombre: "Aspecto" }, { ruta: raiz + "/paginas", nombre: "Páginas" }, { ruta: raiz + "/menus", nombre: "Menús" }]} />
       {tienda.status === "archived" ? <Alerta tono="aviso">Esta tienda está archivada: se puede consultar, pero no cambiar. Para volver a usarla, recupérala en el apartado General.</Alerta> : null}
       {children}
     </>

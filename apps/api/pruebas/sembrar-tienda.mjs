@@ -77,6 +77,11 @@ const envios = await ok(nav.post(T + "/pages", { title: "Envíos y devoluciones"
   { type: "texto", props: { titulo: "Devoluciones", texto: "Tienes 14 días naturales desde que lo recibes para devolverlo:\n- Escríbenos a hola@casaalbar.es\n- Te mandamos la etiqueta de vuelta" } },
 ] } }), "página");
 await ok(nav.patch(`${T}/pages/${envios.id}`, { status: "published" }), "publicar la página");
+// Un menú de arriba propio: las tres categorías y la página de envíos.
+await ok(nav.put(T + "/menus/principal", { items: [
+  { label: "Bolsos", kind: "category", categoryId: bolsos }, { label: "Pequeña piel", kind: "category", categoryId: pequena },
+  { label: "Cinturones", kind: "category", categoryId: cinturones }, { label: "Envíos", kind: "page", pageId: envios.id },
+] }), "menú de arriba");
 await ok(nav.post(T + "/publish"), "publicar");
 await raiz.end();
 process.stdout.write(JSON.stringify({ tienda: t, correo, clave }) + "\n");

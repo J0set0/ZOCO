@@ -6,6 +6,7 @@ import { Llama, Permiso, Publico, type Quien } from "../nucleo/acceso.js";
 import { Identificador, Pagina } from "../nucleo/comun.js";
 import { TOPES } from "../nucleo/servicios.js";
 import { noEncontrado } from "../nucleo/errores.js";
+import { peticionPublica } from "../nucleo/vista-previa.js";
 import { leer, z } from "../nucleo/validar.js";
 import { EscaparateServicio, ORDENES } from "./escaparate.servicio.js";
 import { PublicarServicio } from "./publicar.servicio.js";
@@ -49,6 +50,13 @@ export class EscaparateControlador {
   @ApiOperation({ summary: "Una página publicada" })
   pagina(@Param("storeId") t: string, @Param("slug") s: string) { return this.escaparate.pagina(id(t), direccion(s, "Esa página")); }
 
+  @Get("storefront/:storeId/menus/:key") @Publico(TOPES.escaparate) @Header("Cache-Control", CACHE)
+  @ApiOperation({ summary: "Un menú de la tienda" })
+  menu(@Param("storeId") t: string, @Param("key") k: string) {
+    if (k !== "principal" && k !== "pie") throw noEncontrado("Ese menú");
+    return this.escaparate.menu(id(t), k);
+  }
+
   @Get("storefront/:storeId/categories") @Publico(TOPES.escaparate) @Header("Cache-Control", CACHE)
   @ApiOperation({ summary: "Categorías de la tienda" })
   categorias(@Param("storeId") t: string) { return this.escaparate.categorias(id(t)); }
@@ -71,6 +79,7 @@ export class EscaparateControlador {
     const f = await this.escaparate.foto(id(t), id(a));
     // El contenido de un archivo no cambia nunca (uno nuevo es otro archivo): se puede guardar mucho tiempo.
     res.setHeader("ETag", `"${f.huella}"`);
-    await enviar(res, f, true, "public, max-age=31536000, immutable");
+    // En vista previa (tienda sin publicar), la foto no se guarda en ningún almacén intermedio.
+    await enviar(res, f, true, peticionPublica.getStore()?.usada ? "private, no-store" : "public, max-age=31536000, immutable");
   }
 }

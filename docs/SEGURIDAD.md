@@ -79,6 +79,13 @@ Probado sobre PostgreSQL. Falta la parte de la API, que llega con las entregas d
 - Cabeceras en todas las páginas: `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin` y sin cámara, micrófono ni ubicación.
 - Lo que se escribe en la plantilla o en los datos de la tienda se pinta siempre como texto, nunca como código.
 
+## Aspecto, páginas, menús y vista previa (entrega 2.5, construida y probada)
+
+- Las páginas propias solo admiten bloques de título y texto; se pintan siempre como texto, nunca como código. Sus versiones no se pueden cambiar ni borrar ni siquiera desde la base de datos con el usuario de la aplicación.
+- Los enlaces de los menús solo llevan a cosas de la propia tienda o a direcciones con https; la API y la base de datos rechazan `javascript:`, `http://` y `//otra-web`. Los de fuera se abren aparte con `noopener noreferrer`.
+- La vista previa de una tienda sin publicar va con una clave firmada con el secreto de la instalación (HMAC-SHA256), atada a esa tienda y con caducidad de 7 días. No se guarda en ningún sitio; se anulan todas de golpe apuntando desde cuándo valen. Lo que se sirve con ella sale con `Cache-Control: private, no-store`, la tienda pide a los buscadores que no la guarden, y no se puede comprar.
+- La clave viaja en una cookie que solo lee el servidor de la tienda, y solo se tiene en cuenta en lo público de la tienda: el resto de la API la ignora.
+
 ## Lo que entra en cada fase
 
 | Fase | Medida |

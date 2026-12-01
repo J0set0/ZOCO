@@ -79,6 +79,15 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 - `pages`: las páginas de cada tienda, con su título, su dirección (única por tienda e idioma entre las no borradas), si está publicada y qué versión ve el público. Se borran marcándolas, y la dirección queda libre.
 - `page_versions`: cada versión guardada del contenido. La base de datos no deja cambiarlas ni borrarlas, y cada organización solo ve las suyas.
 
+## Migración 12 · Menús
+
+- `navigation_menus`: los menús propios de cada tienda. Solo puede haber uno «principal» (arriba) y uno «pie» por tienda.
+- `navigation_items`: los enlaces de cada menú, en orden. Cada uno lleva a una sola cosa (una página, un producto, una categoría o una dirección) y la base de datos comprueba que sea la que dice su tipo. Las direcciones solo pueden ser de la tienda («/…») o seguras («https://…»).
+
+## Migración 13 · Vista previa
+
+- `store_settings.previews_valid_from`: los enlaces de vista previa de la tienda dados antes de esta fecha ya no valen. Los enlaces no se guardan: van firmados.
+
 ## Diseño de las fases 1 a 3
 
 El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 10 del principio suman 97. Las 61 de la fase 1 ya están en la base de datos real (migración 3). Las 26 de las fases 2 y 3 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.

@@ -138,9 +138,10 @@ export class CatalogoServicio {
   async borrarCategoria(quien: Quien, tiendaId: string, id: string): Promise<void> {
     await this.bd.con(contextoDe(quien), async (tx) => {
       await this.tiendas.abrir(tx, quien, tiendaId, true);
-      const c = await tx.productCategory.findFirst({ where: { id, storeId: tiendaId }, select: { name: true, _count: { select: { productCategoriesAsParent: true } } } });
+      const c = await tx.productCategory.findFirst({ where: { id, storeId: tiendaId }, select: { name: true, _count: { select: { productCategoriesAsParent: true, navigationItems: true } } } });
       if (!c) throw noEncontrado("Esa categoría");
       if (c._count.productCategoriesAsParent > 0) throw choca("Esa categoría tiene otras dentro", "Mueve o borra antes sus categorías hijas.");
+      if (c._count.navigationItems > 0) throw choca("Esa categoría está en un menú de la tienda", "Quítala antes del menú, en el apartado «Menús» de la tienda.");
       await tx.productCategory.delete({ where: { id } }); // los productos no se borran: solo dejan de estar en ella
       await anotar(tx, quien, "categoria.borrar", "categoria", id, { nombre: c.name }, tiendaId);
     });

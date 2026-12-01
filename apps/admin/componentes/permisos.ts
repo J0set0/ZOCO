@@ -30,11 +30,20 @@ const ACCIONES: Record<string, string> = {
   "cliente.crear": "Dio de alta a un cliente", "cliente.cambiar": "Cambió los datos de un cliente", "cliente.permiso": "Apuntó un permiso de un cliente", "cliente.exportar": "Sacó los datos de un cliente", "cliente.olvidar": "Borró los datos personales de un cliente",
   "grupo.crear": "Creó un grupo de clientes", "grupo.cambiar": "Cambió un grupo de clientes", "grupo.borrar": "Borró un grupo de clientes",
   "envio.crear": "Añadió un envío", "envio.cambiar": "Cambió un envío", "envio.borrar": "Borró un envío",
+  "pedido.envio.cambiar": "Cambió un envío de un pedido", "factura.emitir": "Emitió una factura", "factura.rectificar": "Emitió una factura rectificativa", "organizacion.facturacion": "Cambió los datos fiscales",
+  "archivo.subir": "Subió un archivo", "archivo.borrar": "Borró un archivo", "datos.exportar": "Exportó datos a CSV", "datos.importar": "Importó datos desde CSV", "datos.importar.parar": "Paró una importación",
+  "descarga.enlace": "Sacó un enlace de descarga nuevo", "descarga.dar": "Dio más descargas", "descarga.ampliar": "Dio más días para descargar",
+  "producto.foto.anadir": "Añadió una foto a un producto", "producto.foto.cambiar": "Cambió una foto de un producto", "producto.foto.ordenar": "Ordenó las fotos de un producto", "producto.foto.quitar": "Quitó una foto de un producto",
+  "producto.descarga.fijar": "Puso el archivo que se descarga de un producto", "producto.descarga.quitar": "Quitó el archivo que se descarga de un producto",
+  "tienda.publicar": "Publicó una tienda", "tienda.retirar": "Retiró una tienda de internet", "tienda.vista_previa": "Sacó un enlace de vista previa", "tienda.vista_previa.anular": "Anuló los enlaces de vista previa",
+  "tema.crear": "Creó un tema", "tema.cambiar": "Cambió el aspecto de una tienda", "tema.activar": "Cambió la plantilla de una tienda", "tema.borrar": "Borró un tema",
+  "pagina.crear": "Creó una página", "pagina.cambiar": "Cambió los datos de una página", "pagina.publicar": "Publicó una página", "pagina.retirar": "Retiró una página", "pagina.recuperar": "Recuperó una versión de una página", "pagina.borrar": "Borró una página",
+  "menu.cambiar": "Cambió un menú de la tienda", "menu.quitar": "Volvió al menú de siempre de la tienda",
 };
 /** Una acción del registro contada como una frase. Si no se conoce, se enseña tal cual: mejor eso que esconderla. */
 export const aFrase = (accion: string): string => ACCIONES[accion] ?? accion;
 
 export const GRUPOS_DE_ACCIONES: { valor: string; nombre: string }[] = [
   { valor: "", nombre: "Toda la actividad" }, { valor: "persona.", nombre: "Personas" }, { valor: "invitacion.", nombre: "Invitaciones" },
-  { valor: "rol.", nombre: "Roles" }, { valor: "clave_api.", nombre: "Claves de la API" }, { valor: "organizacion.", nombre: "Organización" }, { valor: "tienda.", nombre: "Tiendas" }, { valor: "producto.", nombre: "Productos" }, { valor: "precio.", nombre: "Precios" }, { valor: "existencias.", nombre: "Existencias" }, { valor: "compra.", nombre: "Compras" }, { valor: "proveedor.", nombre: "Proveedores" }, { valor: "pedido.", nombre: "Pedidos" }, { valor: "cliente.", nombre: "Clientes" }, { valor: "impuesto.", nombre: "Impuestos" }, { valor: "forma_de_pago.", nombre: "Pagos" }, { valor: "envio.", nombre: "Envíos" },
+  { valor: "rol.", nombre: "Roles" }, { valor: "clave_api.", nombre: "Claves de la API" }, { valor: "organizacion.", nombre: "Organización" }, { valor: "tienda.", nombre: "Tiendas" }, { valor: "producto.", nombre: "Productos" }, { valor: "precio.", nombre: "Precios" }, { valor: "existencias.", nombre: "Existencias" }, { valor: "compra.", nombre: "Compras" }, { valor: "proveedor.", nombre: "Proveedores" }, { valor: "pedido.", nombre: "Pedidos" }, { valor: "cliente.", nombre: "Clientes" }, { valor: "impuesto.", nombre: "Impuestos" }, { valor: "forma_de_pago.", nombre: "Pagos" }, { valor: "envio.", nombre: "Envíos" }, { valor: "factura.", nombre: "Facturas" }, { valor: "tema.", nombre: "Aspecto" }, { valor: "pagina.", nombre: "Páginas" }, { valor: "menu.", nombre: "Menús" },
 ];

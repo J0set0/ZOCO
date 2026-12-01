@@ -2,6 +2,12 @@
 
 ## 0.5.0 · en curso (fase 2)
 
+- Vista previa: en la tarjeta «Publicación» de una tienda sin publicar se saca un enlace privado (vale 7 días) para verla como la verá el público, con un aviso arriba y sin poder comprar. Se pueden anular todos los enlaces dados.
+- Con la tienda publicada, la tarjeta «Publicación» enlaza a la tienda.
+- Migración 13: anular los enlaces de vista previa.
+- Menús de cada tienda: nuevo apartado «Menús» en el panel para hacer el de arriba y el del pie con enlaces a categorías, productos, páginas o direcciones, ordenarlos y volver al de siempre. La tienda pública los pinta y avisa el panel de los enlaces que el público no puede ver.
+- La actividad cuenta en español lo que se hace con facturas, fotos, archivos, descargas, importaciones, temas, páginas y menús, y se puede filtrar por facturas, aspecto, páginas y menús.
+- Migración 12: los menús.
 - Páginas propias de cada tienda: nuevo apartado «Páginas» en el panel para crearlas en blanco o desde un modelo (Sobre nosotros, Envíos y devoluciones, Preguntas frecuentes), escribirlas por bloques, guardarlas, publicarlas, ver sus versiones, recuperar una anterior y borrarlas. Las publicadas salen en el pie de la tienda.
 - La dirección de una página se limpia sola al escribirla.
 - Migración 11: las páginas y sus versiones.

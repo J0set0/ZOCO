@@ -1,5 +1,5 @@
 // Lo que rodea cada página de la tienda: el aviso de envíos, la cabecera con el menú y la cesta, y el pie.
-import type { Categoria, Tienda } from "../lib/api";
+import type { Categoria, EnlaceDeMenu, Tienda } from "../lib/api";
 import { euros, plazo } from "../lib/formato";
 import { ajuste, enlace, type Plantilla } from "../lib/plantilla";
 import { Icono } from "./Iconos";
@@ -14,11 +14,18 @@ export function frasesDeEnvio(t: Tienda): string[] {
   return frases;
 }
 
+/** Los enlaces de un menú propio, listos para pintar: los de fuera se abren aparte y sin dar datos a la otra web. */
+function propios(base: string, enlaces: EnlaceDeMenu[]) {
+  return enlaces.map((e) => (e.url ? { label: e.label, href: e.url, fuera: true } : { label: e.label, href: enlace(base, e.path ?? "/"), fuera: false }));
+}
+const Enlace = ({ m }: { m: { label: string; href: string; fuera: boolean } }) => (m.fuera ? <a href={m.href} target="_blank" rel="noopener noreferrer">{m.label}</a> : <a href={m.href}>{m.label}</a>);
+
 export function Cabecera({ t, p, base, categorias, unidades }: { t: Tienda; p: Plantilla; base: string; categorias: Categoria[]; unidades: number }) {
-  const menu = [
+  // El menú propio de la tienda, si lo tiene; si no, el de siempre: sus categorías con productos y lo que traiga la plantilla.
+  const menu = t.menus?.principal ? propios(base, t.menus.principal) : [
     ...categorias.filter((c) => c.parentId === null && c.productCount > 0).slice(0, 4).map((c) => ({ label: c.name, to: `/coleccion/${c.slug}` })),
     ...p.navigation.main,
-  ];
+  ].map((m) => ({ label: m.label, href: enlace(base, m.to), fuera: false }));
   const aviso = ajuste(p, "anuncio") === true && t.theme?.tokens?.anuncio !== false ? frasesDeEnvio(t) : [];
   return (
     <>
@@ -30,11 +37,11 @@ export function Cabecera({ t, p, base, categorias, unidades }: { t: Tienda; p: P
             <summary aria-label="Abrir el menú"><Icono n="menu" /></summary>
             <nav aria-label="Menú">
               <a href={base}>Inicio</a>
-              {menu.map((m) => <a key={m.to} href={enlace(base, m.to)}>{m.label}</a>)}
+              {menu.map((m, i) => <Enlace key={i} m={m} />)}
               <a href={`${base}/coleccion#buscar`}>Buscar</a>
             </nav>
           </details>
-          <nav className="principal" aria-label="Principal">{menu.map((m) => <a key={m.to} href={enlace(base, m.to)}>{m.label}</a>)}</nav>
+          <nav className="principal" aria-label="Principal">{menu.map((m, i) => <Enlace key={i} m={m} />)}</nav>
         </div>
         {t.theme?.images?.logo ? (
           // eslint-disable-next-line @next/next/no-img-element -- el logo llega del almacén de la tienda con su tamaño
@@ -57,7 +64,8 @@ export function Pie({ t, p, base, categorias }: { t: Tienda; p: Plantilla; base:
   return (
     <footer className="pie">
       <div className="cols">
-        <div><h2>Tienda</h2>{raiz.map((c) => <a key={c.id} href={`${base}/coleccion/${c.slug}`}>{c.name}</a>)}<a href={`${base}/coleccion`}>Toda la colección</a></div>
+        <div><h2>Tienda</h2>{t.menus?.pie ? propios(base, t.menus.pie).map((m, i) => <Enlace key={i} m={m} />)
+          : <>{raiz.map((c) => <a key={c.id} href={`${base}/coleccion/${c.slug}`}>{c.name}</a>)}<a href={`${base}/coleccion`}>Toda la colección</a></>}</div>
         <div><h2>Ayuda</h2>
           {(t.pages ?? []).map((x) => <a key={x.slug} href={`${base}/pagina/${x.slug}`}>{x.title}</a>)}
           <a href={`${base}/cesta`}>Tu cesta</a>

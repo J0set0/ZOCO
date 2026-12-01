@@ -76,6 +76,8 @@ model Organization {
   themes Theme[]
   pages Page[]
   pageVersions PageVersion[]
+  navigationMenus NavigationMenu[]
+  navigationItems NavigationItem[]
   productCategories ProductCategory[]
   products Product[]
   productCategoryLinks ProductCategoryLink[]
@@ -261,6 +263,8 @@ model Store {
   themes Theme[]
   pages Page[]
   pageVersions PageVersion[]
+  navigationMenus NavigationMenu[]
+  navigationItems NavigationItem[]
   productCategories ProductCategory[]
   products Product[]
   productCategoryLinks ProductCategoryLink[]
@@ -338,6 +342,8 @@ model StoreSettings {
   ai             Json     @default("{}")
   /// Prefijo de sus facturas y, si los tiene, datos fiscales propios que sustituyen a los de la organización.
   billing        Json     @default("{}")
+  /// Los enlaces de vista previa dados antes de esta fecha ya no sirven (se anulan todos de golpe).
+  previewsValidFrom DateTime? @map("previews_valid_from") @db.Timestamptz(6)
   updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
@@ -991,6 +997,7 @@ model ProductCategory {
   image Asset? @relation("ProductCategory_image", fields: [imageId, organizationId], references: [id, organizationId], onDelete: Restrict)
   productCategoriesAsParent ProductCategory[] @relation("ProductCategory_parent")
   productCategoryLinks ProductCategoryLink[] @relation("ProductCategoryLink_category")
+  navigationItems NavigationItem[] @relation("NavigationItem_category")
 
   @@unique([storeId, slug])
   @@unique([id, storeId])
@@ -1026,6 +1033,7 @@ model Product {
   productCategoryLinks ProductCategoryLink[] @relation("ProductCategoryLink_product")
   productVariants ProductVariant[] @relation("ProductVariant_product")
   productImages ProductImage[] @relation("ProductImage_product")
+  navigationItems NavigationItem[] @relation("NavigationItem_product")
   productRelationsAsProduct ProductRelation[] @relation("ProductRelation_product")
   productRelationsAsRelatedProduct ProductRelation[] @relation("ProductRelation_relatedProduct")
 
@@ -2230,6 +2238,7 @@ model Page {
   store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
   publishedVersion PageVersion? @relation("Page_publishedVersion", fields: [publishedVersionId, storeId], references: [id, storeId], onDelete: Restrict)
   pageVersions PageVersion[] @relation("PageVersion_page")
+  navigationItems NavigationItem[] @relation("NavigationItem_page")
 
   @@unique([storeId, language, slug])
   @@unique([id, storeId])
@@ -2265,6 +2274,63 @@ model PageVersion {
   @@map("page_versions")
 }
 
+// Fase 2 · Menús de la tienda: el principal y el del pie.
+model NavigationMenu {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  key String
+  name String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  navigationItems NavigationItem[] @relation("NavigationItem_menu")
+
+  @@unique([storeId, key])
+  @@unique([id, storeId])
+  @@index([organizationId])
+  @@map("navigation_menus")
+}
+
+// Fase 2 · Enlaces de cada menú, que pueden ir unos dentro de otros.
+model NavigationItem {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  menuId String @map("menu_id") @db.Uuid
+  parentId String? @map("parent_id") @db.Uuid
+  pageId String? @map("page_id") @db.Uuid
+  productId String? @map("product_id") @db.Uuid
+  categoryId String? @map("category_id") @db.Uuid
+  label String
+  linkKind LinkKind @map("link_kind")
+  url String?
+  position Int @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  menu NavigationMenu @relation("NavigationItem_menu", fields: [menuId, storeId], references: [id, storeId], onDelete: Cascade)
+  parent NavigationItem? @relation("NavigationItem_parent", fields: [parentId, storeId], references: [id, storeId], onDelete: Cascade)
+  page Page? @relation("NavigationItem_page", fields: [pageId, storeId], references: [id, storeId], onDelete: Restrict)
+  product Product? @relation("NavigationItem_product", fields: [productId, storeId], references: [id, storeId], onDelete: Restrict)
+  category ProductCategory? @relation("NavigationItem_category", fields: [categoryId, storeId], references: [id, storeId], onDelete: Restrict)
+  navigationItemsAsParent NavigationItem[] @relation("NavigationItem_parent")
+
+  @@unique([id, storeId])
+  @@index([organizationId])
+  @@index([storeId])
+  @@index([menuId])
+  @@index([parentId])
+  @@index([pageId])
+  @@index([productId])
+  @@index([categoryId])
+  @@map("navigation_items")
+}
+
 enum PageKind {
   home
   product
@@ -2284,4 +2350,13 @@ enum PageStatus {
   published
 
   @@map("page_status")
+}
+
+enum LinkKind {
+  page
+  product
+  category
+  url
+
+  @@map("link_kind")
 }

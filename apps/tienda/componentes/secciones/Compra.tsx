@@ -26,6 +26,7 @@ export async function Pago({ s, c }: { s: Seccion; c: Contexto }) {
     <div className="contenedor">
       <nav className="migas" aria-label="Estás en"><a href={`${c.base}/cesta`}>Tu cesta</a> / <span aria-current="page">Hacer el pedido</span></nav>
       <h1 className="serif titulo-pago">{texto(s.props, "titulo", "Hacer el pedido")}</h1>
+      {c.t.preview ? <p className="aviso-vista" role="note">Vista previa: puedes rellenar el pedido para ver cómo queda, pero no se crea. La tienda aún no está publicada.</p> : null}
       <Formulario t={c.t} cesta={cesta} base={c.base} formasIniciales={formas} />
     </div>
   );

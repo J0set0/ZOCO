@@ -1,0 +1,19 @@
+// El enlace privado de vista previa: guarda su clave en una cookie de esta tienda y lleva a la portada. Si la clave no tiene
+// forma de serlo, ni se guarda; si no vale (caducada, anulada), la tienda sencillamente no aparece.
+import { NextResponse } from "next/server";
+import { CLAVE_DE_VISTA, COOKIE_DE_VISTA, ES_UUID } from "../../../../lib/api";
+
+export async function GET(peticion: Request, { params }: { params: Promise<{ tienda: string; clave: string }> }): Promise<Response> {
+  const { tienda, clave } = await params;
+  if (!ES_UUID.test(tienda) || !CLAVE_DE_VISTA.test(clave) || clave.slice(0, 32) !== tienda.replaceAll("-", "").toLowerCase()) return new NextResponse("Este enlace no vale", { status: 404 });
+  const caduca = parseInt(clave.split(".")[2]!, 36) * 1000;
+  const segundos = Math.floor((caduca - Date.now()) / 1000);
+  if (!(segundos > 0)) return new NextResponse("Este enlace ha caducado", { status: 404 });
+  const destino = new URL(`/${tienda}`, peticion.url);
+  const r = NextResponse.redirect(destino, 303);
+  const segura = peticion.headers.get("x-forwarded-proto") === "https" || process.env.ZOCO_URL_TIENDA?.startsWith("https://") === true;
+  r.cookies.set(`${COOKIE_DE_VISTA}_${tienda.replaceAll("-", "")}`, clave, { httpOnly: true, sameSite: "lax", secure: segura, path: "/", maxAge: Math.min(segundos, 7 * 86_400) });
+  r.headers.set("Cache-Control", "no-store");
+  r.headers.set("Referrer-Policy", "no-referrer");
+  return r;
+}

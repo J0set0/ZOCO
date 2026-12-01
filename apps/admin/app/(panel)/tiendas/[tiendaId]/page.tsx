@@ -15,5 +15,6 @@ export default async function PaginaGeneral({ params }: { params: Promise<{ tien
     leerDatos<EstadoDePublicacion>(`/stores/${datos.tienda.id}/publish`),
   ]);
   return <General tienda={datos.tienda} marca={ajustes?.branding ?? {}} facturacion={{ ...(ajustes?.billing ?? {}), facturas: ajustes?.invoices ?? 0, deLaOrganizacion: org?.billing ?? null }}
-    puedo={datos.puedo} puedoCrear={datos.puedoCrear} gestiona={datos.gestiona} publicacion={publicacion} publica={datos.publica} />;
+    puedo={datos.puedo} puedoCrear={datos.puedoCrear} gestiona={datos.gestiona} publicacion={publicacion} publica={datos.publica} disena={datos.disena}
+    urlTienda={(process.env.ZOCO_URL_TIENDA ?? "http://localhost:3100").replace(/\/$/, "")} />;
 }

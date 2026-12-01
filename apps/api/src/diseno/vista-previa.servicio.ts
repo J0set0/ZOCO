@@ -1,0 +1,44 @@
+// ZOCO · Enlaces privados para ver una tienda en borrador tal como la verá el público, antes de publicarla. No se guardan: van
+// firmados. Anularlos es apuntar desde cuándo valen, y los dados antes dejan de funcionar todos a la vez.
+import { Inject, Injectable } from "@nestjs/common";
+import { CONFIGURACION, type Configuracion } from "../configuracion.js";
+import { contextoDe, type Quien } from "../nucleo/acceso.js";
+import { anotar } from "../nucleo/comun.js";
+import { choca } from "../nucleo/errores.js";
+import { Bd } from "../nucleo/servicios.js";
+import { claveDeVista } from "../nucleo/vista-previa.js";
+import { TiendasServicio } from "../tiendas/tiendas.servicio.js";
+
+export const DIAS_DE_VISTA = 7;
+const enSegundos = (f: Date) => new Date(Math.floor(f.getTime() / 1000) * 1000);
+
+@Injectable()
+export class VistaPreviaServicio {
+  constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio, @Inject(CONFIGURACION) private readonly cfg: Configuracion) {}
+
+  async crear(quien: Quien, tiendaId: string) {
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      const t = await this.tiendas.abrir(tx, quien, tiendaId, true);
+      if (t.status === "published") throw choca("La tienda ya está publicada", "Cualquiera la ve con su dirección: no hace falta un enlace privado.");
+      const ajustes = await tx.storeSettings.findUnique({ where: { storeId: tiendaId }, select: { previewsValidFrom: true } });
+      // Un enlace dado justo después de anular los anteriores tiene que valer: nunca se fecha antes de la anulación.
+      const ahora = enSegundos(new Date()), desde = ajustes?.previewsValidFrom;
+      const emitida = desde && desde > ahora ? desde : ahora;
+      const caduca = new Date(emitida.getTime() + DIAS_DE_VISTA * 86_400_000);
+      const clave = claveDeVista(this.cfg.secreto, tiendaId, emitida, caduca);
+      await anotar(tx, quien, "tienda.vista_previa", "tienda", tiendaId, { caduca: caduca.toISOString() }, tiendaId);
+      return { url: `${this.cfg.urlTienda}/${tiendaId}/vista/${clave}`, expiresAt: caduca.toISOString() };
+    });
+  }
+
+  /** Anula todos los enlaces dados hasta ahora. */
+  async anular(quien: Quien, tiendaId: string) {
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      await this.tiendas.abrir(tx, quien, tiendaId, true);
+      const desde = new Date(enSegundos(new Date()).getTime() + 1000);
+      await tx.storeSettings.upsert({ where: { storeId: tiendaId }, create: { organizationId: quien.organizacionId!, storeId: tiendaId, previewsValidFrom: desde }, update: { previewsValidFrom: desde, updatedAt: new Date() } });
+      await anotar(tx, quien, "tienda.vista_previa.anular", "tienda", tiendaId, {}, tiendaId);
+      return { revokedBefore: desde.toISOString() };
+    });
+  }
+}

@@ -182,6 +182,7 @@ async def recorrido(nav, tienda, ancho, alto):
     # ───── Legales, vacía y lo que no existe ─────
     # Una página propia: enlazada en el pie, con sus apartados, párrafos y lista.
     await pag.goto(T, wait_until="networkidle")
+    comprobar(await pag.locator("header a[href$='/pagina/envios-y-devoluciones']", has_text="Envíos").count() >= 1, "El menú propio de arriba lleva también a la página de envíos", ancho)
     enlace = pag.locator("footer a", has_text="Envíos y devoluciones")
     comprobar(await enlace.count() == 1, "La página propia publicada sale en el pie", ancho)
     await enlace.click(); await pag.wait_for_url(re.compile(r"/pagina/envios-y-devoluciones$")); await pag.wait_for_load_state("networkidle")
@@ -280,6 +281,40 @@ async def plantillas(nav, tienda, panel):
         await ctx.close()
 
 
+async def vista_previa(nav, tienda, panel):
+    """Una tienda retirada se ve con un enlace privado: aviso arriba, productos, cesta, y en el pago se dice que no se compra."""
+    panel.pedir("POST", f"/stores/{tienda}/unpublish")
+    enlace = panel.pedir("POST", f"/stores/{tienda}/preview-links")["url"].replace("http://localhost:3100", BASE)
+    for ancho, alto in ANCHOS:
+        subprocess.run(["redis-cli", "-u", os.environ["ZOCO_PRUEBAS_REDIS_URL"], "flushdb"], stdout=subprocess.DEVNULL)
+        ctx = await nav.new_context(viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
+        pag = await ctx.new_page()
+        T = f"{BASE}/{tienda}"
+        r = await pag.goto(T, wait_until="networkidle")
+        comprobar(r.status == 404, "Retirada, sin enlace la tienda no existe", ancho)
+        await pag.goto(enlace, wait_until="networkidle")
+        comprobar(pag.url.rstrip("/") == T and await pag.locator(".vista-previa").count() == 1 and "Vista previa" in await pag.inner_text(".vista-previa")
+                  and await pag.locator("a.tarjeta").count() >= 1, "Con el enlace se ve la tienda sin publicar, con el aviso de vista previa", ancho)
+        robots = await pag.locator("meta[name=robots]").get_attribute("content")
+        comprobar(robots is not None and "noindex" in robots, "La vista previa no la guardan los buscadores", ancho)
+        await medir(pag, ancho, "vista-previa-portada")
+        await pag.goto(f"{T}/producto/bolso-alba", wait_until="networkidle")
+        comprobar(await pag.locator("img").first.evaluate("i => i.complete && i.naturalWidth > 0"), "En vista previa también se ven las fotos", ancho)
+        await pag.click("form button.boton.ancho"); await pag.wait_for_selector(".resultado .bien")
+        await pag.goto(f"{T}/pago", wait_until="networkidle")
+        comprobar(await pag.locator(".aviso-vista").count() == 1 and "no se crea" in await pag.inner_text(".aviso-vista"), "En el pago de la vista previa se avisa de que el pedido no se crea", ancho)
+        await medir(pag, ancho, "vista-previa-pago")
+        await ctx.close()
+    panel.pedir("DELETE", f"/stores/{tienda}/preview-links")
+    ctx = await nav.new_context(locale="es-ES")
+    pag = await ctx.new_page()
+    await pag.goto(enlace, wait_until="networkidle")
+    r = await pag.goto(f"{BASE}/{tienda}", wait_until="networkidle")
+    comprobar(r.status == 404, "Anulados los enlaces, la tienda sin publicar ya no se ve ni con el enlace", 1440)
+    await ctx.close()
+    panel.pedir("POST", f"/stores/{tienda}/publish")
+
+
 async def main():
     async with async_playwright() as p:
         nav = await p.chromium.launch()
@@ -294,6 +329,7 @@ async def main():
             await recorrido(nav, tienda, ancho, alto)
         if os.environ.get("ZOCO_SOLO_LUJO") != "1":
             await plantillas(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
+        await vista_previa(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         await nav.close()
     for ancho, nombre, lista in fallos:
         print(f"\n[{ancho}px · {nombre}]")
