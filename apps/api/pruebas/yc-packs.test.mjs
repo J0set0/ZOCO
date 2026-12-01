@@ -126,6 +126,37 @@ test("en la tienda: dice lo que lleva y quedan tantos como salgan de lo que llev
   assert.deepEqual([await libres(d.bolso), await libres(d.cartera)], [{ hay: 5, apartado: 0 }, { hay: 7, apartado: 0 }]);
 });
 
+test("cada paquete que sale de un pedido de la tienda se avisa por correo una vez, y si va en partes lo dice", async () => {
+  const { CarritoServicio } = await import("../dist/escaparate/carrito.servicio.js");
+  const carrito = e.api.get(CarritoServicio);
+  // El paquete del pack de la prueba anterior, que salió entero.
+  assert.equal(await carrito.avisarEnvios(), 1);
+  let aviso = e.correos.at(-1);
+  assert.match(aviso.asunto, /^Tu pedido #\d+ en Casa Albar ha salido$/);
+  assert.match(aviso.texto, /ha salido con Correos\. Va:\n\n1 × Pack regalo\n/);
+  assert.doesNotMatch(aviso.texto, /otro paquete/);
+
+  const r = await comprar(d.bolso, 2);
+  assert.equal(r.status, 201, r.texto);
+  const id = (await ok(a.nav.get(d.T + "/orders?limit=10"))).data.find((p) => p.name === r.datos.order.name).id;
+  const linea = (await ok(a.nav.get(`${d.T}/orders/${id}`))).items[0].id;
+  await ok(a.nav.post(`${d.T}/orders/${id}/shipments`, { carrier: "SEUR", trackingNumber: "SE123", trackingUrl: "https://seur.example/SE123", items: [{ orderItemId: linea, quantity: 1 }] }));
+  assert.equal(await carrito.avisarEnvios(), 1);
+  aviso = e.correos.at(-1);
+  assert.deepEqual([aviso.para, aviso.asunto], ["lucia@ejemplo.es", `Ha salido una parte de tu pedido ${r.datos.order.name} en Casa Albar`]);
+  assert.match(aviso.texto, /con SEUR\. En este paquete va:\n\n1 × Bolso Alba\n/);
+  assert.match(aviso.texto, /Número de seguimiento: SE123\.\nPuedes seguir el paquete aquí:\nhttps:\/\/seur\.example\/SE123/);
+  assert.match(aviso.texto, /Lo demás irá en otro paquete/);
+  await ok(a.nav.post(`${d.T}/orders/${id}/shipments`, { carrier: "SEUR" }));
+  assert.equal(await carrito.avisarEnvios(), 1);
+  assert.doesNotMatch(e.correos.at(-1).texto, /otro paquete/, "el último paquete ya no dice que falta otro");
+  assert.equal(await carrito.avisarEnvios(), 0, "no se repite");
+  // Los pedidos hechos a mano en el panel no avisan.
+  const manual = await ok(a.nav.post(d.T + "/orders", { email: "taller@ejemplo.es", items: [{ variantId: d.bolso, quantity: 1 }] }));
+  await ok(a.nav.post(`${d.T}/orders/${manual.id}/shipments`, {}));
+  assert.equal(await carrito.avisarEnvios(), 0);
+});
+
 test("si algo de lo que lleva deja de venderse, el pack tampoco se vende; cancelar suelta lo apartado", async () => {
   await ok(pack([{ variantId: d.bolso, quantity: 1 }, { variantId: d.cartera, quantity: 1 }]));
   let r = await comprar(d.varPack, 2);

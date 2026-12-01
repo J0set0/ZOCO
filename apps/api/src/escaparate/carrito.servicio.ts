@@ -41,10 +41,14 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
   constructor(private readonly escaparate: EscaparateServicio, private readonly pedidos: PedidosServicio, private readonly idempotencia: Idempotencia,
     private readonly correo: Correo, @Inject(CONFIGURACION) private readonly cfg: Configuracion, private readonly descuentos: DescuentosServicio, private readonly bd: Bd) {}
 
-  // Cada minuto se avisa por correo de los pagos que han llegado (con tarjeta, desde el banco o confirmados a mano en el panel).
+  // Cada minuto se avisa por correo de los pagos que han llegado (con tarjeta, desde el banco o confirmados a mano en el panel)
+  // y de los paquetes que han salido.
   onApplicationBootstrap() {
     if (process.env.ZOCO_SIN_BARRIDO === "1") return;
-    this.reloj = setInterval(() => void this.avisarCobros().catch((e: unknown) => this.registro.error(`El aviso de pagos recibidos ha fallado: ${String(e)}`)), 60_000);
+    this.reloj = setInterval(() => {
+      void this.avisarCobros().catch((e: unknown) => this.registro.error(`El aviso de pagos recibidos ha fallado: ${String(e)}`));
+      void this.avisarEnvios().catch((e: unknown) => this.registro.error(`El aviso de paquetes que han salido ha fallado: ${String(e)}`));
+    }, 60_000);
     this.reloj.unref();
   }
   onApplicationShutdown() { if (this.reloj) clearInterval(this.reloj); }
@@ -74,6 +78,60 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
       }
     }
     return mandados;
+  }
+
+  /** Manda «Tu pedido ha salido» por cada paquete de un pedido de la tienda, una sola vez, como los avisos de pago. Devuelve cuántos ha mandado. */
+  async avisarEnvios(desde = new Date(Date.now() - 2 * 86_400_000)): Promise<number> {
+    const filas = await this.bd.cliente.$queryRaw<{ organization_id: string; store_id: string; shipment_id: string }[]>`SELECT * FROM envios_por_avisar(${desde})`;
+    let mandados = 0;
+    for (const f of filas) {
+      const mensaje = await this.bd.con({ organizationId: f.organization_id }, async (tx) => {
+        const apuntado = await tx.$queryRaw<{ id: string }[]>`UPDATE shipments SET notified_at = now() WHERE id = ${f.shipment_id}::uuid AND notified_at IS NULL RETURNING id`;
+        if (!apuntado.length) return null;
+        const t = await tx.store.findFirst({ where: { id: f.store_id }, select: { id: true, organizationId: true, name: true, slug: true, kind: true, country: true, defaultLanguage: true, defaultCurrency: true, pricesIncludeTax: true, timezone: true } });
+        if (!t) return null;
+        return this.correoDelEnvio(tx, t as Tienda, f.shipment_id);
+      });
+      if (!mensaje) continue;
+      try {
+        await this.correo.enviar(mensaje);
+        mandados++;
+      } catch (e) {
+        this.registro.warn(`No se pudo mandar el aviso del paquete ${f.shipment_id}: ${String(e)}`);
+        await this.bd.con({ organizationId: f.organization_id }, (tx) => tx.shipment.update({ where: { id: f.shipment_id }, data: { notifiedAt: null } }));
+      }
+    }
+    return mandados;
+  }
+
+  /** El correo de un paquete que ha salido: qué lleva, con quién va y cómo seguirlo. Si el pedido va en varios paquetes, lo dice. */
+  private async correoDelEnvio(tx: Tx, t: Tienda, envioId: string): Promise<Mensaje> {
+    const e = await tx.shipment.findFirstOrThrow({ where: { id: envioId }, select: { orderId: true, createdAt: true, carrier: true, trackingNumber: true, trackingUrl: true,
+      shipmentItems: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { quantity: true, orderItem: { select: { productTitle: true, variantTitle: true } } } } } });
+    const p = await this.verPedido(tx, t, e.orderId);
+    const ajustes = await tx.storeSettings.findUnique({ where: { storeId: t.id }, select: { branding: true } });
+    const marca = (ajustes?.branding ?? {}) as { displayName?: string; supportEmail?: string };
+    const nombre = marca.displayName || t.name;
+    const quien = (p.billingAddress ?? p.shippingAddress)?.name.split(/\s+/)[0];
+    const enviables = p.items.filter((l) => l.delivery === "shipped").reduce((n, l) => n + l.quantity, 0);
+    const enEste = e.shipmentItems.reduce((n, x) => n + x.quantity, 0);
+    // Lo que había salido hasta este paquete (incluido): si no es todo, falta otro.
+    const hastaAqui = await tx.shipmentItem.aggregate({ where: { shipment: { orderId: e.orderId, createdAt: { lte: e.createdAt } } }, _sum: { quantity: true } });
+    const falta = enviables - (hastaAqui._sum.quantity ?? 0) > 0;
+    const parte = falta || enEste < enviables, con = e.carrier ? ` con ${e.carrier}` : "";
+    const texto = [
+      quien ? `Hola, ${quien}:` : "Hola:", "",
+      parte ? `Ha salido una parte de tu pedido ${p.name} en ${nombre}${con}. En este paquete va:` : `Tu pedido ${p.name} en ${nombre} ha salido${con}. Va:`, "",
+      ...e.shipmentItems.map((x) => `${x.quantity} × ${x.orderItem.productTitle}${x.orderItem.variantTitle ? ` (${x.orderItem.variantTitle})` : ""}`), "",
+      ...(e.trackingNumber ? [`Número de seguimiento: ${e.trackingNumber}.`] : []),
+      ...(e.trackingUrl ? ["Puedes seguir el paquete aquí:", e.trackingUrl] : []),
+      ...(e.trackingNumber || e.trackingUrl ? [""] : []),
+      ...(falta ? ["Lo demás irá en otro paquete, y te avisaremos cuando salga.", ""] : []),
+      ...(marca.supportEmail ? [`Si tienes cualquier duda, responde a este correo o escríbenos a ${marca.supportEmail}.`, ""] : []),
+      nombre,
+    ].join("\n");
+    return { para: p.email, asunto: parte ? `Ha salido una parte de tu pedido ${p.name} en ${nombre}` : `Tu pedido ${p.name} en ${nombre} ha salido`, texto,
+      ...(marca.supportEmail ? { responderA: marca.supportEmail } : {}) };
   }
 
   /** El correo de «pago recibido»: cuánto, y lo que viene ahora (se prepara el envío, o ya se puede descargar). */

@@ -24,9 +24,10 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 - **Si algo deja de venderse**, el pack tampoco se vende, y el panel dice qué es lo que falla.
 - **En la tienda**, la ficha del pack tiene «Lo que lleva», y el pedido dice lo que lleva cada pack. En el panel, el pedido y la lista de productos también lo dicen.
 - **Correo «Pago recibido».** Cuando un pedido de la tienda queda cobrado (con tarjeta, desde el banco o al confirmar tú la transferencia), quien compró recibe un correo con lo que ha pagado y lo que viene ahora. Sale una sola vez; los pedidos que haces a mano en el panel no lo mandan.
+- **Correo «Tu pedido ha salido».** Por cada paquete: lo que lleva, el transportista, el número y el enlace de seguimiento si los pones al darle salida, y si falta otro paquete. Sale una sola vez por paquete.
 - **De paso:** el cupón puesto en un carrito queda atado a su tienda en la base de datos, con su índice. Lo destapó la prueba del diseño al rehacerlo.
 
-**Pruebas:** 334 de 334 superadas (3 nuevas de packs, 1 del correo de pago y 1 cambiada de la base de datos). **Recorrido de la tienda:** 350 comprobaciones y 349 vistas, sin fallos, viendo y comprando un pack en dos anchos. **Recorrido del panel:** 1.480 comprobaciones y 1.305 vistas, sin fallos, convirtiendo un producto en pack (con sus errores) en los cinco anchos.
+**Pruebas:** 335 de 335 superadas (3 nuevas de packs, 2 de los correos de pago y de paquete, y 1 cambiada de la base de datos). **Recorrido de la tienda:** 350 comprobaciones y 349 vistas, sin fallos, viendo y comprando un pack en dos anchos. **Recorrido del panel:** 1.480 comprobaciones y 1.305 vistas, sin fallos, convirtiendo un producto en pack (con sus errores) en los cinco anchos.
 
 ## Entrega 2.6 (por dentro) · 1 de diciembre de 2026 · Constructor visual, sin la pantalla todavía
 

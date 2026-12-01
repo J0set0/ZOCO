@@ -2100,6 +2100,8 @@ model Shipment {
   status ShipmentStatus @default(pending)
   shippedAt DateTime? @map("shipped_at") @db.Timestamptz(6)
   deliveredAt DateTime? @map("delivered_at") @db.Timestamptz(6)
+  /// Cuándo se avisó a quien compró de que este paquete había salido (el correo sale una sola vez).
+  notifiedAt DateTime? @map("notified_at") @db.Timestamptz(6)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 

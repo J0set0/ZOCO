@@ -210,6 +210,7 @@ Cada decisión importante se anota aquí con su motivo.
 | 204 | 1 dic 2026 | Si algo de lo que lleva un pack se archiva o se borra, el pack deja de venderse (en la tienda sale agotado y el panel dice qué es lo que falla) | Antes que vender un pack que no se puede servir |
 | 205 | 1 dic 2026 | Un pack no se compra a un proveedor ni se le ponen existencias, ni a mano ni al importar: se compra y se cuenta lo que lleva | Para que no haya dos cuentas del mismo género |
 | 206 | 1 dic 2026 | Cuando un pedido de la tienda queda cobrado (con tarjeta, desde el banco o confirmando a mano la transferencia o el contra reembolso), quien compró recibe un correo «Pago recibido», una sola vez, en el minuto siguiente. Dice cuánto ha pagado y lo que viene ahora (se prepara el envío, o ya puede descargar). Los pedidos hechos a mano en el panel no lo mandan | Hasta ahora nadie confirmaba el pago al cliente. Sale de un aviso periódico y no del propio cobro para que un fallo del correo no estropee el cobro: si no sale, se vuelve a intentar |
+| 207 | 1 dic 2026 | Cada paquete que sale de un pedido de la tienda se avisa por correo a quien compró, una sola vez: qué lleva, con quién va, su número y su enlace de seguimiento si los hay, y si falta otro paquete. Los pedidos hechos a mano en el panel no lo mandan | Es lo que espera quien compra por internet. El seguimiento que se apunte después se ve en la página del pedido |
 
 ## Decisiones pendientes de quien dirige
 

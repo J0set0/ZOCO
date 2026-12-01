@@ -14,6 +14,8 @@
 - Packs de productos: en la ficha de un producto, «Convertir en pack» y elegir lo que lleva (y cuántas de cada cosa). El pack no tiene existencias propias: se vende mientras quede de lo que lleva, y al venderlo se aparta y sale lo que lleva. La tienda enseña «Lo que lleva» en su ficha y en el pedido; el panel, en el pedido y en la lista de productos.
 - Correo «Pago recibido»: cuando un pedido de la tienda queda cobrado, quien compró recibe un correo con lo que ha pagado y lo que viene ahora. Sale una sola vez.
 - Migración 20: cuándo se avisó del pago de cada pedido.
+- Correo «Tu pedido ha salido»: por cada paquete de un pedido de la tienda, con lo que lleva, el transportista y el seguimiento; si el pedido va en varios paquetes, lo dice.
+- Migración 21: cuándo se avisó de cada paquete.
 - Migración 19: los packs, lo que llevaba cada pack vendido y el cupón del carrito atado a su tienda.
 - En «Mi cuenta» de la tienda, un pedido con tarjeta o banco que se quedó sin pagar se puede pagar ahí mismo con «Pagar ahora», y al volver de pagar se vuelve al pedido en la cuenta.
 

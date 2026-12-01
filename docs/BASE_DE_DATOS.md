@@ -130,6 +130,11 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 - `orders.paid_notice_sent_at`: cuándo se avisó a quien compró de que su pago había llegado. Así el correo sale una sola vez.
 - `cobros_por_avisar(desde)`: dice qué pedidos de la tienda están cobrados y sin avisar (de qué organización y tienda son, y su número interno; nada más). Como el barrido de pedidos sin pagar, el aviso no es de ninguna organización; después, cada correo se prepara dentro de la organización del pedido.
 
+## Migración 21 · Aviso de paquete que ha salido
+
+- `shipments.notified_at`: cuándo se avisó a quien compró de que ese paquete había salido. El correo sale una vez por paquete.
+- `envios_por_avisar(desde)`: dice qué paquetes de pedidos de la tienda han salido y no se han avisado, igual que `cobros_por_avisar`.
+
 ## Diseño de las fases 1 a 3
 
 El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 11 de fuera del diseño (las 10 del principio y los códigos de entrada de los clientes) suman 98. Las 61 de la fase 1 ya están en la base de datos real (migración 3). Las 26 de las fases 2 y 3 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.
