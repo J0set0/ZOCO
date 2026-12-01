@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Icono } from "../../../../../componentes/Icono";
-import { Hoja } from "../../../../../componentes/Interactivas";
+import { avisar, Hoja } from "../../../../../componentes/Interactivas";
 import { errorDe, pedir, textoDe } from "../../../../../componentes/pedir";
 import { Alerta, Campo, Fila, Pildora, Seleccion, Tarjeta, Vacio } from "../../../../../componentes/piezas";
 import type { Tienda } from "../../../../../componentes/tiendas";
@@ -24,7 +24,7 @@ export function Paginas({ tienda: t, paginas, puedo }: { tienda: Tienda; paginas
     e.preventDefault();
     const title = String(new FormData(e.currentTarget).get("title")).trim();
     const content = { sections: modelo.bloques.map((titulo) => ({ type: "texto", props: { ...(titulo ? { titulo } : {}), texto: "" } })) };
-    void accion.hacer(() => pedir<Pagina>("POST", `/stores/${t.id}/pages`, { title, content }), "Página creada", (p) => router.push(`/tiendas/${t.id}/paginas/${p.id}`));
+    void accion.hacer(() => pedir<Pagina>("POST", `/stores/${t.id}/pages`, { title, content }), undefined, (p) => { avisar("Página creada", { sigue: true }); router.push(`/tiendas/${t.id}/paginas/${p.id}`); });
   }
 
   return (

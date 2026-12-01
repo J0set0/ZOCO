@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { aFecha } from "../../../../../componentes/formato";
 import { Icono } from "../../../../../componentes/Icono";
-import { Hoja } from "../../../../../componentes/Interactivas";
+import { avisar, Hoja } from "../../../../../componentes/Interactivas";
 import { errorDe, pedir, textoDe } from "../../../../../componentes/pedir";
 import { Alerta, Campo, Pildora, Seleccion, Tarjeta } from "../../../../../componentes/piezas";
 import { useAccion } from "../../../../../componentes/usarAccion";
@@ -51,10 +51,11 @@ export function Formulario({ tiendaId, d, puedo, productos, categorias }: { tien
       productIds: tipo !== "free_shipping" && aQue === "productos" ? ids(productos) : [], categoryIds: tipo !== "free_shipping" && aQue === "categorias" ? ids(categorias) : [],
     };
     void guardar.hacer(() => (d ? pedir<Descuento>("PATCH", `/stores/${tiendaId}/discounts/${d.id}`, cuerpo) : pedir<Descuento>("POST", `/stores/${tiendaId}/discounts`, cuerpo)),
-      d ? "Descuento guardado" : "Descuento creado", (nuevo) => { if (!d) router.push(`/productos/descuentos/${nuevo.id}?tienda=${tiendaId}`); });
+      d ? "Descuento guardado" : undefined, (nuevo) => { if (!d) { avisar("Descuento creado", { sigue: true }); router.push(`/productos/descuentos/${nuevo.id}?tienda=${tiendaId}`); } });
   }
   const pausar = (activo: boolean) => d && void pausa.hacer(() => pedir("PATCH", `/stores/${tiendaId}/discounts/${d.id}`, { isEnabled: activo }), activo ? "Descuento activado" : "Descuento pausado");
-  const quitar = () => d && void borrar.hacer(() => pedir("DELETE", `/stores/${tiendaId}/discounts/${d.id}`), "Descuento borrado", () => router.push(volver));
+  // El aviso sigue al cambiar de pantalla: se vuelve a la lista justo después de borrar.
+  const quitar = () => d && void borrar.hacer(() => pedir("DELETE", `/stores/${tiendaId}/discounts/${d.id}`), undefined, () => { avisar("Descuento borrado", { sigue: true }); router.push(volver); });
   const general = guardar.problema && !guardar.problema.errors?.length ? textoDe(guardar.problema) : null;
 
   return (

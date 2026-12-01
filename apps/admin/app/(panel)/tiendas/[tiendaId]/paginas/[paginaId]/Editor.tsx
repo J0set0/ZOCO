@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { aFechaYHora } from "../../../../../../componentes/formato";
 import { Icono } from "../../../../../../componentes/Icono";
-import { Hoja } from "../../../../../../componentes/Interactivas";
+import { avisar, Hoja } from "../../../../../../componentes/Interactivas";
 import { errorDe, pedir, textoDe } from "../../../../../../componentes/pedir";
 import { Alerta, Campo, Fila, Pildora, Tarjeta } from "../../../../../../componentes/piezas";
 import { Area } from "../../../../../../componentes/campos";
@@ -40,7 +40,7 @@ export function Editor({ tienda: t, pagina: p, versiones, puedo, urlTienda }: { 
       (nueva) => { poner("title", nueva.title); poner("slug", nueva.slug); poner("seoTitle", nueva.seoTitle); poner("seoDescription", nueva.seoDescription); });
   }
   const estado = (status: "published" | "draft") => void publicar.hacer(() => pedir("PATCH", `/stores/${t.id}/pages/${p.id}`, { status }), status === "published" ? "Página publicada" : "Página retirada");
-  const borrar = () => void otra.hacer(() => pedir("DELETE", `/stores/${t.id}/pages/${p.id}`), "Página borrada", () => router.push(`/tiendas/${t.id}/paginas`));
+  const borrar = () => void otra.hacer(() => pedir("DELETE", `/stores/${t.id}/pages/${p.id}`), undefined, () => { avisar("Página borrada", { sigue: true }); router.push(`/tiendas/${t.id}/paginas`); });
   const recuperar = () => aRecuperar && void otra.hacer(() => pedir<Pagina>("POST", `/stores/${t.id}/pages/${p.id}/versions/${aRecuperar.id}/restore`), `Recuperada la versión ${aRecuperar.version}`, (nueva) => { setBloques(nueva.content?.sections ?? []); setHoja(null); });
 
   return (
