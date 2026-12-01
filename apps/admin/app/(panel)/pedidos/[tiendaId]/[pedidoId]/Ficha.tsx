@@ -105,13 +105,14 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
               {p.items.map((l) => (
                 <Fila key={l.id} plana larga titulo={<>{nombreDeLinea(l)} · <span className="num">{aEuros(l.total, p.currency)}</span></>}
                   detalle={<>
-                    {[l.sku ? `Ref. ${l.sku}` : "", `${l.quantity.toLocaleString("es-ES")} × ${aEuros(l.unitPrice, p.currency)}`, Number(l.taxRate) > 0 ? `impuesto del ${aPorcentaje(l.taxRate)}` : "sin impuesto"].filter(Boolean).join(" · ")}
+                    {[l.sku ? `Ref. ${l.sku}` : "", `${l.quantity.toLocaleString("es-ES")} × ${aEuros(l.unitPrice, p.currency)}`, Number(l.discountAmount ?? 0) > 0 ? `descuento de ${aEuros(l.discountAmount!, p.currency)}` : "", Number(l.taxRate) > 0 ? `impuesto del ${aPorcentaje(l.taxRate)}` : "sin impuesto"].filter(Boolean).join(" · ")}
                     {cancelado ? null : <span className="extra">{l.delivery === "download" ? <Pildora>Se descarga</Pildora> : l.shipped > 0 ? <>{l.returned < l.shipped ? <Pildora tono={l.shipped < l.quantity ? "info" : "bien"}>{l.shipped < l.quantity ? `Han salido ${l.shipped} de ${l.quantity}` : "Ha salido del almacén"}</Pildora> : null}{l.returned > 0 ? <Pildora tono="aviso">{l.returned === l.quantity ? "Devuelto" : `Devueltas ${l.returned} de ${l.quantity}`}</Pildora> : null}</> : l.reserved.length > 0 ? <Pildora tono="info">{`Apartadas en ${l.reserved.map((r) => (l.reserved.length > 1 ? `${r.warehouseName} (${r.quantity})` : r.warehouseName)).join(" y ")}`}</Pildora> : <Pildora>Sin control de existencias</Pildora>}</span>}
                   </>} />
               ))}
             </ul>
             <dl className="dl" style={{ marginTop: "var(--e4)", marginBottom: 0 }}>
               <dt>{p.pricesIncludeTax ? "Productos, impuestos incluidos" : "Productos, sin impuestos"}</dt><dd className="num">{aEuros(p.subtotal, p.currency)}</dd>
+              {Number(p.discountTotal) > 0 || p.discount ? <><dt>{`Descuento${p.discount ? `: ${p.discount.name}${p.discount.code ? ` (${p.discount.code})` : ""}` : ""}`}</dt><dd className="num">{Number(p.discountTotal) > 0 ? `−${aEuros(p.discountTotal, p.currency)}` : "Envío gratis"}</dd></> : null}
               {p.shippingMethodName ? <><dt>{`Envío: ${p.shippingMethodName}`}</dt><dd className="num">{Number(p.shippingTotal) > 0 ? aEuros(p.shippingTotal, p.currency) : "Gratis"}</dd></> : null}
               <dt>{p.pricesIncludeTax ? "De todo ello, impuestos" : "Impuestos"}</dt><dd className="num">{aEuros(p.taxTotal, p.currency)}</dd>
               <dt>Total</dt><dd className="num"><b id="total-pedido">{importe}</b></dd>

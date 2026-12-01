@@ -8,7 +8,7 @@ export interface PedidoEnLista {
   currency: string; pricesIncludeTax: boolean; subtotal: string; discountTotal: string; shippingTotal: string; taxTotal: string; total: string; customerNote: string | null; shippingMethodName: string | null; source: string;
   placedAt: string; paidAt: string | null; cancelledAt: string | null; cancelReason: string | null; units: number;
 }
-export interface LineaDePedido { id: string; variantId: string | null; productTitle: string; variantTitle: string | null; sku: string | null; delivery: "shipped" | "download"; quantity: number; unitPrice: string; taxRate: string; taxAmount: string; total: string; returned: number; shipped: number; reserved: { warehouseName: string; quantity: number }[] }
+export interface LineaDePedido { id: string; variantId: string | null; productTitle: string; variantTitle: string | null; sku: string | null; delivery: "shipped" | "download"; quantity: number; unitPrice: string; taxRate: string; taxAmount: string; total: string; discountAmount?: string; returned: number; shipped: number; reserved: { warehouseName: string; quantity: number }[] }
 export interface DireccionDePedido { name: string; company: string | null; taxId: string | null; line1: string; line2: string | null; city: string; region: string | null; postalCode: string; country: string; phone: string | null }
 export interface Cobro { id: string; provider: string; status: "pending" | "authorized" | "captured" | "failed" | "cancelled"; amount: string; currency: string; capturedAt: string | null; createdAt: string; methodName: string; refunds: { amount: string; reason: string | null; createdAt: string }[] }
 export interface Envio { id: string; carrier: string | null; trackingNumber: string | null; trackingUrl: string | null; status: "pending" | "shipped" | "in_transit" | "delivered" | "failed" | "returned"; shippedAt: string | null; deliveredAt: string | null;
@@ -19,7 +19,8 @@ export const ESTADOS_DE_ENVIO: Record<Envio["status"], { nombre: string; tono: T
   failed: { nombre: "Sin entregar", tono: "error" }, returned: { nombre: "Devuelto", tono: "" },
 };
 export interface Pedido extends Omit<PedidoEnLista, "units"> { items: LineaDePedido[]; shippingAddress: DireccionDePedido | null; billingAddress: DireccionDePedido | null; payments: Cobro[] | null; shipments: Envio[]; returns: Devolucion[];
-  invoices: FacturaCorta[]; invoicing: { ready: boolean; missing: string[]; ownData: boolean } | null; downloads: Descarga[] }
+  invoices: FacturaCorta[]; invoicing: { ready: boolean; missing: string[]; ownData: boolean } | null; downloads: Descarga[];
+  discount?: { id: string; name: string; code: string | null; saved: string } | null }
 /** Un enlace de descarga de un producto digital comprado. */
 export interface Descarga { id: string; orderItemId: string; title: string; fileName: string; downloads: number; downloadLimit: number | null; expiresAt: string | null; revokedAt: string | null; createdAt: string; status: "active" | "expired" | "used_up" | "revoked" }
 export const ESTADOS_DE_DESCARGA: Record<Descarga["status"], { nombre: string; tono: Tono }> = {

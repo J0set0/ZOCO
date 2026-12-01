@@ -72,10 +72,11 @@ export class PedidosServicio {
   private async entero(tx: Tx, tiendaId: string, id: string, quien?: Quien) {
     const p = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: PEDIDO });
     if (!p) throw noEncontrado("Ese pedido");
-    const [lineas, direcciones, pagos, apartado, envios, devoluciones, facturacion, descargas] = await Promise.all([
-      tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, variantId: true, productTitle: true, variantTitle: true, sku: true, delivery: true, quantity: true, unitPrice: true, taxRate: true, taxAmount: true, total: true } }),
+    const [lineas, direcciones, pagos, canje, apartado, envios, devoluciones, facturacion, descargas] = await Promise.all([
+      tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, variantId: true, productTitle: true, variantTitle: true, sku: true, delivery: true, quantity: true, unitPrice: true, taxRate: true, taxAmount: true, total: true, discountAmount: true } }),
       tx.orderAddress.findMany({ where: { orderId: id }, select: { kind: true, name: true, company: true, taxId: true, line1: true, line2: true, city: true, region: true, postalCode: true, country: true, phone: true } }),
       tx.payment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: PAGO }),
+      tx.discountRedemption.findFirst({ where: { orderId: id }, select: { amount: true, discount: { select: { id: true, name: true } }, coupon: { select: { code: true } } } }),
       tx.stockReservation.findMany({ where: { orderId: id, status: "active" }, select: { variantId: true, quantity: true, warehouse: { select: { name: true } } } }),
       tx.shipment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: ENVIO }),
       tx.return.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, status: true, reason: true, receivedAt: true, returnItems: { select: { orderItemId: true, quantity: true, restock: true } }, refunds: { where: { status: "succeeded" }, select: { amount: true } } } }),
@@ -84,8 +85,10 @@ export class PedidosServicio {
     ]);
     const devuelto = (linea: string) => devoluciones.reduce((n, d) => n + d.returnItems.filter((x) => x.orderItemId === linea).reduce((m, x) => m + x.quantity, 0), 0);
     const direccion = (clase: "shipping" | "billing") => { const d = direcciones.find((x) => x.kind === clase); if (!d) return null; const { kind: _clase, ...resto } = d; return resto; };
-    return { ...this.ver(p), items: lineas.map(({ unitPrice, taxRate, taxAmount, total, ...l }) => ({ ...l, unitPrice: unitPrice.toFixed(2), taxRate: taxRate.toFixed(4), taxAmount: taxAmount.toFixed(2), total: total.toFixed(2),
+    return { ...this.ver(p), items: lineas.map(({ unitPrice, taxRate, taxAmount, total, discountAmount, ...l }) => ({ ...l, unitPrice: unitPrice.toFixed(2), taxRate: taxRate.toFixed(4), taxAmount: taxAmount.toFixed(2), total: total.toFixed(2), discountAmount: discountAmount.toFixed(2),
         returned: devuelto(l.id), shipped: envios.reduce((n, e) => n + e.shipmentItems.filter((x) => x.orderItemId === l.id).reduce((m, x) => m + x.quantity, 0), 0), reserved: apartado.filter((a) => a.variantId === l.variantId).map((a) => ({ warehouseName: a.warehouse.name, quantity: a.quantity })) })),
+      // El descuento que usó (si lo usó): cuál, con qué cupón y cuánto ahorró en total (con el envío si lo regalaba).
+      discount: canje ? { id: canje.discount.id, name: canje.discount.name, code: canje.coupon?.code ?? null, saved: canje.amount.toFixed(2) } : null,
       shippingAddress: direccion("shipping"), billingAddress: direccion("billing"), payments: pagos.map((g) => this.verPago(g)),
       shipments: envios.map(({ warehouse, shipmentItems, ...e }) => ({ ...e, warehouseName: warehouse?.name ?? null, items: shipmentItems })),
       returns: devoluciones.map(({ returnItems, refunds, ...d }) => ({ ...d, items: returnItems, refunded: refunds.length ? euros(refunds.reduce((n, x) => n + centimos(x.amount), 0)) : null })), downloads: descargas, ...facturacion };
@@ -194,7 +197,7 @@ export class PedidosServicio {
       if (como.descuento) {
         const categorias = await this.descuentos.categoriasDe(tx, tiendaId, [...new Set(lineas.map((l) => l.v.product.id))]);
         rebaja = await this.descuentos.paraPedido(tx, tiendaId, como.descuento,
-          lineas.map((l) => ({ clave: String(l.i), producto: l.v.product.id, categorias: categorias.get(l.v.product.id) ?? [], importe: l.total })), datos.customerId ?? null);
+          lineas.map((l) => ({ clave: String(l.i), producto: l.v.product.id, categorias: categorias.get(l.v.product.id) ?? [], importe: l.total, cantidad: l.cantidad })), datos.customerId ?? null);
         for (const l of lineas) {
           const d = rebaja.porLinea.get(String(l.i)) ?? 0;
           if (!d) continue;

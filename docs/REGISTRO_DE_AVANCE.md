@@ -18,17 +18,16 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 **Qué funciona**
 
-- **En el panel.** Nuevo apartado «Descuentos» en el catálogo: crear un descuento de porcentaje, de importe fijo o de envío gratis; con un código de cupón o que se aplique solo; a todo el pedido o a unas categorías (con las que tienen dentro) o productos; con pedido mínimo, fechas, usos en total y por cliente. Pausar, activar y borrar. La lista dice qué rebaja, cómo se aplica, cuánto se ha usado y en qué está (activo, pausado, programado, caducado o agotado).
+- **En el panel.** Nuevo apartado «Descuentos» en el catálogo: crear un descuento de porcentaje, de importe fijo, de «lleva X y paga Y» (como un 3x2) o de envío gratis; con un código de cupón o que se aplique solo; a todo el pedido o a unas categorías (con las que tienen dentro) o productos; con pedido mínimo, fechas, usos en total y por cliente. Pausar, activar y borrar. La lista dice qué rebaja, cómo se aplica, cuánto se ha usado y en qué está (activo, pausado, programado, caducado o agotado).
 - **En la tienda.** Campo para el código en la cesta, con el motivo si no vale. El descuento sale en la cesta, en el pago, en la página del pedido y en el correo.
 - **Las cuentas.** El descuento se reparte al céntimo entre las líneas a las que se aplica, el impuesto se calcula sobre lo que se paga y la factura lleva la base ya rebajada. Dos compras a la vez con un cupón de un solo uso: solo una lo consigue, la otra se avisa sin crear nada.
 
-**Pruebas:** 306 de 306 superadas (7 nuevas de descuentos). **Recorrido del panel:** 1.365 comprobaciones y 1.240 vistas, sin fallos. **Recorrido de la tienda:** 264 comprobaciones y 308 vistas, sin fallos, comprando con cupón en los cinco anchos.
+**Pruebas:** 308 de 308 superadas (9 nuevas de descuentos). **Recorrido del panel:** 1.375 comprobaciones y 1.240 vistas, sin fallos. **Recorrido de la tienda:** 264 comprobaciones y 308 vistas, sin fallos, comprando con cupón en los cinco anchos.
 
 **Decisión que he tomado yo y puedes cambiar:** he adelantado los descuentos (2.8) al constructor visual (2.6), que prefiero hacer contigo delante (decisión 167).
 
 **Límites conocidos**
 
-- «Lleva X y paga Y» aún no está.
 - Un solo descuento por pedido (no se suman).
 - Un pedido cancelado no devuelve el uso del cupón.
 

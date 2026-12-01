@@ -2,7 +2,9 @@
 
 ## 0.5.0 · en curso (fase 2)
 
-- Descuentos y cupones: nuevo apartado «Descuentos» en el catálogo para crear un porcentaje, un importe o el envío gratis, con código de cupón o automático, a todo o a unas categorías o productos, con pedido mínimo, fechas y límites de uso; pausar, activar y borrar.
+- La ficha del pedido en el panel dice qué descuento usó, con qué cupón y cuánto se rebajó en cada línea.
+- Los campos que van en fila ya no se estiran cuando el de al lado lleva una ayuda más larga.
+- Descuentos y cupones: nuevo apartado «Descuentos» en el catálogo para crear un porcentaje, un importe, un «lleva X y paga Y» o el envío gratis, con código de cupón o automático, a todo o a unas categorías o productos, con pedido mínimo, fechas y límites de uso; pausar, activar y borrar.
 - En la tienda: campo para el código en la cesta, el descuento en la cesta, en el pago, en la página del pedido y en el correo.
 - Los pedidos guardan lo rebajado en cada línea con su impuesto recalculado, y la factura enseña la base ya rebajada.
 - Migración 14: descuentos, cupones y lo que ahorra cada pedido.

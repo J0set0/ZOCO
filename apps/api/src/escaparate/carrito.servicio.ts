@@ -344,7 +344,7 @@ export class CarritoServicio {
     const total = validas.reduce((n, f) => n + f.centimos, 0);
     // El descuento: el del cupón que se haya puesto o, si no hay cupón, el automático que más ahorra.
     const categorias = await this.descuentos.categoriasDe(tx, t.id, [...new Set(validas.map((f) => f.producto))]);
-    const { elegido, motivo } = validas.length ? await this.descuentos.elegir(tx, t.id, validas.map((f) => ({ clave: f.publica.id, producto: f.producto, categorias: categorias.get(f.producto) ?? [], importe: f.centimos })), c.couponId)
+    const { elegido, motivo } = validas.length ? await this.descuentos.elegir(tx, t.id, validas.map((f) => ({ clave: f.publica.id, producto: f.producto, categorias: categorias.get(f.producto) ?? [], importe: f.centimos, cantidad: f.publica.quantity })), c.couponId)
       : { elegido: null, motivo: null };
     const rebaja = (f: (typeof filas)[number]) => elegido?.porLinea.get(f.publica.id) ?? 0;
     const ahorro = elegido?.ahorroEnProductos ?? 0;

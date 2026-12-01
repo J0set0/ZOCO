@@ -9,6 +9,9 @@ export interface ReglaDeDescuento {
   porcentaje?: number | null;
   /** Céntimos, en los de importe fijo. */
   importe?: number | null;
+  /** En «lleva X y paga Y»: cuántas se pagan y cuántas salen gratis de cada grupo (3x2: paga 2, gratis 1). */
+  pagadas?: number | null;
+  gratis?: number | null;
   /** Céntimos: el pedido (sus productos, con impuestos y sin envío) tiene que llegar a esto. */
   minimo?: number | null;
   /** A qué se aplica: si no hay ni productos ni categorías, a todo. */
@@ -16,7 +19,7 @@ export interface ReglaDeDescuento {
   categorias?: string[];
 }
 
-export interface LineaParaDescuento { clave: string; producto: string; categorias: string[]; importe: number }
+export interface LineaParaDescuento { clave: string; producto: string; categorias: string[]; importe: number; cantidad?: number }
 
 export type ResultadoDeDescuento =
   | { aplica: true; porLinea: Map<string, number>; envioGratis: boolean; ahorroEnProductos: number }
@@ -59,6 +62,15 @@ export function calcular(regla: ReglaDeDescuento, lineas: LineaParaDescuento[]):
     porLinea = new Map(entran.map((l) => [l.clave, Math.min(l.importe, Math.round(l.importe * p))]));
   } else if (regla.tipo === "fixed_amount") {
     porLinea = repartir(regla.importe ?? 0, entran);
+  } else if (regla.tipo === "buy_x_get_y") {
+    // «Lleva 3 y paga 2»: por cada grupo completo de unidades (de lo que entra, aunque sean productos distintos), las más baratas
+    // salen gratis. Se cuentan las unidades, no las líneas.
+    const pagadas = Math.max(1, regla.pagadas ?? 0), gratis = Math.max(1, regla.gratis ?? 0);
+    const unidades = entran.flatMap((l) => { const n = Math.max(1, l.cantidad ?? 1); return Array.from({ length: n }, (_, i) => ({ clave: l.clave, precio: Math.floor(l.importe / n) + (i < l.importe % n ? 1 : 0) })); });
+    const regaladas = Math.floor(unidades.length / (pagadas + gratis)) * gratis;
+    if (regaladas === 0) return { aplica: false, motivo: `Lleva ${pagadas + gratis} y paga ${pagadas}: añade ${pagadas + gratis - unidades.length} más de lo que entra` };
+    porLinea = new Map();
+    for (const u of [...unidades].sort((a, b) => a.precio - b.precio || a.clave.localeCompare(b.clave)).slice(0, regaladas)) porLinea.set(u.clave, (porLinea.get(u.clave) ?? 0) + u.precio);
   } else return { aplica: false, motivo: "Ese tipo de descuento aún no se puede usar" };
   const r = cero();
   for (const [clave, c] of porLinea) r.set(clave, c);

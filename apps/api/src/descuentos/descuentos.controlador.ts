@@ -15,7 +15,9 @@ const porcentaje = z.union([z.string(), z.number()], { error: "Escribe el porcen
 const ids = (que: string) => z.array(z.uuid(`Elige ${que}`)).max(100, "Como mucho 100");
 const Campos = {
   name: textoCorto("el nombre del descuento", 120),
-  kind: z.enum(["percentage", "fixed_amount", "free_shipping"], { error: "Elige qué tipo de descuento es" }),
+  kind: z.enum(["percentage", "fixed_amount", "free_shipping", "buy_x_get_y"], { error: "Elige qué tipo de descuento es" }),
+  buyQuantity: z.number({ error: "Escribe cuántas se pagan" }).int("Un número entero").min(1, "Al menos 1").max(100, "Como mucho 100").nullable().optional(),
+  getQuantity: z.number({ error: "Escribe cuántas salen gratis" }).int("Un número entero").min(1, "Al menos 1").max(100, "Como mucho 100").nullable().optional(),
   percent: porcentaje.nullable().optional(), amount: importe.nullable().optional(), automatic: z.boolean().optional(), code: codigo.nullable().optional(),
   minOrderAmount: importeOpcional, startsAt: fecha, endsAt: fecha, usageLimit: veces, usageLimitPerCustomer: veces,
   productIds: ids("los productos").optional(), categoryIds: ids("las categorías").optional(), isEnabled: z.boolean().optional(),

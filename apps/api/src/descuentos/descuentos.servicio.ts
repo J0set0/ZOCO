@@ -15,17 +15,17 @@ const centimos = (d: { toFixed(n: number): string } | string): number => Math.ro
 
 export interface DatosDeDescuento {
   name?: string; kind?: TipoDeDescuento; percent?: string | null; amount?: string | null; automatic?: boolean; code?: string | null;
-  minOrderAmount?: string | null; startsAt?: Date | null; endsAt?: Date | null; usageLimit?: number | null; usageLimitPerCustomer?: number | null;
+  minOrderAmount?: string | null; buyQuantity?: number | null; getQuantity?: number | null; startsAt?: Date | null; endsAt?: Date | null; usageLimit?: number | null; usageLimitPerCustomer?: number | null;
   productIds?: string[]; categoryIds?: string[]; isEnabled?: boolean;
 }
 
 const DESCUENTO = {
-  id: true, name: true, kind: true, percent: true, amount: true, currency: true, minOrderAmount: true, isAutomatic: true, isEnabled: true, usageLimit: true,
+  id: true, name: true, kind: true, percent: true, amount: true, currency: true, minOrderAmount: true, buyQuantity: true, getQuantity: true, isAutomatic: true, isEnabled: true, usageLimit: true,
   usageLimitPerCustomer: true, timesUsed: true, startsAt: true, endsAt: true, createdAt: true, updatedAt: true,
   discountTargets: { select: { productId: true, categoryId: true, product: { select: { title: true } }, category: { select: { name: true } } } },
   coupons: { orderBy: { createdAt: "asc" }, select: { id: true, code: true, usageLimit: true, timesUsed: true, expiresAt: true, isEnabled: true, createdAt: true } },
 } as const;
-type Fila = { id: string; name: string; kind: TipoDeDescuento; percent: { toFixed(n: number): string } | null; amount: { toFixed(n: number): string } | null; minOrderAmount: { toFixed(n: number): string } | null;
+type Fila = { id: string; name: string; kind: TipoDeDescuento; percent: { toFixed(n: number): string } | null; amount: { toFixed(n: number): string } | null; minOrderAmount: { toFixed(n: number): string } | null; buyQuantity: number | null; getQuantity: number | null;
   isAutomatic: boolean; isEnabled: boolean; usageLimit: number | null; usageLimitPerCustomer: number | null; timesUsed: number; startsAt: Date | null; endsAt: Date | null;
   discountTargets: { productId: string | null; categoryId: string | null }[] };
 
@@ -40,7 +40,7 @@ export function estadoDe(d: Pick<Fila, "isEnabled" | "startsAt" | "endsAt" | "us
 const MOTIVO: Record<string, string> = { paused: "Ese cupón no está activo", scheduled: "Ese cupón aún no vale", expired: "Ese cupón ha caducado", used_up: "Ese cupón ya se ha usado todas las veces que se podía" };
 
 const regla = (d: Fila): ReglaDeDescuento => ({
-  tipo: d.kind, porcentaje: d.percent ? Number(d.percent.toFixed(4)) : null, importe: d.amount ? centimos(d.amount) : null, minimo: d.minOrderAmount ? centimos(d.minOrderAmount) : null,
+  tipo: d.kind, porcentaje: d.percent ? Number(d.percent.toFixed(4)) : null, importe: d.amount ? centimos(d.amount) : null, pagadas: d.buyQuantity, gratis: d.getQuantity, minimo: d.minOrderAmount ? centimos(d.minOrderAmount) : null,
   productos: d.discountTargets.flatMap((x) => (x.productId ? [x.productId] : [])), categorias: d.discountTargets.flatMap((x) => (x.categoryId ? [x.categoryId] : [])),
 });
 
@@ -56,7 +56,7 @@ export class DescuentosServicio {
     coupons: { id: string; code: string; usageLimit: number | null; timesUsed: number; expiresAt: Date | null; isEnabled: boolean; createdAt: Date }[] }) {
     return {
       id: d.id, name: d.name, kind: d.kind, percent: d.percent ? (Number(d.percent.toFixed(4)) * 100).toFixed(2).replace(/\.?0+$/, "") : null, amount: d.amount?.toFixed(2) ?? null, currency: d.currency,
-      minOrderAmount: d.minOrderAmount?.toFixed(2) ?? null, automatic: d.isAutomatic, isEnabled: d.isEnabled, status: estadoDe(d), usageLimit: d.usageLimit, usageLimitPerCustomer: d.usageLimitPerCustomer,
+      minOrderAmount: d.minOrderAmount?.toFixed(2) ?? null, buyQuantity: d.buyQuantity, getQuantity: d.getQuantity, automatic: d.isAutomatic, isEnabled: d.isEnabled, status: estadoDe(d), usageLimit: d.usageLimit, usageLimitPerCustomer: d.usageLimitPerCustomer,
       timesUsed: d.timesUsed, startsAt: d.startsAt, endsAt: d.endsAt, createdAt: d.createdAt, updatedAt: d.updatedAt,
       products: d.discountTargets.flatMap((x) => (x.productId ? [{ id: x.productId, title: x.product?.title ?? "" }] : [])),
       categories: d.discountTargets.flatMap((x) => (x.categoryId ? [{ id: x.categoryId, name: x.category?.name ?? "" }] : [])),
@@ -87,6 +87,10 @@ export class DescuentosServicio {
     if (tipo === "percentage" && !datos.percent) errores.push({ field: "percent", message: "Escribe el porcentaje, por ejemplo 10" });
     if (tipo === "percentage" && datos.percent && (Number(datos.percent) <= 0 || Number(datos.percent) > 100)) errores.push({ field: "percent", message: "Entre 1 y 100" });
     if (tipo === "fixed_amount" && (!datos.amount || Number(datos.amount) <= 0)) errores.push({ field: "amount", message: "Escribe cuánto se descuenta, por ejemplo 10,00" });
+    if (tipo === "buy_x_get_y") {
+      if (!datos.buyQuantity) errores.push({ field: "buyQuantity", message: "Escribe cuántas se pagan, por ejemplo 2" });
+      if (!datos.getQuantity) errores.push({ field: "getQuantity", message: "Escribe cuántas salen gratis, por ejemplo 1" });
+    }
     if (datos.startsAt && datos.endsAt && datos.endsAt <= datos.startsAt) errores.push({ field: "endsAt", message: "Tiene que acabar después de empezar" });
     if (datos.productIds?.length) {
       const hay = await tx.product.count({ where: { id: { in: datos.productIds }, storeId: tiendaId, deletedAt: null } });
@@ -115,7 +119,6 @@ export class DescuentosServicio {
   async crear(quien: Quien, tiendaId: string, datos: DatosDeDescuento & { name: string; kind: TipoDeDescuento }) {
     return this.bd.con(contextoDe(quien), async (tx) => {
       const t = await this.tiendas.abrir(tx, quien, tiendaId, true);
-      if (datos.kind === "buy_x_get_y") throw noValido([{ field: "kind", message: "«Lleva X y paga Y» aún no está disponible" }]);
       await this.comprobar(tx, tiendaId, datos, datos.kind);
       const automatico = datos.automatic === true;
       if (!automatico && !datos.code) throw noValido([{ field: "code", message: "Escribe el código del cupón, o haz que se aplique solo" }]);
@@ -123,7 +126,8 @@ export class DescuentosServicio {
       const d = await tx.discount.create({ data: {
         organizationId: quien.organizacionId!, storeId: tiendaId, name: datos.name, kind: datos.kind, isAutomatic: automatico,
         percent: datos.kind === "percentage" ? (Number(datos.percent) / 100).toFixed(4) : null, amount: datos.kind === "fixed_amount" ? datos.amount! : null,
-        currency: datos.kind === "fixed_amount" ? t.defaultCurrency : null, minOrderAmount: datos.minOrderAmount ?? null, startsAt: datos.startsAt ?? null, endsAt: datos.endsAt ?? null,
+        currency: datos.kind === "fixed_amount" ? t.defaultCurrency : null,
+        buyQuantity: datos.kind === "buy_x_get_y" ? datos.buyQuantity! : null, getQuantity: datos.kind === "buy_x_get_y" ? datos.getQuantity! : null, minOrderAmount: datos.minOrderAmount ?? null, startsAt: datos.startsAt ?? null, endsAt: datos.endsAt ?? null,
         usageLimit: datos.usageLimit ?? null, usageLimitPerCustomer: datos.usageLimitPerCustomer ?? null, isEnabled: datos.isEnabled ?? true,
       }, select: { id: true } });
       await this.destinos(tx, quien, tiendaId, d.id, { productIds: datos.productIds ?? [], categoryIds: datos.categoryIds ?? [] });
@@ -138,14 +142,15 @@ export class DescuentosServicio {
       await this.tiendas.abrir(tx, quien, tiendaId, true);
       const antes = await this.uno_(tx, tiendaId, id);
       const tipo = datos.kind ?? antes.kind;
-      if (tipo === "buy_x_get_y") throw noValido([{ field: "kind", message: "«Lleva X y paga Y» aún no está disponible" }]);
       const porcentaje = datos.percent !== undefined ? datos.percent : antes.percent ? (Number(antes.percent.toFixed(4)) * 100).toString() : null;
       const importe = datos.amount !== undefined ? datos.amount : antes.amount?.toFixed(2) ?? null;
-      await this.comprobar(tx, tiendaId, { ...datos, percent: porcentaje, amount: importe, startsAt: datos.startsAt !== undefined ? datos.startsAt : antes.startsAt, endsAt: datos.endsAt !== undefined ? datos.endsAt : antes.endsAt }, tipo);
+      const pagadas = datos.buyQuantity !== undefined ? datos.buyQuantity : antes.buyQuantity, gratis = datos.getQuantity !== undefined ? datos.getQuantity : antes.getQuantity;
+      await this.comprobar(tx, tiendaId, { ...datos, percent: porcentaje, amount: importe, buyQuantity: pagadas, getQuantity: gratis, startsAt: datos.startsAt !== undefined ? datos.startsAt : antes.startsAt, endsAt: datos.endsAt !== undefined ? datos.endsAt : antes.endsAt }, tipo);
       const t = await tx.store.findUniqueOrThrow({ where: { id: tiendaId }, select: { defaultCurrency: true } });
       await tx.discount.update({ where: { id }, data: {
         ...(datos.name !== undefined ? { name: datos.name } : {}), kind: tipo,
         percent: tipo === "percentage" ? (Number(porcentaje) / 100).toFixed(4) : null, amount: tipo === "fixed_amount" ? importe : null, currency: tipo === "fixed_amount" ? t.defaultCurrency : null,
+        buyQuantity: tipo === "buy_x_get_y" ? pagadas : null, getQuantity: tipo === "buy_x_get_y" ? gratis : null,
         ...(datos.minOrderAmount !== undefined ? { minOrderAmount: datos.minOrderAmount } : {}), ...(datos.startsAt !== undefined ? { startsAt: datos.startsAt } : {}),
         ...(datos.endsAt !== undefined ? { endsAt: datos.endsAt } : {}), ...(datos.usageLimit !== undefined ? { usageLimit: datos.usageLimit } : {}),
         ...(datos.usageLimitPerCustomer !== undefined ? { usageLimitPerCustomer: datos.usageLimitPerCustomer } : {}), ...(datos.isEnabled !== undefined ? { isEnabled: datos.isEnabled } : {}),

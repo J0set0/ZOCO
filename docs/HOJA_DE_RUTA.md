@@ -57,7 +57,7 @@
 | 2.5 | Temas, páginas, menús, versiones y enlace privado de vista previa, desde el panel | Hecha |
 | 2.6 | Constructor visual: cambiar secciones, textos, fotos y colores viendo el resultado | Pendiente (mejor contigo delante: decisión 167) |
 | 2.7 | Dominios propios con su certificado | Pendiente |
-| 2.8 | Descuentos y cupones | Hecha (falta «lleva X y paga Y») |
+| 2.8 | Descuentos y cupones | Hecha |
 | 2.9 | Tarjetas regalo | Pendiente |
 | 2.10 | Packs de productos | Pendiente |
 | 2.11 | Traducciones | Pendiente |

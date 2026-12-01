@@ -48,3 +48,20 @@ test("solo a unos productos o categorías, y con pedido mínimo", () => {
   r = calcular({ tipo: "free_shipping", minimo: 30000 }, lineas);
   assert.equal(r.aplica, true, "31.400 céntimos llegan al mínimo");
 });
+
+test("lleva 3 y paga 2: las más baratas salen gratis, por unidades y aunque sean productos distintos", () => {
+  const regla = { tipo: "buy_x_get_y", pagadas: 2, gratis: 1 };
+  const L2 = (clave, unidad, cantidad, producto = clave, categorias = []) => ({ clave, importe: unidad * cantidad, cantidad, producto, categorias });
+  let r = calcular(regla, [L2("cami", 2000, 3)]);
+  assert.deepEqual([r.aplica, r.porLinea.get("cami"), r.ahorroEnProductos], [true, 2000, 2000]);
+  r = calcular(regla, [L2("cami", 2000, 2), L2("calce", 900, 1)]);
+  assert.deepEqual([r.porLinea.get("cami"), r.porLinea.get("calce")], [0, 900], "la más barata es la que sale gratis");
+  r = calcular(regla, [L2("cami", 2000, 4), L2("calce", 900, 3)]);
+  assert.deepEqual([r.porLinea.get("cami"), r.porLinea.get("calce"), r.ahorroEnProductos], [0, 1800, 1800], "7 unidades: 2 grupos, 2 gratis");
+  r = calcular(regla, [L2("cami", 2000, 2)]);
+  assert.deepEqual([r.aplica, r.motivo], [false, "Lleva 3 y paga 2: añade 1 más de lo que entra"]);
+  r = calcular({ ...regla, categorias: ["calcetines"] }, [L2("cami", 2000, 3), L2("calce", 900, 3, "calce", ["calcetines"])]);
+  assert.deepEqual([r.porLinea.get("cami"), r.porLinea.get("calce")], [0, 900], "solo cuenta lo que entra");
+  r = calcular({ tipo: "buy_x_get_y", pagadas: 1, gratis: 1 }, [{ clave: "x", importe: 1000, cantidad: 3, producto: "x", categorias: [] }]);
+  assert.equal(r.porLinea.get("x"), 333, "2x1 con 10,00 € en tres unidades (3,34 + 3,33 + 3,33): sale gratis una de 3,33");
+});

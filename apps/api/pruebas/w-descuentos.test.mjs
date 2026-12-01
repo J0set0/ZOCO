@@ -60,7 +60,7 @@ test("crear descuentos en el panel: lo que falta o no cuadra se dice en su campo
   await mal({ name: "Importe", kind: "fixed_amount", code: "SINIMPORTE" }, "amount");
   await mal({ name: "Código raro", kind: "percentage", percent: "10", code: "con espacios" }, "code");
   await mal({ name: "Fechas", kind: "free_shipping", code: "FECHAS", startsAt: "2027-01-10T00:00:00Z", endsAt: "2027-01-01T00:00:00Z" }, "endsAt", "Tiene que acabar después de empezar");
-  await mal({ name: "Lleva 3", kind: "buy_x_get_y", code: "TRESXDOS" }, "kind");
+  await mal({ name: "Lleva 3", kind: "buy_x_get_y", code: "TRESXDOS", getQuantity: 1 }, "buyQuantity", "Escribe cuántas se pagan, por ejemplo 2");
   const ajena = (await crear(b.nav, "/stores", { name: "Ajena", kind: "physical" })).id;
   const suya = await crear(b.nav, `/stores/${ajena}/products`, { title: "Suyo", variant: { sku: "S-1", price: { amount: "1" } } });
   await mal({ name: "Ajeno", kind: "percentage", percent: "10", code: "AJENO", productIds: [suya.id] }, "productIds", "Algún producto no existe en esta tienda");
@@ -103,7 +103,7 @@ test("un cupón del 10 % en el carrito y en el pedido: cada línea rebajada, su 
   // Cobrado, la factura lleva la base ya rebajada y dice cuánto se rebajó.
   const id = (await ok(a.nav.get(d.T + "/orders"))).data[0].id;
   const panel = await ok(a.nav.get(`${d.T}/orders/${id}`));
-  assert.equal(panel.discountTotal, "8.50");
+  assert.deepEqual([panel.discountTotal, panel.discount, panel.items.map((l) => l.discountAmount)], ["8.50", { id: d.bienvenida, name: "Bienvenida", code: "BIENVENIDA10", saved: "8.50" }, ["4.00", "4.50"]]);
   await ok(a.nav.post(`${d.T}/payments/${panel.payments[0].id}/capture`));
   const factura = (await ok(a.nav.get(`${d.T}/orders/${id}/invoices`))).data[0];
   assert.deepEqual(factura.lines.slice(0, 2).map((l) => [l.discount, l.base, l.tax, l.total]), [["4.00", "29.75", "6.25", "36.00"], ["4.50", "33.47", "7.03", "40.50"]]);
@@ -162,4 +162,17 @@ test("automáticos: el que más ahorra, solo a su categoría (con sus subcategor
   for (const x of todos.filter((x) => x.automatic)) assert.equal((await a.nav.borrar(`${d.T}/discounts/${x.id}`)).status, 204);
   c = await ok(anonimo.get(C(await carrito([[d.guantes.v, 1]]))));
   assert.equal(c.discount, null);
+});
+
+test("lleva 3 y paga 2 con cupón: la más barata sale gratis en el carrito y en el pedido", async () => {
+  const x = await crear(a.nav, d.T + "/discounts", { name: "3x2", kind: "buy_x_get_y", buyQuantity: 2, getQuantity: 1, code: "TRESXDOS" });
+  assert.deepEqual([x.buyQuantity, x.getQuantity], [2, 1]);
+  const t = await carrito([[d.camiseta.v, 2], [d.guantes.v, 1]], "tresxdos");
+  const c = await ok(anonimo.get(C(t)));
+  assert.deepEqual([c.discountTotal, c.total, c.items.map((l) => l.discount)], ["15.00", "40.00", [null, "15.00"]]);
+  const r = await pagar(t, { expectedTotal: "44.95" });
+  assert.equal(r.status, 201, r.texto);
+  assert.deepEqual([r.datos.order.discountTotal, r.datos.order.total], ["15.00", "44.95"]);
+  const sola = await ok(anonimo.get(C(await carrito([[d.camiseta.v, 2]], "TRESXDOS"))));
+  assert.deepEqual([sola.discount, sola.coupon.problem], [null, "Lleva 3 y paga 2: añade 1 más de lo que entra"]);
 });

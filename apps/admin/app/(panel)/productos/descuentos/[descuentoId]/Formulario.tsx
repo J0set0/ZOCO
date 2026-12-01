@@ -12,7 +12,7 @@ import { useAccion } from "../../../../../componentes/usarAccion";
 import { ESTADOS, type Descuento, type Tipo } from "../comun";
 
 type Opcion = { id: string; nombre: string };
-const TIPOS = [{ valor: "percentage", nombre: "Un porcentaje" }, { valor: "fixed_amount", nombre: "Un importe fijo" }, { valor: "free_shipping", nombre: "El envío (envío gratis)" }];
+const TIPOS = [{ valor: "percentage", nombre: "Un porcentaje" }, { valor: "fixed_amount", nombre: "Un importe fijo" }, { valor: "buy_x_get_y", nombre: "Lleva X y paga Y (como un 3x2)" }, { valor: "free_shipping", nombre: "El envío (envío gratis)" }];
 const COMO = [{ valor: "cupon", nombre: "Con un código de cupón" }, { valor: "solo", nombre: "Solo, sin código" }];
 const A_QUE = [{ valor: "todo", nombre: "A todo el pedido" }, { valor: "categorias", nombre: "A unas categorías" }, { valor: "productos", nombre: "A unos productos" }];
 const dia = (f: string | null) => (f ? new Date(f).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) : "");
@@ -27,6 +27,7 @@ export function Formulario({ tiendaId, d, puedo, productos, categorias }: { tien
   const [aQue, setAQue] = useState(d?.categories.length ? "categorias" : d?.products.length ? "productos" : "todo");
   const [elegidos, setElegidos] = useState<Set<string>>(new Set([...(d?.categories ?? []).map((c) => c.id), ...(d?.products ?? []).map((p) => p.id)]));
   const [hoja, setHoja] = useState(false);
+  const [malLleva, setMalLleva] = useState<string | null>(null);
   const volver = `/productos/descuentos?tienda=${tiendaId}`;
   const lista = aQue === "categorias" ? categorias : aQue === "productos" ? productos : [];
   const marcar = (id: string) => setElegidos((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -35,10 +36,15 @@ export function Formulario({ tiendaId, d, puedo, productos, categorias }: { tien
     ev.preventDefault();
     const f = new FormData(ev.currentTarget), o = (n: string) => String(f.get(n) ?? "").trim(), num = (n: string) => (o(n) ? Number(o(n)) : null);
     const desde = o("startsAt"), hasta = o("endsAt");
+    const lleva = num("lleva"), paga = num("paga");
+    const llevaMal = tipo === "buy_x_get_y" && paga !== null && (lleva === null || !Number.isInteger(lleva) || lleva <= paga) ? "Tienen que ser más de las que se pagan: por ejemplo, lleva 3 y paga 2" : null;
+    setMalLleva(llevaMal);
+    if (llevaMal) return;
     const ids = (de: Opcion[]) => de.filter((x) => elegidos.has(x.id)).map((x) => x.id);
     const cuerpo = {
       name: o("name"), kind: tipo, automatic: como === "solo", ...(como === "cupon" ? { code: o("code") } : {}),
       ...(tipo === "percentage" ? { percent: o("percent") } : tipo === "fixed_amount" ? { amount: o("amount") } : {}),
+      ...(tipo === "buy_x_get_y" ? { buyQuantity: paga, getQuantity: lleva !== null && paga !== null && lleva > paga ? lleva - paga : null } : {}),
       minOrderAmount: o("minOrderAmount") || null, usageLimit: num("usageLimit"), usageLimitPerCustomer: num("usageLimitPerCustomer"),
       // Las fechas son días enteros de la hora de España: empieza a las 0:00 y acaba a las 23:59.
       startsAt: desde ? new Date(`${desde}T00:00:00`).toISOString() : null, endsAt: hasta ? new Date(`${hasta}T23:59:59`).toISOString() : null,
@@ -65,6 +71,12 @@ export function Formulario({ tiendaId, d, puedo, productos, categorias }: { tien
               <div className="par">
                 <Seleccion id="kind" etiqueta="Qué rebaja" value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)} opciones={TIPOS} error={errorDe(guardar.problema, "kind")} />
                 {tipo === "percentage" ? <Campo id="percent" etiqueta="Porcentaje" inputMode="decimal" defaultValue={coma(d?.percent ?? null)} placeholder="10" error={errorDe(guardar.problema, "percent")} ayuda="Del 1 al 100" /> : null}
+                {tipo === "buy_x_get_y" ? (
+                  <div className="par">
+                    <Campo id="lleva" etiqueta="Lleva" inputMode="numeric" defaultValue={d?.buyQuantity && d.getQuantity ? d.buyQuantity + d.getQuantity : ""} placeholder="3" error={malLleva ?? errorDe(guardar.problema, "getQuantity")} ayuda="Unidades" />
+                    <Campo id="paga" etiqueta="Paga" inputMode="numeric" defaultValue={d?.buyQuantity ?? ""} placeholder="2" error={errorDe(guardar.problema, "buyQuantity")} ayuda="Las más baratas, gratis" />
+                  </div>
+                ) : null}
                 {tipo === "fixed_amount" ? <Campo id="amount" etiqueta="Importe (€)" inputMode="decimal" defaultValue={coma(d?.amount ?? null)} placeholder="5,00" error={errorDe(guardar.problema, "amount")} ayuda="Con impuestos incluidos" /> : null}
               </div>
               <div className="par">
