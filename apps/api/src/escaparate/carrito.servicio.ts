@@ -1,13 +1,13 @@
 // ZOCO · El carrito de la tienda pública y la compra: quien visita llena un carrito sin entrar, elige envío y forma de pago, y lo convierte en pedido.
 // El carrito se abre con una clave al azar que solo tiene quien lo creó; de ella solo se guarda la huella. Igual el enlace para ver el pedido.
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from "@nestjs/common";
 import type { Tx } from "@zoco/database";
 import { CONFIGURACION, type Configuracion } from "../configuracion.js";
 import type { Quien } from "../nucleo/acceso.js";
 import { claveAlAzar, huella } from "../nucleo/criptografia.js";
 import { choca, noEncontrado, noValido, Problema, type CampoConError } from "../nucleo/errores.js";
 import { Idempotencia } from "../nucleo/idempotencia.js";
-import { Correo, type Mensaje } from "../nucleo/servicios.js";
+import { Bd, Correo, type Mensaje } from "../nucleo/servicios.js";
 import { costeDeEnvio, FORMA_DE_ENVIO, PedidosServicio, type DireccionDePedido } from "../pedidos/pedidos.servicio.js";
 import { envia, pais as nombreDePais, PROVEEDORES } from "../tiendas/tiendas.servicio.js";
 import { direccionPublica, EscaparateServicio, type Tienda } from "./escaparate.servicio.js";
@@ -35,10 +35,65 @@ const visitante = (organizacionId: string, tiendaId: string): Quien => ({ sesion
   caduca: new Date(Date.now() + 60_000), rol: null, permisos: new Set(), tiendaUnica: tiendaId });
 
 @Injectable()
-export class CarritoServicio {
+export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly registro = new Logger("Compras");
+  private reloj: NodeJS.Timeout | null = null;
   constructor(private readonly escaparate: EscaparateServicio, private readonly pedidos: PedidosServicio, private readonly idempotencia: Idempotencia,
-    private readonly correo: Correo, @Inject(CONFIGURACION) private readonly cfg: Configuracion, private readonly descuentos: DescuentosServicio) {}
+    private readonly correo: Correo, @Inject(CONFIGURACION) private readonly cfg: Configuracion, private readonly descuentos: DescuentosServicio, private readonly bd: Bd) {}
+
+  // Cada minuto se avisa por correo de los pagos que han llegado (con tarjeta, desde el banco o confirmados a mano en el panel).
+  onApplicationBootstrap() {
+    if (process.env.ZOCO_SIN_BARRIDO === "1") return;
+    this.reloj = setInterval(() => void this.avisarCobros().catch((e: unknown) => this.registro.error(`El aviso de pagos recibidos ha fallado: ${String(e)}`)), 60_000);
+    this.reloj.unref();
+  }
+  onApplicationShutdown() { if (this.reloj) clearInterval(this.reloj); }
+
+  /**
+   * Manda «Pago recibido» a quien compró en la tienda, una sola vez por pedido, cuando su pedido queda cobrado (en los dos últimos días).
+   * Se apunta antes de mandarlo; si el correo no sale, se deja sin apuntar para intentarlo en el siguiente aviso. Devuelve cuántos ha mandado.
+   */
+  async avisarCobros(desde = new Date(Date.now() - 2 * 86_400_000)): Promise<number> {
+    const filas = await this.bd.cliente.$queryRaw<{ organization_id: string; store_id: string; order_id: string }[]>`SELECT * FROM cobros_por_avisar(${desde})`;
+    let mandados = 0;
+    for (const f of filas) {
+      const mensaje = await this.bd.con({ organizationId: f.organization_id }, async (tx) => {
+        const apuntado = await tx.$queryRaw<{ id: string }[]>`UPDATE orders SET paid_notice_sent_at = now() WHERE id = ${f.order_id}::uuid AND paid_notice_sent_at IS NULL AND payment_status = 'paid' RETURNING id`;
+        if (!apuntado.length) return null;
+        const t = await tx.store.findFirst({ where: { id: f.store_id }, select: { id: true, organizationId: true, name: true, slug: true, kind: true, country: true, defaultLanguage: true, defaultCurrency: true, pricesIncludeTax: true, timezone: true } });
+        if (!t) return null;
+        return this.correoDelCobro(tx, t as Tienda, await this.verPedido(tx, t as Tienda, f.order_id));
+      });
+      if (!mensaje) continue;
+      try {
+        await this.correo.enviar(mensaje);
+        mandados++;
+      } catch (e) {
+        this.registro.warn(`No se pudo mandar el aviso de pago del pedido ${f.order_id}: ${String(e)}`);
+        await this.bd.con({ organizationId: f.organization_id }, (tx) => tx.order.update({ where: { id: f.order_id }, data: { paidNoticeSentAt: null } }));
+      }
+    }
+    return mandados;
+  }
+
+  /** El correo de «pago recibido»: cuánto, y lo que viene ahora (se prepara el envío, o ya se puede descargar). */
+  private async correoDelCobro(tx: Tx, t: Tienda, p: Awaited<ReturnType<CarritoServicio["verPedido"]>>): Promise<Mensaje> {
+    const ajustes = await tx.storeSettings.findUnique({ where: { storeId: t.id }, select: { branding: true } });
+    const marca = (ajustes?.branding ?? {}) as { displayName?: string; supportEmail?: string };
+    const nombre = marca.displayName || t.name, base = await direccionPublica(tx, t.id, this.cfg.urlTienda);
+    const quien = (p.billingAddress ?? p.shippingAddress)?.name.split(/\s+/)[0];
+    const seEnvia = p.items.some((l) => l.delivery === "shipped"), seDescarga = p.items.some((l) => l.delivery === "download");
+    const texto = [
+      quien ? `Hola, ${quien}:` : "Hola:", "",
+      `Hemos recibido el pago de tu pedido ${p.name} en ${nombre}: ${p.total.replace(".", ",")} €. Gracias.`, "",
+      ...(seEnvia && p.fulfillmentStatus === "unfulfilled" ? ["Ahora lo preparamos para enviártelo."] : []),
+      ...(seDescarga ? ["Ya puedes descargar lo que has comprado desde la página de tu pedido: el enlace está en el correo que te mandamos al hacerlo. También desde «Mi cuenta» en la tienda:", `${base}/cuenta`] : []),
+      "",
+      ...(marca.supportEmail ? [`Si tienes cualquier duda, responde a este correo o escríbenos a ${marca.supportEmail}.`, ""] : []),
+      nombre,
+    ].join("\n");
+    return { para: p.email, asunto: `Pago recibido: tu pedido ${p.name} en ${nombre}`, texto, ...(marca.supportEmail ? { responderA: marca.supportEmail } : {}) };
+  }
 
   // ───────────── El carrito ─────────────
   async crear(tiendaId: string) {

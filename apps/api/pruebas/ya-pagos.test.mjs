@@ -255,6 +255,30 @@ test("desde «Mi cuenta» se paga un pedido propio sin buscar el correo, y se vu
   assert.deepEqual(await ok(anonimo.post(ruta, undefined, con(token))), { type: "paid" });
 });
 
+test("cobrado el pedido, quien compra recibe «Pago recibido» una sola vez; uno sin cobrar o hecho en el panel, no", async () => {
+  const { CarritoServicio } = await import("../dist/escaparate/carrito.servicio.js");
+  const carrito = e.api.get(CarritoServicio);
+  await carrito.avisarCobros(); // los que ya estaban cobrados de pruebas anteriores
+  const { clave, pedido } = await comprar("stripe");
+  await ok(pagar(clave));
+  assert.equal(await carrito.avisarCobros(), 0, "sin cobrar, no se avisa");
+  falso.pagarStripe([...falso.s.sesiones.values()].at(-1).id);
+  await ok(anonimo.post(`${d.E}/orders/${clave}/pay/check`));
+  // Un pedido a mano desde el panel, cobrado, no avisa: no lo hizo el cliente en la tienda.
+  const manual = await ok(a.nav.post(d.T + "/orders", { email: "taller@ejemplo.es", items: [{ variantId: d.guia, quantity: 1 }] }));
+  const prueba = (await a.nav.get(d.T + "/payment-methods")).datos.data.find((f) => f.provider === "prueba").id;
+  await ok(a.nav.post(`${d.T}/orders/${manual.id}/payments`, { paymentMethodId: prueba }));
+  const antes = e.correos.length;
+  assert.equal(await carrito.avisarCobros(), 1);
+  const aviso = e.correos.at(-1);
+  assert.equal(e.correos.length, antes + 1);
+  assert.deepEqual([aviso.para, aviso.asunto], ["lucia@ejemplo.es", `Pago recibido: tu pedido ${pedido.name} en Bici Sur`]);
+  assert.match(aviso.texto, /Hemos recibido el pago de tu pedido #\d+ en Bici Sur: 9,90 €\. Gracias\./);
+  assert.match(aviso.texto, /Ya puedes descargar lo que has comprado/);
+  assert.match(aviso.texto, /escríbenos a hola@bicisur\.es/);
+  assert.equal(await carrito.avisarCobros(), 0, "no se repite");
+});
+
 test("Redsys: formulario firmado hacia el banco, aviso firmado con el resultado, pago rechazado que se puede repetir y devolución por su servicio", async () => {
   const { clave, pedido } = await comprar("redsys");
   const ir = await ok(pagar(clave));

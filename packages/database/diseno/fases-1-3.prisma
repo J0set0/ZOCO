@@ -1801,6 +1801,8 @@ model Order {
   accessKeyHash String? @unique @map("access_key_hash")
   placedAt DateTime @default(now()) @map("placed_at") @db.Timestamptz(6)
   paidAt DateTime? @map("paid_at") @db.Timestamptz(6)
+  /// Cuándo se avisó a quien compró de que su pago había llegado (el correo sale una sola vez).
+  paidNoticeSentAt DateTime? @map("paid_notice_sent_at") @db.Timestamptz(6)
   cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(6)
   cancelReason String? @map("cancel_reason")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
