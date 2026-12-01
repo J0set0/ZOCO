@@ -109,10 +109,11 @@ export class ComprasServicio {
   /** Cada línea tiene que ser de una variante que lleve existencias, en una tienda que use el almacén de llegada. */
   private async ponerLineas(tx: Tx, quien: Quien, compraId: string, almacenId: string, lineas: LineaDeCompra[]): Promise<number> {
     const variantes = await tx.productVariant.findMany({ where: { organizationId: quien.organizacionId!, id: { in: lineas.map((l) => l.variantId) }, deletedAt: null, product: { deletedAt: null } },
-      select: { id: true, title: true, trackInventory: true, storeId: true, product: { select: { title: true } }, store: { select: { name: true, storeWarehouses: { where: { warehouseId: almacenId }, select: { id: true } } } } } });
+      select: { id: true, title: true, trackInventory: true, storeId: true, product: { select: { title: true, isBundle: true } }, store: { select: { name: true, storeWarehouses: { where: { warehouseId: almacenId }, select: { id: true } } } } } });
     const errores = lineas.flatMap((l, i) => {
       const v = variantes.find((x) => x.id === l.variantId);
       if (!v) return [{ field: `items.${i}.variantId`, message: "Esa variante no existe" }];
+      if (v.product.isBundle) return [{ field: `items.${i}.variantId`, message: `«${v.product.title}» es un pack: se compra lo que lleva, no el pack` }];
       if (!v.trackInventory) return [{ field: `items.${i}.variantId`, message: `«${v.product.title} · ${v.title}» no lleva control de existencias: no se le puede dar entrada` }];
       if (v.store.storeWarehouses.length === 0) return [{ field: `items.${i}.variantId`, message: `La tienda «${v.store.name}» no usa ese almacén` }];
       return [];

@@ -26,6 +26,8 @@ const CambiarProducto = z.object({ ...camposDeProducto, slug: direccion, status:
 const DeProductos = Pagina.extend({ status: z.enum(["draft", "active", "archived", "live", "all"], { error: "Ese filtro no existe" }).default("live"), q: z.string().trim().max(100).optional(), categoryId: z.uuid("Esa categoría no existe").optional() });
 const Duplicar = z.object({ title: textoCorto("el nombre de la copia", 200).optional() });
 const Categorias = z.object({ categoryIds: variosIds("categorías") });
+const Pack = z.object({ items: z.array(z.object({ variantId: z.uuid("Ese producto no existe"), quantity: z.number({ error: "Di cuántas lleva" }).int("Tiene que ser un número entero").min(1, "Al menos 1").max(99, "Como mucho 99") }),
+  { error: "Di lo que lleva el pack" }).max(20, "Un pack lleva como mucho 20 cosas distintas").refine((l) => new Set(l.map((x) => x.variantId)).size === l.length, "Hay una cosa repetida: súmale las unidades") });
 
 const camposDeCategoria = { name: textoCorto("el nombre de la categoría", 120), slug: direccion.optional(), parentId: z.uuid("Esa categoría madre no existe").nullable().optional(), description: textoLibre(5000).optional(), position: posicion.optional(),
   seoTitle: textoLibre(70).optional(), seoDescription: textoLibre(160).optional() };
@@ -75,6 +77,14 @@ export class CatalogoControlador {
     const datos = leer(Duplicar, cuerpo), tienda = id(t), producto = id(p);
     return this.idempotencia.unaVez(q, "producto.duplicar:" + producto, clave, datos, () => this.catalogo.duplicar(q, tienda, producto, datos.title));
   }
+
+  @Get(P + "/bundle/options") @Permiso("productos.ver")
+  @ApiOperation({ summary: "Lo que puede llevar un pack: lo que se envía, con su mismo impuesto, sin archivar y que no es otro pack" })
+  opcionesDePack(@Llama() q: Quien, @Param("storeId") t: string, @Param("productId") p: string) { return this.catalogo.opcionesDePack(q, id(t), id(p)); }
+
+  @Put(P + "/bundle") @Permiso("productos.gestionar")
+  @ApiOperation({ summary: "Convertir un producto en pack con lo que lleva, cambiar lo que lleva o, sin nada, dejar de ser pack" })
+  pack(@Llama() q: Quien, @Param("storeId") t: string, @Param("productId") p: string, @Body() cuerpo: unknown) { return this.catalogo.ponerPack(q, id(t), id(p), leer(Pack, cuerpo).items); }
 
   @Put(P + "/categories") @Permiso("productos.gestionar")
   @ApiOperation({ summary: "Fijar las categorías de un producto" })

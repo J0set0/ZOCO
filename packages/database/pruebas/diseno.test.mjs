@@ -102,9 +102,9 @@ test("el diseño aplicado coincide exactamente con el esquema diseñado", () => 
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
-test("hay 97 tablas y todas tienen un identificador UUID", async () => {
+test("hay 98 tablas y todas tienen un identificador UUID", async () => {
   const todas = await nombres(TABLAS);
-  assert.equal(todas.length, 97);
+  assert.equal(todas.length, 98);
   const sin = await nombres(`${TABLAS} AND c.relname NOT IN ('role_permissions','store_settings')
     AND NOT EXISTS (SELECT 1 FROM information_schema.columns k WHERE k.table_schema='public' AND k.table_name=c.relname AND k.column_name='id' AND k.data_type='uuid')`);
   assert.deepEqual(sin, []);
@@ -335,7 +335,8 @@ test("cupones, packs y tarjetas regalo: se guardan bien y la base de datos recha
   const pack = await comoA((c) => alta(c, "products", { ...t, title: "Pack de dos lámparas", slug: "pack-dos-lamparas", is_bundle: true }));
   const vPack = await comoA((c) => alta(c, "product_variants", { ...t, product_id: pack, title: "Pack", is_default: true }));
   await comoA((c) => alta(c, "bundle_items", { ...t, bundle_variant_id: vPack, component_variant_id: d.variante, quantity: 2 }));
-  await assert.rejects(comoA((c) => alta(c, "bundle_items", { ...t, bundle_variant_id: vPack, component_variant_id: vPack })), { code: "23514" });
+  await assert.rejects(comoA((c) => alta(c, "bundle_items", { ...t, bundle_variant_id: vPack, component_variant_id: vPack, quantity: 2 })), { code: "23514" });
+  await assert.rejects(comoA((c) => alta(c, "bundle_items", { ...t, bundle_variant_id: vPack, component_variant_id: d.variante, quantity: 100 })), { code: "23514" });
 
   const tarjeta = await comoA((c) => alta(c, "gift_cards", { ...t, code_hash: "huella-tarjeta-1", code_last4: "9F2K", currency: "EUR", initial_amount: "50", balance_amount: "50" }));
   await comoA((c) => alta(c, "gift_card_transactions", { ...t, gift_card_id: tarjeta, order_id: d.pedido, amount: "-20" }));

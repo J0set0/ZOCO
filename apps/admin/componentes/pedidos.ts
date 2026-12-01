@@ -8,7 +8,9 @@ export interface PedidoEnLista {
   currency: string; pricesIncludeTax: boolean; subtotal: string; discountTotal: string; shippingTotal: string; taxTotal: string; total: string; customerNote: string | null; shippingMethodName: string | null; source: string;
   placedAt: string; paidAt: string | null; cancelledAt: string | null; cancelReason: string | null; units: number;
 }
-export interface LineaDePedido { id: string; variantId: string | null; productTitle: string; variantTitle: string | null; sku: string | null; delivery: "shipped" | "download"; quantity: number; unitPrice: string; taxRate: string; taxAmount: string; total: string; discountAmount?: string; returned: number; shipped: number; reserved: { warehouseName: string; quantity: number }[] }
+export interface LineaDePedido { id: string; variantId: string | null; productTitle: string; variantTitle: string | null; sku: string | null; delivery: "shipped" | "download"; quantity: number; unitPrice: string; taxRate: string; taxAmount: string; total: string; discountAmount?: string; returned: number; shipped: number; reserved: { warehouseName: string; quantity: number }[];
+  /** Si es un pack, lo que llevaba al venderse. */
+  bundleItems?: { variantId: string; quantity: number; title: string }[] | null }
 export interface DireccionDePedido { name: string; company: string | null; taxId: string | null; line1: string; line2: string | null; city: string; region: string | null; postalCode: string; country: string; phone: string | null }
 export interface Cobro { id: string; provider: string; status: "pending" | "authorized" | "captured" | "failed" | "cancelled"; amount: string; currency: string; capturedAt: string | null; createdAt: string; methodName: string;
   cardBrand?: string | null; cardLast4?: string | null; providerPaymentId?: string | null; errorMessage?: string | null; refunds: { amount: string; reason: string | null; createdAt: string }[] }

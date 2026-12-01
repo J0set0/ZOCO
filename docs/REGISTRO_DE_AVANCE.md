@@ -14,6 +14,19 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 2.10 · 1 de diciembre de 2026 · Packs de productos
+
+**Qué funciona**
+
+- **Montar un pack.** En la ficha de un producto de una sola variante, «Convertir en pack»: se elige lo que lleva y cuántas de cada cosa, y el pack tiene su propio precio. Solo lleva productos que se envían, con el mismo IVA que el pack, sin archivar, y no lleva otros packs. Se puede cambiar lo que lleva o dejar de ser pack.
+- **Sin existencias propias.** Quedan tantos packs como salgan de lo que lleva. No se le ponen existencias ni se compra a un proveedor: se cuenta y se compra lo que lleva.
+- **Vender, dar salida y devolver.** Al venderlo se aparta lo que lleva; al darle salida, sale lo que lleva; al devolverlo, vuelve lo que llevaba cuando se vendió (aunque después se haya cambiado el pack); al cancelarlo, lo apartado vuelve a la venta.
+- **Si algo deja de venderse**, el pack tampoco se vende, y el panel dice qué es lo que falla.
+- **En la tienda**, la ficha del pack tiene «Lo que lleva», y el pedido dice lo que lleva cada pack. En el panel, el pedido y la lista de productos también lo dicen.
+- **De paso:** el cupón puesto en un carrito queda atado a su tienda en la base de datos, con su índice. Lo destapó la prueba del diseño al rehacerlo.
+
+**Pruebas:** 333 de 333 superadas (3 nuevas de packs y 1 cambiada de la base de datos). **Recorrido de la tienda:** 350 comprobaciones y 349 vistas, sin fallos, viendo y comprando un pack en dos anchos. **Recorrido del panel:** 1.480 comprobaciones y 1.305 vistas, sin fallos, convirtiendo un producto en pack (con sus errores) en los cinco anchos.
+
 ## Entrega 2.6 (por dentro) · 1 de diciembre de 2026 · Constructor visual, sin la pantalla todavía
 
 **Qué funciona**

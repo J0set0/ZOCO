@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**310 direcciones**: 1 ya construida, 181 de la fase 1, 102 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**312 direcciones**: 1 ya construida, 181 de la fase 1, 104 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -147,6 +147,8 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | PATCH | `/stores/{storeId}/products/{productoId}/images/{imagenId}` | Cambiar el texto de una foto o la variante que enseña | `productos.gestionar` | 1 |  |
 | DELETE | `/stores/{storeId}/products/{productoId}/images/{imagenId}` | Quitar una foto de un producto | `productos.gestionar` | 1 |  |
 | PUT | `/stores/{storeId}/products/{productoId}/categories` | Fijar las categorías de un producto | `productos.gestionar` | 1 |  |
+| GET | `/stores/{storeId}/products/{productoId}/bundle/options` | Lo que puede llevar un pack: lo que se envía, con su mismo impuesto, sin archivar y que no es otro pack | `productos.ver` | 2 |  |
+| PUT | `/stores/{storeId}/products/{productoId}/bundle` | Convertir un producto en pack con lo que lleva, cambiar lo que lleva o, sin nada, dejar de ser pack | `productos.gestionar` | 2 |  |
 | PUT | `/stores/{storeId}/products/{productoId}/relations` | Fijar los productos relacionados | `productos.gestionar` | 1 |  |
 | PUT | `/stores/{storeId}/products/{productoId}/variants/{varianteId}/digital-file` | Fijar el archivo que se descarga al comprar una variante digital | `productos.gestionar` | 1 |  |
 | PUT | `/stores/{storeId}/products/{productoId}/variants/{varianteId}/bundle-items` | Fijar de qué se compone un pack | `productos.gestionar` | 2 |  |

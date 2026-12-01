@@ -2,14 +2,6 @@
 -- Archivo generado a partir de diseno/definicion.py: no se edita a mano.
 -- Se aplica después de crear las tablas. Al construir cada fase, su bloque pasa a una migración.
 
--- bundle_items · De qué variantes se compone un pack y cuántas unidades lleva de cada una
-ALTER TABLE "bundle_items" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "bundle_items" FORCE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE, DELETE ON "bundle_items" TO zoco_app;
-CREATE POLICY bundle_items_propia ON "bundle_items" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
-ALTER TABLE "bundle_items" ADD CONSTRAINT "bundle_items_quantity_positivo" CHECK ("quantity" > 0);
-ALTER TABLE "bundle_items" ADD CONSTRAINT "bundle_items_no_consigo_mismo" CHECK ("bundle_variant_id" <> "component_variant_id");
-
 -- gift_cards · Tarjetas regalo. Se guarda la huella del código y sus cuatro últimos caracteres, nunca el código
 ALTER TABLE "gift_cards" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "gift_cards" FORCE ROW LEVEL SECURITY;
@@ -32,7 +24,6 @@ ALTER TABLE "translations" FORCE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "translations" TO zoco_app;
 CREATE POLICY translations_propia ON "translations" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
 
-
 -- components · Catálogo de piezas con las que se montan las páginas. Las de sistema las ven todas las organizaciones
 ALTER TABLE "components" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "components" FORCE ROW LEVEL SECURITY;
@@ -47,7 +38,6 @@ ALTER TABLE "sections" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "sections" FORCE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON "sections" TO zoco_app;
 CREATE POLICY sections_propia ON "sections" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
-
 
 -- store_publications · Cada publicación de la tienda. Permite volver a una anterior
 ALTER TABLE "store_publications" ENABLE ROW LEVEL SECURITY;

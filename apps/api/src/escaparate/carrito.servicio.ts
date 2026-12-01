@@ -11,6 +11,7 @@ import { Correo, type Mensaje } from "../nucleo/servicios.js";
 import { costeDeEnvio, FORMA_DE_ENVIO, PedidosServicio, type DireccionDePedido } from "../pedidos/pedidos.servicio.js";
 import { envia, pais as nombreDePais, PROVEEDORES } from "../tiendas/tiendas.servicio.js";
 import { direccionPublica, EscaparateServicio, type Tienda } from "./escaparate.servicio.js";
+import { type ParteVendida } from "../catalogo/packs.js";
 import { DescuentosServicio } from "../descuentos/descuentos.servicio.js";
 import { horas } from "../pagos/pagos.servicio.js";
 
@@ -265,7 +266,7 @@ export class CarritoServicio {
     const [p, lineas, direcciones, pagos, envios] = await Promise.all([
       tx.order.findFirstOrThrow({ where: { id }, select: { number: true, email: true, status: true, paymentStatus: true, fulfillmentStatus: true, currency: true, taxTotal: true, total: true, pricesIncludeTax: true,
         discountRedemptions: { take: 1, select: { discount: { select: { name: true } }, coupon: { select: { code: true } } } }, shippingMethodName: true, customerNote: true, placedAt: true, cancelledAt: true } }),
-      tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { productTitle: true, variantTitle: true, delivery: true, quantity: true, total: true, discountAmount: true, taxRate: true, variant: { select: { product: { select: { slug: true } } } } } }),
+      tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { productTitle: true, variantTitle: true, delivery: true, quantity: true, bundleItems: true, total: true, discountAmount: true, taxRate: true, variant: { select: { product: { select: { slug: true } } } } } }),
       tx.orderAddress.findMany({ where: { orderId: id }, select: { kind: true, name: true, company: true, line1: true, line2: true, city: true, region: true, postalCode: true, country: true, phone: true } }),
       tx.payment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1, select: { provider: true, status: true, paymentMethod: { select: { displayName: true, config: true, isEnabled: true } } } }),
       tx.shipment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { carrier: true, trackingNumber: true, trackingUrl: true, status: true, shippedAt: true, deliveredAt: true } }),
@@ -282,7 +283,9 @@ export class CarritoServicio {
     return {
       number: Number(p.number), name: `#${p.number}`, email: p.email, placedAt: p.placedAt, cancelledAt: p.cancelledAt, status: p.status, paymentStatus: p.paymentStatus, fulfillmentStatus: p.fulfillmentStatus,
       currency: p.currency, items: lineas.map((l) => ({ title: l.productTitle, variantTitle: l.variantTitle, productSlug: l.variant?.product.slug ?? null, delivery: l.delivery, quantity: l.quantity,
-        unitPrice: euros(Math.round((centimos(l.total) + rebaja(l)) / l.quantity)), total: euros(centimos(l.total) + rebaja(l)) })),
+        unitPrice: euros(Math.round((centimos(l.total) + rebaja(l)) / l.quantity)), total: euros(centimos(l.total) + rebaja(l)),
+        // Si es un pack, lo que llevaba al comprarlo.
+        bundle: l.bundleItems ? (l.bundleItems as unknown as ParteVendida[]).map((x) => ({ title: x.title, quantity: x.quantity })) : null })),
       subtotal: euros(productos + descuento), discountTotal: euros(descuento), discount: canje ? { name: canje.discount.name, code: canje.coupon?.code ?? null } : null, shippingTotal: euros(total - productos), taxTotal: p.taxTotal.toFixed(2), total: euros(total), shippingMethodName: p.shippingMethodName, customerNote: p.customerNote,
       shippingAddress: direccion("shipping"), billingAddress: direccion("billing"),
       // Con tarjeta o desde el banco, quien compra puede (volver a) pagar mientras el pedido siga pendiente de pago.

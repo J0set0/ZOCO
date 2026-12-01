@@ -107,8 +107,9 @@ export class ExistenciasServicio {
   }
   /** La variante, si es de la tienda, sigue viva y lleva existencias. */
   private async varianteConExistencias(tx: Tx, tiendaId: string, id: string) {
-    const v = await tx.productVariant.findFirst({ where: { id, storeId: tiendaId, deletedAt: null, product: { deletedAt: null } }, select: { id: true, title: true, trackInventory: true, product: { select: { title: true, delivery: true } } } });
+    const v = await tx.productVariant.findFirst({ where: { id, storeId: tiendaId, deletedAt: null, product: { deletedAt: null } }, select: { id: true, title: true, trackInventory: true, product: { select: { title: true, delivery: true, isBundle: true } } } });
     if (!v) throw noValido([{ field: "variantId", message: "Esa variante no existe en esta tienda" }]);
+    if (v.product.isBundle) throw noValido([{ field: "variantId", message: "Un pack no tiene existencias propias: salen de lo que lleva" }]);
     if (!v.trackInventory) throw noValido([{ field: "variantId", message: v.product.delivery === "download" ? "Un producto que se descarga no lleva existencias" : "Esta variante no lleva control de existencias. Actívalo en su ficha" }]);
     return v;
   }
@@ -122,7 +123,7 @@ export class ExistenciasServicio {
         ? (await tx.$queryRaw<{ variant_id: string }[]>`SELECT variant_id FROM stock_items WHERE store_id = ${tiendaId}::uuid GROUP BY variant_id HAVING max(low_stock_threshold) IS NOT NULL AND sum(on_hand - reserved) <= max(low_stock_threshold)`).map((f) => f.variant_id)
         : null;
       const filas = await tx.productVariant.findMany({
-        where: { storeId: tiendaId, deletedAt: null, trackInventory: true, product: { deletedAt: null, status: { not: "archived" } }, ...(pocas ? { id: { in: pocas } } : {}),
+        where: { storeId: tiendaId, deletedAt: null, trackInventory: true, product: { deletedAt: null, isBundle: false, status: { not: "archived" } }, ...(pocas ? { id: { in: pocas } } : {}),
           ...(filtros.q ? { OR: [{ sku: { contains: filtros.q, mode: "insensitive" as const } }, { title: { contains: filtros.q, mode: "insensitive" as const } }, { product: { title: { contains: filtros.q, mode: "insensitive" as const } } }] } : {}) },
         orderBy: [{ product: { title: "asc" } }, { position: "asc" }, { id: "asc" }], ...trozo(pagina),
         select: { id: true, title: true, sku: true, productId: true, product: { select: { title: true } }, stockItems: { select: { warehouseId: true, onHand: true, reserved: true, lowStockThreshold: true } } },

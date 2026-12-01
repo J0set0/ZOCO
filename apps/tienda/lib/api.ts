@@ -40,6 +40,8 @@ export interface Variante { id: string; title: string | null; isDefault: boolean
 export interface Producto {
   id: string; slug: string; title: string; description: string | null; vendor: string | null; delivery: string; currency: string; seo: { title: string; description: string | null };
   images: Foto[]; options: { name: string; values: string[] }[]; variants: Variante[]; categories: { name: string; slug: string }[]; related: Resumen[];
+  /** Si es un pack, lo que lleva. */
+  bundle: { title: string; quantity: number }[] | null;
 }
 export interface LineaDeCesta { id: string; variantId: string; productSlug: string; title: string; variantTitle: string | null; delivery: string; options: Record<string, string>; image: Foto | null; quantity: number; unitPrice: string; compareAtPrice: string | null; total: string; maxQuantity: number; problem: string | null }
 export interface Cesta {
@@ -54,7 +56,7 @@ export interface FormaDeEnvio { id: string; name: string; carrier: string | null
 export interface Direccion { name: string; company: string | null; line1: string; line2: string | null; city: string; region: string | null; postalCode: string; country: string; phone: string | null }
 export interface Pedido {
   number: number; name: string; email: string; placedAt: string; cancelledAt: string | null; status: string; paymentStatus: string; fulfillmentStatus: string; currency: string;
-  items: { title: string; variantTitle: string | null; productSlug: string | null; delivery: string; quantity: number; unitPrice: string; total: string }[];
+  items: { title: string; variantTitle: string | null; productSlug: string | null; delivery: string; quantity: number; unitPrice: string; total: string; bundle?: { title: string; quantity: number }[] | null }[];
   subtotal: string; shippingTotal: string; taxTotal: string; total: string; shippingMethodName: string | null; customerNote: string | null;
   discountTotal?: string; discount?: { name: string; code: string | null } | null;
   shippingAddress: Direccion | null; billingAddress: Direccion | null;

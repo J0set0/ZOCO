@@ -4,7 +4,7 @@ Documento generado a partir de `packages/database/diseno/definicion.py`. Para ca
 
 **87 tablas nuevas** (61 en la fase 1, 19 en la fase 2, 7 en la fase 3), **27 listas cerradas** y **23 permisos nuevos**. Las 10 tablas que ya existen se mantienen; a tres se les añaden columnas.
 
-**Construidas:** 61 de 87 (las de la fase 1 están en la base de datos real desde la migración 3). El resto sigue como diseño.
+**Construidas:** 72 de 87 (las de la fase 1 están en la base de datos real desde la migración 3). El resto sigue como diseño.
 
 Las normas comunes (identificadores, fechas, dinero, separación) y cómo se ha comprobado están en `BASE_DE_DATOS.md`.
 
@@ -78,25 +78,25 @@ Las normas comunes (identificadores, fechas, dinero, separación) y cómo se ha 
 
 | Tabla | Para qué sirve | De quién es | Borrado | Cambios | Estado |
 | --- | --- | --- | --- | --- | --- |
-| `bundle_items` | De qué variantes se compone un pack y cuántas unidades lleva de cada una | De una tienda | Se borra | Sí | Diseñada |
-| `discounts` | Descuentos: porcentaje, importe fijo, envío gratis o «lleva X y paga Y». Automáticos o con cupón | De una tienda | Se marca como borrado | Sí | Diseñada |
-| `discount_targets` | A qué productos o categorías se aplica un descuento. Sin filas, se aplica a todo el pedido | De una tienda | Se borra | Sí | Diseñada |
-| `coupons` | Códigos de cupón de un descuento | De una tienda | Se borra | Sí | Diseñada |
-| `discount_redemptions` | Cada vez que un pedido usa un descuento, con lo que ahorró | De una tienda | No se borra | Solo se añade | Diseñada |
+| `bundle_items` | De qué variantes se compone un pack y cuántas unidades lleva de cada una | De una tienda | Se borra | Sí | En la base de datos |
+| `discounts` | Descuentos: porcentaje, importe fijo, envío gratis o «lleva X y paga Y». Automáticos o con cupón | De una tienda | Se marca como borrado | Sí | En la base de datos |
+| `discount_targets` | A qué productos o categorías se aplica un descuento. Sin filas, se aplica a todo el pedido | De una tienda | Se borra | Sí | En la base de datos |
+| `coupons` | Códigos de cupón de un descuento | De una tienda | Se borra | Sí | En la base de datos |
+| `discount_redemptions` | Cada vez que un pedido usa un descuento, con lo que ahorró | De una tienda | No se borra | Solo se añade | En la base de datos |
 | `gift_cards` | Tarjetas regalo. Se guarda la huella del código y sus cuatro últimos caracteres, nunca el código | De una tienda | No se borra | Sí, pero no se borra | Diseñada |
 | `gift_card_transactions` | Cada carga y cada gasto de una tarjeta regalo | De una tienda | No se borra | Solo se añade | Diseñada |
 | `translations` | Traducciones de los textos de la tienda (productos, categorías, páginas), hechas por IA o a mano | De una tienda | Se borra | Sí | Diseñada |
-| `themes` | Temas de cada tienda: colores, tipografías y medidas. Solo uno está activo | De una tienda | Se borra | Sí | Diseñada |
+| `themes` | Temas de cada tienda: colores, tipografías y medidas. Solo uno está activo | De una tienda | Se borra | Sí | En la base de datos |
 | `components` | Catálogo de piezas con las que se montan las páginas. Las de sistema las ven todas las organizaciones | De sistema y de cada organización | Se borra | Sí | Diseñada |
 | `sections` | Secciones guardadas para reutilizar, como la cabecera y el pie | De una tienda | Se borra | Sí | Diseñada |
-| `pages` | Páginas de cada tienda: portada, producto, categoría, carrito, pago, legales y las propias | De una tienda | Se marca como borrado | Sí | Diseñada |
-| `page_versions` | Cada versión guardada de una página, en el formato propio de plantillas. No se cambian: se crea otra | De una tienda | Se borra con su página | Solo se añade | Diseñada |
-| `navigation_menus` | Menús de la tienda: el principal y el del pie | De una tienda | Se borra | Sí | Diseñada |
-| `navigation_items` | Enlaces de cada menú, que pueden ir unos dentro de otros | De una tienda | Se borra | Sí | Diseñada |
+| `pages` | Páginas de cada tienda: portada, producto, categoría, carrito, pago, legales y las propias | De una tienda | Se marca como borrado | Sí | En la base de datos |
+| `page_versions` | Cada versión guardada de una página, en el formato propio de plantillas. No se cambian: se crea otra | De una tienda | Se borra con su página | Solo se añade | En la base de datos |
+| `navigation_menus` | Menús de la tienda: el principal y el del pie | De una tienda | Se borra | Sí | En la base de datos |
+| `navigation_items` | Enlaces de cada menú, que pueden ir unos dentro de otros | De una tienda | Se borra | Sí | En la base de datos |
 | `store_publications` | Cada publicación de la tienda. Permite volver a una anterior | De una tienda | No se borra | Solo se añade | Diseñada |
 | `publication_pages` | Qué versión de cada página salió en cada publicación | De una tienda | No se borra | Solo se añade | Diseñada |
 | `redirects` | Redirecciones de direcciones antiguas a nuevas | De una tienda | Se borra | Sí | Diseñada |
-| `customer_sessions` | Sesiones de los clientes en la tienda pública | De una tienda | Se borra | Sí | Diseñada |
+| `customer_sessions` | Sesiones de los clientes en la tienda pública | De una tienda | Se borra | Sí | En la base de datos |
 
 ## Fase 3 · Centro de mando
 
@@ -384,7 +384,7 @@ El archivo que recibe quien compra una variante digital.
 
 De qué variantes se compone un pack y cuántas unidades lleva de cada una.
 
-- **Datos:** `quantity`* (número entero)
+- **Datos:** `quantity`* (número entero), `position`* (número entero)
 - **Apunta a:** `bundle_variant_id`* → `product_variants`, `component_variant_id`* → `product_variants`
 - **No se puede repetir:** `bundle_variant_id` + `component_variant_id`
 - **Comprobaciones propias:** 2

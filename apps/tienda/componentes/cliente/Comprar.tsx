@@ -84,6 +84,12 @@ export function Comprar({ p, tiendaId, base, garantias }: { p: Producto; tiendaI
         </form>
 
         {garantias.length ? <div className="garantias">{garantias.map((g, i) => <span key={g}><Icono n={i === 0 ? "camion" : "pago"} tam={18} />{g}</span>)}</div> : null}
+        {p.bundle?.length ? (
+          <details open className="lleva">
+            <summary>Lo que lleva <Icono n="abajo" tam={16} /></summary>
+            <ul>{p.bundle.map((x) => <li key={x.title}><span className="num">{x.quantity} ×</span> {x.title}</li>)}</ul>
+          </details>
+        ) : null}
         {p.description ? (
           <details open>
             <summary>Descripción <Icono n="abajo" tam={16} /></summary>

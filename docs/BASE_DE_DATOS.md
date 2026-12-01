@@ -119,9 +119,15 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 
 - `themes.draft_tokens` y `themes.draft_updated_at`: el borrador del constructor (secciones de la portada, sus textos y fotos, colores y letras). Lo ve la vista previa, no el público. Al publicarlo pasa a `design_tokens` y se vacía. Los dos van juntos: o hay borrador con su fecha, o no hay ninguno.
 
+## Migración 19 · Packs de productos
+
+- `bundle_items` (estaba en el diseño): lo que lleva cada pack, con cuántas de cada cosa (de 1 a 99) y su orden. Un pack no se lleva a sí mismo. Protegida como las demás tablas de una organización.
+- `order_items.bundle_items`: lo que llevaba un pack cuando se vendió, tal cual. Así su salida y su devolución no cambian si después se cambia el pack.
+- `carts.coupon_id`: el cupón puesto en un carrito tiene que ser de la misma tienda (la referencia lleva la tienda) y tiene su índice. Lo encontró la prueba del diseño al rehacerlo: el diseño guardado no lo tenía en cuenta.
+
 ## Diseño de las fases 1 a 3
 
-El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 10 del principio suman 97. Las 61 de la fase 1 ya están en la base de datos real (migración 3). Las 26 de las fases 2 y 3 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.
+El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 11 de fuera del diseño (las 10 del principio y los códigos de entrada de los clientes) suman 98. Las 61 de la fase 1 ya están en la base de datos real (migración 3). Las 26 de las fases 2 y 3 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.
 
 **Cómo se ha comprobado.** Las pruebas crean una base de datos aparte, le aplican las migraciones reales, después el paso que lleva del esquema actual al diseñado y después las reglas. Sobre esa base de datos comprueban, con 27 pruebas:
 

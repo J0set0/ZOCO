@@ -83,6 +83,7 @@ model Organization {
   coupons Coupon[]
   discountRedemptions DiscountRedemption[]
   customerSessions CustomerSession[]
+  bundleItems BundleItem[]
   customerLoginCodes CustomerLoginCode[]
   productCategories ProductCategory[]
   products Product[]
@@ -276,6 +277,7 @@ model Store {
   coupons Coupon[]
   discountRedemptions DiscountRedemption[]
   customerSessions CustomerSession[]
+  bundleItems BundleItem[]
   customerLoginCodes CustomerLoginCode[]
   productCategories ProductCategory[]
   products Product[]
@@ -1156,6 +1158,8 @@ model ProductVariant {
   cartItems CartItem[] @relation("CartItem_variant")
   orderItems OrderItem[] @relation("OrderItem_variant")
   stockReservations StockReservation[] @relation("StockReservation_variant")
+  bundleItems BundleItem[] @relation("BundleItem_bundle")
+  inBundles BundleItem[] @relation("BundleItem_component")
 
   @@unique([storeId, sku])
   @@unique([id, organizationId])
@@ -1690,7 +1694,7 @@ model Cart {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
   customer Customer? @relation("Cart_customer", fields: [customerId, storeId], references: [id, storeId], onDelete: Restrict)
-  coupon Coupon? @relation("Cart_coupon", fields: [couponId], references: [id], onDelete: SetNull)
+  coupon Coupon? @relation("Cart_coupon", fields: [couponId, storeId], references: [id, storeId], onDelete: Restrict)
   cartItems CartItem[] @relation("CartItem_cart")
   orders Order[] @relation("Order_cart")
   stockReservations StockReservation[] @relation("StockReservation_cart")
@@ -1700,6 +1704,7 @@ model Cart {
   @@index([storeId, status, lastActivityAt])
   @@index([organizationId])
   @@index([customerId])
+  @@index([couponId])
   @@map("carts")
 }
 
@@ -1801,6 +1806,7 @@ model OrderItem {
   taxAmount Decimal @default(0) @map("tax_amount") @db.Decimal(14, 2)
   discountAmount Decimal @default(0) @map("discount_amount") @db.Decimal(14, 2)
   total Decimal @db.Decimal(14, 2)
+  bundleItems Json? @map("bundle_items")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
@@ -2552,4 +2558,27 @@ enum LinkKind {
   url
 
   @@map("link_kind")
+}
+
+/// Lo que lleva cada pack: otras variantes de la misma tienda, con cuántas de cada una.
+model BundleItem {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  bundleVariantId String @map("bundle_variant_id") @db.Uuid
+  componentVariantId String @map("component_variant_id") @db.Uuid
+  quantity Int
+  position Int @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  bundle ProductVariant @relation("BundleItem_bundle", fields: [bundleVariantId, storeId], references: [id, storeId], onDelete: Cascade)
+  component ProductVariant @relation("BundleItem_component", fields: [componentVariantId, storeId], references: [id, storeId], onDelete: Restrict)
+
+  @@unique([bundleVariantId, componentVariantId])
+  @@index([organizationId])
+  @@index([storeId])
+  @@index([componentVariantId])
+  @@map("bundle_items")
 }

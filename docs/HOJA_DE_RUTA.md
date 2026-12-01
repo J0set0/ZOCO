@@ -59,6 +59,6 @@
 | 2.7 | Dominios propios con su certificado | Hecha (falta probarla con un dominio y un servidor de verdad) |
 | 2.8 | Descuentos y cupones | Hecha |
 | 2.9 | Tarjetas regalo: se venden en la tienda y también se dan desde el panel | Pendiente |
-| 2.10 | Packs de productos | Pendiente |
+| 2.10 | Packs de productos | Hecha |
 | 2.11 | Traducciones | Pendiente |
 | 2.12 | Cuentas de cliente en la tienda: entrar con código por correo o con contraseña, sus pedidos y sus descargas | Hecha |

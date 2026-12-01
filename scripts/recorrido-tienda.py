@@ -455,6 +455,45 @@ async def constructor(nav, tienda, panel):
     panel.pedir("POST", f"/stores/{tienda}/themes/{activo['id']}/draft/publish")
 
 
+async def packs(nav, tienda, panel):
+    """Un pack (un bolso y dos tarjeteros): la ficha dice lo que lleva, se compra y el pedido lo cuenta. Después se deja todo como estaba."""
+    T = f"/stores/{tienda}"
+    pack = panel.pedir("POST", T + "/products", {"title": "Regalo Alba", "description": "Un bolso y dos tarjeteros, en su caja.", "variant": {"price": {"amount": "260"}}})
+    opciones = panel.pedir("GET", f"{T}/products/{pack['id']}/bundle/options")["data"]
+    bolso = next(o for o in opciones if o["title"].startswith("Bolso Alba"))
+    tarjetero = next(o for o in opciones if o["title"].startswith("Tarjetero Brisa"))
+    panel.pedir("PUT", f"{T}/products/{pack['id']}/bundle", {"items": [{"variantId": bolso["variantId"], "quantity": 1}, {"variantId": tarjetero["variantId"], "quantity": 2}]})
+    panel.pedir("PATCH", f"{T}/products/{pack['id']}", {"status": "active"})
+    for ancho, alto in [(390, 844), (1440, 900)]:
+        subprocess.run(["redis-cli", "-u", os.environ["ZOCO_PRUEBAS_REDIS_URL"], "flushdb"], stdout=subprocess.DEVNULL)
+        ctx = await nav.new_context(viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
+        pag = await ctx.new_page()
+        errores = []
+        pag.on("pageerror", lambda e: errores.append(str(e)))
+        await pag.goto(f"{BASE}/{tienda}/producto/{pack['slug']}", wait_until="networkidle")
+        lleva = " ".join((await pag.inner_text("details.lleva")).split()) if await pag.locator("details.lleva").count() else ""
+        comprobar(f"1 × {bolso['title']}" in lleva and f"2 × {tarjetero['title']}" in lleva and "260,00" in await pag.inner_text("main"),
+                  "La ficha del pack dice lo que lleva y su precio", ancho)
+        await medir(pag, ancho, "pack-ficha")
+        await pag.click("form button.boton.ancho"); await pag.wait_for_selector(".resultado .bien")
+        await pag.goto(f"{BASE}/{tienda}/pago", wait_until="networkidle")
+        for campo, valor in [("#correo", f"marta.{ancho}@ejemplo.es"), ("#nombre", "Marta Gil Romero"), ("#direccion", "Calle Nueva, 5"), ("#postal", "13240"), ("#ciudad", "La Solana")]:
+            await pag.fill(campo, valor)
+        await pag.click("label.opcion-radio:has-text('Transferencia bancaria')")
+        await pag.click("button.comprar"); await pag.wait_for_url(re.compile(r"/pedido/[A-Za-z0-9_-]{43}\?nuevo=1$"), timeout=15000); await pag.wait_for_load_state("networkidle")
+        linea = " ".join((await pag.inner_text("main")).split())
+        comprobar("1 × Regalo Alba" in linea and f"Lleva 1 × {bolso['title']}, 2 × {tarjetero['title']}" in linea, "El pedido dice lo que lleva el pack", ancho)
+        await medir(pag, ancho, "pack-pedido")
+        if errores:
+            fallos.append((ancho, "consola del pack", sorted(set(errores))[:8]))
+        await ctx.close()
+    # Se cancelan esos pedidos (lo apartado vuelve a la venta) y se archiva el pack, para lo que se recorre después.
+    for p in panel.pedir("GET", T + "/orders?limit=20")["data"]:
+        if p["email"].startswith("marta."):
+            panel.pedir("POST", f"{T}/orders/{p['id']}/cancel", {})
+    panel.pedir("POST", f"{T}/products/{pack['id']}/archive")
+
+
 async def vista_previa(nav, tienda, panel):
     """Una tienda retirada se ve con un enlace privado: aviso arriba, productos, cesta, y en el pago se dice que no se compra."""
     panel.pedir("POST", f"/stores/{tienda}/unpublish")
@@ -534,6 +573,7 @@ async def main():
             subprocess.run(["redis-cli", "-u", os.environ["ZOCO_PRUEBAS_REDIS_URL"], "flushdb"], stdout=subprocess.DEVNULL)
             await pago_en_linea(nav, tienda, ancho, alto)
         await constructor(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
+        await packs(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         if os.environ.get("ZOCO_SOLO_LUJO") != "1":
             await plantillas(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         await vista_previa(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))

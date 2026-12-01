@@ -116,6 +116,8 @@ ruta("PUT", f"{P}/images/order", "Ordenar las fotos de un producto", "productos.
 ruta("PATCH", f"{P}/images/{{imagenId}}", "Cambiar el texto de una foto o la variante que enseña", "productos.gestionar", 1, G)
 ruta("DELETE", f"{P}/images/{{imagenId}}", "Quitar una foto de un producto", "productos.gestionar", 1, G)
 ruta("PUT", f"{P}/categories", "Fijar las categorías de un producto", "productos.gestionar", 1, G)
+ruta("GET", f"{P}/bundle/options", "Lo que puede llevar un pack: lo que se envía, con su mismo impuesto, sin archivar y que no es otro pack", "productos.ver", 2, G)
+ruta("PUT", f"{P}/bundle", "Convertir un producto en pack con lo que lleva, cambiar lo que lleva o, sin nada, dejar de ser pack", "productos.gestionar", 2, G)
 ruta("PUT", f"{P}/relations", "Fijar los productos relacionados", "productos.gestionar", 1, G)
 ruta("PUT", f"{V}/digital-file", "Fijar el archivo que se descarga al comprar una variante digital", "productos.gestionar", 1, G)
 ruta("PUT", f"{V}/bundle-items", "Fijar de qué se compone un pack", "productos.gestionar", 2, G)

@@ -4,8 +4,11 @@
 // viven en el SQL de cada migración y se comprueban en pruebas/aislamiento.test.mjs.
 
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider               = "prisma-client"
+  output                 = "../src/generado/prisma"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "js"
 }
 
 datasource db {
@@ -45,6 +48,8 @@ model Organization {
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  /// Datos fiscales con los que factura: razón social, NIF y domicilio.
+  billing   Json      @default("{}")
 
   memberships   Membership[]
   roles         Role[]
@@ -69,6 +74,18 @@ model Organization {
   shippingZones ShippingZone[]
   shippingMethods ShippingMethod[]
   assets Asset[]
+  themes Theme[]
+  pages Page[]
+  pageVersions PageVersion[]
+  navigationMenus NavigationMenu[]
+  navigationItems NavigationItem[]
+  discounts Discount[]
+  discountTargets DiscountTarget[]
+  coupons Coupon[]
+  discountRedemptions DiscountRedemption[]
+  customerSessions CustomerSession[]
+  bundleItems BundleItem[]
+  customerLoginCodes CustomerLoginCode[]
   productCategories ProductCategory[]
   products Product[]
   productCategoryLinks ProductCategoryLink[]
@@ -113,25 +130,14 @@ model Organization {
   importMappings ImportMapping[]
   exportJobs ExportJob[]
 
-  bundleItems BundleItem[]
-  discounts Discount[]
-  discountTargets DiscountTarget[]
-  coupons Coupon[]
-  discountRedemptions DiscountRedemption[]
   giftCards GiftCard[]
   giftCardTransactions GiftCardTransaction[]
   translations Translation[]
-  themes Theme[]
   components Component[]
   sections Section[]
-  pages Page[]
-  pageVersions PageVersion[]
-  navigationMenus NavigationMenu[]
-  navigationItems NavigationItem[]
   storePublications StorePublication[]
   publicationPages PublicationPage[]
   redirects Redirect[]
-  customerSessions CustomerSession[]
   dailyStoreMetrics DailyStoreMetric[]
   dailyProductMetrics DailyProductMetric[]
   reports Report[]
@@ -173,13 +179,13 @@ model User {
   importJobs ImportJob[] @relation("ImportJob_createdBy")
   exportJobs ExportJob[] @relation("ExportJob_createdBy")
 
-  pageVersions PageVersion[] @relation("PageVersion_createdBy")
   storePublications StorePublication[] @relation("StorePublication_publishedBy")
   reports Report[] @relation("Report_createdBy")
   alerts Alert[] @relation("Alert_acknowledgedBy")
   notifications Notification[] @relation("Notification_user")
 
   @@map("users")
+  pageVersions PageVersion[] @relation("PageVersion_createdBy")
 }
 
 model Role {
@@ -238,6 +244,7 @@ model Membership {
   @@index([roleId])
   @@index([storeId])
 
+  @@unique([organizationId, userId])
   @@index([organizationId])
   @@index([userId])
   @@map("memberships")
@@ -282,6 +289,18 @@ model Store {
   shippingZones ShippingZone[]
   shippingMethods ShippingMethod[]
   assets Asset[]
+  themes Theme[]
+  pages Page[]
+  pageVersions PageVersion[]
+  navigationMenus NavigationMenu[]
+  navigationItems NavigationItem[]
+  discounts Discount[]
+  discountTargets DiscountTarget[]
+  coupons Coupon[]
+  discountRedemptions DiscountRedemption[]
+  customerSessions CustomerSession[]
+  bundleItems BundleItem[]
+  customerLoginCodes CustomerLoginCode[]
   productCategories ProductCategory[]
   products Product[]
   productCategoryLinks ProductCategoryLink[]
@@ -322,24 +341,13 @@ model Store {
   importMappings ImportMapping[]
   exportJobs ExportJob[]
 
-  bundleItems BundleItem[]
-  discounts Discount[]
-  discountTargets DiscountTarget[]
-  coupons Coupon[]
-  discountRedemptions DiscountRedemption[]
   giftCards GiftCard[]
   giftCardTransactions GiftCardTransaction[]
   translations Translation[]
-  themes Theme[]
   sections Section[]
-  pages Page[]
-  pageVersions PageVersion[]
-  navigationMenus NavigationMenu[]
-  navigationItems NavigationItem[]
   storePublications StorePublication[]
   publicationPages PublicationPage[]
   redirects Redirect[]
-  customerSessions CustomerSession[]
   dailyStoreMetrics DailyStoreMetric[]
   dailyProductMetrics DailyProductMetric[]
   reports Report[]
@@ -381,6 +389,10 @@ model StoreSettings {
   branding       Json     @default("{}")
   seo            Json     @default("{}")
   ai             Json     @default("{}")
+  /// Prefijo de sus facturas y, si los tiene, datos fiscales propios que sustituyen a los de la organización.
+  billing        Json     @default("{}")
+  /// Los enlaces de vista previa dados antes de esta fecha ya no sirven (se anulan todos de golpe).
+  previewsValidFrom DateTime? @map("previews_valid_from") @db.Timestamptz(6)
   updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
@@ -1036,9 +1048,8 @@ model ProductCategory {
   image Asset? @relation("ProductCategory_image", fields: [imageId, organizationId], references: [id, organizationId], onDelete: Restrict)
   productCategoriesAsParent ProductCategory[] @relation("ProductCategory_parent")
   productCategoryLinks ProductCategoryLink[] @relation("ProductCategoryLink_category")
-
-  discountTargets DiscountTarget[] @relation("DiscountTarget_category")
   navigationItems NavigationItem[] @relation("NavigationItem_category")
+  discountTargets DiscountTarget[] @relation("DiscountTarget_category")
 
   @@unique([storeId, slug])
   @@unique([id, storeId])
@@ -1074,11 +1085,11 @@ model Product {
   productCategoryLinks ProductCategoryLink[] @relation("ProductCategoryLink_product")
   productVariants ProductVariant[] @relation("ProductVariant_product")
   productImages ProductImage[] @relation("ProductImage_product")
+  navigationItems NavigationItem[] @relation("NavigationItem_product")
+  discountTargets DiscountTarget[] @relation("DiscountTarget_product")
   productRelationsAsProduct ProductRelation[] @relation("ProductRelation_product")
   productRelationsAsRelatedProduct ProductRelation[] @relation("ProductRelation_relatedProduct")
 
-  discountTargets DiscountTarget[] @relation("DiscountTarget_product")
-  navigationItems NavigationItem[] @relation("NavigationItem_product")
   dailyProductMetrics DailyProductMetric[] @relation("DailyProductMetric_product")
 
   @@unique([storeId, slug])
@@ -1186,9 +1197,9 @@ model ProductVariant {
   cartItems CartItem[] @relation("CartItem_variant")
   orderItems OrderItem[] @relation("OrderItem_variant")
   stockReservations StockReservation[] @relation("StockReservation_variant")
+  bundleItems BundleItem[] @relation("BundleItem_bundle")
+  inBundles BundleItem[] @relation("BundleItem_component")
 
-  bundleItemsAsBundleVariant BundleItem[] @relation("BundleItem_bundleVariant")
-  bundleItemsAsComponentVariant BundleItem[] @relation("BundleItem_componentVariant")
   dailyProductMetrics DailyProductMetric[] @relation("DailyProductMetric_variant")
 
   @@unique([storeId, sku])
@@ -1553,15 +1564,60 @@ model Customer {
   carts Cart[] @relation("Cart_customer")
   orders Order[] @relation("Order_customer")
   downloadGrants DownloadGrant[] @relation("DownloadGrant_customer")
-
   discountRedemptions DiscountRedemption[] @relation("DiscountRedemption_customer")
-  giftCards GiftCard[] @relation("GiftCard_customer")
   customerSessions CustomerSession[] @relation("CustomerSession_customer")
+
+  giftCards GiftCard[] @relation("GiftCard_customer")
 
   @@unique([storeId, email])
   @@unique([id, storeId])
   @@index([organizationId])
   @@map("customers")
+}
+
+// Fase 2 · Sesiones de los clientes en la tienda pública.
+model CustomerSession {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  customerId String @map("customer_id") @db.Uuid
+  tokenHash String @map("token_hash")
+  ip String? @db.Inet
+  userAgent String? @map("user_agent")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  customer Customer @relation("CustomerSession_customer", fields: [customerId, storeId], references: [id, storeId], onDelete: Cascade)
+
+  @@unique([tokenHash])
+  @@index([organizationId])
+  @@index([storeId])
+  @@index([customerId])
+  @@map("customer_sessions")
+}
+
+// Fase 2 · Códigos de un solo uso para entrar como cliente en la tienda pública. Solo se guarda su huella.
+model CustomerLoginCode {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  email String @db.Citext
+  codeHash String @map("code_hash")
+  attempts Int @default(0)
+  ip String? @db.Inet
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  usedAt DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@index([organizationId])
+  @@index([storeId, email, createdAt])
+  @@map("customer_login_codes")
 }
 
 // Fase 1 · Direcciones de envío y de facturación de cada cliente.
@@ -1670,6 +1726,8 @@ model Cart {
   currency String @db.Char(3)
   status CartStatus @default(open)
   email String? @db.Citext
+  /// El cupón que ha escrito quien compra, si lo hay. Se vuelve a comprobar al pagar.
+  couponId String? @map("coupon_id") @db.Uuid
   lastActivityAt DateTime @default(now()) @map("last_activity_at") @db.Timestamptz(6)
   abandonedAt DateTime? @map("abandoned_at") @db.Timestamptz(6)
   expiresAt DateTime? @map("expires_at") @db.Timestamptz(6)
@@ -1679,6 +1737,7 @@ model Cart {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
   customer Customer? @relation("Cart_customer", fields: [customerId, storeId], references: [id, storeId], onDelete: Restrict)
+  coupon Coupon? @relation("Cart_coupon", fields: [couponId, storeId], references: [id, storeId], onDelete: Restrict)
   cartItems CartItem[] @relation("CartItem_cart")
   orders Order[] @relation("Order_cart")
   stockReservations StockReservation[] @relation("StockReservation_cart")
@@ -1688,6 +1747,7 @@ model Cart {
   @@index([storeId, status, lastActivityAt])
   @@index([organizationId])
   @@index([customerId])
+  @@index([couponId])
   @@map("carts")
 }
 
@@ -1759,8 +1819,8 @@ model Order {
   refunds Refund[] @relation("Refund_order")
   shipments Shipment[] @relation("Shipment_order")
   invoices Invoice[] @relation("Invoice_order")
-
   discountRedemptions DiscountRedemption[] @relation("DiscountRedemption_order")
+
   giftCardTransactions GiftCardTransaction[] @relation("GiftCardTransaction_order")
 
   @@unique([storeId, number])
@@ -1791,6 +1851,7 @@ model OrderItem {
   taxAmount Decimal @default(0) @map("tax_amount") @db.Decimal(14, 2)
   discountAmount Decimal @default(0) @map("discount_amount") @db.Decimal(14, 2)
   total Decimal @db.Decimal(14, 2)
+  bundleItems Json? @map("bundle_items")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
@@ -2097,6 +2158,8 @@ model Invoice {
   seller Json
   buyer Json
   lines Json
+  /// En una rectificativa, por qué se emite.
+  reason String?
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
@@ -2251,51 +2314,148 @@ model ExportJob {
   @@map("export_jobs")
 }
 
-enum PageKind {
-  home
-  product
-  category
-  cart
-  checkout
-  account
-  legal
-  custom
-  not_found
+// Fase 2 · El aspecto de cada tienda: la plantilla con la que se pinta y sus ajustes. Solo uno está activo.
+model Theme {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  name String
+  templateKey String @map("template_key")
+  designTokens Json @default("{}") @map("design_tokens")
+  // El borrador del constructor visual: lo que se está cambiando y todavía no ve el público (sí la vista previa). Null si no hay.
+  draftTokens Json? @map("draft_tokens")
+  draftUpdatedAt DateTime? @map("draft_updated_at") @db.Timestamptz(6)
+  isActive Boolean @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  @@map("page_kind")
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  storePublications StorePublication[] @relation("StorePublication_theme")
+
+  @@unique([id, storeId])
+  @@index([organizationId])
+  @@index([storeId])
+  @@map("themes")
 }
 
-enum PageStatus {
-  draft
-  published
+// Fase 2 · Las páginas propias de cada tienda («Sobre nosotros», «Envíos y devoluciones»…). El contenido va en versiones.
+model Page {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  publishedVersionId String? @map("published_version_id") @db.Uuid
+  kind PageKind @default(custom)
+  slug String
+  language String @default("es")
+  title String
+  status PageStatus @default(draft)
+  seoTitle String? @map("seo_title")
+  seoDescription String? @map("seo_description")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  @@map("page_status")
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  publishedVersion PageVersion? @relation("Page_publishedVersion", fields: [publishedVersionId, storeId], references: [id, storeId], onDelete: Restrict)
+  pageVersions PageVersion[] @relation("PageVersion_page")
+  navigationItems NavigationItem[] @relation("NavigationItem_page")
+
+  publicationPages PublicationPage[] @relation("PublicationPage_page")
+
+  @@unique([storeId, language, slug])
+  @@unique([id, storeId])
+  @@index([organizationId])
+  @@index([publishedVersionId])
+  @@map("pages")
 }
 
-enum LinkKind {
-  page
-  product
-  category
-  url
+// Fase 2 · Cada versión guardada de una página, en el formato propio de plantillas. No se cambian: se crea otra.
+model PageVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  pageId String @map("page_id") @db.Uuid
+  createdById String? @map("created_by_id") @db.Uuid
+  version Int
+  content Json
+  formatVersion String @default("1.0") @map("format_version")
+  note String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  @@map("link_kind")
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  page Page @relation("PageVersion_page", fields: [pageId, storeId], references: [id, storeId], onDelete: Cascade)
+  createdBy User? @relation("PageVersion_createdBy", fields: [createdById], references: [id], onDelete: SetNull)
+  pages Page[] @relation("Page_publishedVersion")
+
+  publicationPages PublicationPage[] @relation("PublicationPage_pageVersion")
+
+  @@unique([pageId, version])
+  @@unique([id, storeId])
+  @@index([organizationId])
+  @@index([storeId])
+  @@index([createdById])
+  @@map("page_versions")
 }
 
-enum ReportRunStatus {
-  queued
-  running
-  done
-  failed
+// Fase 2 · Menús de la tienda: el principal y el del pie.
+model NavigationMenu {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  key String
+  name String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  @@map("report_run_status")
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  navigationItems NavigationItem[] @relation("NavigationItem_menu")
+
+  @@unique([storeId, key])
+  @@unique([id, storeId])
+  @@index([organizationId])
+  @@map("navigation_menus")
 }
 
-enum AlertStatus {
-  open
-  acknowledged
-  resolved
+// Fase 2 · Enlaces de cada menú, que pueden ir unos dentro de otros.
+model NavigationItem {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  menuId String @map("menu_id") @db.Uuid
+  parentId String? @map("parent_id") @db.Uuid
+  pageId String? @map("page_id") @db.Uuid
+  productId String? @map("product_id") @db.Uuid
+  categoryId String? @map("category_id") @db.Uuid
+  label String
+  linkKind LinkKind @map("link_kind")
+  url String?
+  position Int @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  @@map("alert_status")
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  menu NavigationMenu @relation("NavigationItem_menu", fields: [menuId, storeId], references: [id, storeId], onDelete: Cascade)
+  parent NavigationItem? @relation("NavigationItem_parent", fields: [parentId, storeId], references: [id, storeId], onDelete: Cascade)
+  page Page? @relation("NavigationItem_page", fields: [pageId, storeId], references: [id, storeId], onDelete: Restrict)
+  product Product? @relation("NavigationItem_product", fields: [productId, storeId], references: [id, storeId], onDelete: Restrict)
+  category ProductCategory? @relation("NavigationItem_category", fields: [categoryId, storeId], references: [id, storeId], onDelete: Restrict)
+  navigationItemsAsParent NavigationItem[] @relation("NavigationItem_parent")
+
+  @@unique([id, storeId])
+  @@index([organizationId])
+  @@index([storeId])
+  @@index([menuId])
+  @@index([parentId])
+  @@index([pageId])
+  @@index([productId])
+  @@index([categoryId])
+  @@map("navigation_items")
 }
 
 enum DiscountKind {
@@ -2305,29 +2465,6 @@ enum DiscountKind {
   buy_x_get_y
 
   @@map("discount_kind")
-}
-
-// Fase 2 · De qué variantes se compone un pack y cuántas unidades lleva de cada una.
-model BundleItem {
-  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String @map("organization_id") @db.Uuid
-  storeId String @map("store_id") @db.Uuid
-  bundleVariantId String @map("bundle_variant_id") @db.Uuid
-  componentVariantId String @map("component_variant_id") @db.Uuid
-  quantity Int @default(1)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  bundleVariant ProductVariant @relation("BundleItem_bundleVariant", fields: [bundleVariantId, storeId], references: [id, storeId], onDelete: Cascade)
-  componentVariant ProductVariant @relation("BundleItem_componentVariant", fields: [componentVariantId, storeId], references: [id, storeId], onDelete: Restrict)
-
-  @@unique([bundleVariantId, componentVariantId])
-  @@index([organizationId])
-  @@index([storeId])
-  @@index([componentVariantId])
-  @@map("bundle_items")
 }
 
 // Fase 2 · Descuentos: porcentaje, importe fijo, envío gratis o «lleva X y paga Y». Automáticos o con cupón.
@@ -2409,6 +2546,7 @@ model Coupon {
   store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
   discount Discount @relation("Coupon_discount", fields: [discountId, storeId], references: [id, storeId], onDelete: Cascade)
   discountRedemptions DiscountRedemption[] @relation("DiscountRedemption_coupon")
+  carts Cart[] @relation("Cart_coupon")
 
   @@unique([storeId, code])
   @@unique([id, storeId])
@@ -2443,6 +2581,76 @@ model DiscountRedemption {
   @@index([orderId])
   @@index([customerId])
   @@map("discount_redemptions")
+}
+
+enum PageKind {
+  home
+  product
+  category
+  cart
+  checkout
+  account
+  legal
+  custom
+  not_found
+
+  @@map("page_kind")
+}
+
+enum PageStatus {
+  draft
+  published
+
+  @@map("page_status")
+}
+
+enum LinkKind {
+  page
+  product
+  category
+  url
+
+  @@map("link_kind")
+}
+
+/// Lo que lleva cada pack: otras variantes de la misma tienda, con cuántas de cada una.
+model BundleItem {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  bundleVariantId String @map("bundle_variant_id") @db.Uuid
+  componentVariantId String @map("component_variant_id") @db.Uuid
+  quantity Int
+  position Int @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  bundle ProductVariant @relation("BundleItem_bundle", fields: [bundleVariantId, storeId], references: [id, storeId], onDelete: Cascade)
+  component ProductVariant @relation("BundleItem_component", fields: [componentVariantId, storeId], references: [id, storeId], onDelete: Restrict)
+
+  @@unique([bundleVariantId, componentVariantId])
+  @@index([organizationId])
+  @@index([storeId])
+  @@index([componentVariantId])
+  @@map("bundle_items")
+}
+
+enum ReportRunStatus {
+  queued
+  running
+  done
+  failed
+
+  @@map("report_run_status")
+}
+
+enum AlertStatus {
+  open
+  acknowledged
+  resolved
+
+  @@map("alert_status")
 }
 
 // Fase 2 · Tarjetas regalo. Se guarda la huella del código y sus cuatro últimos caracteres, nunca el código.
@@ -2523,28 +2731,6 @@ model Translation {
   @@map("translations")
 }
 
-// Fase 2 · Temas de cada tienda: colores, tipografías y medidas. Solo uno está activo.
-model Theme {
-  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String @map("organization_id") @db.Uuid
-  storeId String @map("store_id") @db.Uuid
-  name String
-  templateKey String @map("template_key")
-  designTokens Json @default("{}") @map("design_tokens")
-  isActive Boolean @default(false) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  storePublications StorePublication[] @relation("StorePublication_theme")
-
-  @@unique([id, storeId])
-  @@index([organizationId])
-  @@index([storeId])
-  @@map("themes")
-}
-
 // Fase 2 · Catálogo de piezas con las que se montan las páginas. Las de sistema las ven todas las organizaciones.
 model Component {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -2584,122 +2770,6 @@ model Section {
   @@unique([storeId, key])
   @@index([organizationId])
   @@map("sections")
-}
-
-// Fase 2 · Páginas de cada tienda: portada, producto, categoría, carrito, pago, legales y las propias.
-model Page {
-  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String @map("organization_id") @db.Uuid
-  storeId String @map("store_id") @db.Uuid
-  publishedVersionId String? @map("published_version_id") @db.Uuid
-  kind PageKind @default(custom)
-  slug String
-  language String @default("es")
-  title String
-  status PageStatus @default(draft)
-  seoTitle String? @map("seo_title")
-  seoDescription String? @map("seo_description")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  publishedVersion PageVersion? @relation("Page_publishedVersion", fields: [publishedVersionId, storeId], references: [id, storeId], onDelete: Restrict)
-  pageVersions PageVersion[] @relation("PageVersion_page")
-  navigationItems NavigationItem[] @relation("NavigationItem_page")
-  publicationPages PublicationPage[] @relation("PublicationPage_page")
-
-  @@unique([storeId, language, slug])
-  @@unique([id, storeId])
-  @@index([organizationId])
-  @@index([publishedVersionId])
-  @@map("pages")
-}
-
-// Fase 2 · Cada versión guardada de una página, en el formato propio de plantillas. No se cambian: se crea otra.
-model PageVersion {
-  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String @map("organization_id") @db.Uuid
-  storeId String @map("store_id") @db.Uuid
-  pageId String @map("page_id") @db.Uuid
-  createdById String? @map("created_by_id") @db.Uuid
-  version Int
-  content Json
-  formatVersion String @default("1.0") @map("format_version")
-  note String?
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  page Page @relation("PageVersion_page", fields: [pageId, storeId], references: [id, storeId], onDelete: Cascade)
-  createdBy User? @relation("PageVersion_createdBy", fields: [createdById], references: [id], onDelete: SetNull)
-  pages Page[] @relation("Page_publishedVersion")
-  publicationPages PublicationPage[] @relation("PublicationPage_pageVersion")
-
-  @@unique([pageId, version])
-  @@unique([id, storeId])
-  @@index([organizationId])
-  @@index([storeId])
-  @@index([createdById])
-  @@map("page_versions")
-}
-
-// Fase 2 · Menús de la tienda: el principal y el del pie.
-model NavigationMenu {
-  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String @map("organization_id") @db.Uuid
-  storeId String @map("store_id") @db.Uuid
-  key String
-  name String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  navigationItems NavigationItem[] @relation("NavigationItem_menu")
-
-  @@unique([storeId, key])
-  @@unique([id, storeId])
-  @@index([organizationId])
-  @@map("navigation_menus")
-}
-
-// Fase 2 · Enlaces de cada menú, que pueden ir unos dentro de otros.
-model NavigationItem {
-  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String @map("organization_id") @db.Uuid
-  storeId String @map("store_id") @db.Uuid
-  menuId String @map("menu_id") @db.Uuid
-  parentId String? @map("parent_id") @db.Uuid
-  pageId String? @map("page_id") @db.Uuid
-  productId String? @map("product_id") @db.Uuid
-  categoryId String? @map("category_id") @db.Uuid
-  label String
-  linkKind LinkKind @map("link_kind")
-  url String?
-  position Int @default(0)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  menu NavigationMenu @relation("NavigationItem_menu", fields: [menuId, storeId], references: [id, storeId], onDelete: Cascade)
-  parent NavigationItem? @relation("NavigationItem_parent", fields: [parentId, storeId], references: [id, storeId], onDelete: Cascade)
-  page Page? @relation("NavigationItem_page", fields: [pageId, storeId], references: [id, storeId], onDelete: Restrict)
-  product Product? @relation("NavigationItem_product", fields: [productId, storeId], references: [id, storeId], onDelete: Restrict)
-  category ProductCategory? @relation("NavigationItem_category", fields: [categoryId, storeId], references: [id, storeId], onDelete: Restrict)
-  navigationItemsAsParent NavigationItem[] @relation("NavigationItem_parent")
-
-  @@unique([id, storeId])
-  @@index([organizationId])
-  @@index([storeId])
-  @@index([menuId])
-  @@index([parentId])
-  @@index([pageId])
-  @@index([productId])
-  @@index([categoryId])
-  @@map("navigation_items")
 }
 
 // Fase 2 · Cada publicación de la tienda. Permite volver a una anterior.
@@ -2769,30 +2839,6 @@ model Redirect {
   @@unique([storeId, fromPath])
   @@index([organizationId])
   @@map("redirects")
-}
-
-// Fase 2 · Sesiones de los clientes en la tienda pública.
-model CustomerSession {
-  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String @map("organization_id") @db.Uuid
-  storeId String @map("store_id") @db.Uuid
-  customerId String @map("customer_id") @db.Uuid
-  tokenHash String @map("token_hash")
-  ip String? @db.Inet
-  userAgent String? @map("user_agent")
-  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
-  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  customer Customer @relation("CustomerSession_customer", fields: [customerId, storeId], references: [id, storeId], onDelete: Cascade)
-
-  @@unique([tokenHash])
-  @@index([organizationId])
-  @@index([storeId])
-  @@index([customerId])
-  @@map("customer_sessions")
 }
 
 // Fase 3 · Resumen diario de cada tienda. Separa lo vendido, lo cobrado y el coste.

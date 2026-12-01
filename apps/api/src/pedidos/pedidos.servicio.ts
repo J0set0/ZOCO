@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { Injectable } from "@nestjs/common";
 import type { Tx } from "@zoco/database";
+import { packsQueSalen, partesDe, type Parte, type ParteVendida } from "../catalogo/packs.js";
 import { contextoDe, type Quien } from "../nucleo/acceso.js";
 import { anotar, anunciar, enPagina, trozo, type Pagina } from "../nucleo/comun.js";
 import { choca, noEncontrado, noValido } from "../nucleo/errores.js";
@@ -75,7 +76,7 @@ export class PedidosServicio {
     const p = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: PEDIDO });
     if (!p) throw noEncontrado("Ese pedido");
     const [lineas, direcciones, pagos, canje, apartado, envios, devoluciones, facturacion, descargas] = await Promise.all([
-      tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, variantId: true, productTitle: true, variantTitle: true, sku: true, delivery: true, quantity: true, unitPrice: true, taxRate: true, taxAmount: true, total: true, discountAmount: true } }),
+      tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, variantId: true, productTitle: true, variantTitle: true, sku: true, delivery: true, quantity: true, unitPrice: true, taxRate: true, taxAmount: true, total: true, discountAmount: true, bundleItems: true } }),
       tx.orderAddress.findMany({ where: { orderId: id }, select: { kind: true, name: true, company: true, taxId: true, line1: true, line2: true, city: true, region: true, postalCode: true, country: true, phone: true } }),
       tx.payment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: PAGO }),
       tx.discountRedemption.findFirst({ where: { orderId: id }, select: { amount: true, discount: { select: { id: true, name: true } }, coupon: { select: { code: true } } } }),
@@ -87,8 +88,8 @@ export class PedidosServicio {
     ]);
     const devuelto = (linea: string) => devoluciones.reduce((n, d) => n + d.returnItems.filter((x) => x.orderItemId === linea).reduce((m, x) => m + x.quantity, 0), 0);
     const direccion = (clase: "shipping" | "billing") => { const d = direcciones.find((x) => x.kind === clase); if (!d) return null; const { kind: _clase, ...resto } = d; return resto; };
-    return { ...this.ver(p), items: lineas.map(({ unitPrice, taxRate, taxAmount, total, discountAmount, ...l }) => ({ ...l, unitPrice: unitPrice.toFixed(2), taxRate: taxRate.toFixed(4), taxAmount: taxAmount.toFixed(2), total: total.toFixed(2), discountAmount: discountAmount.toFixed(2),
-        returned: devuelto(l.id), shipped: envios.reduce((n, e) => n + e.shipmentItems.filter((x) => x.orderItemId === l.id).reduce((m, x) => m + x.quantity, 0), 0), reserved: apartado.filter((a) => a.variantId === l.variantId).map((a) => ({ warehouseName: a.warehouse.name, quantity: a.quantity })) })),
+    return { ...this.ver(p), items: lineas.map(({ unitPrice, taxRate, taxAmount, total, discountAmount, bundleItems, ...l }) => ({ ...l, bundleItems: (bundleItems as unknown as ParteVendida[] | null) ?? null, unitPrice: unitPrice.toFixed(2), taxRate: taxRate.toFixed(4), taxAmount: taxAmount.toFixed(2), total: total.toFixed(2), discountAmount: discountAmount.toFixed(2),
+        returned: devuelto(l.id), shipped: envios.reduce((n, e) => n + e.shipmentItems.filter((x) => x.orderItemId === l.id).reduce((m, x) => m + x.quantity, 0), 0), reserved: bundleItems ? [] : apartado.filter((a) => a.variantId === l.variantId).map((a) => ({ warehouseName: a.warehouse.name, quantity: a.quantity })) })),
       // El descuento que usó (si lo usó): cuál, con qué cupón y cuánto ahorró en total (con el envío si lo regalaba).
       discount: canje ? { id: canje.discount.id, name: canje.discount.name, code: canje.coupon?.code ?? null, saved: canje.amount.toFixed(2) } : null,
       shippingAddress: direccion("shipping"), billingAddress: direccion("billing"), payments: pagos.map((g) => this.verPago(g)),
@@ -140,6 +141,20 @@ export class PedidosServicio {
       if (falta === 0) break;
     }
   }
+  /** Para un pack se aparta lo que lleva. Antes se mira cuántos packs salen, para decirlo en packs y no en piezas sueltas. */
+  private async apartarPack(tx: Tx, quien: Quien, tiendaId: string, pedidoId: string, linea: number, partes: Parte[], cantidad: number, nombre: string): Promise<void> {
+    const contadas = partes.filter((x) => x.trackInventory);
+    if (!contadas.length) return;
+    const almacenes = (await tx.storeWarehouse.findMany({ where: { storeId: tiendaId }, select: { warehouseId: true } })).map((a) => a.warehouseId);
+    const ids = contadas.map((x) => x.variantId);
+    const filas = almacenes.length ? await tx.$queryRaw<{ variant_id: string; libre: number }[]>`SELECT variant_id, on_hand - reserved AS libre FROM stock_items
+      WHERE variant_id = ANY(${ids}::uuid[]) AND warehouse_id = ANY(${almacenes}::uuid[]) ORDER BY variant_id, warehouse_id FOR UPDATE` : [];
+    const libres = new Map<string, number>();
+    for (const f of filas) libres.set(f.variant_id, (libres.get(f.variant_id) ?? 0) + Math.max(0, f.libre));
+    const salen = packsQueSalen(contadas, libres);
+    if (salen < cantidad) throw noValido([{ field: `items.${linea}.quantity`, message: salen === 0 ? `De «${nombre}» no queda ninguno disponible` : `De «${nombre}» solo ${salen === 1 ? "queda 1 disponible" : `quedan ${salen} disponibles`}` }]);
+    for (const x of contadas) await this.apartar(tx, quien, tiendaId, pedidoId, linea, x.variantId, x.quantity * cantidad, x.title);
+  }
   /** Devuelve a la venta lo que un pedido tenía apartado. */
   private async soltar(tx: Tx, pedidoId: string): Promise<void> {
     const apartado = await tx.stockReservation.findMany({ where: { orderId: pedidoId, status: "active" }, select: { id: true, warehouseId: true, variantId: true, quantity: true } });
@@ -172,7 +187,9 @@ export class PedidosServicio {
       } else if (!correo) throw noValido([{ field: "email", message: "Elige un cliente o escribe el correo de quien compra" }]);
 
       const variantes = await tx.productVariant.findMany({ where: { storeId: tiendaId, id: { in: datos.items.map((l) => l.variantId) }, deletedAt: null, product: { deletedAt: null } },
-        select: { id: true, title: true, sku: true, trackInventory: true, weightGrams: true, product: { select: { id: true, title: true, status: true, delivery: true, taxClassId: true } } } });
+        select: { id: true, title: true, sku: true, trackInventory: true, weightGrams: true, product: { select: { id: true, title: true, status: true, delivery: true, taxClassId: true, isBundle: true } } } });
+      // Lo que lleva cada pack, tal como es ahora: se guarda en su línea para que la salida y las devoluciones no cambien después.
+      const packs = await partesDe(tx, variantes.filter((v) => v.product.isBundle).map((v) => v.id));
       const precios = await tx.productPrice.findMany({ where: { variantId: { in: variantes.map((v) => v.id) }, currency: tienda.defaultCurrency, validFrom: { lte: new Date() } }, orderBy: [{ validFrom: "desc" }, { createdAt: "desc" }], select: { variantId: true, amount: true, costAmount: true } });
       const pais = datos.shippingAddress?.country ?? datos.billingAddress?.country ?? tienda.country;
       const clases = [...new Set(variantes.map((v) => v.product.taxClassId).filter((c): c is string => c !== null))];
@@ -184,12 +201,14 @@ export class PedidosServicio {
         const nombre = v.title === "Única" ? v.product.title : `${v.product.title} · ${v.title}`;
         if (v.product.status === "archived") { errores.push({ field: `items.${i}.variantId`, message: como.soloALaVenta ? `«${nombre}» ya no está a la venta` : `«${nombre}» está archivado: recupéralo para venderlo` }); return []; }
         if (como.soloALaVenta && v.product.status !== "active") { errores.push({ field: `items.${i}.variantId`, message: `«${nombre}» ya no está a la venta` }); return []; }
+        const lleva = v.product.isBundle ? (packs.get(v.id) ?? []) : null;
+        if (lleva && (!lleva.length || lleva.some((x) => !x.vendible))) { errores.push({ field: `items.${i}.variantId`, message: `Algo de lo que lleva «${nombre}» ya no se vende` }); return []; }
         const precio = precios.find((p) => p.variantId === v.id);
         if (l.unitPrice === undefined && !precio) { errores.push({ field: `items.${i}.unitPrice`, message: `«${nombre}» no tiene precio en ${tienda.defaultCurrency}: escribe a cuánto se vende` }); return []; }
         const unidad = centimos(l.unitPrice ?? precio!.amount), bruto = unidad * l.quantity;
         const tipo = Number(tipos.find((t) => t.taxClassId === v.product.taxClassId)?.rate.toFixed(4) ?? 0);
         const impuesto = tienda.pricesIncludeTax ? Math.round(bruto - bruto / (1 + tipo)) : Math.round(bruto * tipo);
-        return [{ i, v, nombre, unidad, bruto, tipo, impuesto, total: tienda.pricesIncludeTax ? bruto : bruto + impuesto, coste: precio?.costAmount ?? null, cantidad: l.quantity, descuento: 0 }];
+        return [{ i, v, nombre, unidad, bruto, tipo, impuesto, total: tienda.pricesIncludeTax ? bruto : bruto + impuesto, coste: precio?.costAmount ?? null, cantidad: l.quantity, descuento: 0, lleva }];
       });
       if (errores.length) throw noValido(errores);
       let envio = datos.shippingMethodId ? await this.gastosDeEnvio(tx, tiendaId, datos.shippingMethodId, datos.shippingAddress?.country, lineas, tienda.pricesIncludeTax) : null;
@@ -223,11 +242,15 @@ export class PedidosServicio {
       await tx.orderItem.createMany({ data: lineas.map((l) => ({ ...base, orderId: p.id, variantId: l.v.id, productTitle: l.v.product.title, variantTitle: l.v.title === "Única" ? null : l.v.title, sku: l.v.sku, delivery: l.v.product.delivery,
         quantity: l.cantidad, unitPrice: euros(l.unidad), unitCost: l.coste, taxRate: l.tipo.toFixed(4), taxAmount: euros(l.impuesto), total: euros(l.total),
         // Lo rebajado, en la misma forma que el precio de la línea (con o sin impuestos, como los guarde la tienda).
-        discountAmount: euros(tienda.pricesIncludeTax ? l.descuento : Math.round(l.descuento / (1 + l.tipo))), createdAt: alta() })) });
+        discountAmount: euros(tienda.pricesIncludeTax ? l.descuento : Math.round(l.descuento / (1 + l.tipo))),
+        ...(l.lleva ? { bundleItems: l.lleva.map((x) => ({ variantId: x.variantId, quantity: x.quantity, title: x.title })) } : {}), createdAt: alta() })) });
       if (rebaja) await this.descuentos.canjear(tx, quien, tiendaId, rebaja, { id: p.id, number: numero }, datos.customerId ?? null, suma("descuento") + ahorroEnvio);
       for (const [clase, d] of [["shipping", datos.shippingAddress], ["billing", datos.billingAddress ?? datos.shippingAddress]] as const)
         if (d) await tx.orderAddress.create({ data: { ...base, orderId: p.id, kind: clase, name: d.name, company: d.company ?? null, taxId: d.taxId ?? null, line1: d.line1, line2: d.line2 ?? null, city: d.city, region: d.region ?? null, postalCode: d.postalCode, country: d.country, phone: d.phone ?? null } });
-      for (const l of lineas) if (l.v.trackInventory) await this.apartar(tx, quien, tiendaId, p.id, l.i, l.v.id, l.cantidad, l.nombre);
+      for (const l of lineas) {
+        if (l.lleva) await this.apartarPack(tx, quien, tiendaId, p.id, l.i, l.lleva, l.cantidad, l.nombre);
+        else if (l.v.trackInventory) await this.apartar(tx, quien, tiendaId, p.id, l.i, l.v.id, l.cantidad, l.nombre);
+      }
       await this.apuntar(tx, quien, tiendaId, p.id, null, "pending", como.nota);
       await anunciar(tx, quien, "order.created", "order", p.id, { number: Number(numero), source: como.origen }, tiendaId);
       return { id: p.id, number: numero, total };
@@ -317,7 +340,7 @@ export class PedidosServicio {
       if (p.paymentStatus === "refunded") throw choca("A ese pedido se le ha devuelto el dinero", "Cancélalo para que su género vuelva a estar disponible.");
       const base = { organizationId: quien.organizacionId!, storeId: tiendaId }, ahora = new Date(), nombre = "#" + String(p.number);
       const lineas = await tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, variantId: true, quantity: true, productTitle: true, variantTitle: true,
-        shipmentItems: { select: { quantity: true } } } });
+        bundleItems: true, shipmentItems: { select: { quantity: true } } } });
       const falta = (l: (typeof lineas)[number]) => l.quantity - l.shipmentItems.reduce((n, x) => n + x.quantity, 0);
       // Qué sale ahora: lo que se diga, o todo lo que falta.
       const salen = datos.items?.length ? datos.items : lineas.filter((l) => falta(l) > 0).map((l) => ({ orderItemId: l.id, quantity: falta(l) }));
@@ -332,18 +355,22 @@ export class PedidosServicio {
       const almacenes = new Set<string>();
       for (const d of salen) {
         const l = lineas.find((x) => x.id === d.orderItemId)!;
-        if (!l.variantId) continue;
-        let quedan = d.quantity;
-        const apartado = await tx.stockReservation.findMany({ where: { orderId: id, variantId: l.variantId, status: "active" }, orderBy: { createdAt: "asc" }, select: { id: true, warehouseId: true, quantity: true } });
-        for (const a of apartado) {
-          if (quedan <= 0) break;
-          const toma = Math.min(a.quantity, quedan);
-          // Primero deja de estar apartado y después sale: así el almacén nunca queda con más apartado que género.
-          await tx.$executeRaw`UPDATE stock_items SET reserved = GREATEST(reserved - ${toma}, 0), updated_at = now() WHERE variant_id = ${l.variantId}::uuid AND warehouse_id = ${a.warehouseId}::uuid`;
-          await this.existencias.mover(tx, quien, { tiendaId, almacenId: a.warehouseId, varianteId: l.variantId, cantidad: -toma, motivo: "sale", nota: "Pedido " + nombre, referencia: { tipo: "pedido", id } });
-          await tx.stockReservation.update({ where: { id: a.id }, data: toma === a.quantity ? { status: "consumed", updatedAt: ahora } : { quantity: a.quantity - toma, updatedAt: ahora } });
-          almacenes.add(a.warehouseId);
-          quedan -= toma;
+        // De un pack sale lo que llevaba cuando se vendió; de lo demás, la propia variante.
+        const piezas = l.bundleItems ? (l.bundleItems as unknown as ParteVendida[]).map((x) => ({ varianteId: x.variantId, cantidad: x.quantity * d.quantity }))
+          : l.variantId ? [{ varianteId: l.variantId, cantidad: d.quantity }] : [];
+        for (const pieza of piezas) {
+          let quedan = pieza.cantidad;
+          const apartado = await tx.stockReservation.findMany({ where: { orderId: id, variantId: pieza.varianteId, status: "active" }, orderBy: { createdAt: "asc" }, select: { id: true, warehouseId: true, quantity: true } });
+          for (const a of apartado) {
+            if (quedan <= 0) break;
+            const toma = Math.min(a.quantity, quedan);
+            // Primero deja de estar apartado y después sale: así el almacén nunca queda con más apartado que género.
+            await tx.$executeRaw`UPDATE stock_items SET reserved = GREATEST(reserved - ${toma}, 0), updated_at = now() WHERE variant_id = ${pieza.varianteId}::uuid AND warehouse_id = ${a.warehouseId}::uuid`;
+            await this.existencias.mover(tx, quien, { tiendaId, almacenId: a.warehouseId, varianteId: pieza.varianteId, cantidad: -toma, motivo: "sale", nota: "Pedido " + nombre, referencia: { tipo: "pedido", id } });
+            await tx.stockReservation.update({ where: { id: a.id }, data: toma === a.quantity ? { status: "consumed", updatedAt: ahora } : { quantity: a.quantity - toma, updatedAt: ahora } });
+            almacenes.add(a.warehouseId);
+            quedan -= toma;
+          }
         }
       }
       const envio = await tx.shipment.create({ data: { ...base, orderId: id, warehouseId: almacenes.size === 1 ? [...almacenes][0]! : null, carrier: datos.carrier ?? null, trackingNumber: datos.trackingNumber ?? null,
@@ -557,7 +584,7 @@ export class PedidosServicio {
       const p = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: { status: true, paymentStatus: true, fulfillmentStatus: true, number: true, currency: true } });
       if (!p) throw noEncontrado("Ese pedido");
       if (p.fulfillmentStatus === "unfulfilled") throw choca("Ese pedido todavía no ha salido", "Si no sigue adelante, devuelve el dinero y cancélalo.");
-      const lineas = await tx.orderItem.findMany({ where: { orderId: id }, select: { id: true, variantId: true, quantity: true, total: true, productTitle: true, variantTitle: true, delivery: true,
+      const lineas = await tx.orderItem.findMany({ where: { orderId: id }, select: { id: true, variantId: true, quantity: true, total: true, productTitle: true, variantTitle: true, delivery: true, bundleItems: true,
         variant: { select: { trackInventory: true, deletedAt: true } }, returnItems: { select: { quantity: true } }, shipmentItems: { select: { quantity: true } } } });
       const errores = datos.items.flatMap((d, i) => {
         const l = lineas.find((x) => x.id === d.orderItemId);
@@ -579,7 +606,16 @@ export class PedidosServicio {
       const almacen = salida?.warehouseId ?? (await tx.storeWarehouse.findFirst({ where: { storeId: tiendaId }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }], select: { warehouseId: true } }))?.warehouseId ?? null;
       for (const d of datos.items) {
         const l = lineas.find((x) => x.id === d.orderItemId)!;
-        if (d.restock === false || l.delivery !== "shipped" || !l.variantId || !l.variant || l.variant.deletedAt || !l.variant.trackInventory || !almacen) continue;
+        if (d.restock === false || l.delivery !== "shipped" || !almacen) continue;
+        if (l.bundleItems) {
+          // Un pack devuelto vuelve como lo que llevaba: cada cosa a su sitio (las que siguen existiendo y cuentan existencias).
+          const partes = l.bundleItems as unknown as ParteVendida[];
+          const vivas = await tx.productVariant.findMany({ where: { id: { in: partes.map((x) => x.variantId) }, deletedAt: null, trackInventory: true }, select: { id: true } });
+          for (const x of partes) if (vivas.some((v) => v.id === x.variantId))
+            await this.existencias.mover(tx, quien, { tiendaId, almacenId: almacen, varianteId: x.variantId, cantidad: x.quantity * d.quantity, motivo: "return", nota: "Devolución del pedido " + nombre, referencia: { tipo: "devolucion", id: dev.id } });
+          continue;
+        }
+        if (!l.variantId || !l.variant || l.variant.deletedAt || !l.variant.trackInventory) continue;
         await this.existencias.mover(tx, quien, { tiendaId, almacenId: almacen, varianteId: l.variantId, cantidad: d.quantity, motivo: "return", nota: "Devolución del pedido " + nombre, referencia: { tipo: "devolucion", id: dev.id } });
       }
 

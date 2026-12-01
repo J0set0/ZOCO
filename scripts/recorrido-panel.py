@@ -710,6 +710,7 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.wait_for_url(re.compile(r"/productos/[0-9a-f-]{36}/[0-9a-f-]{36}$")); await pag.wait_for_selector("#slug")
     comprobar(await pag.locator(".breve.ver", has_text="Producto creado").count() == 1, "El aviso «Producto creado» sigue a la vista en la ficha a la que te lleva", ancho)
     producto = pag.url.rsplit("/", 1)[1]
+    tienda_de_productos = pag.url.rsplit("/", 2)[1]
     comprobar(await sale(nombre_producto, "Borrador", "Única · 59,90 €", "79,90 €", f"Ref. MAI-{ancho}", "180 g", "Principal"), "El producto creado se abre con su variante, su precio y su referencia", ancho)
     await medir(pag, ancho, "producto")
     await pag.click("text=Poner a la venta"); await aviso("Producto a la venta")
@@ -827,6 +828,37 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.click(".pestanas >> text=Archivados"); await pag.wait_for_url("**estado=archivados**")
     await medir(pag, ancho, "productos-archivados")
 
+    # Un pack: junta el maillot y dos bidones a un precio propio, sin existencias propias
+    T = f"/stores/{tienda_de_productos}"
+    bidon = await api(pag, "POST", T + "/products", {"title": f"Bidón térmico {ancho}", "variant": {"sku": f"BID-{ancho}", "weightGrams": 120, "price": {"amount": "12"}}})
+    pack = await api(pag, "POST", T + "/products", {"title": f"Pack de ruta {ancho}", "variant": {"price": {"amount": "79"}}})
+    comprobar(bidon["status"] == 201 and pack["status"] == 201, "Se preparan un bidón y un producto para el pack", ancho)
+    await pag.goto(f"{BASE}/productos/{tienda_de_productos}/{pack['datos']['id']}", wait_until="networkidle")
+    comprobar(await sale("Pack", "Un pack junta productos que ya vendes", "Convertir en pack"), "Un producto de una sola variante ofrece convertirse en pack", ancho)
+    await pag.click("text=Convertir en pack"); await pag.wait_for_selector(".hoja #parte")
+    async def elegir_parte(texto):
+        await pag.select_option(".hoja #parte", await pag.locator(".hoja #parte option", has_text=texto).first.get_attribute("value"))
+    await elegir_parte(nombre_producto)
+    await pag.click(".hoja >> text=Añadir al pack")
+    await pag.click(".hoja button[type=submit]"); await pag.wait_for_selector(".hoja .alerta")
+    comprobar("al menos dos cosas" in await pag.inner_text(".hoja"), "Con una sola cosa, el pack no se guarda y dice por qué", ancho)
+    await medir(pag, ancho, "hoja-pack-error", completa=False)
+    await elegir_parte(f"Bidón térmico {ancho}")
+    await pag.fill(".hoja #cuantas", "0"); await pag.click(".hoja >> text=Añadir al pack"); await pag.wait_for_selector(".hoja .campo .err")
+    comprobar("de 1 a 99" in await pag.inner_text(".hoja"), "Cuántas lleva tiene que ser de 1 a 99", ancho)
+    await pag.fill(".hoja #cuantas", "2"); await pag.click(".hoja >> text=Añadir al pack")
+    comprobar(await sale_en_hoja(f"1 × {nombre_producto}", f"2 × Bidón térmico {ancho}", f"Ref. BID-{ancho}"), "En la hoja se ve lo que lleva y cuántas de cada cosa", ancho)
+    await medir(pag, ancho, "hoja-pack", completa=False)
+    await pag.click(".hoja button[type=submit]"); await aviso("Ya es un pack")
+    comprobar(await sale("Lo que lleva el pack (2)", f"2 × Bidón térmico {ancho}", "Se vende mientras quede de todo lo que lleva", "Dejar de ser pack")
+      and await pag.locator("main button", has_text="Añadir variante").count() == 0, "El pack enseña lo que lleva, y no deja añadirle variantes", ancho)
+    await medir(pag, ancho, "producto-pack")
+    await pag.click("text=Dejar de ser pack"); await pag.wait_for_selector(".hoja")
+    await medir(pag, ancho, "hoja-quitar-pack", completa=False)
+    await pag.click(".hoja >> text=Cancelar")
+    await pag.goto(f"{BASE}/productos?tienda={tienda_de_productos}", wait_until="networkidle")
+    comprobar(f"Pack de ruta {ancho}" in await pag.inner_text("#lista-productos") and "pack" in (await pag.inner_text("#lista-productos")).lower(), "En la lista, el pack se distingue", ancho)
+
     # Un producto digital: sin peso, y se entrega por descarga
     await pag.goto(f"{BASE}/productos/nuevo?tienda={digital}", wait_until="networkidle")
     comprobar(await pag.locator("#weightGrams").count() == 0 and await pag.locator("#delivery").count() == 0, "En una tienda digital no se pregunta el peso ni cómo llega", ancho)
@@ -860,7 +892,7 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.goto(f"{BASE}/productos/existencias?tienda={tienda}", wait_until="networkidle")
     comprobar(await sale(nombre_producto + " · L · Rojo · 0 unidades", "Agotado", "Almacén principal"), "Lo que se envía aparece en existencias, a cero y como agotado", ancho)
     await medir(pag, ancho, "existencias")
-    linea = pag.locator("#lista-existencias .fila").first
+    linea = pag.locator("#lista-existencias .fila", has_text=nombre_producto).first
     await linea.locator("text=Ajustar").click(); await pag.wait_for_selector(".hoja"); await pag.click(".hoja button[type=submit]")
     await pag.wait_for_selector(".hoja .campo .err")
     await medir(pag, ancho, "hoja-ajustar-error", completa=False)

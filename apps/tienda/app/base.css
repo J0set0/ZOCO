@@ -143,6 +143,10 @@ img{display:block;max-width:100%;height:auto}
 .garantias{display:flex;flex-direction:column;gap:10px;color:var(--apagado);font-size:14px;margin:22px 0 26px}
 .garantias span{display:flex;gap:10px;align-items:flex-start}
 .garantias .ico{flex:0 0 auto;margin-top:2px}
+.info details.lleva ul{list-style:none;margin:0 0 18px;padding:0;display:flex;flex-direction:column;gap:6px}
+.info details.lleva li{display:flex;gap:8px}
+.info details.lleva .num{flex:0 0 auto;min-width:2em;color:var(--apagado)}
+.linea .lleva-linea{margin:0 0 4px;color:var(--apagado);font-size:13px;line-height:1.45}
 .info details{border-top:1px solid var(--linea)}
 .info details:last-of-type{border-bottom:1px solid var(--linea)}
 .info summary{list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:56px;cursor:pointer;text-transform:uppercase;letter-spacing:.14em;font-size:12px;font-weight:500}
@@ -156,7 +160,7 @@ img{display:block;max-width:100%;height:auto}
 .lineas{list-style:none;margin:0 0 12px;padding:0}
 .linea{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;padding:22px 0;border-top:1px solid var(--linea)}
 .linea:last-child{border-bottom:1px solid var(--linea)}
-.linea.sin-foto-linea{grid-template-columns:minmax(0,1fr);padding:14px 0}
+.linea.sin-foto-linea{grid-template-columns:minmax(0,1fr);row-gap:0;padding:14px 0}
 .linea .arriba{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .linea .nombre{display:inline-flex;align-items:center;min-height:44px;font-family:var(--titulos);font-size:21px;line-height:1.2}
 .linea .arriba .num{padding-top:10px}

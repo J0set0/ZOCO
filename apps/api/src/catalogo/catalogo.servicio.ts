@@ -8,6 +8,7 @@ import { choca, noEncontrado, noValido } from "../nucleo/errores.js";
 import { Bd } from "../nucleo/servicios.js";
 import { ArchivosServicio } from "../archivos/archivos.servicio.js";
 import { envia, TiendasServicio } from "../tiendas/tiendas.servicio.js";
+import { nombreDeVariante } from "./packs.js";
 
 type Decimal = { toFixed(n: number): string };
 /** El orden de las opciones de una variante: el de sus características (posición y, a igualdad, la que se creó antes). */
@@ -241,7 +242,82 @@ export class CatalogoServicio {
     const categorias = await tx.productCategoryLink.findMany({ where: { productId: id }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { categoryId: true } });
     const descargas = p.delivery === "download" ? await this.archivos.descargasDe(tx, tiendaId, variantes.map((v) => v.id)) : new Map();
     return { ...p, categoryIds: categorias.map((c) => c.categoryId), images: await this.archivos.fotos(tx, tiendaId, id),
-      variants: variantes.map((v) => ({ ...this.verVariante(v, precios.get(v.id)), ...(p.delivery === "download" ? { digitalFile: descargas.get(v.id) ?? null } : {}) })) };
+      variants: variantes.map((v) => ({ ...this.verVariante(v, precios.get(v.id)), ...(p.delivery === "download" ? { digitalFile: descargas.get(v.id) ?? null } : {}) })),
+      bundle: p.isBundle && variantes[0] ? await this.verPack(tx, variantes[0].id) : null };
+  }
+  /** Lo que lleva un pack, como lo ve el panel: cada cosa con su producto, su referencia y si se puede vender. */
+  private async verPack(tx: Tx, varianteId: string) {
+    const filas = await tx.bundleItem.findMany({ where: { bundleVariantId: varianteId }, orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+      select: { quantity: true, component: { select: { id: true, title: true, sku: true, deletedAt: true, product: { select: { id: true, title: true, status: true, deletedAt: true } } } } } });
+    return { items: filas.map((f) => ({ variantId: f.component.id, quantity: f.quantity, productId: f.component.product.id, title: nombreDeVariante(f.component.product.title, f.component.title),
+      sku: f.component.sku, available: !f.component.deletedAt && !f.component.product.deletedAt && f.component.product.status !== "archived" })) };
+  }
+
+  /** Lo que puede llevar este pack: variantes de la tienda que se envían, con su mismo tipo de impuesto, sin archivar y que no son pack. */
+  async opcionesDePack(quien: Quien, tiendaId: string, id: string) {
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      await this.tiendas.abrir(tx, quien, tiendaId);
+      const p = await this.producto(tx, tiendaId, id);
+      const filas = await tx.productVariant.findMany({ where: { storeId: tiendaId, deletedAt: null,
+        product: { id: { not: id }, deletedAt: null, isBundle: false, delivery: "shipped", status: { not: "archived" }, taxClassId: p.taxClassId } },
+        orderBy: [{ product: { title: "asc" } }, { position: "asc" }, { createdAt: "asc" }], take: 500, select: { id: true, title: true, sku: true, product: { select: { title: true } } } });
+      return { data: filas.map((v) => ({ variantId: v.id, title: nombreDeVariante(v.product.title, v.title), sku: v.sku })) };
+    });
+  }
+
+  /**
+   * Convierte un producto en pack con lo que lleva, o cambia lo que lleva; sin nada, deja de ser pack. Un pack es de una sola variante,
+   * se envía, no tiene existencias propias y lleva el mismo tipo de impuesto que todo lo que lleva (para que la factura sea correcta).
+   */
+  async ponerPack(quien: Quien, tiendaId: string, id: string, items: { variantId: string; quantity: number }[]) {
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      await this.tiendas.abrir(tx, quien, tiendaId, true);
+      await tx.$queryRaw`SELECT id FROM products WHERE id = ${id}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
+      const p = await this.producto(tx, tiendaId, id);
+      const variantes = await tx.productVariant.findMany({ where: { productId: id, deletedAt: null }, select: { id: true } });
+      const base = this.base(quien, tiendaId);
+      if (!items.length) {
+        if (p.isBundle) {
+          await tx.bundleItem.deleteMany({ where: { bundleVariantId: { in: variantes.map((v) => v.id) } } });
+          await tx.product.update({ where: { id }, data: { isBundle: false, updatedAt: new Date() } });
+          await anotar(tx, quien, "producto.pack", "producto", id, { nombre: p.title, cosas: 0 }, tiendaId);
+          await anunciar(tx, quien, "producto.cambiado", "producto", id, {}, tiendaId);
+        }
+        return this.entero(tx, tiendaId, id);
+      }
+      if (p.delivery !== "shipped") throw noValido([{ field: "items", message: "Un pack tiene que ser de los que se envían: los productos que se descargan no pueden ser pack" }]);
+      if (variantes.length !== 1) throw noValido([{ field: "items", message: "Un pack es de una sola variante: este producto tiene varias. Crea el pack como un producto nuevo" }]);
+      const pack = variantes[0]!.id;
+      const propias = await tx.stockItem.aggregate({ where: { variantId: pack }, _sum: { onHand: true, reserved: true } });
+      if ((propias._sum.onHand ?? 0) > 0 || (propias._sum.reserved ?? 0) > 0)
+        throw noValido([{ field: "items", message: "Este producto tiene existencias propias. Un pack no las tiene (salen de lo que lleva): déjalas a 0 antes de convertirlo en pack" }]);
+      const cosas = await tx.productVariant.findMany({ where: { storeId: tiendaId, id: { in: items.map((i) => i.variantId) } },
+        select: { id: true, title: true, weightGrams: true, trackInventory: true, deletedAt: true, product: { select: { id: true, title: true, status: true, deletedAt: true, delivery: true, isBundle: true, taxClassId: true } } } });
+      const errores = items.flatMap((it, i) => {
+        const v = cosas.find((c) => c.id === it.variantId);
+        const campo = `items.${i}.variantId`;
+        if (!v || v.deletedAt || v.product.deletedAt) return [{ field: campo, message: "Ese producto no existe en esta tienda" }];
+        const nombre = nombreDeVariante(v.product.title, v.title);
+        if (v.product.id === id) return [{ field: campo, message: "Un pack no puede llevarse a sí mismo" }];
+        if (v.product.isBundle) return [{ field: campo, message: `«${nombre}» ya es un pack: un pack no puede llevar otro pack` }];
+        if (v.product.status === "archived") return [{ field: campo, message: `«${nombre}» está archivado` }];
+        if (v.product.delivery !== "shipped") return [{ field: campo, message: `«${nombre}» se descarga: un pack solo lleva productos que se envían` }];
+        if (v.product.taxClassId !== p.taxClassId) return [{ field: campo, message: `«${nombre}» lleva otro tipo de IVA que el pack. Todo lo del pack tiene que llevar el mismo, para que la factura sea correcta` }];
+        return [];
+      });
+      if (errores.length) throw noValido(errores);
+      if (items.reduce((n, it) => n + it.quantity, 0) < 2) throw noValido([{ field: "items", message: "Un pack lleva al menos dos cosas (o dos unidades de una)" }]);
+      await tx.bundleItem.deleteMany({ where: { bundleVariantId: pack } });
+      await tx.bundleItem.createMany({ data: items.map((it, i) => ({ ...base, bundleVariantId: pack, componentVariantId: it.variantId, quantity: it.quantity, position: i })) });
+      // El peso del pack es el de lo que lleva (si todo tiene peso); y se cuentan existencias si las cuenta alguna de sus cosas.
+      const pesos = items.map((it) => { const w = cosas.find((c) => c.id === it.variantId)!.weightGrams; return w === null ? null : w * it.quantity; });
+      await tx.productVariant.update({ where: { id: pack }, data: { weightGrams: pesos.includes(null) ? null : pesos.reduce((n: number, w) => n + w!, 0),
+        trackInventory: items.some((it) => cosas.find((c) => c.id === it.variantId)!.trackInventory), updatedAt: new Date() } });
+      await tx.product.update({ where: { id }, data: { isBundle: true, updatedAt: new Date() } });
+      await anotar(tx, quien, "producto.pack", "producto", id, { nombre: p.title, cosas: items.length }, tiendaId);
+      await anunciar(tx, quien, "producto.cambiado", "producto", id, {}, tiendaId);
+      return this.entero(tx, tiendaId, id);
+    });
   }
 
   async ver(quien: Quien, tiendaId: string, id: string) {
@@ -329,6 +405,8 @@ export class CatalogoServicio {
       const antes = await this.producto(tx, tiendaId, id);
       if (datos.delivery) this.exigirEntrega(tienda.kind, datos.delivery);
       if (datos.taxClassId) await this.exigirImpuesto(tx, tiendaId, datos.taxClassId);
+      if (antes.isBundle && datos.delivery === "download") throw noValido([{ field: "delivery", message: "Un pack tiene que ser de los que se envían" }]);
+      if (datos.taxClassId !== undefined && datos.taxClassId !== antes.taxClassId) await this.exigirMismoImpuesto(tx, id, antes.isBundle);
       if (datos.slug !== undefined && (await tx.product.findFirst({ where: { storeId: tiendaId, slug: datos.slug, id: { not: id } }, select: { id: true } })))
         throw noValido([{ field: "slug", message: "Esa dirección ya la usa otro producto de esta tienda" }]);
       if (datos.status === "active" && antes.status !== "active") {
@@ -344,6 +422,14 @@ export class CatalogoServicio {
       await anunciar(tx, quien, "producto.cambiado", "producto", id, {}, tiendaId);
       return this.entero(tx, tiendaId, id);
     });
+  }
+
+  /** Un pack y lo que lleva van con el mismo tipo de impuesto: no se cambia el de uno sin el del otro. */
+  private async exigirMismoImpuesto(tx: Tx, productoId: string, esPack: boolean): Promise<void> {
+    if (esPack && (await tx.bundleItem.findFirst({ where: { bundle: { productId: productoId } }, select: { id: true } })))
+      throw noValido([{ field: "taxClassId", message: "Un pack lleva el mismo tipo de IVA que todo lo que lleva. Quita antes lo que lleva para cambiarlo" }]);
+    const enPack = await tx.bundleItem.findFirst({ where: { component: { productId: productoId }, bundle: { deletedAt: null, product: { deletedAt: null } } }, select: { bundle: { select: { product: { select: { title: true } } } } } });
+    if (enPack) throw noValido([{ field: "taxClassId", message: `Está dentro del pack «${enPack.bundle.product.title}», que lleva su mismo tipo de IVA. Quítalo del pack para cambiarlo` }]);
   }
 
   async archivar(quien: Quien, tiendaId: string, id: string) {
@@ -392,6 +478,9 @@ export class CatalogoServicio {
         for (const precio of v.prices) await tx.productPrice.create({ data: { ...base, variantId: nueva.id, currency: precio.currency, amount: precio.amount, compareAtAmount: precio.compareAtAmount, costAmount: precio.costAmount } });
       }
       if (o.categoryIds.length) await this.fijarCategorias(tx, quien, tiendaId, p.id, o.categoryIds);
+      // Lo que lleva un pack también se copia.
+      const [unica] = [...nuevas.values()];
+      if (o.bundle && unica) await tx.bundleItem.createMany({ data: o.bundle.items.map((x, i) => ({ ...base, bundleVariantId: unica, componentVariantId: x.variantId, quantity: x.quantity, position: i })) });
       // Las fotos se comparten (es el mismo archivo); el archivo que se descarga no se copia: se elige en la copia.
       if (o.images.length) await tx.productImage.createMany({ data: o.images.map((f) => ({ ...base, productId: p.id, assetId: f.assetId, alt: f.alt, position: f.position, variantId: f.variantId ? nuevas.get(f.variantId) ?? null : null })) });
       await anotar(tx, quien, "producto.duplicar", "producto", p.id, { nombre: title, copiaDe: o.title }, tiendaId);
@@ -433,6 +522,7 @@ export class CatalogoServicio {
     return this.bd.con(contextoDe(quien), async (tx) => {
       const tienda = await this.tiendas.abrir(tx, quien, tiendaId, true);
       const p = await this.producto(tx, tiendaId, productoId);
+      if (p.isBundle) throw noValido([{ field: "title", message: "Un pack es de una sola variante. Para otra combinación, crea otro pack" }]);
       await this.exigirSkuLibre(tx, tiendaId, datos.sku);
       const cuantas = await tx.productVariant.count({ where: { productId: productoId, deletedAt: null } });
       const { price, attributeValueIds, isDefault: _principal, ...resto } = datos;
@@ -455,6 +545,8 @@ export class CatalogoServicio {
       const p = await this.producto(tx, tiendaId, productoId);
       const antes = await this.variante(tx, tiendaId, productoId, id);
       if (datos.sku !== undefined) await this.exigirSkuLibre(tx, tiendaId, datos.sku, id);
+      if (p.isBundle && datos.trackInventory !== undefined && datos.trackInventory !== antes.trackInventory)
+        throw noValido([{ field: "trackInventory", message: "En un pack, si se cuentan existencias depende de lo que lleva" }]);
       if (datos.isDefault === false && antes.isDefault) throw noValido([{ field: "isDefault", message: "Para cambiar la variante principal, marca otra como principal" }]);
       const { attributeValueIds, isDefault, ...resto } = datos;
       if (isDefault && !antes.isDefault) await tx.productVariant.updateMany({ where: { productId: productoId, isDefault: true }, data: { isDefault: false } }); // primero se suelta la que lo era

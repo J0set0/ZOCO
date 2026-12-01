@@ -13,7 +13,8 @@ import { Alerta, Area, Campo, Casillas, Fila, Pildora, Seleccion, Tarjeta } from
 import { aCampoDeImporte, aImporte, type Tienda } from "../../../../../componentes/tiendas";
 import { useAccion } from "../../../../../componentes/usarAccion";
 
-type Abierta = { tipo: "variante"; antes?: Variante } | { tipo: "archivo"; de: Variante } | { tipo: "precio"; de: Variante; historial: Precio[] | null; moneda: string } | { tipo: "borrar-variante"; de: Variante } | { tipo: "duplicar" } | { tipo: "archivar" } | { tipo: "borrar" } | null;
+type ParteDePack = { variantId: string; quantity: number; title: string; sku: string | null };
+type Abierta = { tipo: "pack"; lineas: ParteDePack[]; opciones: { variantId: string; title: string; sku: string | null }[] | null } | { tipo: "quitar-pack" } | { tipo: "variante"; antes?: Variante } | { tipo: "archivo"; de: Variante } | { tipo: "precio"; de: Variante; historial: Precio[] | null; moneda: string } | { tipo: "borrar-variante"; de: Variante } | { tipo: "duplicar" } | { tipo: "archivar" } | { tipo: "borrar" } | null;
 const general = (p: Problema | null) => (p ? textoDe(p) : "");
 
 export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristicas, puedo }: { tienda: Tienda; producto: Producto; impuestos: { id: string; name: string }[]; categorias: Categoria[]; caracteristicas: Caracteristica[]; puedo: boolean }) {
@@ -22,6 +23,7 @@ export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristi
   const [hoja, setHoja] = useState<Abierta>(null);
   const [malos, setMalos] = useState<Record<string, string>>({});
   const [claveDeCopia, setClaveDeCopia] = useState("");
+  const [elegida, setElegida] = useState(""), [cuantas, setCuantas] = useState("1");
   const cerrar = () => { setHoja(null); accion.limpiar(); setMalos({}); };
   const raiz = `/stores/${tienda.id}/products/${p.id}`, monedas = tienda.currencies ?? [tienda.defaultCurrency];
   const precioDe = (v: Variante, moneda = tienda.defaultCurrency) => v.prices.find((x) => x.currency === moneda);
@@ -80,6 +82,34 @@ export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristi
     const titulo = String(new FormData(e.currentTarget).get("copia")).trim();
     void accion.hacer(() => pedir<Producto>("POST", raiz + "/duplicate", titulo ? { title: titulo } : {}, { "idempotency-key": claveDeCopia }), "Producto duplicado", (nuevo) => { setHoja(null); router.push(`/productos/${tienda.id}/${nuevo.id}`); });
   }
+  // ───── El pack: lo que lleva ─────
+  const puedeSerPack = p.delivery === "shipped" && p.variants.length === 1;
+  async function abrirPack() {
+    setElegida(""); setCuantas("1");
+    setHoja({ tipo: "pack", lineas: (p.bundle?.items ?? []).map((x) => ({ variantId: x.variantId, quantity: x.quantity, title: x.title, sku: x.sku })), opciones: null });
+    const r = await pedir<{ data: { variantId: string; title: string; sku: string | null }[] }>("GET", raiz + "/bundle/options");
+    setHoja((h) => (h?.tipo === "pack" ? { ...h, opciones: r.ok ? r.datos.data : [] } : h));
+  }
+  function anadirAlPack() {
+    if (hoja?.tipo !== "pack" || !hoja.opciones) return;
+    const libres = hoja.opciones.filter((o) => !hoja.lineas.some((l) => l.variantId === o.variantId));
+    const o = libres.find((x) => x.variantId === elegida) ?? libres[0];
+    const n = Number(cuantas);
+    if (!o) return;
+    if (!/^\d{1,2}$/.test(cuantas.trim()) || n < 1) { setMalos({ cuantas: "Escribe cuántas lleva, de 1 a 99" }); return; }
+    setMalos({}); accion.limpiar();
+    setHoja({ ...hoja, lineas: [...hoja.lineas, { variantId: o.variantId, quantity: n, title: o.title, sku: o.sku }] });
+    setElegida(""); setCuantas("1");
+  }
+  function guardarPack(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (hoja?.tipo !== "pack") return;
+    if (!hoja.lineas.length) { setMalos({ lineas: "Añade lo que lleva el pack" }); return; }
+    void accion.hacer(() => pedir("PUT", raiz + "/bundle", { items: hoja.lineas.map((l) => ({ variantId: l.variantId, quantity: l.quantity })) }), p.isBundle ? "Pack guardado" : "Ya es un pack", cerrar);
+  }
+  /** El error de la API sobre una línea del pack («items.1.variantId») se enseña en esa línea. */
+  const errorDeLinea = (i: number) => errorDe(accion.problema, `items.${i}.variantId`) || errorDe(accion.problema, `items.${i}.quantity`);
+
   const borrar = () => void accion.hacer(() => pedir("DELETE", raiz), "Producto borrado", () => { setHoja(null); router.push(`/productos?tienda=${tienda.id}`); });
   /** Al corregir un campo se quita su aviso de error, sin esperar a volver a enviar. */
   const alEscribir = (e: FormEvent<HTMLFormElement>) => { const campo = (e.target as HTMLElement).id; setMalos((m) => (m[campo] ? Object.fromEntries(Object.entries(m).filter(([k]) => k !== campo)) : m)); };
@@ -147,7 +177,7 @@ export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristi
       </div>
 
       <div className="bloque">
-        <Tarjeta titulo={`Variantes y precios (${p.variants.length})`} accion={puedo ? <button type="button" className="btn" onClick={() => setHoja({ tipo: "variante" })}><Icono n="mas" />Añadir variante</button> : undefined}>
+        <Tarjeta titulo={`Variantes y precios (${p.variants.length})`} accion={puedo && !p.isBundle ? <button type="button" className="btn" onClick={() => setHoja({ tipo: "variante" })}><Icono n="mas" />Añadir variante</button> : undefined}>
           <p className="apagado" style={{ marginBottom: "var(--e3)" }}>Cada variante es una versión del producto que se compra por separado (una talla, un color, un formato), con su precio y su referencia.</p>
           <ul className="lista">
             {p.variants.map((v) => {
@@ -178,6 +208,75 @@ export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristi
           </ul>
         </Tarjeta>
       </div>
+
+      {p.isBundle || puedeSerPack ? (
+        <div className="bloque">
+          <Tarjeta titulo={p.isBundle ? `Lo que lleva el pack (${p.bundle?.items.length ?? 0})` : "Pack"} accion={puedo ? <button type="button" className="btn" onClick={() => void abrirPack()}><Icono n={p.isBundle ? "editar" : "capas"} />{p.isBundle ? "Cambiar" : "Convertir en pack"}</button> : undefined}>
+            {p.isBundle && p.bundle ? (
+              <>
+                <p className="apagado" style={{ marginBottom: "var(--e3)" }}>Se vende mientras quede de todo lo que lleva. Al venderlo se aparta lo que lleva, y sale de tu almacén cuando le das salida al pedido.</p>
+                <ul className="lista">
+                  {p.bundle.items.map((x) => (
+                    <Fila key={x.variantId} titulo={<><span className="num">{x.quantity} ×</span> {x.title}</>} detalle={<>{x.sku ? `Ref. ${x.sku}` : "Sin referencia"}{x.available ? null : <span className="extra"><Pildora tono="aviso" punto>Ya no se vende: el pack tampoco</Pildora></span>}</>}
+                      derecha={<a className="btn mini" href={`/productos/${tienda.id}/${x.productId}`}>Ver</a>} />
+                  ))}
+                </ul>
+                {puedo ? <div className="acciones sueltas" style={{ marginTop: "var(--e2)", justifyContent: "flex-end" }}><button type="button" className="discreto" onClick={() => setHoja({ tipo: "quitar-pack" })}>Dejar de ser pack</button></div> : null}
+              </>
+            ) : (
+              <p className="apagado">Un pack junta productos que ya vendes (un bolso y una cartera, tres velas) a un precio propio. No tiene existencias: se vende mientras quede de lo que lleva.</p>
+            )}
+          </Tarjeta>
+        </div>
+      ) : null}
+
+      <Hoja abierta={hoja?.tipo === "pack"} alCerrar={cerrar} titulo={p.isBundle ? "Lo que lleva el pack" : "Convertir en pack"} sub="Todo lo que lleva tiene que enviarse y llevar el mismo IVA que el pack.">
+        {hoja?.tipo === "pack" ? (() => {
+          const libres = (hoja.opciones ?? []).filter((o) => !hoja.lineas.some((l) => l.variantId === o.variantId));
+          return (
+            <form onSubmit={guardarPack} noValidate>
+              {general(accion.problema) ? <Alerta>{general(accion.problema)}</Alerta> : null}
+              {malos.lineas || errorDe(accion.problema, "items") ? <Alerta>{malos.lineas || errorDe(accion.problema, "items")}</Alerta> : null}
+              {hoja.lineas.length === 0 ? <p className="apagado" style={{ marginBottom: "var(--e3)" }}>Aún no lleva nada. Elige abajo qué lleva y cuántas de cada cosa.</p> : (
+                <ul className="lista plana" style={{ marginBottom: "var(--e3)" }}>
+                  {hoja.lineas.map((l, i) => (
+                    <Fila key={l.variantId} plana larga titulo={<><span className="num">{l.quantity} ×</span> {l.title}</>}
+                      detalle={<>{l.sku ? `Ref. ${l.sku}` : "Sin referencia"}{errorDeLinea(i) ? <span className="extra"><Pildora tono="error" punto>{errorDeLinea(i)}</Pildora></span> : null}</>}
+                      derecha={<div className="acc-f"><button type="button" className="btn mini" aria-label={`Quitar ${l.title}`} onClick={() => { accion.limpiar(); setMalos({}); setHoja({ ...hoja, lineas: hoja.lineas.filter((x) => x.variantId !== l.variantId) }); }}>Quitar</button></div>} />
+                  ))}
+                </ul>
+              )}
+              <div role="group" aria-labelledby="t-anadir-pack">
+                <h3 id="t-anadir-pack" style={{ marginBottom: "var(--e3)" }}>Añadir</h3>
+                {hoja.opciones === null ? <p className="apagado">Cargando los productos…</p> : libres.length === 0 ? (
+                  <p className="apagado">{hoja.opciones.length === 0 ? "No hay productos que pueda llevar: tienen que enviarse, llevar el mismo IVA que el pack y no estar archivados." : "Ya está todo en el pack."}</p>
+                ) : (
+                  <>
+                    <Seleccion id="parte" etiqueta="Producto" value={libres.some((o) => o.variantId === elegida) ? elegida : libres[0]!.variantId} onChange={(e) => setElegida(e.target.value)}
+                      opciones={libres.map((o) => ({ valor: o.variantId, nombre: o.title + (o.sku ? ` (${o.sku})` : "") }))} />
+                    <div className="par">
+                      <Campo id="cuantas" etiqueta="Cuántas lleva" value={cuantas} onChange={(e) => { setCuantas(e.target.value); setMalos({}); }} error={malos.cuantas} inputMode="numeric" autoComplete="off" />
+                    </div>
+                    <button type="button" className="btn suave" onClick={anadirAlPack}><Icono n="mas" />Añadir al pack</button>
+                  </>
+                )}
+              </div>
+              <div className="pie">
+                <button type="button" className="btn" onClick={cerrar}>Cancelar</button>
+                <button type="submit" className="btn principal" disabled={accion.ocupado || hoja.opciones === null}>{accion.ocupado ? "Guardando…" : "Guardar el pack"}</button>
+              </div>
+            </form>
+          );
+        })() : null}
+      </Hoja>
+
+      <Hoja abierta={hoja?.tipo === "quitar-pack"} alCerrar={cerrar} titulo="¿Dejar de ser pack?" sub={`«${p.title}» pasará a ser un producto normal, sin lo que lleva. Los pedidos que ya lo tengan no cambian.`}>
+        {general(accion.problema) ? <Alerta>{general(accion.problema)}</Alerta> : null}
+        <div className="pie">
+          <button type="button" className="btn" onClick={cerrar}>Cancelar</button>
+          <button type="button" className="btn principal" disabled={accion.ocupado} onClick={() => void accion.hacer(() => pedir("PUT", raiz + "/bundle", { items: [] }), "Ya no es un pack", cerrar)}>{accion.ocupado ? "Quitando…" : "Dejar de ser pack"}</button>
+        </div>
+      </Hoja>
 
       <Hoja abierta={hoja?.tipo === "variante"} alCerrar={cerrar} titulo={hoja?.tipo === "variante" && hoja.antes ? "Cambiar la variante" : "Añadir una variante"} sub={caracteristicas.length === 0 ? "Para elegir talla o color, crea antes las características en el apartado Características." : undefined}>
         {hoja?.tipo === "variante" ? (

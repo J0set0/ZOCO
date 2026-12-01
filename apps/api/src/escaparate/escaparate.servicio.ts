@@ -4,6 +4,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { Modelos, type Tx } from "@zoco/database";
 const { Prisma } = Modelos;
 import { ordenDeOpciones } from "../catalogo/catalogo.servicio.js";
+import { packsQueSalen, partesDe } from "../catalogo/packs.js";
 import { ALMACEN, type Almacen } from "../archivos/almacen.js";
 import { noEncontrado } from "../nucleo/errores.js";
 import { Bd } from "../nucleo/servicios.js";
@@ -288,10 +289,13 @@ export class EscaparateServicio {
           available: sinLimite || quedan > 0, lowStock: !sinLimite && quedan > 0 && quedan <= POCAS, imageId: fotos.get(p.id)?.find((f) => f.variantId === v.id)?.id ?? null };
       };
       const otros = relacionados.length ? await this.resumenes(tx, t, relacionados.map((r) => r.relatedProductId)) : new Map();
+      const lleva = (await partesDe(tx, aLaVenta.map((v) => v.id))).get(aLaVenta[0]!.id) ?? null;
       return { id: p.id, slug: p.slug, title: p.title, description: p.description, vendor: p.vendor, delivery: p.delivery, currency: t.defaultCurrency,
         seo: { title: p.seoTitle ?? p.title, description: p.seoDescription ?? (p.description ? p.description.slice(0, 160) : null) },
         taxRate: tipo.toFixed(4), images: fotos.get(p.id) ?? [], options: opciones, variants: aLaVenta.map(verVariante),
-        categories: categorias.map((c) => c.category), related: relacionados.map((r) => otros.get(r.relatedProductId)).filter(Boolean) };
+        categories: categorias.map((c) => c.category), related: relacionados.map((r) => otros.get(r.relatedProductId)).filter(Boolean),
+        // Si es un pack, lo que lleva (con cuántas de cada cosa).
+        bundle: lleva ? lleva.map((p) => ({ title: p.title, quantity: p.quantity })) : null };
     });
   }
 
@@ -308,8 +312,13 @@ export class EscaparateServicio {
   /** Lo que queda libre de cada variante sumando todos los almacenes (lo que hay menos lo apartado para pedidos). */
   async existencias(tx: Tx, variantes: string[]): Promise<Map<string, number>> {
     if (!variantes.length) return new Map();
-    const filas = await tx.stockItem.groupBy({ by: ["variantId"], where: { variantId: { in: variantes } }, _sum: { onHand: true, reserved: true } });
-    return new Map(filas.map((f) => [f.variantId, Math.max(0, (f._sum.onHand ?? 0) - (f._sum.reserved ?? 0))]));
+    // Un pack no tiene existencias propias: quedan tantos como salgan de lo que lleva.
+    const packs = await partesDe(tx, variantes);
+    const partes = [...new Set([...packs.values()].flat().map((p) => p.variantId))];
+    const filas = await tx.stockItem.groupBy({ by: ["variantId"], where: { variantId: { in: [...new Set([...variantes, ...partes])] } }, _sum: { onHand: true, reserved: true } });
+    const libres = new Map(filas.map((f) => [f.variantId, Math.max(0, (f._sum.onHand ?? 0) - (f._sum.reserved ?? 0))]));
+    for (const [pack, lleva] of packs) libres.set(pack, packsQueSalen(lleva, libres));
+    return libres;
   }
   /** Las fotos de cada producto, en su orden, con la dirección pública desde la que se ven. */
   async fotos(tx: Tx, tiendaId: string, productos: string[], todas = false): Promise<Map<string, FotoPublica[]>> {

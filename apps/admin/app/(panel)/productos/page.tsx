@@ -75,7 +75,7 @@ export default async function Productos({ searchParams }: { searchParams: Promis
                   <tr key={p.id}>
                     <td><div className="nom">{portada(p)}<div style={{ minWidth: 0 }}><b>{p.title}</b><span>{p.sku ?? "Sin referencia"}</span></div></div></td>
                     <td><Pildora tono={ESTADOS_DE_PRODUCTO[p.status].tono} punto>{ESTADOS_DE_PRODUCTO[p.status].nombre}</Pildora></td>
-                    <td className="num sec">{ENTREGAS[p.delivery].nombre}</td>
+                    <td className="num sec">{p.isBundle ? "Pack · se envía" : ENTREGAS[p.delivery].nombre}</td>
                     <td className="d num"><b>{precio(p)}</b></td>
                     <td className="c num sec">{p.variants}</td>
                     <td className="c"><Link prefetch={false} className="btn mini" href={`/productos/${t.id}/${p.id}`} aria-label={`Abrir ${p.title}`}>Abrir</Link></td>
@@ -87,7 +87,7 @@ export default async function Productos({ searchParams }: { searchParams: Promis
               {productos.map((p) => (
                 <Link prefetch={false} key={p.id} className="fila" href={`/productos/${t.id}/${p.id}`}>
                   {portada(p)}
-                  <div className="txt"><b>{p.title}</b><span>{`${precio(p)} · ${p.variants === 1 ? "1 variante" : `${p.variants} variantes`}`}</span></div>
+                  <div className="txt"><b>{p.title}</b><span>{`${precio(p)} · ${p.isBundle ? "pack" : p.variants === 1 ? "1 variante" : `${p.variants} variantes`}`}</span></div>
                   <div className="der"><Pildora tono={ESTADOS_DE_PRODUCTO[p.status].tono} punto>{ESTADOS_DE_PRODUCTO[p.status].nombre}</Pildora></div>
                 </Link>
               ))}

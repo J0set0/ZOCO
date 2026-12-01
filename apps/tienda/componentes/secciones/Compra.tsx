@@ -103,6 +103,7 @@ export function VistaDePedido({ p, nuevo = false, volver, pagar, aviso = null }:
             {p.items.map((l, i) => (
               <li key={i} className="linea sin-foto-linea">
                 <div className="arriba"><span className="nombre">{l.quantity} × {l.title}{l.variantTitle ? ` · ${l.variantTitle}` : ""}</span><span className="num">{euros(l.total, p.currency)}</span></div>
+                {l.bundle?.length ? <p className="det lleva-linea">Lleva {l.bundle.map((x) => `${x.quantity} × ${x.title}`).join(", ")}</p> : null}
               </li>
             ))}
           </ul>

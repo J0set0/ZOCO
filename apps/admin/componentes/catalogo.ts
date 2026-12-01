@@ -11,8 +11,10 @@ export interface Variante { id: string; productId: string; title: string; sku: s
 export interface Descargable { id: string; name: string; downloadLimit: number | null; expiresDays: number | null; sold: number; asset: Archivo }
 /** Una foto de un producto. */
 export interface Foto { id: string; assetId: string; alt: string | null; position: number; variantId: string | null; width: number | null; height: number | null; name: string; url: string }
-export interface Producto { id: string; title: string; slug: string; description: string | null; status: EstadoDeProducto; delivery: Entrega; vendor: string | null; taxClassId: string | null; publishedAt: string | null; createdAt: string; updatedAt: string; categoryIds: string[]; images: Foto[]; variants: Variante[] }
-export interface ProductoEnLista { id: string; title: string; slug: string; image: { url: string; alt: string | null } | null; status: EstadoDeProducto; delivery: Entrega; vendor: string | null; variants: number; sku: string | null; currency: string; priceFrom: string | null; priceTo: string | null }
+export interface Producto { id: string; title: string; slug: string; description: string | null; status: EstadoDeProducto; delivery: Entrega; vendor: string | null; taxClassId: string | null; publishedAt: string | null; createdAt: string; updatedAt: string; categoryIds: string[]; images: Foto[]; variants: Variante[];
+  /** Si es un pack: lo que lleva (y si cada cosa se puede vender). */
+  isBundle: boolean; bundle: { items: { variantId: string; quantity: number; productId: string; title: string; sku: string | null; available: boolean }[] } | null }
+export interface ProductoEnLista { id: string; title: string; slug: string; image: { url: string; alt: string | null } | null; status: EstadoDeProducto; delivery: Entrega; isBundle: boolean; vendor: string | null; variants: number; sku: string | null; currency: string; priceFrom: string | null; priceTo: string | null }
 export interface Categoria { id: string; parentId: string | null; name: string; slug: string; description: string | null; position: number; products: number; children: number }
 export interface Caracteristica { id: string; key: string; name: string; values: { id: string; value: string }[] }
 

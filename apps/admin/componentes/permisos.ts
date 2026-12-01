@@ -18,7 +18,7 @@ const ACCIONES: Record<string, string> = {
   "tienda.configurar": "Cambió la configuración de una tienda",
   "impuesto.crear": "Añadió un impuesto", "impuesto.cambiar": "Cambió un impuesto", "impuesto.borrar": "Borró un impuesto",
   "forma_de_pago.crear": "Añadió una forma de pago", "forma_de_pago.cambiar": "Cambió una forma de pago", "forma_de_pago.borrar": "Quitó una forma de pago",
-  "producto.crear": "Creó un producto", "producto.cambiar": "Cambió un producto", "producto.archivar": "Archivó un producto", "producto.borrar": "Borró un producto", "producto.duplicar": "Duplicó un producto",
+  "producto.crear": "Creó un producto", "producto.cambiar": "Cambió un producto", "producto.archivar": "Archivó un producto", "producto.borrar": "Borró un producto", "producto.duplicar": "Duplicó un producto", "producto.pack": "Cambió lo que lleva un pack",
   "variante.crear": "Añadió una variante", "variante.cambiar": "Cambió una variante", "variante.borrar": "Borró una variante", "precio.cambiar": "Cambió un precio",
   "categoria.crear": "Creó una categoría", "categoria.cambiar": "Cambió una categoría", "categoria.borrar": "Borró una categoría",
   "caracteristica.crear": "Creó una característica", "caracteristica.cambiar": "Cambió una característica", "caracteristica.borrar": "Borró una característica",

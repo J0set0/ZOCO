@@ -242,7 +242,7 @@ t("DigitalFile", "digital_files", 1, "tienda", "El archivo que recibe quien comp
   sql=NO_NEGATIVO("digital_files", "download_limit", "expires_days"))
 
 t("BundleItem", "bundle_items", 2, "tienda", "De qué variantes se compone un pack y cuántas unidades lleva de cada una",
-  [c("quantity", "entero", 1)],
+  [c("quantity", "entero"), c("position", "entero", 0)],
   [r("bundle_variant", "product_variants", borrar="Cascade"), r("component_variant", "product_variants")],
   unicos=[["bundle_variant_id", "component_variant_id"]],
   sql=POSITIVO("bundle_items", "quantity") + ['ALTER TABLE "bundle_items" ADD CONSTRAINT "bundle_items_no_consigo_mismo" CHECK ("bundle_variant_id" <> "component_variant_id");'])
