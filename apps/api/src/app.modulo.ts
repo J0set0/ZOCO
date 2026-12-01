@@ -19,6 +19,8 @@ import { CONFIGURACION, leerConfiguracion, type Configuracion } from "./configur
 import { FacturasControlador } from "./facturas/facturas.controlador.js";
 import { FacturasServicio } from "./facturas/facturas.servicio.js";
 import { CarritoControlador } from "./escaparate/carrito.controlador.js";
+import { DescuentosControlador } from "./descuentos/descuentos.controlador.js";
+import { DescuentosServicio } from "./descuentos/descuentos.servicio.js";
 import { MenusControlador } from "./diseno/menus.controlador.js";
 import { VistaPreviaControlador } from "./diseno/vista-previa.controlador.js";
 import { VistaPreviaServicio } from "./diseno/vista-previa.servicio.js";
@@ -47,11 +49,11 @@ import { TiendasControlador } from "./tiendas/tiendas.controlador.js";
 import { TiendasServicio } from "./tiendas/tiendas.servicio.js";
 
 @Module({
-  controllers: [SaludControlador, AccesoControlador, OrganizacionControlador, TiendasControlador, CatalogoControlador, ExistenciasControlador, ClientesControlador, ComprasControlador, PedidosControlador, FacturasControlador, ArchivosControlador, DatosControlador, ImportacionesControlador, EscaparateControlador, CarritoControlador, TemasControlador, PaginasControlador, MenusControlador, VistaPreviaControlador],
+  controllers: [SaludControlador, AccesoControlador, OrganizacionControlador, TiendasControlador, CatalogoControlador, ExistenciasControlador, ClientesControlador, ComprasControlador, PedidosControlador, FacturasControlador, ArchivosControlador, DatosControlador, ImportacionesControlador, EscaparateControlador, CarritoControlador, TemasControlador, PaginasControlador, MenusControlador, VistaPreviaControlador, DescuentosControlador],
   providers: [
     { provide: CONFIGURACION, useFactory: () => leerConfiguracion() },
     { provide: ALMACEN, useFactory: (cfg: Configuracion) => crearAlmacen(cfg.almacen), inject: [CONFIGURACION] },
-    Bd, Memoria, Limites, Correo, SaludServicio, AccesoServicio, OrganizacionServicio, Idempotencia, TiendasServicio, CatalogoServicio, ExistenciasServicio, ClientesServicio, ComprasServicio, PedidosServicio, FacturasServicio, ArchivosServicio, ExportacionesServicio, ImportacionesServicio, EscaparateServicio, PublicarServicio, CarritoServicio, TemasServicio, PaginasServicio, MenusServicio, VistaPreviaServicio,
+    Bd, Memoria, Limites, Correo, SaludServicio, AccesoServicio, OrganizacionServicio, Idempotencia, TiendasServicio, CatalogoServicio, ExistenciasServicio, ClientesServicio, ComprasServicio, PedidosServicio, FacturasServicio, ArchivosServicio, ExportacionesServicio, ImportacionesServicio, EscaparateServicio, PublicarServicio, CarritoServicio, TemasServicio, PaginasServicio, MenusServicio, VistaPreviaServicio, DescuentosServicio,
     { provide: APP_GUARD, useClass: Guardian },
     { provide: APP_FILTER, useClass: FiltroDeErrores },
   ],

@@ -26,7 +26,7 @@ export const ESTADOS_DE_DESCARGA: Record<Descarga["status"], { nombre: string; t
   active: { nombre: "Activo", tono: "bien" }, expired: { nombre: "Caducado", tono: "aviso" }, used_up: { nombre: "Descargas gastadas", tono: "aviso" }, revoked: { nombre: "Anulado", tono: "error" },
 };
 export interface FacturaCorta { id: string; kind: "invoice" | "credit_note"; name: string; issuedAt: string; total: string }
-export interface LineaDeFactura { orderItemId: string | null; description: string; sku: string | null; quantity: number; unitPrice: string; taxRate: string; base: string; tax: string; total: string }
+export interface LineaDeFactura { orderItemId: string | null; description: string; sku: string | null; quantity: number; unitPrice: string; taxRate: string; base: string; tax: string; total: string; discount?: string }
 export interface Parte { name: string | null; legalName?: string; taxId: string | null; line1?: string; line2?: string | null; postalCode?: string; city?: string; region?: string | null; country?: string; countryName?: string; email?: string; storeName?: string }
 export interface Factura { id: string; kind: "invoice" | "credit_note"; series: string; number: number; name: string; issuedAt: string; currency: string; subtotal: string; taxTotal: string; total: string;
   seller: Parte; buyer: Parte; lines: LineaDeFactura[]; taxes: { rate: string; base: string; tax: string }[]; orderId: string; orderName: string; rectifiesId: string | null; rectifiesName: string | null; reason: string | null }

@@ -2,6 +2,10 @@
 
 ## 0.5.0 · en curso (fase 2)
 
+- Descuentos y cupones: nuevo apartado «Descuentos» en el catálogo para crear un porcentaje, un importe o el envío gratis, con código de cupón o automático, a todo o a unas categorías o productos, con pedido mínimo, fechas y límites de uso; pausar, activar y borrar.
+- En la tienda: campo para el código en la cesta, el descuento en la cesta, en el pago, en la página del pedido y en el correo.
+- Los pedidos guardan lo rebajado en cada línea con su impuesto recalculado, y la factura enseña la base ya rebajada.
+- Migración 14: descuentos, cupones y lo que ahorra cada pedido.
 - Vista previa: en la tarjeta «Publicación» de una tienda sin publicar se saca un enlace privado (vale 7 días) para verla como la verá el público, con un aviso arriba y sin poder comprar. Se pueden anular todos los enlaces dados.
 - Con la tienda publicada, la tarjeta «Publicación» enlaza a la tienda.
 - Migración 13: anular los enlaces de vista previa.

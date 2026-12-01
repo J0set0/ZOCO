@@ -50,6 +50,26 @@ export async function quitarDeLaCesta(tiendaId: string, datos: FormData): Promis
   revalidatePath(`/${tiendaId}`, "layout");
 }
 
+export interface EstadoDeCupon { mensaje: string | null; vez: number }
+/** Poner un cupón en la cesta. Si no vale, se dice por qué; si vale, la cesta se vuelve a pintar con el descuento. */
+export async function ponerCupon(tiendaId: string, antes: EstadoDeCupon, datos: FormData): Promise<EstadoDeCupon> {
+  const vez = antes.vez + 1, codigo = String(datos.get("codigo") ?? "").trim();
+  if (!codigo) return { mensaje: "Escribe el código.", vez };
+  const clave = await claveDeCesta(tiendaId);
+  if (!clave) return { mensaje: "Tu cesta está vacía.", vez };
+  const r = await pedir<Cesta>("POST", ruta(tiendaId, `/carts/${clave}/coupon`), { code: codigo.slice(0, 40) });
+  if (!r.ok) return { mensaje: r.problema.status === 429 ? "Demasiados intentos. Espera unos minutos y vuelve a probar." : r.problema.errors?.[0]?.message ?? r.problema.title, vez };
+  revalidatePath(`/${tiendaId}`, "layout");
+  return { mensaje: null, vez };
+}
+
+export async function quitarCupon(tiendaId: string): Promise<void> {
+  const clave = await claveDeCesta(tiendaId);
+  if (!clave) return;
+  await pedir("DELETE", ruta(tiendaId, `/carts/${clave}/coupon`));
+  revalidatePath(`/${tiendaId}`, "layout");
+}
+
 export async function formasDeEnvio(tiendaId: string, pais: string): Promise<FormaDeEnvio[]> {
   const clave = await claveDeCesta(tiendaId);
   if (!clave || !/^[A-Z]{2}$/.test(pais)) return [];

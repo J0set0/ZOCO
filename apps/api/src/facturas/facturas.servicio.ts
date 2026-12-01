@@ -12,7 +12,9 @@ import { completos, faltan, type DatosFiscales } from "./fiscal.js";
 
 type Decimal = { toFixed(n: number): string };
 /** Una línea de factura. Los importes van en texto con dos decimales; en una rectificativa son negativos. */
-export interface LineaDeFactura { orderItemId: string | null; description: string; sku: string | null; quantity: number; unitPrice: string; taxRate: string; base: string; tax: string; total: string }
+export interface LineaDeFactura { orderItemId: string | null; description: string; sku: string | null; quantity: number; unitPrice: string; taxRate: string; base: string; tax: string; total: string;
+  /** Lo rebajado en la línea (en la misma forma que el precio), si tuvo descuento. La base y el impuesto ya van sobre lo rebajado. */
+  discount?: string }
 const centimos = (importe: string | Decimal): number => Math.round(Number(typeof importe === "string" ? importe : importe.toFixed(2)) * 100);
 const euros = (c: number): string => (c / 100).toFixed(2);
 const FACTURA = { id: true, kind: true, series: true, number: true, issuedAt: true, currency: true, subtotal: true, taxTotal: true, total: true, seller: true, buyer: true, lines: true, reason: true,
@@ -94,11 +96,12 @@ export class FacturasServicio {
     if (await tx.invoice.findFirst({ where: { orderId: pedidoId, kind: "invoice" }, select: { id: true } })) return null;
     const p = await tx.order.findUniqueOrThrow({ where: { id: pedidoId }, select: { number: true, email: true, currency: true, pricesIncludeTax: true, shippingTotal: true, shippingMethodName: true, taxTotal: true,
       customer: { select: { firstName: true, lastName: true, anonymizedAt: true } },
-      orderItems: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, productTitle: true, variantTitle: true, sku: true, quantity: true, unitPrice: true, taxRate: true, taxAmount: true, total: true } },
+      orderItems: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, productTitle: true, variantTitle: true, sku: true, quantity: true, unitPrice: true, taxRate: true, taxAmount: true, total: true, discountAmount: true } },
       orderAddresses: { select: { kind: true, name: true, company: true, taxId: true, line1: true, line2: true, city: true, region: true, postalCode: true, country: true } } } });
 
     const lineas: LineaDeFactura[] = p.orderItems.map((l) => ({ orderItemId: l.id, description: l.variantTitle ? `${l.productTitle} · ${l.variantTitle}` : l.productTitle, sku: l.sku, quantity: l.quantity,
-      unitPrice: l.unitPrice.toFixed(2), taxRate: l.taxRate.toFixed(4), base: euros(centimos(l.total) - centimos(l.taxAmount)), tax: l.taxAmount.toFixed(2), total: l.total.toFixed(2) }));
+      unitPrice: l.unitPrice.toFixed(2), taxRate: l.taxRate.toFixed(4), base: euros(centimos(l.total) - centimos(l.taxAmount)), tax: l.taxAmount.toFixed(2), total: l.total.toFixed(2),
+      ...(centimos(l.discountAmount) > 0 ? { discount: l.discountAmount.toFixed(2) } : {}) }));
     // Los gastos de envío: una línea por cada tipo de impuesto del pedido, repartida como se repartió su impuesto al crearlo.
     const portes = centimos(p.shippingTotal);
     if (portes > 0) {

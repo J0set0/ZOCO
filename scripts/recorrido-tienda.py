@@ -151,6 +151,12 @@ async def recorrido(nav, tienda, ancho, alto):
     comprobar(await sale("383,00 €", "69,00 € cada una"), "Sumar una unidad cambia la línea y el total", ancho)
     await pag.locator(".linea", has_text="Cinturón Ronda").locator("button.quitar").click(); await pag.wait_for_load_state("networkidle")
     comprobar(await sin("Cinturón") and await sale("245,00 €"), "Quitar saca la línea de la cesta", ancho)
+    # Un cupón: uno que no existe se dice; el bueno rebaja el total.
+    await pag.fill("#codigo-cupon", "NOVALE"); await pag.click(".cupon button[type=submit]"); await pag.wait_for_selector("#cupon-error")
+    comprobar(await sale("Ese código no existe en esta tienda"), "Un código que no existe se dice debajo del campo", ancho)
+    await pag.fill("#codigo-cupon", "bienvenida10"); await pag.click(".cupon button[type=submit]"); await pag.wait_for_selector(".cupon-puesto")
+    comprobar(await sale("Cupón BIENVENIDA10", "Descuento (BIENVENIDA10)", "−24,50 €", "220,50 €"), "El cupón bueno se aplica: el descuento y el total rebajado en el resumen", ancho)
+    await medir(pag, ancho, "cesta-cupon")
 
     # ───── Hacer el pedido ─────
     await pag.click("text=Tramitar el pedido"); await pag.wait_for_url("**/pago"); await pag.wait_for_load_state("networkidle")
@@ -164,11 +170,11 @@ async def recorrido(nav, tienda, ancho, alto):
     for campo, valor in [("#correo", correo), ("#telefono", "600 123 456"), ("#nombre", "Lucía Martín Ortega"), ("#direccion", "Calle Mayor, 3"), ("#postal", "13240"), ("#ciudad", "La Solana"), ("#provincia", "Ciudad Real")]:
         await pag.fill(campo, valor)
     await pag.click("label.opcion-radio:has-text('Contra reembolso')")
-    comprobar(await sale("248,00 €"), "Contra reembolso suma su recargo al total antes de pagar", ancho)
+    comprobar(await sale("223,50 €", "−24,50 €"), "Contra reembolso suma su recargo al total ya rebajado antes de pagar", ancho)
     await pag.click("label.opcion-radio:has-text('Transferencia bancaria')")
     await pag.click("label.marca-casilla:has-text('novedades')")
     await pag.click("button.comprar"); await pag.wait_for_url(re.compile(r"/pedido/[A-Za-z0-9_-]{43}\?nuevo=1$"), timeout=15000); await pag.wait_for_load_state("networkidle")
-    comprobar(await sale("Gracias por tu compra", "Cómo pagar", "ES12 3456", "Bolso Alba · Negro", "245,00 €", "Calle Mayor, 3"), "Hecho el pedido, se da las gracias con las instrucciones de la transferencia y el resumen", ancho)
+    comprobar(await sale("Gracias por tu compra", "Cómo pagar", "ES12 3456", "Bolso Alba · Negro", "245,00 €", "Descuento (BIENVENIDA10)", "220,50 €", "Calle Mayor, 3"), "Hecho el pedido, se da las gracias con las instrucciones de la transferencia y el resumen con el descuento", ancho)
     comprobar(await pag.locator(".cuenta-cesta").count() == 0, "Hecho el pedido, la cesta queda vacía", ancho)
     await medir(pag, ancho, "pedido-hecho")
     enlace = pag.url.split("?")[0]

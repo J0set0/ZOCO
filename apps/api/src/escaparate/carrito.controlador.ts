@@ -13,6 +13,8 @@ import { CarritoServicio } from "./carrito.servicio.js";
 
 const id = (valor: string) => leer(Identificador, valor);
 /** Las claves de carritos y pedidos tienen siempre la misma forma; cualquier otra cosa responde igual que una clave que no existe. */
+// Probar códigos a ciegas tiene tope (el de la compra: pocos intentos por minuto y por dirección).
+const Cupon = z.object({ code: z.string({ error: "Escribe el código" }).trim().min(1, "Escribe el código").max(40, "Ese código no existe en esta tienda") }).strict();
 const clave = (valor: string, que: string) => { if (!/^[A-Za-z0-9_-]{43}$/.test(valor)) throw noEncontrado(que); return valor; };
 const linea = (valor: string) => { if (!Identificador.safeParse(valor).success) throw noEncontrado("Esa línea del carrito"); return valor; };
 const unidades = z.number({ error: "Escribe cuántas unidades" }).int("Unidades enteras").min(1, "Al menos una unidad").max(99, "Como mucho 99 unidades");
@@ -52,6 +54,14 @@ export class CarritoControlador {
   @Delete("carts/:cartToken/items/:lineaId") @Publico(TOPES.carrito) @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "Quitar una línea del carrito" })
   quitar(@Param("storeId") t: string, @Param("cartToken") c: string, @Param("lineaId") l: string) { return this.carrito.quitar(id(t), clave(c, "Ese carrito"), linea(l)); }
+
+  @Post("carts/:cartToken/coupon") @HttpCode(200) @Publico(TOPES.compra) @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Aplicar un cupón al carrito" })
+  ponerCupon(@Param("storeId") t: string, @Param("cartToken") c: string, @Body() cuerpo: unknown) { return this.carrito.ponerCupon(id(t), clave(c, "Ese carrito"), leer(Cupon, cuerpo).code); }
+
+  @Delete("carts/:cartToken/coupon") @Publico(TOPES.carrito) @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Quitar el cupón del carrito" })
+  quitarCupon(@Param("storeId") t: string, @Param("cartToken") c: string) { return this.carrito.quitarCupon(id(t), clave(c, "Ese carrito")); }
 
   @Get("carts/:cartToken/shipping-options") @Publico(TOPES.escaparate) @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "Formas de envío posibles para una dirección" })

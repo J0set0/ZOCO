@@ -9,6 +9,7 @@ import { Bd } from "../nucleo/servicios.js";
 import { ExistenciasServicio } from "../existencias/existencias.servicio.js";
 import { ArchivosServicio } from "../archivos/archivos.servicio.js";
 import { FacturasServicio } from "../facturas/facturas.servicio.js";
+import { DescuentosServicio, type DescuentoElegido } from "../descuentos/descuentos.servicio.js";
 import { PROVEEDORES, TiendasServicio, pais as nombreDePais } from "../tiendas/tiendas.servicio.js";
 
 type Decimal = { toFixed(n: number): string };
@@ -57,7 +58,8 @@ export function impuestoQueLleva(importe: number, lineas: { bruto: number; tipo:
 
 @Injectable()
 export class PedidosServicio {
-  constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio, private readonly existencias: ExistenciasServicio, private readonly facturas: FacturasServicio, private readonly archivos: ArchivosServicio) {}
+  constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio, private readonly existencias: ExistenciasServicio, private readonly facturas: FacturasServicio, private readonly archivos: ArchivosServicio,
+    private readonly descuentos: DescuentosServicio) {}
 
   private ver<P extends Fila>({ customer, number, subtotal, discountTotal, shippingTotal, taxTotal, total, ...p }: P) {
     const nombre = customer && !customer.anonymizedAt ? [customer.firstName, customer.lastName].filter(Boolean).join(" ") : "";
@@ -154,7 +156,8 @@ export class PedidosServicio {
    * guarda líneas y direcciones y aparta el género. Lo usan el panel (pedido a mano) y la tienda pública (al pagar el carrito).
    */
   async montar(tx: Tx, quien: Quien, tiendaId: string, tienda: { defaultCurrency: string; country: string; pricesIncludeTax: boolean }, datos: DatosDePedido,
-    como: { origen: "manual" | "web"; nota: string; cartId?: string; ip?: string | null; claveDeAcceso?: string; soloALaVenta?: boolean; recargo?: { nombre: string; importe: number } }) {
+    como: { origen: "manual" | "web"; nota: string; cartId?: string; ip?: string | null; claveDeAcceso?: string; soloALaVenta?: boolean; recargo?: { nombre: string; importe: number };
+      descuento?: { discountId: string; couponId: string | null } }) {
     {
       let correo = datos.email ?? "";
       if (datos.customerId) {
@@ -164,7 +167,7 @@ export class PedidosServicio {
       } else if (!correo) throw noValido([{ field: "email", message: "Elige un cliente o escribe el correo de quien compra" }]);
 
       const variantes = await tx.productVariant.findMany({ where: { storeId: tiendaId, id: { in: datos.items.map((l) => l.variantId) }, deletedAt: null, product: { deletedAt: null } },
-        select: { id: true, title: true, sku: true, trackInventory: true, weightGrams: true, product: { select: { title: true, status: true, delivery: true, taxClassId: true } } } });
+        select: { id: true, title: true, sku: true, trackInventory: true, weightGrams: true, product: { select: { id: true, title: true, status: true, delivery: true, taxClassId: true } } } });
       const precios = await tx.productPrice.findMany({ where: { variantId: { in: variantes.map((v) => v.id) }, currency: tienda.defaultCurrency, validFrom: { lte: new Date() } }, orderBy: [{ validFrom: "desc" }, { createdAt: "desc" }], select: { variantId: true, amount: true, costAmount: true } });
       const pais = datos.shippingAddress?.country ?? datos.billingAddress?.country ?? tienda.country;
       const clases = [...new Set(variantes.map((v) => v.product.taxClassId).filter((c): c is string => c !== null))];
@@ -181,10 +184,24 @@ export class PedidosServicio {
         const unidad = centimos(l.unitPrice ?? precio!.amount), bruto = unidad * l.quantity;
         const tipo = Number(tipos.find((t) => t.taxClassId === v.product.taxClassId)?.rate.toFixed(4) ?? 0);
         const impuesto = tienda.pricesIncludeTax ? Math.round(bruto - bruto / (1 + tipo)) : Math.round(bruto * tipo);
-        return [{ i, v, nombre, unidad, bruto, tipo, impuesto, total: tienda.pricesIncludeTax ? bruto : bruto + impuesto, coste: precio?.costAmount ?? null, cantidad: l.quantity }];
+        return [{ i, v, nombre, unidad, bruto, tipo, impuesto, total: tienda.pricesIncludeTax ? bruto : bruto + impuesto, coste: precio?.costAmount ?? null, cantidad: l.quantity, descuento: 0 }];
       });
       if (errores.length) throw noValido(errores);
       let envio = datos.shippingMethodId ? await this.gastosDeEnvio(tx, tiendaId, datos.shippingMethodId, datos.shippingAddress?.country, lineas, tienda.pricesIncludeTax) : null;
+      // El descuento (de la tienda online): se vuelve a comprobar aquí, con el paso cerrado a otros pedidos, y rebaja cada línea con
+      // los impuestos dentro; el impuesto de la línea se recalcula sobre lo que de verdad se paga. Si regala el envío, el envío queda a cero.
+      let rebaja: DescuentoElegido | null = null, ahorroEnvio = 0;
+      if (como.descuento) {
+        const categorias = await this.descuentos.categoriasDe(tx, tiendaId, [...new Set(lineas.map((l) => l.v.product.id))]);
+        rebaja = await this.descuentos.paraPedido(tx, tiendaId, como.descuento,
+          lineas.map((l) => ({ clave: String(l.i), producto: l.v.product.id, categorias: categorias.get(l.v.product.id) ?? [], importe: l.total })), datos.customerId ?? null);
+        for (const l of lineas) {
+          const d = rebaja.porLinea.get(String(l.i)) ?? 0;
+          if (!d) continue;
+          l.descuento = d; l.total -= d; l.impuesto = Math.round(l.total - l.total / (1 + l.tipo));
+        }
+        if (rebaja.envioGratis && envio) { ahorroEnvio = envio.importe + (tienda.pricesIncludeTax ? 0 : envio.impuesto); envio = { ...envio, importe: 0, impuesto: 0 }; }
+      }
       // El recargo de una forma de pago (el del contra reembolso) va con el envío y lleva su mismo impuesto.
       if (envio && como.recargo && como.recargo.importe > 0)
         envio = { nombre: `${envio.nombre} · ${como.recargo.nombre}`, importe: envio.importe + como.recargo.importe, impuesto: envio.impuesto + impuestoQueLleva(como.recargo.importe, lineas, tienda.pricesIncludeTax) };
@@ -193,13 +210,16 @@ export class PedidosServicio {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"zoco.pedido." + tiendaId}))`;
       const ultimo = await tx.order.findFirst({ where: { storeId: tiendaId }, orderBy: { number: "desc" }, select: { number: true } });
       const numero = (ultimo?.number ?? 1000n) + 1n, base = { organizationId: quien.organizacionId!, storeId: tiendaId }, alta = enOrden();
-      const suma = (campo: "bruto" | "impuesto" | "total") => lineas.reduce((n, l) => n + l[campo], 0);
+      const suma = (campo: "bruto" | "impuesto" | "total" | "descuento") => lineas.reduce((n, l) => n + l[campo], 0);
       const total = euros(suma("total") + (envio ? envio.importe + (tienda.pricesIncludeTax ? 0 : envio.impuesto) : 0));
       const p = await tx.order.create({ data: { ...base, customerId: datos.customerId ?? null, number: numero, email: correo, currency: tienda.defaultCurrency, pricesIncludeTax: tienda.pricesIncludeTax,
-        subtotal: euros(suma("bruto")), taxTotal: euros(suma("impuesto") + (envio?.impuesto ?? 0)), shippingTotal: euros(envio?.importe ?? 0), shippingMethodName: envio?.nombre ?? null, total,
+        subtotal: euros(suma("bruto")), discountTotal: euros(suma("descuento")), taxTotal: euros(suma("impuesto") + (envio?.impuesto ?? 0)), shippingTotal: euros(envio?.importe ?? 0), shippingMethodName: envio?.nombre ?? null, total,
         customerNote: datos.customerNote ?? null, source: como.origen, cartId: como.cartId ?? null, ip: como.ip ?? null, accessKeyHash: como.claveDeAcceso ?? null }, select: { id: true } });
       await tx.orderItem.createMany({ data: lineas.map((l) => ({ ...base, orderId: p.id, variantId: l.v.id, productTitle: l.v.product.title, variantTitle: l.v.title === "Única" ? null : l.v.title, sku: l.v.sku, delivery: l.v.product.delivery,
-        quantity: l.cantidad, unitPrice: euros(l.unidad), unitCost: l.coste, taxRate: l.tipo.toFixed(4), taxAmount: euros(l.impuesto), total: euros(l.total), createdAt: alta() })) });
+        quantity: l.cantidad, unitPrice: euros(l.unidad), unitCost: l.coste, taxRate: l.tipo.toFixed(4), taxAmount: euros(l.impuesto), total: euros(l.total),
+        // Lo rebajado, en la misma forma que el precio de la línea (con o sin impuestos, como los guarde la tienda).
+        discountAmount: euros(tienda.pricesIncludeTax ? l.descuento : Math.round(l.descuento / (1 + l.tipo))), createdAt: alta() })) });
+      if (rebaja) await this.descuentos.canjear(tx, quien, tiendaId, rebaja, { id: p.id, number: numero }, datos.customerId ?? null, suma("descuento") + ahorroEnvio);
       for (const [clase, d] of [["shipping", datos.shippingAddress], ["billing", datos.billingAddress ?? datos.shippingAddress]] as const)
         if (d) await tx.orderAddress.create({ data: { ...base, orderId: p.id, kind: clase, name: d.name, company: d.company ?? null, taxId: d.taxId ?? null, line1: d.line1, line2: d.line2 ?? null, city: d.city, region: d.region ?? null, postalCode: d.postalCode, country: d.country, phone: d.phone ?? null } });
       for (const l of lineas) if (l.v.trackInventory) await this.apartar(tx, quien, tiendaId, p.id, l.i, l.v.id, l.cantidad, l.nombre);

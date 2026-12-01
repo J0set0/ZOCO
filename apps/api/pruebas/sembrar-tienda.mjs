@@ -77,6 +77,8 @@ const envios = await ok(nav.post(T + "/pages", { title: "Envíos y devoluciones"
   { type: "texto", props: { titulo: "Devoluciones", texto: "Tienes 14 días naturales desde que lo recibes para devolverlo:\n- Escríbenos a hola@casaalbar.es\n- Te mandamos la etiqueta de vuelta" } },
 ] } }), "página");
 await ok(nav.patch(`${T}/pages/${envios.id}`, { status: "published" }), "publicar la página");
+// Un cupón de bienvenida del 10 %.
+await ok(nav.post(T + "/discounts", { name: "Bienvenida", kind: "percentage", percent: "10", code: "BIENVENIDA10" }), "cupón");
 // Un menú de arriba propio: las tres categorías y la página de envíos.
 await ok(nav.put(T + "/menus/principal", { items: [
   { label: "Bolsos", kind: "category", categoryId: bolsos }, { label: "Pequeña piel", kind: "category", categoryId: pequena },

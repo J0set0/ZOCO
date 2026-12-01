@@ -11,6 +11,7 @@ import { Correo, type Mensaje } from "../nucleo/servicios.js";
 import { costeDeEnvio, FORMA_DE_ENVIO, PedidosServicio, type DireccionDePedido } from "../pedidos/pedidos.servicio.js";
 import { envia, PROVEEDORES } from "../tiendas/tiendas.servicio.js";
 import { EscaparateServicio, type Tienda } from "./escaparate.servicio.js";
+import { DescuentosServicio } from "../descuentos/descuentos.servicio.js";
 
 /** Un carrito sin tocar durante este tiempo deja de valer. */
 const DIAS_DE_CARRITO = 30;
@@ -22,7 +23,7 @@ export interface DatosDeCompra {
   email: string; phone?: string | null; shippingAddress?: DireccionDePedido; billingAddress?: DireccionDePedido; shippingMethodId?: string; paymentMethodId: string;
   customerNote?: string | null; acceptsMarketing?: boolean; expectedTotal?: string;
 }
-type Carrito = { id: string; storeId: string; currency: string; status: string; email: string | null; updatedAt: Date };
+type Carrito = { id: string; storeId: string; currency: string; status: string; email: string | null; couponId: string | null; updatedAt: Date };
 type Linea = { id: string; variantId: string; quantity: number; createdAt: Date };
 
 /** Quien hace algo desde la tienda pública: no es nadie del panel. Solo sirve para apuntar en qué organización pasa. */
@@ -33,14 +34,14 @@ const visitante = (organizacionId: string, tiendaId: string): Quien => ({ sesion
 export class CarritoServicio {
   private readonly registro = new Logger("Compras");
   constructor(private readonly escaparate: EscaparateServicio, private readonly pedidos: PedidosServicio, private readonly idempotencia: Idempotencia,
-    private readonly correo: Correo, @Inject(CONFIGURACION) private readonly cfg: Configuracion) {}
+    private readonly correo: Correo, @Inject(CONFIGURACION) private readonly cfg: Configuracion, private readonly descuentos: DescuentosServicio) {}
 
   // ───────────── El carrito ─────────────
   async crear(tiendaId: string) {
     return this.escaparate.con(tiendaId, async (tx, t) => {
       const token = claveAlAzar(32);
       const c = await tx.cart.create({ data: { organizationId: t.organizationId, storeId: t.id, tokenHash: huella(token), currency: t.defaultCurrency,
-        expiresAt: new Date(Date.now() + DIAS_DE_CARRITO * 86_400_000) }, select: { id: true, storeId: true, currency: true, status: true, email: true, updatedAt: true } });
+        expiresAt: new Date(Date.now() + DIAS_DE_CARRITO * 86_400_000) }, select: { id: true, storeId: true, currency: true, status: true, email: true, couponId: true, updatedAt: true } });
       return { token, ...(await this.ver(tx, t, c)) };
     });
   }
@@ -87,18 +88,40 @@ export class CarritoServicio {
     });
   }
 
+  /** Poner un cupón en el carrito. Un código que no existe se rechaza; uno que existe pero no vale ahora se queda y se dice por qué. */
+  async ponerCupon(tiendaId: string, token: string, codigo: string) {
+    return this.escaparate.con(tiendaId, async (tx, t) => {
+      const c = await this.abrir(tx, t, token, true);
+      const cupon = await this.descuentos.cupon(tx, t.id, codigo);
+      if (!cupon) throw noValido([{ field: "code", message: "Ese código no existe en esta tienda" }]);
+      const motivo = this.descuentos.motivoDelCupon(cupon);
+      if (motivo) throw noValido([{ field: "code", message: motivo }]);
+      await tx.cart.update({ where: { id: c.id }, data: { couponId: cupon.id } });
+      return this.ver(tx, t, await this.tocar(tx, c.id));
+    });
+  }
+
+  async quitarCupon(tiendaId: string, token: string) {
+    return this.escaparate.con(tiendaId, async (tx, t) => {
+      const c = await this.abrir(tx, t, token, true);
+      await tx.cart.update({ where: { id: c.id }, data: { couponId: null } });
+      return this.ver(tx, t, await this.tocar(tx, c.id));
+    });
+  }
+
   /** Las formas de envío de la tienda para lo que hay en el carrito y un país: cuánto cuesta cada una, o por qué no se puede usar. */
   async envios(tiendaId: string, token: string, pais: string) {
     return this.escaparate.con(tiendaId, async (tx, t) => {
       const c = await this.abrir(tx, t, token);
-      const { vista, paraEnvio: lineas } = await this.leer(tx, t, c, pais);
+      const { vista, paraEnvio: lineas, envioGratis } = await this.leer(tx, t, c, pais);
       if (!vista.requiresShipping) return { data: [] };
       const formas = await tx.shippingMethod.findMany({ where: { storeId: t.id, isEnabled: true, zone: { countries: { has: pais } } }, orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }], select: FORMA_DE_ENVIO });
       return { data: formas.flatMap((f) => {
         const r = costeDeEnvio(f, pais, lineas, t.pricesIncludeTax);
         if ("motivo" in r) return [];
-        const bruto = t.pricesIncludeTax ? r.importe : r.importe + r.impuesto;
-        return [{ id: f.id, name: f.name, carrier: f.carrier, price: euros(bruto), minDays: f.minDays, maxDays: f.maxDays, free: r.importe === 0 }];
+        // Con un descuento de envío gratis, todas las formas salen gratis (el pedido lo vuelve a comprobar al crearse).
+        const bruto = envioGratis ? 0 : t.pricesIncludeTax ? r.importe : r.importe + r.impuesto;
+        return [{ id: f.id, name: f.name, carrier: f.carrier, price: euros(bruto), minDays: f.minDays, maxDays: f.maxDays, free: envioGratis || r.importe === 0 }];
       }) };
     });
   }
@@ -127,8 +150,10 @@ export class CarritoServicio {
       // Dos compras del mismo carrito a la vez: la segunda espera y después ve el carrito ya convertido.
       await tx.$queryRaw`SELECT id FROM carts WHERE id = ${carrito}::uuid FOR UPDATE`;
       const c = await this.abrir(tx, t, token, true);
-      const { vista } = await this.leer(tx, t, c, datos.shippingAddress?.country);
+      const { vista, elegido, motivoDelCupon } = await this.leer(tx, t, c, datos.shippingAddress?.country);
       if (!vista.items.length) throw choca("El carrito está vacío", "Añade algún producto antes de pagar.");
+      // Un cupón puesto que no vale no se ignora en silencio: quien compra lo quita o lo arregla.
+      if (motivoDelCupon) throw noValido([{ field: "coupon", message: motivoDelCupon }], "El cupón no vale para este pedido");
       const errores: CampoConError[] = vista.items.filter((l) => l.problem).map((l) => ({ field: `items.${l.id}`, message: l.problem! }));
       if (errores.length) throw noValido(errores, "Hay algo en el carrito que no se puede comprar así");
 
@@ -154,7 +179,7 @@ export class CarritoServicio {
           shippingAddress: vista.requiresShipping ? datos.shippingAddress : undefined, billingAddress: datos.billingAddress ?? (vista.requiresShipping ? datos.shippingAddress : undefined),
           customerNote: datos.customerNote ?? null, shippingMethodId: vista.requiresShipping ? datos.shippingMethodId : undefined,
         }, { origen: "web", nota: "Pedido hecho en la tienda online", cartId: c.id, ip, claveDeAcceso: huella(claveDelPedido), soloALaVenta: true,
-          recargo: recargo > 0 ? { nombre: forma.displayName.toLowerCase(), importe: recargo } : undefined });
+          recargo: recargo > 0 ? { nombre: forma.displayName.toLowerCase(), importe: recargo } : undefined, descuento: elegido ?? undefined });
       } catch (e) {
         // Los errores de las líneas del pedido se cuentan con las líneas del carrito, que es lo que ve quien compra.
         if (e instanceof Problema && e.errors) throw new Problema(e.status, e.code, e.title, e.detail, e.errors.map((x) => {
@@ -186,6 +211,7 @@ export class CarritoServicio {
       quien ? `Hola, ${quien}:` : "Hola:", "",
       `Hemos recibido tu pedido ${p.name} en ${nombre}. Gracias por tu compra.`, "",
       ...lineas,
+      ...(Number(p.discountTotal) ? [`Descuento${p.discount?.code ? ` (${p.discount.code})` : p.discount ? ` (${p.discount.name})` : ""}: −${dinero(p.discountTotal)}`] : []),
       ...(p.shippingMethodName ? [`Envío (${p.shippingMethodName}): ${Number(p.shippingTotal) ? dinero(p.shippingTotal) : "gratis"}`] : []),
       `Total: ${dinero(p.total)}, impuestos incluidos.`, "",
       ...(p.payment ? [`Cómo pagar: ${p.payment.name}.`, ...(p.payment.instructions ? [p.payment.instructions] : []), ""] : []),
@@ -223,14 +249,18 @@ export class CarritoServicio {
 
   private async verPedido(tx: Tx, t: Tienda, id: string) {
     const [p, lineas, direcciones, pagos, envios] = await Promise.all([
-      tx.order.findFirstOrThrow({ where: { id }, select: { number: true, email: true, status: true, paymentStatus: true, fulfillmentStatus: true, currency: true, taxTotal: true, total: true, shippingMethodName: true, customerNote: true, placedAt: true, cancelledAt: true } }),
-      tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { productTitle: true, variantTitle: true, delivery: true, quantity: true, total: true, variant: { select: { product: { select: { slug: true } } } } } }),
+      tx.order.findFirstOrThrow({ where: { id }, select: { number: true, email: true, status: true, paymentStatus: true, fulfillmentStatus: true, currency: true, taxTotal: true, total: true, pricesIncludeTax: true,
+        discountRedemptions: { take: 1, select: { discount: { select: { name: true } }, coupon: { select: { code: true } } } }, shippingMethodName: true, customerNote: true, placedAt: true, cancelledAt: true } }),
+      tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { productTitle: true, variantTitle: true, delivery: true, quantity: true, total: true, discountAmount: true, taxRate: true, variant: { select: { product: { select: { slug: true } } } } } }),
       tx.orderAddress.findMany({ where: { orderId: id }, select: { kind: true, name: true, company: true, line1: true, line2: true, city: true, region: true, postalCode: true, country: true, phone: true } }),
       tx.payment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1, select: { provider: true, status: true, paymentMethod: { select: { displayName: true, config: true } } } }),
       tx.shipment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { carrier: true, trackingNumber: true, trackingUrl: true, status: true, shippedAt: true, deliveredAt: true } }),
     ]);
     // Todo con los impuestos dentro, como lo ve quien compra: el envío es lo que queda del total tras los productos.
     const productos = lineas.reduce((n, l) => n + centimos(l.total), 0), total = centimos(p.total);
+    // Lo rebajado en cada línea, con los impuestos dentro: las líneas se enseñan a su precio y el descuento aparte.
+    const rebaja = (l: (typeof lineas)[number]) => (p.pricesIncludeTax ? centimos(l.discountAmount) : Math.round(centimos(l.discountAmount) * (1 + Number(l.taxRate.toFixed(4)))));
+    const descuento = lineas.reduce((n, l) => n + rebaja(l), 0), canje = p.discountRedemptions[0];
     const direccion = (clase: "shipping" | "billing") => { const d = direcciones.find((x) => x.kind === clase); if (!d) return null; const { kind: _clase, ...resto } = d; return resto; };
     const pago = pagos[0];
     const instrucciones = pago?.status === "pending" ? (pago.provider === "transferencia" ? ((pago.paymentMethod?.config ?? {}) as { instructions?: string }).instructions ?? null
@@ -238,8 +268,8 @@ export class CarritoServicio {
     return {
       number: Number(p.number), name: `#${p.number}`, email: p.email, placedAt: p.placedAt, cancelledAt: p.cancelledAt, status: p.status, paymentStatus: p.paymentStatus, fulfillmentStatus: p.fulfillmentStatus,
       currency: p.currency, items: lineas.map((l) => ({ title: l.productTitle, variantTitle: l.variantTitle, productSlug: l.variant?.product.slug ?? null, delivery: l.delivery, quantity: l.quantity,
-        unitPrice: euros(Math.round(centimos(l.total) / l.quantity)), total: euros(centimos(l.total)) })),
-      subtotal: euros(productos), shippingTotal: euros(total - productos), taxTotal: p.taxTotal.toFixed(2), total: euros(total), shippingMethodName: p.shippingMethodName, customerNote: p.customerNote,
+        unitPrice: euros(Math.round((centimos(l.total) + rebaja(l)) / l.quantity)), total: euros(centimos(l.total) + rebaja(l)) })),
+      subtotal: euros(productos + descuento), discountTotal: euros(descuento), discount: canje ? { name: canje.discount.name, code: canje.coupon?.code ?? null } : null, shippingTotal: euros(total - productos), taxTotal: p.taxTotal.toFixed(2), total: euros(total), shippingMethodName: p.shippingMethodName, customerNote: p.customerNote,
       shippingAddress: direccion("shipping"), billingAddress: direccion("billing"),
       payment: pago ? { provider: pago.provider, name: pago.paymentMethod?.displayName ?? PROVEEDORES[pago.provider]?.nombre ?? pago.provider, status: pago.status, instructions: instrucciones } : null,
       shipments: envios,
@@ -249,7 +279,7 @@ export class CarritoServicio {
   // ───────────── Piezas ─────────────
   /** Abre un carrito de esta tienda por su clave. Uno ya pagado, caducado o de otra tienda responde igual: no existe. */
   private async abrir(tx: Tx, t: Tienda, token: string, paraCambiar = false): Promise<Carrito> {
-    const c = await tx.cart.findFirst({ where: { tokenHash: huella(token), storeId: t.id }, select: { id: true, storeId: true, currency: true, status: true, email: true, updatedAt: true, expiresAt: true } });
+    const c = await tx.cart.findFirst({ where: { tokenHash: huella(token), storeId: t.id }, select: { id: true, storeId: true, currency: true, status: true, email: true, couponId: true, updatedAt: true, expiresAt: true } });
     if (!c || (c.expiresAt && c.expiresAt < new Date())) throw noEncontrado("Ese carrito");
     if (c.status === "converted") throw paraCambiar ? choca("Ese carrito ya es un pedido", "Empieza un carrito nuevo para seguir comprando.") : noEncontrado("Ese carrito");
     const { expiresAt: _caduca, ...resto } = c;
@@ -259,7 +289,7 @@ export class CarritoServicio {
   private tocar(tx: Tx, id: string): Promise<Carrito> {
     const ahora = new Date();
     return tx.cart.update({ where: { id }, data: { status: "open", abandonedAt: null, lastActivityAt: ahora, updatedAt: ahora, expiresAt: new Date(ahora.getTime() + DIAS_DE_CARRITO * 86_400_000) },
-      select: { id: true, storeId: true, currency: true, status: true, email: true, updatedAt: true } });
+      select: { id: true, storeId: true, currency: true, status: true, email: true, couponId: true, updatedAt: true } });
   }
 
   /** Una variante que se puede comprar ahora: de un producto a la venta, con precio. Con su precio con impuestos y lo que queda. */
@@ -306,16 +336,28 @@ export class CarritoServicio {
         image: lista.find((f) => f.variantId === v.id) ?? lista[0] ?? null, quantity: l.quantity, unitPrice: euros(unidad),
         compareAtPrice: precio?.compareAt != null ? euros(this.escaparate.bruto(t, precio.compareAt, tipo)) : null, total: euros(unidad * l.quantity),
         maxQuantity: sinLimite ? MAX_UNIDADES : Math.min(MAX_UNIDADES, libre), problem: problema };
-      return { publica, centimos: unidad * l.quantity, tipo,
+      return { publica, centimos: unidad * l.quantity, tipo, producto: v.product.id,
         // Lo que pesa la línea en el pedido (con el precio tal como lo guarda la tienda) y su impuesto en el destino.
         envio: { bruto: (precio?.amount ?? 0) * l.quantity, tipo: destino.get(v.product.taxClassId) ?? 0, cantidad: l.quantity, v: { weightGrams: v.weightGrams, product: { delivery: v.product.delivery } } } };
     });
     const validas = filas.filter((f) => !f.publica.problem);
-    const total = validas.reduce((n, f) => n + f.centimos, 0), impuesto = validas.reduce((n, f) => n + Math.round(f.centimos - f.centimos / (1 + f.tipo)), 0);
+    const total = validas.reduce((n, f) => n + f.centimos, 0);
+    // El descuento: el del cupón que se haya puesto o, si no hay cupón, el automático que más ahorra.
+    const categorias = await this.descuentos.categoriasDe(tx, t.id, [...new Set(validas.map((f) => f.producto))]);
+    const { elegido, motivo } = validas.length ? await this.descuentos.elegir(tx, t.id, validas.map((f) => ({ clave: f.publica.id, producto: f.producto, categorias: categorias.get(f.producto) ?? [], importe: f.centimos })), c.couponId)
+      : { elegido: null, motivo: null };
+    const rebaja = (f: (typeof filas)[number]) => elegido?.porLinea.get(f.publica.id) ?? 0;
+    const ahorro = elegido?.ahorroEnProductos ?? 0;
+    const impuesto = validas.reduce((n, f) => { const x = f.centimos - rebaja(f); return n + Math.round(x - x / (1 + f.tipo)); }, 0);
+    const codigo = c.couponId ? (await tx.coupon.findUnique({ where: { id: c.couponId }, select: { code: true } }))?.code ?? null : null;
     return {
-      vista: { currency: c.currency, items: filas.map((f) => f.publica), itemCount: validas.reduce((n, f) => n + f.publica.quantity, 0), subtotal: euros(total), taxIncluded: euros(impuesto),
+      vista: { currency: c.currency, items: filas.map((f) => ({ ...f.publica, discount: rebaja(f) ? euros(rebaja(f)) : null })), itemCount: validas.reduce((n, f) => n + f.publica.quantity, 0),
+        subtotal: euros(total), discountTotal: euros(ahorro), total: euros(total - ahorro), taxIncluded: euros(impuesto),
+        discount: elegido ? { name: elegido.nombre, code: elegido.codigo, amount: euros(ahorro), freeShipping: elegido.envioGratis } : null,
+        coupon: codigo ? { code: codigo, problem: motivo } : null,
         requiresShipping: envia(t.kind) && validas.some((f) => f.publica.delivery === "shipped"), updatedAt: c.updatedAt },
-      paraEnvio: validas.map((f) => f.envio),
+      paraEnvio: validas.map((f) => f.envio), envioGratis: elegido?.envioGratis ?? false,
+      elegido: elegido ? { discountId: elegido.discountId, couponId: elegido.couponId } : null, motivoDelCupon: motivo,
     };
   }
 }

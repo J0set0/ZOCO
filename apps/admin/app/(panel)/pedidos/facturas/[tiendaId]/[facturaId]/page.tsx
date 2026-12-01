@@ -74,7 +74,7 @@ export default async function DocumentoDeFactura({ params }: Props) {
           <tbody>
             {f.lines.map((l, i) => (
               <tr key={i}>
-                <td>{l.description}{l.sku ? <small>{`Ref. ${l.sku}`}</small> : null}</td>
+                <td>{l.description}{l.sku ? <small>{`Ref. ${l.sku}`}</small> : null}{l.discount && Number(l.discount) ? <small>{`Descuento: ${euros(l.discount)} (la base ya va rebajada)`}</small> : null}</td>
                 <td className="d num" data-titulo="Cantidad">{l.quantity.toLocaleString("es-ES")}</td>
                 <td className="d num" data-titulo="Base imponible">{euros(l.base)}</td>
                 <td className="d num" data-titulo="Tipo">{aPorcentaje(l.taxRate)}</td>

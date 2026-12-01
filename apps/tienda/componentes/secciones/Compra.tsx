@@ -81,6 +81,7 @@ export async function Pedido({ c, clave, nuevo }: { s: Seccion; c: Contexto; cla
           <h2 className="serif" id="t-cuentas">Cuentas</h2>
           <dl>
             <dt>Productos</dt><dd className="num">{euros(p.subtotal, p.currency)}</dd>
+            {Number(p.discountTotal ?? 0) > 0 ? <><dt>Descuento{p.discount?.code ? ` (${p.discount.code})` : p.discount ? `: ${p.discount.name}` : ""}</dt><dd className="num rebaja">−{euros(p.discountTotal!, p.currency)}</dd></> : null}
             {p.shippingMethodName ? <><dt>{p.shippingMethodName}</dt><dd className="num">{Number(p.shippingTotal) ? euros(p.shippingTotal, p.currency) : "Gratis"}</dd></> : null}
             <dt className="total">Total</dt><dd className="total num">{euros(p.total, p.currency)}</dd>
           </dl>

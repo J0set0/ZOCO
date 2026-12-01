@@ -78,6 +78,10 @@ model Organization {
   pageVersions PageVersion[]
   navigationMenus NavigationMenu[]
   navigationItems NavigationItem[]
+  discounts Discount[]
+  discountTargets DiscountTarget[]
+  coupons Coupon[]
+  discountRedemptions DiscountRedemption[]
   productCategories ProductCategory[]
   products Product[]
   productCategoryLinks ProductCategoryLink[]
@@ -265,6 +269,10 @@ model Store {
   pageVersions PageVersion[]
   navigationMenus NavigationMenu[]
   navigationItems NavigationItem[]
+  discounts Discount[]
+  discountTargets DiscountTarget[]
+  coupons Coupon[]
+  discountRedemptions DiscountRedemption[]
   productCategories ProductCategory[]
   products Product[]
   productCategoryLinks ProductCategoryLink[]
@@ -998,6 +1006,7 @@ model ProductCategory {
   productCategoriesAsParent ProductCategory[] @relation("ProductCategory_parent")
   productCategoryLinks ProductCategoryLink[] @relation("ProductCategoryLink_category")
   navigationItems NavigationItem[] @relation("NavigationItem_category")
+  discountTargets DiscountTarget[] @relation("DiscountTarget_category")
 
   @@unique([storeId, slug])
   @@unique([id, storeId])
@@ -1034,6 +1043,7 @@ model Product {
   productVariants ProductVariant[] @relation("ProductVariant_product")
   productImages ProductImage[] @relation("ProductImage_product")
   navigationItems NavigationItem[] @relation("NavigationItem_product")
+  discountTargets DiscountTarget[] @relation("DiscountTarget_product")
   productRelationsAsProduct ProductRelation[] @relation("ProductRelation_product")
   productRelationsAsRelatedProduct ProductRelation[] @relation("ProductRelation_relatedProduct")
 
@@ -1505,6 +1515,7 @@ model Customer {
   carts Cart[] @relation("Cart_customer")
   orders Order[] @relation("Order_customer")
   downloadGrants DownloadGrant[] @relation("DownloadGrant_customer")
+  discountRedemptions DiscountRedemption[] @relation("DiscountRedemption_customer")
 
   @@unique([storeId, email])
   @@unique([id, storeId])
@@ -1618,6 +1629,8 @@ model Cart {
   currency String @db.Char(3)
   status CartStatus @default(open)
   email String? @db.Citext
+  /// El cupón que ha escrito quien compra, si lo hay. Se vuelve a comprobar al pagar.
+  couponId String? @map("coupon_id") @db.Uuid
   lastActivityAt DateTime @default(now()) @map("last_activity_at") @db.Timestamptz(6)
   abandonedAt DateTime? @map("abandoned_at") @db.Timestamptz(6)
   expiresAt DateTime? @map("expires_at") @db.Timestamptz(6)
@@ -1627,6 +1640,7 @@ model Cart {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
   customer Customer? @relation("Cart_customer", fields: [customerId, storeId], references: [id, storeId], onDelete: Restrict)
+  coupon Coupon? @relation("Cart_coupon", fields: [couponId], references: [id], onDelete: SetNull)
   cartItems CartItem[] @relation("CartItem_cart")
   orders Order[] @relation("Order_cart")
   stockReservations StockReservation[] @relation("StockReservation_cart")
@@ -1707,6 +1721,7 @@ model Order {
   refunds Refund[] @relation("Refund_order")
   shipments Shipment[] @relation("Shipment_order")
   invoices Invoice[] @relation("Invoice_order")
+  discountRedemptions DiscountRedemption[] @relation("DiscountRedemption_order")
 
   @@unique([storeId, number])
   @@unique([id, storeId])
@@ -2329,6 +2344,131 @@ model NavigationItem {
   @@index([productId])
   @@index([categoryId])
   @@map("navigation_items")
+}
+
+enum DiscountKind {
+  percentage
+  fixed_amount
+  free_shipping
+  buy_x_get_y
+
+  @@map("discount_kind")
+}
+
+// Fase 2 · Descuentos: porcentaje, importe fijo, envío gratis o «lleva X y paga Y». Automáticos o con cupón.
+model Discount {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  name String
+  kind DiscountKind
+  percent Decimal? @db.Decimal(7, 4)
+  amount Decimal? @db.Decimal(14, 2)
+  currency String? @db.Char(3)
+  buyQuantity Int? @map("buy_quantity")
+  getQuantity Int? @map("get_quantity")
+  minOrderAmount Decimal? @map("min_order_amount") @db.Decimal(14, 2)
+  isAutomatic Boolean @default(false) @map("is_automatic")
+  isCombinable Boolean @default(false) @map("is_combinable")
+  isEnabled Boolean @default(true) @map("is_enabled")
+  usageLimit Int? @map("usage_limit")
+  usageLimitPerCustomer Int? @map("usage_limit_per_customer")
+  timesUsed Int @default(0) @map("times_used")
+  startsAt DateTime? @map("starts_at") @db.Timestamptz(6)
+  endsAt DateTime? @map("ends_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  discountTargets DiscountTarget[] @relation("DiscountTarget_discount")
+  coupons Coupon[] @relation("Coupon_discount")
+  discountRedemptions DiscountRedemption[] @relation("DiscountRedemption_discount")
+
+  @@unique([id, storeId])
+  @@index([organizationId])
+  @@index([storeId])
+  @@map("discounts")
+}
+
+// Fase 2 · A qué productos o categorías se aplica un descuento. Sin filas, se aplica a todo el pedido.
+model DiscountTarget {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  discountId String @map("discount_id") @db.Uuid
+  productId String? @map("product_id") @db.Uuid
+  categoryId String? @map("category_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  discount Discount @relation("DiscountTarget_discount", fields: [discountId, storeId], references: [id, storeId], onDelete: Cascade)
+  product Product? @relation("DiscountTarget_product", fields: [productId, storeId], references: [id, storeId], onDelete: Cascade)
+  category ProductCategory? @relation("DiscountTarget_category", fields: [categoryId, storeId], references: [id, storeId], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([storeId])
+  @@index([discountId])
+  @@index([productId])
+  @@index([categoryId])
+  @@map("discount_targets")
+}
+
+// Fase 2 · Códigos de cupón de un descuento.
+model Coupon {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  discountId String @map("discount_id") @db.Uuid
+  code String @db.Citext
+  usageLimit Int? @map("usage_limit")
+  timesUsed Int @default(0) @map("times_used")
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz(6)
+  isEnabled Boolean @default(true) @map("is_enabled")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  discount Discount @relation("Coupon_discount", fields: [discountId, storeId], references: [id, storeId], onDelete: Cascade)
+  discountRedemptions DiscountRedemption[] @relation("DiscountRedemption_coupon")
+  carts Cart[] @relation("Cart_coupon")
+
+  @@unique([storeId, code])
+  @@unique([id, storeId])
+  @@index([organizationId])
+  @@index([discountId])
+  @@map("coupons")
+}
+
+// Fase 2 · Cada vez que un pedido usa un descuento, con lo que ahorró.
+model DiscountRedemption {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  discountId String @map("discount_id") @db.Uuid
+  couponId String? @map("coupon_id") @db.Uuid
+  orderId String @map("order_id") @db.Uuid
+  customerId String? @map("customer_id") @db.Uuid
+  amount Decimal @db.Decimal(14, 2)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  discount Discount @relation("DiscountRedemption_discount", fields: [discountId, storeId], references: [id, storeId], onDelete: Restrict)
+  coupon Coupon? @relation("DiscountRedemption_coupon", fields: [couponId, storeId], references: [id, storeId], onDelete: Restrict)
+  order Order @relation("DiscountRedemption_order", fields: [orderId, storeId], references: [id, storeId], onDelete: Cascade)
+  customer Customer? @relation("DiscountRedemption_customer", fields: [customerId, storeId], references: [id, storeId], onDelete: Restrict)
+
+  @@index([organizationId])
+  @@index([storeId])
+  @@index([discountId])
+  @@index([couponId])
+  @@index([orderId])
+  @@index([customerId])
+  @@map("discount_redemptions")
 }
 
 enum PageKind {

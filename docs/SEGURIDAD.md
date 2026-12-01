@@ -86,6 +86,12 @@ Probado sobre PostgreSQL. Falta la parte de la API, que llega con las entregas d
 - La vista previa de una tienda sin publicar va con una clave firmada con el secreto de la instalación (HMAC-SHA256), atada a esa tienda y con caducidad de 7 días. No se guarda en ningún sitio; se anulan todas de golpe apuntando desde cuándo valen. Lo que se sirve con ella sale con `Cache-Control: private, no-store`, la tienda pide a los buscadores que no la guarden, y no se puede comprar.
 - La clave viaja en una cookie que solo lee el servidor de la tienda, y solo se tiene en cuenta en lo público de la tienda: el resto de la API la ignora.
 
+## Descuentos y cupones (entrega 2.8, construida y probada)
+
+- Probar códigos tiene tope de intentos por dirección (el mismo que pagar), y un código que no existe responde igual que uno de otra tienda.
+- Al crear el pedido se bloquean el descuento y su cupón mientras se comprueban y se cuentan sus usos: dos compras a la vez no pueden pasarse del límite.
+- Lo que ahorra cada pedido queda apuntado y no se puede cambiar ni borrar con el usuario de la aplicación.
+
 ## Lo que entra en cada fase
 
 | Fase | Medida |

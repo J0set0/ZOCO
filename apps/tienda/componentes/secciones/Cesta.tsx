@@ -4,6 +4,7 @@ import { leerCesta } from "../../lib/api";
 import { euros } from "../../lib/formato";
 import { enlace, texto, type Seccion } from "../../lib/plantilla";
 import { Foto } from "../Foto";
+import { Cupon } from "../cliente/Cupon";
 import { Icono } from "../Iconos";
 import type { Contexto } from "./Inicio";
 
@@ -56,10 +57,12 @@ export async function Cesta({ s, c }: { s: Seccion; c: Contexto }) {
           <h2 className="serif" id="t-resumen">Resumen</h2>
           <dl>
             <dt>Subtotal</dt><dd className="num">{euros(cesta.subtotal, cesta.currency)}</dd>
-            {cesta.requiresShipping ? <><dt>Envío</dt><dd>{gratis !== null && subtotal >= gratis ? "Gratis" : "Se calcula con tu dirección"}</dd></> : null}
-            <dt className="total">Total</dt><dd className="total num">{euros(cesta.subtotal, cesta.currency)}</dd>
+            {cesta.discount && Number(cesta.discountTotal) > 0 ? <><dt>Descuento{cesta.discount.code ? ` (${cesta.discount.code})` : `: ${cesta.discount.name}`}</dt><dd className="num rebaja">−{euros(cesta.discountTotal!, cesta.currency)}</dd></> : null}
+            {cesta.requiresShipping ? <><dt>Envío</dt><dd>{cesta.discount?.freeShipping || (gratis !== null && subtotal >= gratis) ? "Gratis" : "Se calcula con tu dirección"}</dd></> : null}
+            <dt className="total">Total</dt><dd className="total num">{euros(cesta.total ?? cesta.subtotal, cesta.currency)}</dd>
           </dl>
-          {cesta.requiresShipping && gratis !== null && subtotal < gratis ? <p className="nota">Te faltan {euros((gratis - subtotal).toFixed(2), cesta.currency)} para el envío gratis.</p> : null}
+          <Cupon tiendaId={c.t.id} puesto={cesta.coupon ?? null} />
+          {cesta.requiresShipping && !cesta.discount?.freeShipping && gratis !== null && subtotal < gratis ? <p className="nota">Te faltan {euros((gratis - subtotal).toFixed(2), cesta.currency)} para el envío gratis.</p> : null}
           {conProblemas ? <p className="problema"><Icono n="aviso" tam={16} />Hay algo en la cesta que no se puede comprar así: cámbialo o quítalo para seguir.</p> : null}
           {conProblemas ? <span className="boton ancho apagado-boton" aria-disabled="true">{texto(s.props, "boton", "Tramitar el pedido")}</span>
             : <a className="boton ancho" href={enlace(c.base, "/pago")}>{texto(s.props, "boton", "Tramitar el pedido")}</a>}

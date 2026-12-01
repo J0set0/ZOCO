@@ -88,6 +88,14 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 
 - `store_settings.previews_valid_from`: los enlaces de vista previa de la tienda dados antes de esta fecha ya no valen. Los enlaces no se guardan: van firmados.
 
+## Migración 14 · Descuentos y cupones
+
+- `discounts`: cada descuento, con lo que rebaja, si es automático, sus fechas, sus límites y cuántas veces se ha usado. Se borran marcándolos.
+- `discount_targets`: a qué productos o categorías se aplica (sin filas, a todo).
+- `coupons`: los códigos, únicos por tienda sin distinguir mayúsculas, solo letras, números, guiones y subrayados.
+- `discount_redemptions`: cada pedido que usa un descuento y cuánto ahorró. No se cambian ni se borran.
+- `carts.coupon_id`: el cupón que ha puesto quien compra.
+
 ## Diseño de las fases 1 a 3
 
 El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 10 del principio suman 97. Las 61 de la fase 1 ya están en la base de datos real (migración 3). Las 26 de las fases 2 y 3 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.

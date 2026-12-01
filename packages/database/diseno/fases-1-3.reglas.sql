@@ -10,42 +10,6 @@ CREATE POLICY bundle_items_propia ON "bundle_items" TO zoco_app USING ("organiza
 ALTER TABLE "bundle_items" ADD CONSTRAINT "bundle_items_quantity_positivo" CHECK ("quantity" > 0);
 ALTER TABLE "bundle_items" ADD CONSTRAINT "bundle_items_no_consigo_mismo" CHECK ("bundle_variant_id" <> "component_variant_id");
 
--- discounts · Descuentos: porcentaje, importe fijo, envío gratis o «lleva X y paga Y». Automáticos o con cupón
-ALTER TABLE "discounts" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "discounts" FORCE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE, DELETE ON "discounts" TO zoco_app;
-CREATE POLICY discounts_propia ON "discounts" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
-ALTER TABLE "discounts" ADD CONSTRAINT "discounts_amount_no_negativo" CHECK ("amount" >= 0);
-ALTER TABLE "discounts" ADD CONSTRAINT "discounts_min_order_amount_no_negativo" CHECK ("min_order_amount" >= 0);
-ALTER TABLE "discounts" ADD CONSTRAINT "discounts_times_used_no_negativo" CHECK ("times_used" >= 0);
-ALTER TABLE "discounts" ADD CONSTRAINT "discounts_usage_limit_no_negativo" CHECK ("usage_limit" >= 0);
-ALTER TABLE "discounts" ADD CONSTRAINT "discounts_usage_limit_per_customer_no_negativo" CHECK ("usage_limit_per_customer" >= 0);
-ALTER TABLE "discounts" ADD CONSTRAINT "discounts_percent_entre_0_y_1" CHECK ("percent" IS NULL OR ("percent" > 0 AND "percent" <= 1));
-ALTER TABLE "discounts" ADD CONSTRAINT "discounts_datos_segun_tipo" CHECK (("kind" = 'percentage' AND "percent" IS NOT NULL) OR ("kind" = 'fixed_amount' AND "amount" IS NOT NULL AND "currency" IS NOT NULL) OR ("kind" = 'free_shipping') OR ("kind" = 'buy_x_get_y' AND "buy_quantity" > 0 AND "get_quantity" > 0));
-
--- discount_targets · A qué productos o categorías se aplica un descuento. Sin filas, se aplica a todo el pedido
-ALTER TABLE "discount_targets" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "discount_targets" FORCE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE, DELETE ON "discount_targets" TO zoco_app;
-CREATE POLICY discount_targets_propia ON "discount_targets" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
-ALTER TABLE "discount_targets" ADD CONSTRAINT "discount_targets_uno_u_otro" CHECK (("product_id" IS NULL) <> ("category_id" IS NULL));
-
--- coupons · Códigos de cupón de un descuento
-ALTER TABLE "coupons" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "coupons" FORCE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE, DELETE ON "coupons" TO zoco_app;
-CREATE POLICY coupons_propia ON "coupons" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
-ALTER TABLE "coupons" ADD CONSTRAINT "coupons_usage_limit_no_negativo" CHECK ("usage_limit" >= 0);
-ALTER TABLE "coupons" ADD CONSTRAINT "coupons_times_used_no_negativo" CHECK ("times_used" >= 0);
-
--- discount_redemptions · Cada vez que un pedido usa un descuento, con lo que ahorró
-ALTER TABLE "discount_redemptions" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "discount_redemptions" FORCE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT ON "discount_redemptions" TO zoco_app;
-CREATE POLICY discount_redemptions_ver ON "discount_redemptions" FOR SELECT TO zoco_app USING ("organization_id" = app_organization_id());
-CREATE POLICY discount_redemptions_anotar ON "discount_redemptions" FOR INSERT TO zoco_app WITH CHECK ("organization_id" = app_organization_id());
-ALTER TABLE "discount_redemptions" ADD CONSTRAINT "discount_redemptions_amount_no_negativo" CHECK ("amount" >= 0);
-
 -- gift_cards · Tarjetas regalo. Se guarda la huella del código y sus cuatro últimos caracteres, nunca el código
 ALTER TABLE "gift_cards" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "gift_cards" FORCE ROW LEVEL SECURITY;

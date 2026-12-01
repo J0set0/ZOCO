@@ -38,10 +38,10 @@ export function Pago({ t, cesta, base, formasIniciales }: { t: Tienda; cesta: Ce
   }
   const forma = formas.find((f) => f.id === envio) ?? null, metodo = pagos.find((f) => f.id === pago) ?? null;
   const recargo = seEnvia && metodo?.surcharge ? Number(metodo.surcharge) : 0;
-  const total = useMemo(() => (Number(cesta.subtotal) + (seEnvia && forma ? Number(forma.price) : 0) + recargo).toFixed(2), [cesta.subtotal, seEnvia, forma, recargo]);
+  const total = useMemo(() => (Number(cesta.total ?? cesta.subtotal) + (seEnvia && forma ? Number(forma.price) : 0) + recargo).toFixed(2), [cesta.total, cesta.subtotal, seEnvia, forma, recargo]);
   const errores = new Map<string, string>();
   for (const e of estado.problema?.errors ?? []) { const c = campoDe(e.field); if (c && !errores.has(c)) errores.set(c, e.message); }
-  const general = estado.problema && (!estado.problema.errors?.length || estado.problema.code === "compra.total_cambiado" || [...(estado.problema.errors ?? [])].some((e) => e.field.startsWith("items."))) ? estado.problema : null;
+  const general = estado.problema && (!estado.problema.errors?.length || estado.problema.code === "compra.total_cambiado" || [...(estado.problema.errors ?? [])].some((e) => e.field.startsWith("items.") || e.field === "coupon")) ? estado.problema : null;
   // Tras un error, el foco va al primer campo señalado, para que se vea qué hay que corregir.
   useEffect(() => { if (estado.vez && errores.size) document.getElementById([...errores.keys()][0]!)?.focus(); }, [estado.vez]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -144,6 +144,7 @@ export function Pago({ t, cesta, base, formasIniciales }: { t: Tienda; cesta: Ce
         </ul>
         <dl>
           <dt>Subtotal</dt><dd className="num">{euros(cesta.subtotal, cesta.currency)}</dd>
+          {cesta.discount && Number(cesta.discountTotal) > 0 ? <><dt>Descuento{cesta.discount.code ? ` (${cesta.discount.code})` : `: ${cesta.discount.name}`}</dt><dd className="num rebaja">−{euros(cesta.discountTotal!, cesta.currency)}</dd></> : null}
           {seEnvia ? <><dt>Envío</dt><dd className="num">{forma ? (forma.free && !recargo ? "Gratis" : euros((Number(forma.price) + recargo).toFixed(2), t.currency)) : "—"}</dd></> : null}
           <dt className="total">Total</dt><dd className="total num">{euros(estado.totalNuevo ?? total, t.currency)}</dd>
         </dl>
