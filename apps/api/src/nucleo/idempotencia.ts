@@ -15,8 +15,10 @@ export class Idempotencia {
   /**
    * Hace la tarea una sola vez por clave. Sin clave, la hace sin más.
    * La clave vale un día y es de la organización: otra organización puede usar la misma sin chocar.
+   * Con «paraGuardar» se elige qué parte de la respuesta se guarda: lo que solo debe verse una vez (el código de una tarjeta
+   * regalo) no se guarda, y quien repita la petición recibe la respuesta sin ello.
    */
-  async unaVez<T>(quien: Quien, ambito: string, clave: string | undefined, cuerpo: unknown, tarea: () => Promise<T>): Promise<T> {
+  async unaVez<T>(quien: Quien, ambito: string, clave: string | undefined, cuerpo: unknown, tarea: () => Promise<T>, paraGuardar: (respuesta: T) => unknown = (r) => r): Promise<T> {
     if (clave === undefined || clave === "") return tarea();
     if (!/^[\x21-\x7e]{8,200}$/.test(clave)) throw noValido([{ field: CABECERA, message: "La clave para no repetir la operación debe tener entre 8 y 200 caracteres, sin espacios" }]);
     const organizationId = quien.organizacionId!;
@@ -42,7 +44,7 @@ export class Idempotencia {
 
     try {
       const respuesta = await tarea();
-      await this.bd.con(contextoDe(quien), (tx) => tx.idempotencyKey.update({ where: donde, data: { completedAt: new Date(), responseStatus: 200, responseBody: JSON.parse(JSON.stringify(respuesta ?? null)) as object, updatedAt: new Date() } }));
+      await this.bd.con(contextoDe(quien), (tx) => tx.idempotencyKey.update({ where: donde, data: { completedAt: new Date(), responseStatus: 200, responseBody: JSON.parse(JSON.stringify(paraGuardar(respuesta) ?? null)) as object, updatedAt: new Date() } }));
       return respuesta;
     } catch (error) {
       // Si la tarea falla no ha quedado nada hecho: se suelta la clave para que se pueda reintentar.
