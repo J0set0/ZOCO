@@ -670,6 +670,33 @@ try {
     for (const mala of [`/clientes/${d.tienda}/00000000-0000-4000-8000-000000000000`, `/clientes/${d.tienda}/no-es-un-cliente`]) assert.equal((await jose.get(mala)).status, 404, mala);
   });
 
+  await prueba("las tarjetas regalo: la lista, la ficha con sus movimientos, y que el código no vuelve a salir", async () => {
+    const T = "/api/v1/stores/" + d.tienda;
+    const vacia = await jose.get("/productos/tarjetas?tienda=" + d.tienda);
+    for (const t of ["<title>Tarjetas regalo · ZOCO</title>", "Aún no hay tarjetas regalo", "Dar una tarjeta", "Venderlas en la tienda"]) assert.ok(vacia.html.includes(t), "falta «" + t + "»");
+    const alta = await jose.post(T + "/gift-cards", { amount: "50", note: "Para Lucía, por su cumpleaños" });
+    assert.equal(alta.status, 201, alta.html);
+    const tarjeta = JSON.parse(alta.html);
+    assert.match(tarjeta.code, /^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}$/);
+    const lista = await jose.get("/productos/tarjetas?tienda=" + d.tienda);
+    for (const t of ["····" + tarjeta.code.slice(-4), "Para Lucía, por su cumpleaños", "Con saldo", `href="/productos/tarjetas/${tarjeta.id}?tienda=${d.tienda}"`]) assert.ok(pantalla(lista.html).includes(t), "falta «" + t + "» en la lista");
+    const ficha = await jose.get(`/productos/tarjetas/${tarjeta.id}?tienda=${d.tienda}`);
+    assert.equal(ficha.status, 200);
+    for (const t of ["<title>Tarjeta regalo · ZOCO</title>", "Saldo inicial", "No caduca", "Movimientos", "El código entero no se guarda", "Anular la tarjeta"]) assert.ok(ficha.html.includes(t), "falta «" + t + "» en la ficha");
+    // El código solo se dio al crearla: ni la lista ni la ficha lo llevan, ni entero ni sin guiones.
+    for (const html of [lista.html, ficha.html]) { assert.ok(!html.includes(tarjeta.code)); assert.ok(!html.includes(tarjeta.code.replaceAll("-", ""))); }
+    // Marta solo puede leer: no da tarjetas ni las anula.
+    for (const ruta of ["/productos/tarjetas?tienda=" + d.tienda, `/productos/tarjetas/${tarjeta.id}?tienda=${d.tienda}`]) assert.doesNotMatch(pantalla((await marta.get(ruta)).html), /Dar una tarjeta|Anular la tarjeta/, ruta);
+    assert.equal((await jose.post(`${T}/gift-cards/${tarjeta.id}/disable`)).status, 200);
+    const anulada = pantalla((await jose.get(`/productos/tarjetas/${tarjeta.id}?tienda=${d.tienda}`)).html);
+    assert.match(anulada, /Anulada/); assert.doesNotMatch(anulada, /Anular la tarjeta/);
+    // Venderlas: el formulario de la tarjeta regalo no pregunta por impuestos ni por cómo se entrega.
+    const vender = await jose.get(`/productos/nuevo?tienda=${d.tienda}&tarjeta=1`);
+    for (const t of ["Crear tarjeta regalo", "Se vende sin IVA"]) assert.ok(vender.html.includes(t), "falta «" + t + "» al crear la tarjeta regalo");
+    assert.doesNotMatch(vender.html, /id="taxClassId"/);
+    for (const mala of [`/productos/tarjetas/00000000-0000-4000-8000-000000000000?tienda=${d.tienda}`, `/productos/tarjetas/no-es-una-tarjeta?tienda=${d.tienda}`]) assert.equal((await jose.get(mala)).status, 404, mala);
+  });
+
   await prueba("al salir, el panel vuelve a pedir la entrada", async () => {
     const r = await jose.post("/api/v1/auth/logout");
     assert.equal(r.status, 200);

@@ -16,9 +16,11 @@ export function Apartados({ enlaces, nombre, conConsulta = false }: { enlaces: {
   if (enlaces.length < 2) return null;
   // Con «conConsulta» los enlaces llevan datos detrás de «?» (por ejemplo, la tienda): se compara solo el camino.
   const camino = (r: string) => (conConsulta ? r.split("?")[0] : r);
+  // Dentro de una ficha (un descuento, una tarjeta regalo) sigue marcado su apartado: el de camino más largo que la contiene.
+  const actual = enlaces.map((e) => camino(e.ruta)).filter((c) => ruta === c || ruta.startsWith(c + "/")).sort((a, b) => b.length - a.length)[0];
   return (
     <nav className="pestanas" aria-label={nombre} ref={barra}>
-      {enlaces.map((e) => <Link prefetch={false} key={e.ruta} href={e.ruta} aria-current={camino(e.ruta) === ruta ? "page" : undefined}>{e.nombre}</Link>)}
+      {enlaces.map((e) => <Link prefetch={false} key={e.ruta} href={e.ruta} aria-current={camino(e.ruta) === actual ? "page" : undefined}>{e.nombre}</Link>)}
     </nav>
   );
 }

@@ -15,7 +15,7 @@ export async function Ficha({ c, slug }: { s: Seccion; c: Contexto; slug: string
   if (!p) notFound();
   const envio = c.t.shipping, cuando = envio ? plazo(envio.minDays, envio.maxDays) : null;
   const garantias = [
-    p.delivery === "download" ? "Lo descargas en cuanto se confirma el pago" : cuando ? `Lo recibes ${cuando}${envio?.freeOver ? `; envío gratis desde ${euros(envio.freeOver, c.t.currency)}` : ""}` : null,
+    p.giftCard ? "Recibes el código por correo en cuanto se confirma el pago; se usa al pagar en esta tienda" : p.delivery === "download" ? "Lo descargas en cuanto se confirma el pago" : cuando ? `Lo recibes ${cuando}${envio?.freeOver ? `; envío gratis desde ${euros(envio.freeOver, c.t.currency)}` : ""}` : null,
     c.t.paymentMethods.length ? `Pago: ${c.t.paymentMethods.map((f) => f.name.toLowerCase()).join(", ").replace(/, ([^,]*)$/, " o $1")}` : null,
   ].filter((x): x is string => x !== null);
   return (

@@ -25,6 +25,12 @@
 - Correo «Tu pedido ha salido»: por cada paquete de un pedido de la tienda, con lo que lleva, el transportista y el seguimiento; si el pedido va en varios paquetes, lo dice.
 - Migración 21: cuándo se avisó de cada paquete.
 - Migración 19: los packs, lo que llevaba cada pack vendido y el cupón del carrito atado a su tienda.
+- Tarjetas regalo, en el panel: en Productos › «Tarjetas regalo» se da una tarjeta con su saldo, una nota y, si se quiere, fecha de caducidad. Su código se enseña una sola vez. La lista dice el saldo que le queda a cada una; su ficha, todos sus movimientos con el pedido de cada uno; y se puede anular.
+- Tarjetas regalo, en la tienda: en la cesta, «¿Tienes una tarjeta regalo?». La cesta, el pago, el pedido y los correos dicen lo que paga la tarjeta y lo que queda. Si lo paga todo no se pregunta cómo pagar y el pedido queda pagado al momento.
+- Vender tarjetas regalo: «Venderlas en la tienda» crea el producto (un importe por opción: 25 €, 50 €…). Se venden sin IVA, sin envío y sin descuentos. Al cobrarse el pedido, quien la compró ve el código en la página de su pedido y lo recibe por correo.
+- En el pedido del panel: lo que pagó la tarjeta regalo, lo que queda por cobrar y «Devolver el saldo a la tarjeta». Las devoluciones devuelven primero a la tarjeta y después al pago; cancelar un pedido devuelve su saldo.
+- Migración 22: las tarjetas regalo, sus movimientos y lo que cada pedido pagó con una.
+- Corregido en la tienda: en la página de un pedido, la etiqueta «Pago» se partía en dos líneas en el móvil cuando el texto de al lado era largo.
 - En «Mi cuenta» de la tienda, un pedido con tarjeta o banco que se quedó sin pagar se puede pagar ahí mismo con «Pagar ahora», y al volver de pagar se vuelve al pedido en la cuenta.
 
 - «Mi cuenta» en la tienda: entrar con un código por correo (y así darse de alta) o con contraseña; ver los pedidos y su detalle, descargar lo comprado, cambiar el nombre y el teléfono, poner o cambiar la contraseña y salir. Icono de la cuenta en la cabecera. Al pagar, los datos salen ya escritos.

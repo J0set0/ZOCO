@@ -30,7 +30,9 @@ export const ESTADOS_DE_ENVIO: Record<Envio["status"], { nombre: string; tono: T
 };
 export interface Pedido extends Omit<PedidoEnLista, "units"> { items: LineaDePedido[]; shippingAddress: DireccionDePedido | null; billingAddress: DireccionDePedido | null; payments: Cobro[] | null; shipments: Envio[]; returns: Devolucion[];
   invoices: FacturaCorta[]; invoicing: { ready: boolean; missing: string[]; ownData: boolean } | null; downloads: Descarga[];
-  discount?: { id: string; name: string; code: string | null; saved: string } | null }
+  discount?: { id: string; name: string; code: string | null; saved: string } | null;
+  /** Lo que pagó una tarjeta regalo (y cuánto de eso ha vuelto ya a la tarjeta), y lo que queda por cobrar con otra forma de pago. */
+  giftCard?: { id: string; last4: string; amount: string; returned: string } | null; amountDue?: string }
 /** Un enlace de descarga de un producto digital comprado. */
 export interface Descarga { id: string; orderItemId: string; title: string; fileName: string; downloads: number; downloadLimit: number | null; expiresAt: string | null; revokedAt: string | null; createdAt: string; status: "active" | "expired" | "used_up" | "revoked" }
 export const ESTADOS_DE_DESCARGA: Record<Descarga["status"], { nombre: string; tono: Tono }> = {

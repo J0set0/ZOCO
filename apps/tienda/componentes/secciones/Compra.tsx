@@ -76,7 +76,7 @@ export function VistaDePedido({ p, nuevo = false, volver, pagar, aviso = null }:
           <dl className="estado">
             <div><dt>Pedido</dt><dd>{p.name} · {aFecha(p.placedAt)}</dd></div>
             <div><dt>Estado</dt><dd>{ESTADO[p.status] ?? p.status}</dd></div>
-            <div><dt>Pago</dt><dd>{p.payment ? `${p.payment.name} · ${DE_PAGO[p.paymentStatus] ?? p.paymentStatus}` : DE_PAGO[p.paymentStatus] ?? p.paymentStatus}</dd></div>
+            <div><dt>Pago</dt><dd>{[p.giftCard ? "Tarjeta regalo" : null, p.payment?.name].filter(Boolean).join(" y ")}{p.giftCard || p.payment ? " · " : ""}{DE_PAGO[p.paymentStatus] ?? p.paymentStatus}</dd></div>
           </dl>
           {nota ? <p className={nota.bien ? "bien-pago" : "problema"} role="status"><Icono n={nota.bien ? "ok" : "aviso"} tam={16} />{nota.texto}</p> : null}
           {porPagar && p.payment ? (
@@ -88,8 +88,17 @@ export function VistaDePedido({ p, nuevo = false, volver, pagar, aviso = null }:
             </div>
           ) : null}
           {pendiente && p.payment?.instructions ? (
-            <div className="instrucciones"><h2 className="serif">Cómo pagar</h2><p>{p.payment.instructions}</p><p className="det">Tu número de pedido es {p.name}.</p></div>
+            <div className="instrucciones"><h2 className="serif">Cómo pagar</h2><p>{p.payment.instructions}</p>
+              <p className="det">Tu número de pedido es {p.name}.{p.giftCard ? ` Tu tarjeta regalo ya ha pagado ${euros(p.giftCard.amount, p.currency)}: quedan ${euros(p.amountDue ?? p.total, p.currency)}.` : ""}</p></div>
           ) : null}
+          {p.giftCards?.length ? (
+            <section className="tarjetas-compradas" aria-labelledby="t-tarjetas"><h2 className="serif" id="t-tarjetas">{p.giftCards.length > 1 ? "Tus tarjetas regalo" : "Tu tarjeta regalo"}</h2>
+              <ul>{p.giftCards.map((g, i) => (
+                <li key={i}><code className="codigo-regalo">{g.code ?? `····${g.last4}`}</code><span className="num">{euros(g.amount, p.currency)}</span>
+                  {g.status !== "active" ? <span className="det">{g.status === "used_up" ? "Ya gastada" : g.status === "expired" ? "Caducada" : "Anulada"}</span> : g.balance !== g.amount ? <span className="det">Quedan {euros(g.balance, p.currency)}</span> : null}</li>))}</ul>
+              <p className="det">Se usan al pagar en esta tienda, escribiendo el código en «¿Tienes una tarjeta regalo?». Quien tenga el código puede gastarla: guárdalo como si fuera dinero.</p>
+            </section>
+          ) : p.items.some((l) => l.giftCard) && p.status !== "cancelled" && (p.paymentStatus === "unpaid" || p.paymentStatus === "failed") ? <p className="det suelta">El código de tu tarjeta regalo aparecerá aquí y te llegará por correo en cuanto recibamos el pago.</p> : null}
           {p.status === "cancelled" ? <p className="problema"><Icono n="aviso" tam={16} />Este pedido está cancelado{p.cancelledAt ? ` desde el ${aFecha(p.cancelledAt)}` : ""}.</p> : null}
           {p.shipments.length ? (
             <section className="envios"><h2 className="serif">{p.shipments.length > 1 ? "Tus paquetes" : "Tu paquete"}</h2>
@@ -115,6 +124,8 @@ export function VistaDePedido({ p, nuevo = false, volver, pagar, aviso = null }:
             {Number(p.discountTotal ?? 0) > 0 ? <><dt>Descuento{p.discount?.code ? ` (${p.discount.code})` : p.discount ? `: ${p.discount.name}` : ""}</dt><dd className="num rebaja">−{euros(p.discountTotal!, p.currency)}</dd></> : null}
             {p.shippingMethodName ? <><dt>{p.shippingMethodName}</dt><dd className="num">{Number(p.shippingTotal) ? euros(p.shippingTotal, p.currency) : "Gratis"}</dd></> : null}
             <dt className="total">Total</dt><dd className="total num">{euros(p.total, p.currency)}</dd>
+            {p.giftCard ? <><dt>Tarjeta regalo (····{p.giftCard.last4})</dt><dd className="num rebaja">−{euros(p.giftCard.amount, p.currency)}</dd>
+              <dt className="total">{pagado || Number(p.amountDue) === 0 ? "Pagado aparte" : "Queda por pagar"}</dt><dd className="total num">{euros(p.amountDue ?? "0", p.currency)}</dd></> : null}
           </dl>
           <p className="nota">Impuestos incluidos ({euros(p.taxTotal, p.currency)}).</p>
           {d ? (

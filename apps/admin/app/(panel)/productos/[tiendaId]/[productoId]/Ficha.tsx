@@ -32,7 +32,7 @@ export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristi
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const texto = (campo: string) => String(f.get(campo) ?? "").trim();
-    const nuevo: Record<string, string | null> = { title: texto("title"), slug: texto("slug").toLowerCase(), description: texto("description") || null, vendor: texto("vendor") || null, taxClassId: texto("taxClassId") || null, ...(f.has("delivery") ? { delivery: texto("delivery") } : {}) };
+    const nuevo: Record<string, string | null> = { title: texto("title"), slug: texto("slug").toLowerCase(), description: texto("description") || null, vendor: texto("vendor") || null, ...(f.has("taxClassId") ? { taxClassId: texto("taxClassId") || null } : {}), ...(f.has("delivery") ? { delivery: texto("delivery") } : {}) };
     const cambios = Object.fromEntries(Object.entries(nuevo).filter(([k, v]) => v !== (p as unknown as Record<string, unknown>)[k]));
     if (Object.keys(cambios).length === 0) { avisar("No hay cambios que guardar"); return; }
     void datos.hacer(() => pedir("PATCH", raiz, cambios), "Producto guardado");
@@ -126,9 +126,10 @@ export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristi
               <Area id="description" etiqueta="Descripción" defaultValue={p.description ?? ""} error={errorDe(datos.problema, "description")} maxLength={20000} rows={6} />
               <div className="par">
                 <Campo id="vendor" etiqueta="Marca o fabricante" defaultValue={p.vendor ?? ""} error={errorDe(datos.problema, "vendor")} maxLength={120} autoComplete="off" />
-                <Seleccion id="taxClassId" etiqueta="Impuesto" defaultValue={p.taxClassId ?? ""} error={errorDe(datos.problema, "taxClassId")} opciones={impuestos.map((i) => ({ valor: i.id, nombre: i.name }))} />
+                {p.isGiftCard ? null : <Seleccion id="taxClassId" etiqueta="Impuesto" defaultValue={p.taxClassId ?? ""} error={errorDe(datos.problema, "taxClassId")} opciones={impuestos.map((i) => ({ valor: i.id, nombre: i.name }))} />}
               </div>
-              {tienda.kind === "mixed" ? <Seleccion id="delivery" etiqueta="Cómo llega al cliente" defaultValue={p.delivery} error={errorDe(datos.problema, "delivery")}
+              {p.isGiftCard ? <p className="apagado mini" style={{ marginBottom: "var(--e3)" }}>Es una tarjeta regalo: se vende sin IVA (el IVA va en lo que se compre con ella) y no entra en los descuentos.</p> : null}
+              {tienda.kind === "mixed" && !p.isGiftCard ? <Seleccion id="delivery" etiqueta="Cómo llega al cliente" defaultValue={p.delivery} error={errorDe(datos.problema, "delivery")}
                 opciones={[{ valor: "shipped", nombre: "Se envía: es un producto físico" }, { valor: "download", nombre: "Se descarga: es un producto digital" }]} /> : null}
               <Campo id="slug" etiqueta="Dirección en la tienda" defaultValue={p.slug} error={errorDe(datos.problema, "slug")} maxLength={60} autoComplete="off" autoCapitalize="none" spellCheck={false} ayuda="Solo minúsculas, números y guiones. Será el final de la dirección de su página." />
               {puedo ? <button type="submit" className="btn suave" disabled={datos.ocupado}>{datos.ocupado ? "Guardando…" : "Guardar el producto"}</button> : null}
@@ -142,7 +143,7 @@ export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristi
             {!hoja && errorDe(accion.problema, "status") ? <Alerta>{errorDe(accion.problema, "status")}</Alerta> : null}
             <p className="apagado" style={{ marginBottom: "var(--e3)" }}>
               {p.status === "active" ? "Está a la venta: se podrá comprar en cuanto la tienda esté publicada." : p.status === "draft" ? "Es un borrador: no se enseña en la tienda hasta que lo pongas a la venta." : "Está archivado: no se enseña ni se vende, pero no se ha borrado."}
-              {p.delivery === "download" ? " Se entrega por descarga." : ""}
+              {p.isGiftCard ? " Es una tarjeta regalo: quien la compra recibe su código por correo al cobrarse el pedido." : p.delivery === "download" ? " Se entrega por descarga." : ""}
             </p>
             {puedo ? (
               <>
@@ -186,7 +187,7 @@ export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristi
                 <Fila key={v.id} larga titulo={<>{v.title} · <span className="num">{precio ? aEuros(precio.amount, precio.currency) : "Sin precio"}</span>{precio?.compareAtAmount ? <s className="apagado num" style={{ marginLeft: 8, fontWeight: 400 }}>{aEuros(precio.compareAtAmount, precio.currency)}</s> : null}</>}
                   detalle={<>
                     {[v.sku ? `Ref. ${v.sku}` : "Sin referencia", v.weightGrams !== null ? `${v.weightGrams.toLocaleString("es-ES")} g` : "", ...otros.map((x) => aEuros(x.amount, x.currency)), v.digitalFile ? `Archivo: ${v.digitalFile.name}` : ""].filter(Boolean).join(" · ")}
-                    {p.delivery === "download" ? (
+                    {p.delivery === "download" && !p.isGiftCard ? (
                       <span className="extra">{v.digitalFile
                         ? <Pildora tono="bien">Se descarga</Pildora>
                         : <Pildora tono="aviso" punto>Falta el archivo que se descarga</Pildora>}
@@ -196,7 +197,7 @@ export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristi
                   </>}
                   derecha={puedo ? (
                     <div className="acc-f">
-                      {p.delivery === "download" ? <button type="button" className="btn mini" onClick={() => setHoja({ tipo: "archivo", de: v })}><Icono n="descarga" />Archivo</button> : null}
+                      {p.delivery === "download" && !p.isGiftCard ? <button type="button" className="btn mini" onClick={() => setHoja({ tipo: "archivo", de: v })}><Icono n="descarga" />Archivo</button> : null}
                       <button type="button" className="btn mini" onClick={() => void abrirPrecio(v)}>Precio</button>
                       <button type="button" className="btn mini" onClick={() => setHoja({ tipo: "variante", antes: v })}>Cambiar</button>
                       {v.isDefault ? null : <button type="button" className="btn mini" disabled={accion.ocupado} onClick={() => void accion.hacer(() => pedir("PATCH", `${raiz}/variants/${v.id}`, { isDefault: true }), "Variante principal cambiada")}>Hacer principal</button>}

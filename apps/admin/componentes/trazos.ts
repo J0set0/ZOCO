@@ -2,6 +2,7 @@
 export const TRAZOS = `<symbol id="i-salir" viewBox="0 0 24 24"><path d="M10 4H6a1 1 0 00-1 1v14a1 1 0 001 1h4M15 8l4 4-4 4M19 12H10"/></symbol>
 <symbol id="i-candado" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></symbol>
 <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.500-3 7.500-7 9-4-1.500-7-4.500-7-9V6z"/><path d="M9 12l2.200 2.200L15 10"/></symbol>
+<symbol id="i-regalo" viewBox="0 0 24 24"><rect x="4" y="12" width="16" height="8" rx="1"/><path d="M3 8h18v4H3zM12 8v12M12 8c-1.500-3.200-5-3.800-5-1.500C7 8 10 8 12 8zm0 0c1.500-3.200 5-3.800 5-1.500C17 8 14 8 12 8z"/></symbol>
 <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></symbol>
 <symbol id="i-correo" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 7l8 6 8-6"/></symbol>
 <symbol id="i-persona" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.500 20a7.500 7.500 0 0115 0"/></symbol>

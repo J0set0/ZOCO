@@ -38,16 +38,17 @@ export interface AjustesDeTema {
   animaciones?: { botones?: string; fotos?: string; secciones?: string; cesta?: string };
 }
 export interface Categoria { id: string; parentId: string | null; name: string; slug: string; description: string | null; productCount: number }
-export interface Resumen { id: string; slug: string; title: string; vendor: string | null; delivery: string; price: string; priceMax: string | null; compareAtPrice: string | null; currency: string; available: boolean; image: Foto | null; secondImage: Foto | null; variantCount: number }
+export interface Resumen { id: string; slug: string; title: string; vendor: string | null; delivery: string; giftCard?: boolean; price: string; priceMax: string | null; compareAtPrice: string | null; currency: string; available: boolean; image: Foto | null; secondImage: Foto | null; variantCount: number }
 export interface Lista { data: Resumen[]; nextCursor: string | null; total?: number }
 export interface Variante { id: string; title: string | null; isDefault: boolean; options: Record<string, string>; price: string; compareAtPrice: string | null; available: boolean; lowStock: boolean; imageId: string | null }
 export interface Producto {
-  id: string; slug: string; title: string; description: string | null; vendor: string | null; delivery: string; currency: string; seo: { title: string; description: string | null };
+  /** «giftCard»: es una tarjeta regalo (al pagar el pedido llega su código; ni se envía ni se descarga). */
+  id: string; slug: string; title: string; description: string | null; vendor: string | null; delivery: string; giftCard?: boolean; currency: string; seo: { title: string; description: string | null };
   images: Foto[]; options: { name: string; values: string[] }[]; variants: Variante[]; categories: { name: string; slug: string }[]; related: Resumen[];
   /** Si es un pack, lo que lleva. */
   bundle: { title: string; quantity: number }[] | null;
 }
-export interface LineaDeCesta { id: string; variantId: string; productSlug: string; title: string; variantTitle: string | null; delivery: string; options: Record<string, string>; image: Foto | null; quantity: number; unitPrice: string; compareAtPrice: string | null; total: string; maxQuantity: number; problem: string | null }
+export interface LineaDeCesta { id: string; variantId: string; productSlug: string; title: string; variantTitle: string | null; delivery: string; giftCard?: boolean; options: Record<string, string>; image: Foto | null; quantity: number; unitPrice: string; compareAtPrice: string | null; total: string; maxQuantity: number; problem: string | null }
 export interface Cesta {
   token?: string; currency: string; items: LineaDeCesta[]; itemCount: number; subtotal: string; taxIncluded: string; requiresShipping: boolean;
   /** Lo que se ahorra y el total de los productos ya rebajado (sin envío). */
@@ -55,12 +56,21 @@ export interface Cesta {
   discount?: { name: string; code: string | null; amount: string; freeShipping: boolean } | null;
   /** El cupón puesto y, si no vale ahora, por qué. */
   coupon?: { code: string; problem: string | null } | null;
+  /**
+   * La tarjeta regalo puesta: lo que le queda, lo que paga de los productos («applied»; el envío se suma al pagar), lo que no puede
+   * pagar («notCovered»: otras tarjetas regalo que se estén comprando) y, si ya no vale, por qué. «amountDue» es lo que queda por pagar.
+   */
+  giftCard?: { last4: string; balance: string; applied: string; notCovered: string; problem: string | null } | null; amountDue?: string;
 }
 export interface FormaDeEnvio { id: string; name: string; carrier: string | null; price: string; minDays: number | null; maxDays: number | null; free: boolean }
 export interface Direccion { name: string; company: string | null; line1: string; line2: string | null; city: string; region: string | null; postalCode: string; country: string; phone: string | null }
 export interface Pedido {
   number: number; name: string; email: string; placedAt: string; cancelledAt: string | null; status: string; paymentStatus: string; fulfillmentStatus: string; currency: string;
-  items: { title: string; variantTitle: string | null; productSlug: string | null; delivery: string; quantity: number; unitPrice: string; total: string; bundle?: { title: string; quantity: number }[] | null }[];
+  items: { title: string; variantTitle: string | null; productSlug: string | null; delivery: string; giftCard?: boolean; quantity: number; unitPrice: string; total: string; bundle?: { title: string; quantity: number }[] | null }[];
+  /** Lo que pagó una tarjeta regalo y lo que queda (o quedaba) por pagar con la otra forma de pago. */
+  giftCard?: { last4: string; amount: string } | null; amountDue?: string;
+  /** Las tarjetas regalo compradas en este pedido, con su código en cuanto está cobrado (sin él si se han anulado). */
+  giftCards?: { code: string | null; last4: string; amount: string; balance: string; status: string; expiresAt: string | null }[];
   subtotal: string; shippingTotal: string; taxTotal: string; total: string; shippingMethodName: string | null; customerNote: string | null;
   discountTotal?: string; discount?: { name: string; code: string | null } | null;
   shippingAddress: Direccion | null; billingAddress: Direccion | null;

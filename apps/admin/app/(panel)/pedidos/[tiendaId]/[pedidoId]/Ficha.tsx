@@ -13,7 +13,7 @@ import { aPorcentaje, nombreDePais } from "../../../../../componentes/tiendas";
 import { useAccion } from "../../../../../componentes/usarAccion";
 
 export interface FormaDePago { id: string; provider: string; displayName: string; isEnabled: boolean; isTestMode: boolean }
-type Abierta = "cobrar" | "confirmar" | "devolver" | "salida" | "envio" | "devolucion" | "cancelar" | null;
+type Abierta = "cobrar" | "confirmar" | "devolver" | "devolver-tarjeta" | "salida" | "envio" | "devolucion" | "cancelar" | null;
 
 function Direccion({ d }: { d: DireccionDePedido }) {
   const lineas = d.name === "Datos borrados" ? ["Señas borradas a petición del cliente", `${d.postalCode} ${d.city}`, [d.region, nombreDePais(d.country)].filter(Boolean).join(", ")]
@@ -29,7 +29,9 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
   const [parte, setParte] = useState(false);
   const cerrar = () => { setHoja(null); limpiar(); setMalo(""); setADevolver(null); };
   const abrir = (h: Abierta) => { setClave(crypto.randomUUID()); setParte(false); setHoja(h); };
-  const general = problema ? textoDe(problema) : "", raiz = `/stores/${tiendaId}`, importe = aEuros(p.total, p.currency);
+  const general = problema ? textoDe(problema) : "", raiz = `/stores/${tiendaId}`;
+  // Lo que se cobra es lo que falta: el total menos lo que ya haya pagado una tarjeta regalo.
+  const regalo = p.giftCard ?? null, importe = aEuros(p.amountDue ?? p.total, p.currency);
   const cancelado = p.status === "cancelled", sinCobrar = p.paymentStatus === "unpaid" || p.paymentStatus === "failed";
   // Lo que ya ha salido se puede devolver; lo que falta todavía puede salir en otro paquete.
   const haSalido = p.fulfillmentStatus !== "unfulfilled", porDevolver = p.items.filter((l) => l.returned < l.shipped);
@@ -51,6 +53,9 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
   const aLaEspera = p.payments?.find((g) => g.status === "pending") ?? null;
   const misma = p.shippingAddress && p.billingAddress && JSON.stringify(p.shippingAddress) === JSON.stringify(p.billingAddress);
 
+  // Un pedido que la tarjeta regalo pagó entero no tiene ningún cobro que devolver: lo que se devuelve es el saldo, a la tarjeta.
+  const soloRegalo = Boolean(regalo) && p.paymentStatus === "paid" && cobrados.length === 0;
+  const devolverALaTarjeta = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void hacer(() => pedir("POST", `${raiz}/orders/${p.id}/gift-card/refund`, { reason: String(new FormData(e.currentTarget).get("reason") ?? "").trim() || null }, { "idempotency-key": clave }), "Saldo devuelto a la tarjeta", cerrar); };
   const cobrar = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void hacer(() => pedir("POST", `${raiz}/orders/${p.id}/payments`, { paymentMethodId: String(new FormData(e.currentTarget).get("paymentMethodId") ?? "") }, { "idempotency-key": clave }), "Cobro apuntado", cerrar); };
   const devolver = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); if (cobrado) void hacer(() => pedir("POST", `${raiz}/payments/${cobrado.id}/refunds`, { reason: String(new FormData(e.currentTarget).get("reason") ?? "").trim() || null }, { "idempotency-key": clave }), enLinea ? "Dinero devuelto" : "Devolución apuntada", cerrar); };
   function apuntarDevolucion(e: FormEvent<HTMLFormElement>) {
@@ -122,13 +127,23 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
               {Number(p.discountTotal) > 0 || p.discount ? <><dt>{`Descuento${p.discount ? `: ${p.discount.name}${p.discount.code ? ` (${p.discount.code})` : ""}` : ""}`}</dt><dd className="num">{Number(p.discountTotal) > 0 ? `−${aEuros(p.discountTotal, p.currency)}` : "Envío gratis"}</dd></> : null}
               {p.shippingMethodName ? <><dt>{`Envío: ${p.shippingMethodName}`}</dt><dd className="num">{Number(p.shippingTotal) > 0 ? aEuros(p.shippingTotal, p.currency) : "Gratis"}</dd></> : null}
               <dt>{p.pricesIncludeTax ? "De todo ello, impuestos" : "Impuestos"}</dt><dd className="num">{aEuros(p.taxTotal, p.currency)}</dd>
-              <dt>Total</dt><dd className="num"><b id="total-pedido">{importe}</b></dd>
+              <dt>Total</dt><dd className="num"><b id="total-pedido">{aEuros(p.total, p.currency)}</b></dd>
+              {regalo ? <><dt>{`Pagado con tarjeta regalo (····${regalo.last4})`}</dt><dd className="num">−{aEuros(regalo.amount, p.currency)}</dd>
+                <dt>{sinCobrar ? "Queda por cobrar" : "Cobrado aparte"}</dt><dd className="num"><b>{importe}</b></dd></> : null}
             </dl>
           </Tarjeta>
 
 
           <Tarjeta titulo="Cobro">
-            {p.payments === null ? <p className="apagado">No tienes permiso para ver los cobros de este pedido.</p> : p.payments.length === 0 ? <p className="apagado" style={{ marginBottom: "var(--e3)" }}>{cancelado ? "No llegó a cobrarse." : "Todavía no se ha cobrado."}</p> : (
+            {regalo && p.payments !== null ? (
+              <ul className="lista plana" style={{ marginBottom: p.payments.length ? 0 : "var(--e3)" }}>
+                <Fila plana larga titulo={<>Tarjeta regalo <span className="mono">····{regalo.last4}</span> · <span className="num">{aEuros(regalo.amount, p.currency)}</span></>}
+                  detalle={<>Pagado al hacer el pedido{Number(regalo.returned) > 0 ? ` · ${aEuros(regalo.returned, p.currency)} han vuelto a la tarjeta` : ""}
+                    <span className="extra">{Number(regalo.returned) >= Number(regalo.amount) ? <Pildora>Saldo devuelto</Pildora> : <Pildora tono="bien">Cobrado</Pildora>}</span></>}
+                  derecha={<Link prefetch={false} className="btn mini" href={`/productos/tarjetas/${regalo.id}?tienda=${tiendaId}`} aria-label={`Ver la tarjeta regalo que termina en ${regalo.last4}`}><Icono n="regalo" />Ver la tarjeta</Link>} />
+              </ul>
+            ) : null}
+            {p.payments === null ? <p className="apagado">No tienes permiso para ver los cobros de este pedido.</p> : p.payments.length === 0 ? (regalo ? null : <p className="apagado" style={{ marginBottom: "var(--e3)" }}>{cancelado ? "No llegó a cobrarse." : "Todavía no se ha cobrado."}</p>) : (
               <ul className="lista plana" style={{ marginBottom: "var(--e3)" }}>
                 {p.payments.map((g) => (
                   <Fila key={g.id} plana larga titulo={<>{g.methodName} · <span className="num">{aEuros(g.amount, g.currency)}</span></>}
@@ -161,6 +176,7 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
                 : <button type="button" className="btn principal" onClick={() => abrir("cobrar")}><Icono n="euro" />{`Cobrar ${importe}`}</button>
             ) : null}
             {cobra && !cancelado && !haSalido && cobrado ? <button type="button" className="discreto" onClick={() => abrir("devolver")}>Devolver el dinero</button> : null}
+            {cobra && !cancelado && !haSalido && soloRegalo ? <button type="button" className="discreto" onClick={() => abrir("devolver-tarjeta")}>Devolver el saldo a la tarjeta</button> : null}
           </Tarjeta>
 
           {cancelado ? null : (
@@ -290,9 +306,23 @@ export function Ficha({ tiendaId, pedido: p, historial, formas, puedo, cobra, ve
         </div>
       </Hoja>
 
+      <Hoja abierta={hoja === "devolver-tarjeta"} alCerrar={cerrar} titulo={`¿Devolver ${regalo ? aEuros(regalo.amount, p.currency) : ""} a la tarjeta?`}
+        sub={`El pedido ${p.name} lo pagó entero la tarjeta regalo que termina en ${regalo?.last4 ?? ""}. El saldo vuelve a esa tarjeta y el pedido queda devuelto, con su factura rectificativa. Esto no se puede deshacer.`}>
+        {hoja === "devolver-tarjeta" ? (
+          <form onSubmit={devolverALaTarjeta} noValidate>
+            {general ? <Alerta>{general}</Alerta> : null}
+            <Campo id="reason" etiqueta="Motivo (opcional)" maxLength={300} autoComplete="off" error={errorDe(problema, "reason")} placeholder="Por ejemplo: lo ha pedido el cliente" />
+            <div className="pie">
+              <button type="button" className="btn" onClick={cerrar}>Cancelar</button>
+              <button type="submit" className="btn principal" disabled={ocupado}>{ocupado ? "Devolviendo…" : "Devolver a la tarjeta"}</button>
+            </div>
+          </form>
+        ) : null}
+      </Hoja>
+
       <Hoja abierta={hoja === "devolver"} alCerrar={cerrar} titulo={enLinea ? `¿Devolver ${cobrado ? aEuros(cobrado.amount, cobrado.currency) : importe}?` : "¿Has devuelto el dinero?"}
-        sub={enLinea && cobrado ? `${enLinea.proveedor} devolverá ahora ${aEuros(cobrado.amount, cobrado.currency)} ${cobrado.provider === "gocardless" ? "a la cuenta del banco" : "a la tarjeta"} del cliente${cobrado === principal ? ` y el pedido ${p.name} quedará devuelto, con su factura rectificativa` : ` (es un cobro de más: el pedido ${p.name} no cambia)`}. Esto no se puede deshacer.`
-          : `Quedará apuntado que has devuelto ${importe} del pedido ${p.name}. ZOCO no mueve el dinero: con una transferencia lo devuelves tú desde tu banco, y con el pago de prueba no hay nada que devolver.`}>
+        sub={enLinea && cobrado ? `${enLinea.proveedor} devolverá ahora ${aEuros(cobrado.amount, cobrado.currency)} ${cobrado.provider === "gocardless" ? "a la cuenta del banco" : "a la tarjeta"} del cliente${cobrado === principal ? ` y el pedido ${p.name} quedará devuelto, con su factura rectificativa` : ` (es un cobro de más: el pedido ${p.name} no cambia)`}.${regalo && cobrado === principal ? ` Los ${aEuros(regalo.amount, p.currency)} que pagó la tarjeta regalo vuelven solos a la tarjeta.` : ""} Esto no se puede deshacer.`
+          : `Quedará apuntado que has devuelto ${cobrado ? aEuros(cobrado.amount, cobrado.currency) : importe} del pedido ${p.name}. ZOCO no mueve el dinero: con una transferencia lo devuelves tú desde tu banco, y con el pago de prueba no hay nada que devolver.${regalo && cobrado === principal ? ` Los ${aEuros(regalo.amount, p.currency)} que pagó la tarjeta regalo vuelven solos a la tarjeta.` : ""}`}>
         {hoja === "devolver" ? (
           <form onSubmit={devolver} noValidate>
             {general ? <Alerta>{general}</Alerta> : null}

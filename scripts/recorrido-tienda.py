@@ -502,6 +502,89 @@ async def packs(nav, tienda, panel):
     panel.pedir("POST", f"{T}/products/{pack['id']}/archive")
 
 
+async def tarjetas_regalo(nav, tienda, panel):
+    """Tarjetas regalo: usar una que paga una parte y otra que lo paga todo, y comprar una y recibir su código. Después se deja todo como estaba."""
+    T = f"/stores/{tienda}"
+    regalo = panel.pedir("POST", T + "/products", {"title": "Tarjeta regalo", "description": "Para regalar lo que quiera. Vale para toda la tienda.", "isGiftCard": True, "variant": {"title": "25 €", "price": {"amount": "25"}}})
+    panel.pedir("PATCH", f"{T}/products/{regalo['id']}", {"status": "active"})
+    for ancho, alto in [(390, 844), (1440, 900)]:
+        subprocess.run(["redis-cli", "-u", os.environ["ZOCO_PRUEBAS_REDIS_URL"], "flushdb"], stdout=subprocess.DEVNULL)
+        corta, larga = (panel.pedir("POST", T + "/gift-cards", {"amount": importe})["code"] for importe in ("30", "400"))
+        ctx = await nav.new_context(viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
+        pag = await ctx.new_page()
+        errores = []
+        pag.on("pageerror", lambda e: errores.append(str(e)))
+        texto = lambda selector="main": pag.inner_text(selector)
+        async def a_la_cesta(slug):
+            await pag.goto(f"{BASE}/{tienda}/producto/{slug}", wait_until="networkidle")
+            await pag.click("form button.boton.ancho"); await pag.wait_for_selector(".resultado .bien")
+        async def pagar(correo, forma="Transferencia bancaria"):
+            await pag.goto(f"{BASE}/{tienda}/pago", wait_until="networkidle")
+            for campo, valor in [("#correo", correo), ("#nombre", "Rosa Vidal Campos"), ("#direccion", "Calle Nueva, 5"), ("#postal", "13240"), ("#ciudad", "La Solana")]:
+                if await pag.locator(campo).count(): await pag.fill(campo, valor)
+            if forma: await pag.click(f"label.opcion-radio:has-text('{forma}')")
+        async def confirmar():
+            await pag.click("button.comprar"); await pag.wait_for_url(re.compile(r"/pedido/[A-Za-z0-9_-]{43}\?nuevo=1$"), timeout=15000); await pag.wait_for_load_state("networkidle")
+        # Una tarjeta de 30 € paga parte de un bolso de 245 €.
+        await a_la_cesta("bolso-alba"); await pag.goto(f"{BASE}/{tienda}/cesta", wait_until="networkidle")
+        await pag.fill("#codigo-tarjeta", "AAAA-BBBB-CCCC-DDDD"); await pag.click("form.cupon:has(#codigo-tarjeta) button"); await pag.wait_for_selector("#tarjeta-error")
+        comprobar("no es de ninguna tarjeta regalo" in await texto("#tarjeta-error"), "Un código de tarjeta regalo que no existe se dice debajo del campo", ancho)
+        await medir(pag, ancho, "cesta-tarjeta-error")
+        await pag.fill("#codigo-tarjeta", corta.lower()); await pag.click("form.cupon:has(#codigo-tarjeta) button"); await pag.wait_for_selector(".cupon-puesto:has-text('Tarjeta regalo')")
+        resumen = " ".join((await texto(".resumen")).split())
+        comprobar(f"Tarjeta regalo (····{corta[-4:]}) −30,00 €" in resumen and "Te queda por pagar 215,00 €" in resumen, f"La cesta dice lo que paga la tarjeta y lo que queda: {resumen[:150]}", ancho)
+        await medir(pag, ancho, "cesta-con-tarjeta")
+        await pagar(f"regalo.parte.{ancho}@ejemplo.es")
+        comprobar("Elige cómo pagar los 215,00 € que faltan" in " ".join((await texto("section:has(#t-pago)")).split()) and "A pagar 215,00 €" in " ".join((await texto(".resumen")).split()), "El pago dice lo que paga la tarjeta y lo que falta", ancho)
+        await medir(pag, ancho, "pago-con-tarjeta")
+        await confirmar()
+        hecho = " ".join((await texto()).split())
+        comprobar("Tarjeta regalo y Transferencia bancaria" in hecho and "Tu tarjeta regalo ya ha pagado 30,00 €: quedan 215,00 €" in hecho and "Queda por pagar 215,00 €" in hecho, "El pedido dice lo que pagó la tarjeta y lo que queda por transferencia", ancho)
+        partida = await pag.locator(".estado dt").evaluate_all("xs => xs.some((x) => { const r = document.createRange(); r.selectNodeContents(x); return new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size > 1; })")
+        comprobar(not partida, "En la ficha del pedido ninguna etiqueta se parte en dos líneas", ancho)
+        await medir(pag, ancho, "pedido-con-tarjeta")
+        # Una de 400 € lo paga todo: no se pregunta cómo pagar y el pedido queda pagado.
+        await a_la_cesta("bolso-alba"); await pag.goto(f"{BASE}/{tienda}/cesta", wait_until="networkidle")
+        await pag.fill("#codigo-tarjeta", larga); await pag.click("form.cupon:has(#codigo-tarjeta) button"); await pag.wait_for_selector(".cupon-puesto:has-text('Tarjeta regalo')")
+        await pagar(f"regalo.todo.{ancho}@ejemplo.es", forma=None)
+        comprobar(await pag.locator("[role=radiogroup][aria-labelledby=t-pago]").is_hidden() and "paga todo el pedido" in await texto("section:has(#t-pago)") and "A pagar 0,00 €" in " ".join((await texto(".resumen")).split()),
+                  "Si la tarjeta lo paga todo, no se pregunta por la forma de pago", ancho)
+        await medir(pag, ancho, "pago-todo-con-tarjeta")
+        await confirmar()
+        hecho = " ".join((await texto()).split())
+        comprobar("Gracias por tu compra" in hecho and "Tarjeta regalo · Pagado" in hecho and "falta pagarlo" not in hecho, "Pagado entero con la tarjeta, el pedido queda pagado al momento", ancho)
+        await medir(pag, ancho, "pedido-todo-con-tarjeta")
+        # Comprar una tarjeta regalo: su ficha lo explica, y al cobrarse el pedido su página enseña el código.
+        await pag.goto(f"{BASE}/{tienda}/producto/{regalo['slug']}", wait_until="networkidle")
+        comprobar("Recibes el código por correo" in await texto() and "25,00" in await texto(), "La ficha de la tarjeta regalo dice cómo llega y cuánto vale", ancho)
+        await medir(pag, ancho, "tarjeta-ficha")
+        await pag.click("form button.boton.ancho"); await pag.wait_for_selector(".resultado .bien")
+        await pagar(f"regalo.compra.{ancho}@ejemplo.es")
+        await confirmar()
+        comprobar("El código de tu tarjeta regalo aparecerá aquí" in await texto(), "Comprada una tarjeta, su pedido dice que el código llegará al pagar", ancho)
+        del_pedido = pag.url.split("?")[0]
+        pedido = next(p for p in panel.pedir("GET", T + "/orders?limit=20")["data"] if p["email"] == f"regalo.compra.{ancho}@ejemplo.es")
+        cobro = panel.pedir("GET", f"{T}/orders/{pedido['id']}")["payments"][0]
+        panel.pedir("POST", f"{T}/payments/{cobro['id']}/capture")
+        await pag.goto(del_pedido, wait_until="networkidle")
+        codigo = await pag.locator(".codigo-regalo").first.inner_text() if await pag.locator(".codigo-regalo").count() else ""
+        comprobar(bool(re.fullmatch(r"[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}", codigo)) and "Tu tarjeta regalo" in await texto(), "Cobrado el pedido, su página enseña el código de la tarjeta comprada", ancho)
+        await medir(pag, ancho, "pedido-con-codigo")
+        if errores:
+            fallos.append((ancho, "consola de las tarjetas regalo", sorted(set(errores))[:8]))
+        await ctx.close()
+    # Se devuelven y se cancelan esos pedidos (lo apartado vuelve a la venta) y se archiva la tarjeta, para lo que se recorre después.
+    for p in panel.pedir("GET", T + "/orders?limit=30")["data"]:
+        if not p["email"].startswith("regalo."):
+            continue
+        entero = panel.pedir("GET", f"{T}/orders/{p['id']}")
+        cobrado = next((g for g in entero["payments"] if g["status"] == "captured"), None)
+        if cobrado: panel.pedir("POST", f"{T}/payments/{cobrado['id']}/refunds", {})
+        elif entero["paymentStatus"] == "paid": panel.pedir("POST", f"{T}/orders/{p['id']}/gift-card/refund", {})
+        panel.pedir("POST", f"{T}/orders/{p['id']}/cancel", {})
+    panel.pedir("POST", f"{T}/products/{regalo['id']}/archive")
+
+
 async def vista_previa(nav, tienda, panel):
     """Una tienda retirada se ve con un enlace privado: aviso arriba, productos, cesta, y en el pago se dice que no se compra."""
     panel.pedir("POST", f"/stores/{tienda}/unpublish")
@@ -582,6 +665,7 @@ async def main():
             await pago_en_linea(nav, tienda, ancho, alto)
         await constructor(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         await packs(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
+        await tarjetas_regalo(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         if os.environ.get("ZOCO_SOLO_LUJO") != "1":
             await plantillas(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         await vista_previa(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))

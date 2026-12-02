@@ -64,6 +64,25 @@ export async function ponerCupon(tiendaId: string, antes: EstadoDeCupon, datos: 
   return { mensaje: null, vez };
 }
 
+/** Usar una tarjeta regalo en la cesta. Si no vale, se dice por qué; si vale, la cesta se vuelve a pintar con lo que paga. */
+export async function ponerTarjeta(tiendaId: string, antes: EstadoDeCupon, datos: FormData): Promise<EstadoDeCupon> {
+  const vez = antes.vez + 1, codigo = String(datos.get("codigo") ?? "").trim();
+  if (!codigo) return { mensaje: "Escribe el código de la tarjeta.", vez };
+  const clave = await claveDeCesta(tiendaId);
+  if (!clave) return { mensaje: "Tu cesta está vacía.", vez };
+  const r = await pedir<Cesta>("POST", ruta(tiendaId, `/carts/${clave}/gift-card`), { code: codigo.slice(0, 40) });
+  if (!r.ok) return { mensaje: r.problema.status === 429 ? "Demasiados intentos. Espera unos minutos y vuelve a probar." : r.problema.errors?.[0]?.message ?? r.problema.title, vez };
+  revalidatePath(`/${tiendaId}`, "layout");
+  return { mensaje: null, vez };
+}
+
+export async function quitarTarjeta(tiendaId: string): Promise<void> {
+  const clave = await claveDeCesta(tiendaId);
+  if (!clave) return;
+  await pedir("DELETE", ruta(tiendaId, `/carts/${clave}/gift-card`));
+  revalidatePath(`/${tiendaId}`, "layout");
+}
+
 export async function quitarCupon(tiendaId: string): Promise<void> {
   const clave = await claveDeCesta(tiendaId);
   if (!clave) return;
@@ -96,13 +115,17 @@ export async function hacerPedido(tiendaId: string, antes: EstadoDePago, d: Form
     postalCode: campo(d, "postal"), country: campo(d, "pais"), phone: oNulo(d, "telefono"),
   };
   const cuerpo = {
-    email: campo(d, "correo"), phone: oNulo(d, "telefono"), paymentMethodId: campo(d, "pago"), customerNote: oNulo(d, "nota"), acceptsMarketing: d.get("novedades") === "si",
+    // Sin forma de pago solo se manda cuando una tarjeta regalo lo paga todo (lo decide la API con el total ya calculado).
+    email: campo(d, "correo"), phone: oNulo(d, "telefono"), ...(campo(d, "pago") ? { paymentMethodId: campo(d, "pago") } : {}), customerNote: oNulo(d, "nota"), acceptsMarketing: d.get("novedades") === "si",
     ...(seEnvia ? { shippingAddress: direccion, shippingMethodId: campo(d, "envio") || undefined } : empresa ? { billingAddress: direccion } : {}),
     ...(campo(d, "total") ? { expectedTotal: campo(d, "total") } : {}),
+    ...(campo(d, "falta") ? { expectedDue: campo(d, "falta") } : {}),
     ...(campo(d, "paisBanco") ? { payerCountry: campo(d, "paisBanco") } : {}),
   };
   const r = await pedir<{ orderToken: string; order: Pedido }>("POST", ruta(tiendaId, `/carts/${clave}/checkout`), cuerpo, { "idempotency-key": campo(d, "repetir") || crypto.randomUUID() });
   if (!r.ok) {
+    // Si lo que ha cambiado es el saldo de la tarjeta regalo, la cesta se vuelve a leer para enseñar lo que paga ahora.
+    if (r.problema.code === "compra.total_cambiado" && r.problema.errors?.[0]?.field === "expectedDue") { revalidatePath(`/${tiendaId}`, "layout"); return { problema: r.problema, totalNuevo: null, vez }; }
     if (r.problema.code === "compra.total_cambiado") return { problema: r.problema, totalNuevo: r.problema.errors?.[0]?.message ?? null, vez };
     return { problema: r.problema, totalNuevo: null, vez };
   }

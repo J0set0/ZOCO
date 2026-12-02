@@ -135,9 +135,16 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 - `shipments.notified_at`: cuándo se avisó a quien compró de que ese paquete había salido. El correo sale una vez por paquete.
 - `envios_por_avisar(desde)`: dice qué paquetes de pedidos de la tienda han salido y no se han avisado, igual que `cobros_por_avisar`.
 
+## Migración 22 · Tarjetas regalo
+
+- `gift_cards` y `gift_card_transactions` (estaban en el diseño): cada tarjeta con su moneda, su saldo inicial y el que le queda, su caducidad y cuándo se anuló; y cada movimiento de su saldo (negativo lo gastado, positivo lo devuelto), con su pedido y, si viene de una devolución, con ella. Los movimientos solo se añaden: no se cambian ni se borran. El saldo nunca baja de cero ni pasa del inicial.
+- Del código solo se guarda una huella (`code_hash`, que no permite recuperarlo) y sus cuatro últimos caracteres. Las tarjetas vendidas en la tienda guardan además el código cifrado (`code_encrypted`), para enseñárselo a quien la compró.
+- `carts.gift_card_id`: la tarjeta puesta en un carrito. `orders.gift_card_id` y `orders.gift_card_amount`: la tarjeta con la que se pagó un pedido y cuánto pagó (entre cero y el total; si hay importe, hay tarjeta).
+- `products.is_gift_card` y `order_items.is_gift_card`: el producto que es una tarjeta regalo (siempre digital, sin impuesto y nunca un pack) y las líneas de pedido que lo son, para crear una tarjeta por unidad al cobrarse.
+
 ## Diseño de las fases 1 a 3
 
-El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 11 de fuera del diseño (las 10 del principio y los códigos de entrada de los clientes) suman 98. Las 61 de la fase 1 ya están en la base de datos real (migración 3). Las 26 de las fases 2 y 3 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.
+El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 11 de fuera del diseño (las 10 del principio y los códigos de entrada de los clientes) suman 98. Las 61 de la fase 1 ya están en la base de datos real (migración 3). De las 26 de las fases 2 y 3, 13 están ya construidas; las otras 13 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.
 
 **Cómo se ha comprobado.** Las pruebas crean una base de datos aparte, le aplican las migraciones reales, después el paso que lleva del esquema actual al diseñado y después las reglas. Sobre esa base de datos comprueban, con 27 pruebas:
 

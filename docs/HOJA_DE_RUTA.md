@@ -58,7 +58,7 @@
 | 2.6 | Constructor visual: cambiar secciones, textos, fotos, colores y letras viendo la tienda al lado, con borrador y «Publicar» | Hecha |
 | 2.7 | Dominios propios con su certificado | Hecha (falta probarla con un dominio y un servidor de verdad) |
 | 2.8 | Descuentos y cupones | Hecha |
-| 2.9 | Tarjetas regalo: se venden en la tienda y también se dan desde el panel | Pendiente (decidido: sin IVA al venderla, IVA al canjearla) |
+| 2.9 | Tarjetas regalo: se venden en la tienda y también se dan desde el panel | Hecha (sin IVA al venderla, IVA al canjearla; pendiente de que lo confirme el gestor) |
 | 2.10 | Packs de productos | Hecha |
 | 2.11 | Traducciones | Pendiente (decidido: la IA propone y quien lleva la tienda revisa) |
 | 2.12 | Cuentas de cliente en la tienda: entrar con código por correo o con contraseña, sus pedidos y sus descargas | Hecha |

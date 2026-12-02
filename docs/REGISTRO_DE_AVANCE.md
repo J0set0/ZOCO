@@ -14,6 +14,29 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 2.9 · 2 de diciembre de 2026 · Tarjetas regalo
+
+Lo que decidiste: se venden en la tienda y también se dan desde el panel; sin IVA al venderlas, IVA al canjearlas.
+
+**Qué funciona**
+
+- **Darlas desde el panel.** Productos › «Tarjetas regalo» › «Dar una tarjeta»: saldo, una nota para ti y, si quieres, fecha de caducidad. El código (XXXX-XXXX-XXXX-XXXX) se enseña una sola vez, con su botón de copiar.
+- **Llevarlas.** La lista dice el saldo que le queda a cada una y su estado (con saldo, gastada, caducada, anulada). La ficha enseña cada movimiento con su pedido. Se puede anular.
+- **Usarlas en la tienda.** En la cesta, «¿Tienes una tarjeta regalo?». La cesta, el pago, la página del pedido y los correos dicen lo que paga la tarjeta y lo que queda. Lo que queda se paga como siempre (transferencia, contra reembolso, tarjeta, banco). Si la tarjeta lo paga todo, no se pregunta cómo pagar y el pedido queda pagado al momento.
+- **Venderlas.** «Venderlas en la tienda» crea el producto, con un importe por opción (25 €, 50 €…). Cuando el pedido se cobra, se crea una tarjeta por unidad, y quien la compró ve el código en la página de su pedido y lo recibe por correo.
+- **Devolver y cancelar.** Las devoluciones devuelven primero a la tarjeta regalo y después al pago. Cancelar un pedido devuelve su saldo. En el pedido del panel, «Devolver el saldo a la tarjeta» cuando se pagó entero con ella.
+- **Lo que no deja hacer:** pagar una tarjeta regalo con otra, aplicarle cupones, gastar más de lo que tiene (tampoco con dos compras a la vez), ni devolver el pedido de una tarjeta vendida que ya se usó.
+
+**Probado.** 22 pruebas nuevas en la API y una en el panel (363 en total, todas superadas). Con navegador de verdad: el recorrido del panel (1.662 comprobaciones y 1.395 vistas en cinco anchos, sin fallos) da una tarjeta, la ve, la anula y abre el formulario para venderlas; el de la tienda (380 comprobaciones y 365 vistas, sin fallos) paga una parte con una tarjeta, paga todo con otra, compra una y ve su código al cobrarse.
+
+**Fallos que encontré mirando las capturas y corregí:** en el móvil, la etiqueta «Pago» del pedido se partía en dos líneas; las formas de pago seguían a la vista cuando la tarjeta lo pagaba todo; en la lista del panel el saldo se cortaba en el móvil; dentro de la ficha de una tarjeta (y de un descuento) no quedaba marcado su apartado; y al crear la tarjeta regalo se preguntaba por marca y código de barras, que no pintan nada, y se podía dejar sin importe.
+
+**Decisiones:** 227 a 236 de `DECISIONES.md`.
+
+**Sin probar en real.** Un móvil de verdad, y el envío del correo con el código por un servidor de correo real (las pruebas leen el correo que se habría enviado).
+
+**Para tu gestor.** El IVA de las tarjetas regalo: están hechas como vale que sirve para cualquier producto (sin IVA al venderlo, IVA en lo que se compre). Conviene que lo confirme antes de venderlas de verdad.
+
 ## Entrega 2.6c · 2 de diciembre de 2026 · Animaciones y cesta que se abre desde un lado
 
 Pedido por Jose Tomas: «También quiero poder meter animaciones en la tienda, carrito, botones, etc». Eligió por encuesta: animaciones por zonas y, al añadir a la cesta, las dos cosas (salto del icono y cesta deslizante).

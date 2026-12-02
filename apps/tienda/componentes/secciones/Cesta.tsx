@@ -5,6 +5,7 @@ import { euros } from "../../lib/formato";
 import { enlace, texto, type Seccion } from "../../lib/plantilla";
 import { Foto } from "../Foto";
 import { Cupon } from "../cliente/Cupon";
+import { TarjetaRegalo } from "../cliente/TarjetaRegalo";
 import { Icono } from "../Iconos";
 import type { Contexto } from "./Inicio";
 
@@ -22,6 +23,7 @@ export async function Cesta({ s, c }: { s: Seccion; c: Contexto }) {
   }
   const cambiar = cambiarCantidad.bind(null, c.t.id), quitar = quitarDeLaCesta.bind(null, c.t.id);
   const conProblemas = cesta.items.some((l) => l.problem);
+  const conTarjeta = Boolean(cesta.giftCard && !cesta.giftCard.problem && Number(cesta.giftCard.applied) > 0);
   const gratis = c.t.shipping?.freeOver ? Number(c.t.shipping.freeOver) : null, subtotal = Number(cesta.subtotal);
   return (
     <div className="contenedor">
@@ -60,11 +62,16 @@ export async function Cesta({ s, c }: { s: Seccion; c: Contexto }) {
             {cesta.discount && Number(cesta.discountTotal) > 0 ? <><dt>Descuento{cesta.discount.code ? ` (${cesta.discount.code})` : `: ${cesta.discount.name}`}</dt><dd className="num rebaja">−{euros(cesta.discountTotal!, cesta.currency)}</dd></> : null}
             {cesta.requiresShipping ? <><dt>Envío</dt><dd>{cesta.discount?.freeShipping || (gratis !== null && subtotal >= gratis) ? "Gratis" : "Se calcula con tu dirección"}</dd></> : null}
             <dt className="total">Total</dt><dd className="total num">{euros(cesta.total ?? cesta.subtotal, cesta.currency)}</dd>
+            {conTarjeta ? <><dt>Tarjeta regalo (····{cesta.giftCard!.last4})</dt><dd className="num rebaja">−{euros(cesta.giftCard!.applied, cesta.currency)}</dd>
+              <dt className="total">Te queda por pagar</dt><dd className="total num">{euros(cesta.amountDue ?? cesta.total ?? cesta.subtotal, cesta.currency)}</dd></> : null}
           </dl>
+          {conTarjeta && cesta.requiresShipping && Number(cesta.giftCard!.balance) > Number(cesta.giftCard!.applied) ? <p className="nota">El saldo que sobra de la tarjeta paga también el envío.</p> : null}
+          {conTarjeta && Number(cesta.giftCard!.notCovered) > 0 ? <p className="nota">Una tarjeta regalo no se puede pagar con otra: esa parte se paga aparte.</p> : null}
           <Cupon tiendaId={c.t.id} puesto={cesta.coupon ?? null} />
+          <TarjetaRegalo tiendaId={c.t.id} moneda={cesta.currency} puesta={cesta.giftCard ?? null} />
           {cesta.requiresShipping && !cesta.discount?.freeShipping && gratis !== null && subtotal < gratis ? <p className="nota">Te faltan {euros((gratis - subtotal).toFixed(2), cesta.currency)} para el envío gratis.</p> : null}
           {conProblemas ? <p className="problema"><Icono n="aviso" tam={16} />Hay algo en la cesta que no se puede comprar así: cámbialo o quítalo para seguir.</p> : null}
-          {conProblemas ? <span className="boton ancho apagado-boton" aria-disabled="true">{texto(s.props, "boton", "Tramitar el pedido")}</span>
+          {conProblemas || cesta.giftCard?.problem ? <span className="boton ancho apagado-boton" aria-disabled="true">{texto(s.props, "boton", "Tramitar el pedido")}</span>
             : <a className="boton ancho" href={enlace(c.base, "/pago")}>{texto(s.props, "boton", "Tramitar el pedido")}</a>}
           <p className="nota">Impuestos incluidos.</p>
         </aside>
