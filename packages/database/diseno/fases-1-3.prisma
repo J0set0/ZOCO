@@ -83,6 +83,8 @@ model Organization {
   discountTargets DiscountTarget[]
   coupons Coupon[]
   discountRedemptions DiscountRedemption[]
+  giftCards GiftCard[]
+  giftCardTransactions GiftCardTransaction[]
   customerSessions CustomerSession[]
   bundleItems BundleItem[]
   customerLoginCodes CustomerLoginCode[]
@@ -130,8 +132,6 @@ model Organization {
   importMappings ImportMapping[]
   exportJobs ExportJob[]
 
-  giftCards GiftCard[]
-  giftCardTransactions GiftCardTransaction[]
   translations Translation[]
   components Component[]
   sections Section[]
@@ -298,6 +298,8 @@ model Store {
   discountTargets DiscountTarget[]
   coupons Coupon[]
   discountRedemptions DiscountRedemption[]
+  giftCards GiftCard[]
+  giftCardTransactions GiftCardTransaction[]
   customerSessions CustomerSession[]
   bundleItems BundleItem[]
   customerLoginCodes CustomerLoginCode[]
@@ -341,8 +343,6 @@ model Store {
   importMappings ImportMapping[]
   exportJobs ExportJob[]
 
-  giftCards GiftCard[]
-  giftCardTransactions GiftCardTransaction[]
   translations Translation[]
   sections Section[]
   storePublications StorePublication[]
@@ -1565,9 +1565,8 @@ model Customer {
   orders Order[] @relation("Order_customer")
   downloadGrants DownloadGrant[] @relation("DownloadGrant_customer")
   discountRedemptions DiscountRedemption[] @relation("DiscountRedemption_customer")
-  customerSessions CustomerSession[] @relation("CustomerSession_customer")
-
   giftCards GiftCard[] @relation("GiftCard_customer")
+  customerSessions CustomerSession[] @relation("CustomerSession_customer")
 
   @@unique([storeId, email])
   @@unique([id, storeId])
@@ -1822,7 +1821,6 @@ model Order {
   shipments Shipment[] @relation("Shipment_order")
   invoices Invoice[] @relation("Invoice_order")
   discountRedemptions DiscountRedemption[] @relation("DiscountRedemption_order")
-
   giftCardTransactions GiftCardTransaction[] @relation("GiftCardTransaction_order")
 
   @@unique([storeId, number])
@@ -1864,7 +1862,6 @@ model OrderItem {
   returnItems ReturnItem[] @relation("ReturnItem_orderItem")
   shipmentItems ShipmentItem[] @relation("ShipmentItem_orderItem")
   downloadGrants DownloadGrant[] @relation("DownloadGrant_orderItem")
-
   giftCards GiftCard[] @relation("GiftCard_orderItem")
 
   @@unique([id, storeId])
@@ -2587,6 +2584,62 @@ model DiscountRedemption {
   @@map("discount_redemptions")
 }
 
+// Fase 2 · Tarjetas regalo. Se guarda la huella del código y sus cuatro últimos caracteres, nunca el código.
+model GiftCard {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  customerId String? @map("customer_id") @db.Uuid
+  orderItemId String? @map("order_item_id") @db.Uuid
+  codeHash String @map("code_hash")
+  codeLast4 String @map("code_last4")
+  currency String @db.Char(3)
+  initialAmount Decimal @map("initial_amount") @db.Decimal(14, 2)
+  balanceAmount Decimal @map("balance_amount") @db.Decimal(14, 2)
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz(6)
+  disabledAt DateTime? @map("disabled_at") @db.Timestamptz(6)
+  note String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  customer Customer? @relation("GiftCard_customer", fields: [customerId, storeId], references: [id, storeId], onDelete: Restrict)
+  orderItem OrderItem? @relation("GiftCard_orderItem", fields: [orderItemId, storeId], references: [id, storeId], onDelete: Restrict)
+  giftCardTransactions GiftCardTransaction[] @relation("GiftCardTransaction_giftCard")
+
+  @@unique([codeHash])
+  @@unique([id, storeId])
+  @@index([organizationId])
+  @@index([storeId])
+  @@index([customerId])
+  @@index([orderItemId])
+  @@map("gift_cards")
+}
+
+// Fase 2 · Cada carga y cada gasto de una tarjeta regalo.
+model GiftCardTransaction {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  giftCardId String @map("gift_card_id") @db.Uuid
+  orderId String? @map("order_id") @db.Uuid
+  amount Decimal @db.Decimal(14, 2)
+  note String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  giftCard GiftCard @relation("GiftCardTransaction_giftCard", fields: [giftCardId, storeId], references: [id, storeId], onDelete: Restrict)
+  order Order? @relation("GiftCardTransaction_order", fields: [orderId, storeId], references: [id, storeId], onDelete: Restrict)
+
+  @@index([organizationId])
+  @@index([storeId])
+  @@index([giftCardId])
+  @@index([orderId])
+  @@map("gift_card_transactions")
+}
+
 enum PageKind {
   home
   product
@@ -2655,61 +2708,6 @@ enum AlertStatus {
   resolved
 
   @@map("alert_status")
-}
-
-// Fase 2 · Tarjetas regalo. Se guarda la huella del código y sus cuatro últimos caracteres, nunca el código.
-model GiftCard {
-  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String @map("organization_id") @db.Uuid
-  storeId String @map("store_id") @db.Uuid
-  customerId String? @map("customer_id") @db.Uuid
-  orderItemId String? @map("order_item_id") @db.Uuid
-  codeHash String @map("code_hash")
-  codeLast4 String @map("code_last4")
-  currency String @db.Char(3)
-  initialAmount Decimal @map("initial_amount") @db.Decimal(14, 2)
-  balanceAmount Decimal @map("balance_amount") @db.Decimal(14, 2)
-  expiresAt DateTime? @map("expires_at") @db.Timestamptz(6)
-  disabledAt DateTime? @map("disabled_at") @db.Timestamptz(6)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  customer Customer? @relation("GiftCard_customer", fields: [customerId, storeId], references: [id, storeId], onDelete: Restrict)
-  orderItem OrderItem? @relation("GiftCard_orderItem", fields: [orderItemId, storeId], references: [id, storeId], onDelete: Restrict)
-  giftCardTransactions GiftCardTransaction[] @relation("GiftCardTransaction_giftCard")
-
-  @@unique([codeHash])
-  @@unique([id, storeId])
-  @@index([organizationId])
-  @@index([storeId])
-  @@index([customerId])
-  @@index([orderItemId])
-  @@map("gift_cards")
-}
-
-// Fase 2 · Cada carga y cada gasto de una tarjeta regalo.
-model GiftCardTransaction {
-  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String @map("organization_id") @db.Uuid
-  storeId String @map("store_id") @db.Uuid
-  giftCardId String @map("gift_card_id") @db.Uuid
-  orderId String? @map("order_id") @db.Uuid
-  amount Decimal @db.Decimal(14, 2)
-  note String?
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
-  giftCard GiftCard @relation("GiftCardTransaction_giftCard", fields: [giftCardId, storeId], references: [id, storeId], onDelete: Restrict)
-  order Order? @relation("GiftCardTransaction_order", fields: [orderId, storeId], references: [id, storeId], onDelete: Restrict)
-
-  @@index([organizationId])
-  @@index([storeId])
-  @@index([giftCardId])
-  @@index([orderId])
-  @@map("gift_card_transactions")
 }
 
 // Fase 2 · Traducciones de los textos de la tienda (productos, categorías, páginas), hechas por IA o a mano.

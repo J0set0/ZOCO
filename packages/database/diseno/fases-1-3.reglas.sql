@@ -2,22 +2,6 @@
 -- Archivo generado a partir de diseno/definicion.py: no se edita a mano.
 -- Se aplica después de crear las tablas. Al construir cada fase, su bloque pasa a una migración.
 
--- gift_cards · Tarjetas regalo. Se guarda la huella del código y sus cuatro últimos caracteres, nunca el código
-ALTER TABLE "gift_cards" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "gift_cards" FORCE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE ON "gift_cards" TO zoco_app;
-CREATE POLICY gift_cards_propia ON "gift_cards" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
-ALTER TABLE "gift_cards" ADD CONSTRAINT "gift_cards_initial_amount_positivo" CHECK ("initial_amount" > 0);
-ALTER TABLE "gift_cards" ADD CONSTRAINT "gift_cards_saldo_valido" CHECK ("balance_amount" >= 0 AND "balance_amount" <= "initial_amount");
-
--- gift_card_transactions · Cada carga y cada gasto de una tarjeta regalo
-ALTER TABLE "gift_card_transactions" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "gift_card_transactions" FORCE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT ON "gift_card_transactions" TO zoco_app;
-CREATE POLICY gift_card_transactions_ver ON "gift_card_transactions" FOR SELECT TO zoco_app USING ("organization_id" = app_organization_id());
-CREATE POLICY gift_card_transactions_anotar ON "gift_card_transactions" FOR INSERT TO zoco_app WITH CHECK ("organization_id" = app_organization_id());
-ALTER TABLE "gift_card_transactions" ADD CONSTRAINT "gift_card_transactions_amount_no_cero" CHECK ("amount" <> 0);
-
 -- translations · Traducciones de los textos de la tienda (productos, categorías, páginas), hechas por IA o a mano
 ALTER TABLE "translations" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "translations" FORCE ROW LEVEL SECURITY;

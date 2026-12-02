@@ -421,7 +421,7 @@ t("DiscountRedemption", "discount_redemptions", 2, "tienda", "Cada vez que un pe
   borrado="nunca", solo_anadir=True, sql=NO_NEGATIVO("discount_redemptions", "amount"))
 t("GiftCard", "gift_cards", 2, "tienda", "Tarjetas regalo. Se guarda la huella del código y sus cuatro últimos caracteres, nunca el código",
   [c("code_hash", "texto"), c("code_last4", "texto"), c("currency", "moneda"), c("initial_amount", "dinero"), c("balance_amount", "dinero"),
-   c("expires_at", "fecha_hora", nulo=True), c("disabled_at", "fecha_hora", nulo=True)],
+   c("expires_at", "fecha_hora", nulo=True), c("disabled_at", "fecha_hora", nulo=True), c("note", "texto", nulo=True)],
   [r("customer", "customers", nulo=True), r("order_item", "order_items", nulo=True)], unicos=[["code_hash"]], borrado="nunca", sin_borrar=True,
   sql=POSITIVO("gift_cards", "initial_amount") + ['ALTER TABLE "gift_cards" ADD CONSTRAINT "gift_cards_saldo_valido" CHECK ("balance_amount" >= 0 AND "balance_amount" <= "initial_amount");'])
 t("GiftCardTransaction", "gift_card_transactions", 2, "tienda", "Cada carga y cada gasto de una tarjeta regalo",
