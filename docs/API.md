@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**313 direcciones**: 1 ya construida, 181 de la fase 1, 105 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**315 direcciones**: 1 ya construida, 181 de la fase 1, 107 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -297,6 +297,7 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | POST | `/stores/{storeId}/gift-cards` | Crear una tarjeta regalo. El código se enseña una sola vez | `descuentos.gestionar` | 2 | No se repite |
 | GET | `/stores/{storeId}/gift-cards/{tarjetaId}` | Ver una tarjeta regalo y sus movimientos | `pagos.ver` | 2 |  |
 | POST | `/stores/{storeId}/gift-cards/{tarjetaId}/disable` | Anular una tarjeta regalo | `descuentos.gestionar` | 2 |  |
+| POST | `/stores/{storeId}/orders/{pedidoId}/gift-card/refund` | Devolver a su tarjeta regalo un pedido que la tarjeta pagó entero | `pagos.reembolsar` | 2 | No se repite |
 
 ## Diseño
 
@@ -359,6 +360,7 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | POST | `/storefront/{storeId}/carts/{cartToken}/coupon` | Aplicar un cupón al carrito | Cualquiera | 2 |  |
 | DELETE | `/storefront/{storeId}/carts/{cartToken}/coupon` | Quitar el cupón del carrito | Cualquiera | 2 |  |
 | POST | `/storefront/{storeId}/carts/{cartToken}/gift-card` | Usar una tarjeta regalo en el carrito | Cualquiera | 2 |  |
+| DELETE | `/storefront/{storeId}/carts/{cartToken}/gift-card` | Quitar la tarjeta regalo del carrito | Cualquiera | 2 |  |
 | GET | `/storefront/{storeId}/carts/{cartToken}/shipping-options` | Formas de envío posibles para una dirección | Cualquiera | 2 |  |
 | POST | `/storefront/{storeId}/carts/{cartToken}/checkout` | Pasar el carrito a pedido y empezar el pago | Cualquiera | 2 | No se repite |
 | GET | `/storefront/{storeId}/orders/{orderToken}` | Ver un pedido con el enlace recibido por correo | Cualquiera | 2 |  |

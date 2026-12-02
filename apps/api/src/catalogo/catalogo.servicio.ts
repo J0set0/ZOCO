@@ -18,11 +18,12 @@ export type Entrega = "shipped" | "download";
 export interface DatosDePrecio { currency?: string; amount: string; compareAtAmount?: string | null; costAmount?: string | null }
 export interface DatosDeVariante { title?: string; sku?: string | null; barcode?: string | null; weightGrams?: number | null; trackInventory?: boolean; position?: number; isDefault?: boolean; attributeValueIds?: string[] }
 export interface DatosDeProducto { title: string; description?: string | null; delivery?: Entrega; vendor?: string | null; taxClassId?: string | null; seoTitle?: string | null; seoDescription?: string | null;
-  categoryIds?: string[]; variant?: DatosDeVariante & { price?: DatosDePrecio } }
+  /** Una tarjeta regalo: al cobrarse el pedido se crea una tarjeta con su precio como saldo. Se decide al crear el producto. */
+  isGiftCard?: boolean; categoryIds?: string[]; variant?: DatosDeVariante & { price?: DatosDePrecio } }
 export interface DatosDeCategoria { name?: string; slug?: string; parentId?: string | null; description?: string | null; position?: number; seoTitle?: string | null; seoDescription?: string | null }
 
 const CATEGORIA = { id: true, parentId: true, name: true, slug: true, description: true, position: true, seoTitle: true, seoDescription: true, createdAt: true, _count: { select: { productCategoryLinks: true, productCategoriesAsParent: true } } } as const;
-const PRODUCTO = { id: true, title: true, slug: true, description: true, status: true, delivery: true, isBundle: true, vendor: true, taxClassId: true, seoTitle: true, seoDescription: true, publishedAt: true, createdAt: true, updatedAt: true } as const;
+const PRODUCTO = { id: true, title: true, slug: true, description: true, status: true, delivery: true, isBundle: true, isGiftCard: true, vendor: true, taxClassId: true, seoTitle: true, seoDescription: true, publishedAt: true, createdAt: true, updatedAt: true } as const;
 const VARIANTE = { id: true, productId: true, title: true, sku: true, barcode: true, position: true, isDefault: true, weightGrams: true, trackInventory: true, createdAt: true,
   // Las opciones salen siempre en el orden de sus características (primero la que se creó antes: talla, luego color…).
   variantAttributeValues: { orderBy: ordenDeOpciones(),
@@ -374,12 +375,16 @@ export class CatalogoServicio {
   async crear(quien: Quien, tiendaId: string, datos: DatosDeProducto) {
     return this.bd.con(contextoDe(quien), async (tx) => {
       const tienda = await this.tiendas.abrir(tx, quien, tiendaId, true);
-      const entrega: Entrega = datos.delivery ?? (tienda.kind === "digital" ? "download" : "shipped");
-      this.exigirEntrega(tienda.kind, entrega);
+      // Una tarjeta regalo no se envía ni se descarga (llega su código), y se vende sin impuestos: los lleva lo que se compre con
+      // ella. Vale en cualquier tipo de tienda.
+      const tarjeta = datos.isGiftCard === true;
+      if (tarjeta && (datos.delivery === "shipped" || datos.taxClassId)) throw noValido([{ field: datos.taxClassId ? "taxClassId" : "delivery", message: "Una tarjeta regalo no se envía ni lleva impuestos al venderse: los lleva lo que se compre con ella" }]);
+      const entrega: Entrega = tarjeta ? "download" : datos.delivery ?? (tienda.kind === "digital" ? "download" : "shipped");
+      if (!tarjeta) this.exigirEntrega(tienda.kind, entrega);
       // Sin tipo de impuesto indicado se usa el general de la tienda (o el primero que tenga).
       let impuesto = datos.taxClassId ?? null;
       if (impuesto) await this.exigirImpuesto(tx, tiendaId, impuesto);
-      else impuesto = (await tx.taxClass.findFirst({ where: { storeId: tiendaId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true } }))?.id ?? null;
+      else if (!tarjeta) impuesto = (await tx.taxClass.findFirst({ where: { storeId: tiendaId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true } }))?.id ?? null;
       const { variant, categoryIds, ...resto } = datos;
       await this.exigirSkuLibre(tx, tiendaId, variant?.sku);
       const slug = await this.direccionLibre(tx, "product", tiendaId, datos.title);
@@ -403,7 +408,9 @@ export class CatalogoServicio {
     return this.bd.con(contextoDe(quien), async (tx) => {
       const tienda = await this.tiendas.abrir(tx, quien, tiendaId, true);
       const antes = await this.producto(tx, tiendaId, id);
-      if (datos.delivery) this.exigirEntrega(tienda.kind, datos.delivery);
+      if (antes.isGiftCard && ((datos.delivery && datos.delivery !== "download") || datos.taxClassId))
+        throw noValido([{ field: datos.taxClassId ? "taxClassId" : "delivery", message: "Una tarjeta regalo no se envía ni lleva impuestos al venderse: los lleva lo que se compre con ella" }]);
+      if (datos.delivery && !antes.isGiftCard) this.exigirEntrega(tienda.kind, datos.delivery);
       if (datos.taxClassId) await this.exigirImpuesto(tx, tiendaId, datos.taxClassId);
       if (antes.isBundle && datos.delivery === "download") throw noValido([{ field: "delivery", message: "Un pack tiene que ser de los que se envían" }]);
       if (datos.taxClassId !== undefined && datos.taxClassId !== antes.taxClassId) await this.exigirMismoImpuesto(tx, id, antes.isBundle);
@@ -468,7 +475,7 @@ export class CatalogoServicio {
       const title = titulo ?? `Copia de ${o.title}`.slice(0, 200);
       const slug = await this.direccionLibre(tx, "product", tiendaId, title);
       const base = this.base(quien, tiendaId);
-      const p = await tx.product.create({ data: { ...base, title, slug, description: o.description, delivery: o.delivery, isBundle: o.isBundle, vendor: o.vendor, taxClassId: o.taxClassId, seoTitle: o.seoTitle, seoDescription: o.seoDescription }, select: { id: true } });
+      const p = await tx.product.create({ data: { ...base, title, slug, description: o.description, delivery: o.delivery, isBundle: o.isBundle, isGiftCard: o.isGiftCard, vendor: o.vendor, taxClassId: o.taxClassId, seoTitle: o.seoTitle, seoDescription: o.seoDescription }, select: { id: true } });
       let alta = Date.now();
       const nuevas = new Map<string, string>();
       for (const v of o.variants) {

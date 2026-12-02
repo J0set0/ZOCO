@@ -13,6 +13,7 @@ import { FacturasServicio } from "../facturas/facturas.servicio.js";
 import { DescuentosServicio, type DescuentoElegido } from "../descuentos/descuentos.servicio.js";
 import { PROVEEDORES, TiendasServicio, pais as nombreDePais } from "../tiendas/tiendas.servicio.js";
 import { Pasarelas } from "../pagos/pasarelas.servicio.js";
+import { TarjetasServicio } from "../tarjetas/tarjetas.servicio.js";
 import type { Resultado } from "../pagos/pasarelas.js";
 
 type Decimal = { toFixed(n: number): string };
@@ -21,7 +22,7 @@ export interface DatosDePedido {
   customerId?: string; email?: string; items: { variantId: string; quantity: number; unitPrice?: string }[];
   shippingAddress?: DireccionDePedido; billingAddress?: DireccionDePedido; customerNote?: string | null; shippingMethodId?: string;
 }
-const PEDIDO = { id: true, number: true, email: true, status: true, paymentStatus: true, fulfillmentStatus: true, currency: true, pricesIncludeTax: true, subtotal: true, discountTotal: true, shippingTotal: true, taxTotal: true, total: true,
+const PEDIDO = { id: true, number: true, email: true, status: true, paymentStatus: true, fulfillmentStatus: true, currency: true, pricesIncludeTax: true, subtotal: true, discountTotal: true, shippingTotal: true, taxTotal: true, total: true, giftCardAmount: true, giftCard: { select: { id: true, codeLast4: true } },
   customerId: true, customerNote: true, shippingMethodName: true, source: true, placedAt: true, paidAt: true, cancelledAt: true, cancelReason: true, customer: { select: { firstName: true, lastName: true, anonymizedAt: true } } } as const;
 const PAGO = { id: true, provider: true, status: true, amount: true, currency: true, capturedAt: true, createdAt: true, cardBrand: true, cardLast4: true, providerPaymentId: true, errorMessage: true, paymentMethod: { select: { displayName: true } },
   refunds: { where: { status: "succeeded" }, orderBy: { createdAt: "asc" }, select: { amount: true, reason: true, createdAt: true } } } as const;
@@ -31,7 +32,7 @@ const ABIERTOS = ["pending", "confirmed", "processing"] as const;
 const centimos = (importe: string | Decimal): number => Math.round(Number(typeof importe === "string" ? importe : importe.toFixed(2)) * 100);
 const euros = (c: number): string => (c / 100).toFixed(2);
 const enOrden = () => { let t = Date.now(); return () => new Date(t++); };
-type Fila = { id: string; number: bigint; subtotal: Decimal; discountTotal: Decimal; shippingTotal: Decimal; taxTotal: Decimal; total: Decimal; customer: { firstName: string | null; lastName: string | null; anonymizedAt: Date | null } | null };
+type Fila = { id: string; number: bigint; subtotal: Decimal; discountTotal: Decimal; shippingTotal: Decimal; taxTotal: Decimal; total: Decimal; giftCardAmount: Decimal; giftCard: { id: string; codeLast4: string } | null; customer: { firstName: string | null; lastName: string | null; anonymizedAt: Date | null } | null };
 
 export type LineaParaEnvio = { bruto: number; tipo: number; cantidad: number; v: { weightGrams: number | null; product: { delivery: string } } };
 export const FORMA_DE_ENVIO = { id: true, name: true, carrier: true, price: true, freeOver: true, minOrderAmount: true, maxOrderAmount: true, minWeightGrams: true, maxWeightGrams: true, minDays: true, maxDays: true, isEnabled: true, zone: { select: { countries: true } } } as const;
@@ -62,11 +63,13 @@ export function impuestoQueLleva(importe: number, lineas: { bruto: number; tipo:
 @Injectable()
 export class PedidosServicio {
   constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio, private readonly existencias: ExistenciasServicio, private readonly facturas: FacturasServicio, private readonly archivos: ArchivosServicio,
-    private readonly descuentos: DescuentosServicio, private readonly pasarelas: Pasarelas) {}
+    private readonly descuentos: DescuentosServicio, private readonly pasarelas: Pasarelas, private readonly tarjetas: TarjetasServicio) {}
 
-  private ver<P extends Fila>({ customer, number, subtotal, discountTotal, shippingTotal, taxTotal, total, ...p }: P) {
+  private ver<P extends Fila>({ customer, number, subtotal, discountTotal, shippingTotal, taxTotal, total, giftCardAmount, giftCard, ...p }: P) {
     const nombre = customer && !customer.anonymizedAt ? [customer.firstName, customer.lastName].filter(Boolean).join(" ") : "";
-    return { ...p, number: Number(number), name: "#" + String(number), customerName: nombre || null, subtotal: subtotal.toFixed(2), discountTotal: discountTotal.toFixed(2), shippingTotal: shippingTotal.toFixed(2), taxTotal: taxTotal.toFixed(2), total: total.toFixed(2) };
+    return { ...p, number: Number(number), name: "#" + String(number), customerName: nombre || null, subtotal: subtotal.toFixed(2), discountTotal: discountTotal.toFixed(2), shippingTotal: shippingTotal.toFixed(2), taxTotal: taxTotal.toFixed(2), total: total.toFixed(2),
+      // Lo que pagó una tarjeta regalo (si la hubo) y lo que queda por cobrar con otra forma de pago.
+      giftCard: giftCard ? { id: giftCard.id, last4: giftCard.codeLast4, amount: giftCardAmount.toFixed(2) } : null, amountDue: euros(centimos(total) - centimos(giftCardAmount)) };
   }
   private verPago<G extends { amount: Decimal; provider: string; paymentMethod: { displayName: string } | null; refunds: { amount: Decimal; reason: string | null; createdAt: Date }[] }>({ paymentMethod, amount, refunds, ...g }: G) {
     return { ...g, amount: amount.toFixed(2), methodName: paymentMethod?.displayName ?? PROVEEDORES[g.provider]?.nombre ?? g.provider, refunds: refunds.map((d) => ({ ...d, amount: d.amount.toFixed(2) })) };
@@ -82,19 +85,23 @@ export class PedidosServicio {
       tx.discountRedemption.findFirst({ where: { orderId: id }, select: { amount: true, discount: { select: { id: true, name: true } }, coupon: { select: { code: true } } } }),
       tx.stockReservation.findMany({ where: { orderId: id, status: "active" }, select: { variantId: true, quantity: true, warehouse: { select: { name: true } } } }),
       tx.shipment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: ENVIO }),
-      tx.return.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, status: true, reason: true, receivedAt: true, returnItems: { select: { orderItemId: true, quantity: true, restock: true } }, refunds: { where: { status: "succeeded" }, select: { amount: true } } } }),
+      tx.return.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, status: true, reason: true, receivedAt: true, returnItems: { select: { orderItemId: true, quantity: true, restock: true } }, refunds: { where: { status: "succeeded" }, select: { amount: true } },
+        giftCardTransactions: { select: { amount: true } } } }),
       quien ? this.facturas.resumen(tx, quien, tiendaId, id) : Promise.resolve({ invoices: [], invoicing: null }),
       this.archivos.enlacesDe(tx, id),
     ]);
     const devuelto = (linea: string) => devoluciones.reduce((n, d) => n + d.returnItems.filter((x) => x.orderItemId === linea).reduce((m, x) => m + x.quantity, 0), 0);
     const direccion = (clase: "shipping" | "billing") => { const d = direcciones.find((x) => x.kind === clase); if (!d) return null; const { kind: _clase, ...resto } = d; return resto; };
-    return { ...this.ver(p), items: lineas.map(({ unitPrice, taxRate, taxAmount, total, discountAmount, bundleItems, ...l }) => ({ ...l, bundleItems: (bundleItems as unknown as ParteVendida[] | null) ?? null, unitPrice: unitPrice.toFixed(2), taxRate: taxRate.toFixed(4), taxAmount: taxAmount.toFixed(2), total: total.toFixed(2), discountAmount: discountAmount.toFixed(2),
+    const visto = this.ver(p), aLaTarjeta = p.giftCard ? centimos(p.giftCardAmount) - (await this.tarjetas.gastadoEn(tx, id)) : 0;
+    return { ...visto, giftCard: visto.giftCard ? { ...visto.giftCard, returned: euros(aLaTarjeta) } : null, items: lineas.map(({ unitPrice, taxRate, taxAmount, total, discountAmount, bundleItems, ...l }) => ({ ...l, bundleItems: (bundleItems as unknown as ParteVendida[] | null) ?? null, unitPrice: unitPrice.toFixed(2), taxRate: taxRate.toFixed(4), taxAmount: taxAmount.toFixed(2), total: total.toFixed(2), discountAmount: discountAmount.toFixed(2),
         returned: devuelto(l.id), shipped: envios.reduce((n, e) => n + e.shipmentItems.filter((x) => x.orderItemId === l.id).reduce((m, x) => m + x.quantity, 0), 0), reserved: bundleItems ? [] : apartado.filter((a) => a.variantId === l.variantId).map((a) => ({ warehouseName: a.warehouse.name, quantity: a.quantity })) })),
       // El descuento que usó (si lo usó): cuál, con qué cupón y cuánto ahorró en total (con el envío si lo regalaba).
       discount: canje ? { id: canje.discount.id, name: canje.discount.name, code: canje.coupon?.code ?? null, saved: canje.amount.toFixed(2) } : null,
       shippingAddress: direccion("shipping"), billingAddress: direccion("billing"), payments: pagos.map((g) => this.verPago(g)),
       shipments: envios.map(({ warehouse, shipmentItems, ...e }) => ({ ...e, warehouseName: warehouse?.name ?? null, items: shipmentItems })),
-      returns: devoluciones.map(({ returnItems, refunds, ...d }) => ({ ...d, items: returnItems, refunded: refunds.length ? euros(refunds.reduce((n, x) => n + centimos(x.amount), 0)) : null })), downloads: descargas, ...facturacion };
+      // Lo devuelto en cada devolución: lo que volvió por el cobro y lo que volvió a la tarjeta regalo.
+      returns: devoluciones.map(({ returnItems, refunds, giftCardTransactions, ...d }) => ({ ...d, items: returnItems,
+        refunded: refunds.length + giftCardTransactions.length ? euros(refunds.reduce((n, x) => n + centimos(x.amount), 0) + giftCardTransactions.reduce((n, x) => n + centimos(x.amount), 0)) : null })), downloads: descargas, ...facturacion };
   }
 
   async lista(quien: Quien, tiendaId: string, pagina: Pagina, filtro: { status?: string; q?: string; customerId?: string } = {}) {
@@ -187,7 +194,7 @@ export class PedidosServicio {
       } else if (!correo) throw noValido([{ field: "email", message: "Elige un cliente o escribe el correo de quien compra" }]);
 
       const variantes = await tx.productVariant.findMany({ where: { storeId: tiendaId, id: { in: datos.items.map((l) => l.variantId) }, deletedAt: null, product: { deletedAt: null } },
-        select: { id: true, title: true, sku: true, trackInventory: true, weightGrams: true, product: { select: { id: true, title: true, status: true, delivery: true, taxClassId: true, isBundle: true } } } });
+        select: { id: true, title: true, sku: true, trackInventory: true, weightGrams: true, product: { select: { id: true, title: true, status: true, delivery: true, taxClassId: true, isBundle: true, isGiftCard: true } } } });
       // Lo que lleva cada pack, tal como es ahora: se guarda en su línea para que la salida y las devoluciones no cambien después.
       const packs = await partesDe(tx, variantes.filter((v) => v.product.isBundle).map((v) => v.id));
       const precios = await tx.productPrice.findMany({ where: { variantId: { in: variantes.map((v) => v.id) }, currency: tienda.defaultCurrency, validFrom: { lte: new Date() } }, orderBy: [{ validFrom: "desc" }, { createdAt: "desc" }], select: { variantId: true, amount: true, costAmount: true } });
@@ -217,8 +224,9 @@ export class PedidosServicio {
       let rebaja: DescuentoElegido | null = null, ahorroEnvio = 0;
       if (como.descuento) {
         const categorias = await this.descuentos.categoriasDe(tx, tiendaId, [...new Set(lineas.map((l) => l.v.product.id))]);
+        // Las tarjetas regalo no entran en ningún descuento: son dinero, y rebajarlas sería regalarlo.
         rebaja = await this.descuentos.paraPedido(tx, tiendaId, como.descuento,
-          lineas.map((l) => ({ clave: String(l.i), producto: l.v.product.id, categorias: categorias.get(l.v.product.id) ?? [], importe: l.total, cantidad: l.cantidad })), datos.customerId ?? null);
+          lineas.filter((l) => !l.v.product.isGiftCard).map((l) => ({ clave: String(l.i), producto: l.v.product.id, categorias: categorias.get(l.v.product.id) ?? [], importe: l.total, cantidad: l.cantidad })), datos.customerId ?? null);
         for (const l of lineas) {
           const d = rebaja.porLinea.get(String(l.i)) ?? 0;
           if (!d) continue;
@@ -243,7 +251,7 @@ export class PedidosServicio {
         quantity: l.cantidad, unitPrice: euros(l.unidad), unitCost: l.coste, taxRate: l.tipo.toFixed(4), taxAmount: euros(l.impuesto), total: euros(l.total),
         // Lo rebajado, en la misma forma que el precio de la línea (con o sin impuestos, como los guarde la tienda).
         discountAmount: euros(tienda.pricesIncludeTax ? l.descuento : Math.round(l.descuento / (1 + l.tipo))),
-        ...(l.lleva ? { bundleItems: l.lleva.map((x) => ({ variantId: x.variantId, quantity: x.quantity, title: x.title })) } : {}), createdAt: alta() })) });
+        ...(l.lleva ? { bundleItems: l.lleva.map((x) => ({ variantId: x.variantId, quantity: x.quantity, title: x.title })) } : {}), isGiftCard: l.v.product.isGiftCard, createdAt: alta() })) });
       if (rebaja) await this.descuentos.canjear(tx, quien, tiendaId, rebaja, { id: p.id, number: numero }, datos.customerId ?? null, suma("descuento") + ahorroEnvio);
       for (const [clase, d] of [["shipping", datos.shippingAddress], ["billing", datos.billingAddress ?? datos.shippingAddress]] as const)
         if (d) await tx.orderAddress.create({ data: { ...base, orderId: p.id, kind: clase, name: d.name, company: d.company ?? null, taxId: d.taxId ?? null, line1: d.line1, line2: d.line2 ?? null, city: d.city, region: d.region ?? null, postalCode: d.postalCode, country: d.country, phone: d.phone ?? null } });
@@ -253,7 +261,8 @@ export class PedidosServicio {
       }
       await this.apuntar(tx, quien, tiendaId, p.id, null, "pending", como.nota);
       await anunciar(tx, quien, "order.created", "order", p.id, { number: Number(numero), source: como.origen }, tiendaId);
-      return { id: p.id, number: numero, total };
+      // Lo que suman las tarjetas regalo del pedido: eso no lo puede pagar otra tarjeta regalo.
+      return { id: p.id, number: numero, total, enTarjetas: lineas.filter((l) => l.v.product.isGiftCard).reduce((n, l) => n + l.total, 0) };
     }
   }
 
@@ -297,6 +306,8 @@ export class PedidosServicio {
     await this.soltar(tx, id);
     await tx.payment.updateMany({ where: { orderId: id, status: "pending" }, data: { status: "cancelled", updatedAt: new Date() } });
     await tx.order.update({ where: { id }, data: { status: "cancelled", cancelledAt: new Date(), cancelReason: motivo, updatedAt: new Date() } });
+    // Lo que hubiera pagado una tarjeta regalo vuelve a la tarjeta.
+    await this.tarjetas.reponer(tx, quien, tiendaId, { id, number: antes.number }, Number.MAX_SAFE_INTEGER, `Pedido #${antes.number} cancelado`);
     await this.archivos.anularEnlaces(tx, id);
     await this.apuntar(tx, quien, tiendaId, id, antes.status, "cancelled", motivo);
     await anotar(tx, quien, "pedido.cancelar", "pedido", id, { numero: Number(antes.number) }, tiendaId);
@@ -425,7 +436,14 @@ export class PedidosServicio {
     await this.facturas.emitir(tx, quien, tiendaId, pedido.id);
     // Lo que se descarga queda listo para entregar: un enlace por cada producto digital comprado.
     await this.archivos.darEnlaces(tx, quien, tiendaId, pedido.id);
+    // Y si se ha comprado alguna tarjeta regalo, se crea ahora, con su saldo.
+    await this.tarjetas.emitir(tx, quien, tiendaId, pedido.id);
     await anunciar(tx, quien, "order.paid", "order", pedido.id, { number: Number(pedido.number) }, tiendaId);
+  }
+  /** Un pedido de la tienda que una tarjeta regalo ha pagado entero: queda cobrado al hacerse, sin ningún otro cobro. */
+  async cobradoConTarjeta(tx: Tx, quien: Quien, tiendaId: string, pedidoId: string): Promise<void> {
+    const pedido = await tx.order.findFirstOrThrow({ where: { id: pedidoId, storeId: tiendaId }, select: { id: true, status: true, fulfillmentStatus: true, number: true } });
+    await this.darPorCobrado(tx, quien, tiendaId, pedido, "Tarjeta regalo");
   }
   /**
    * Empieza el cobro de un pedido con una forma de pago de la tienda. El pago de prueba se cobra al momento; la transferencia y el
@@ -435,7 +453,7 @@ export class PedidosServicio {
     return this.bd.con(contextoDe(quien), async (tx) => {
       await this.tiendas.abrir(tx, quien, tiendaId, true);
       await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
-      const pedido = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: { id: true, status: true, paymentStatus: true, fulfillmentStatus: true, number: true, total: true, currency: true } });
+      const pedido = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: { id: true, status: true, paymentStatus: true, fulfillmentStatus: true, number: true, total: true, giftCardAmount: true, currency: true } });
       if (!pedido) throw noEncontrado("Ese pedido");
       if (pedido.status === "cancelled") throw choca("Ese pedido está cancelado");
       if (pedido.paymentStatus !== "unpaid" && pedido.paymentStatus !== "failed") throw choca("Ese pedido ya está cobrado");
@@ -446,7 +464,9 @@ export class PedidosServicio {
       if (!PROVEEDORES[forma.provider]) throw noValido([{ field: "paymentMethodId", message: `«${forma.displayName}» todavía no está conectada: no se puede cobrar con ella` }]);
       if (this.pasarelas.de(forma.provider)) throw noValido([{ field: "paymentMethodId", message: `Con «${forma.displayName}» paga el cliente desde la tienda: el panel no puede cobrar una tarjeta ni un banco` }]);
       const alMomento = forma.provider === "prueba", ahora = new Date();
-      const g = await tx.payment.create({ data: { organizationId: quien.organizacionId!, storeId: tiendaId, orderId: id, paymentMethodId: forma.id, provider: forma.provider, methodType: forma.provider, amount: pedido.total, currency: pedido.currency,
+      const g = await tx.payment.create({ data: { organizationId: quien.organizacionId!, storeId: tiendaId, orderId: id, paymentMethodId: forma.id, provider: forma.provider, methodType: forma.provider,
+        // Se cobra lo que falta: el total menos lo que ya haya pagado una tarjeta regalo.
+        amount: euros(centimos(pedido.total) - centimos(pedido.giftCardAmount)), currency: pedido.currency,
         idempotencyKey: clave ? `${id}:${clave}` : randomUUID(), status: alMomento ? "captured" : "pending", ...(alMomento ? { authorizedAt: ahora, capturedAt: ahora } : {}) }, select: PAGO });
       if (alMomento) await this.darPorCobrado(tx, quien, tiendaId, pedido, forma.displayName);
       return this.verPago(g);
@@ -552,6 +572,8 @@ export class PedidosServicio {
         const principal = await tx.payment.findFirst({ where: { orderId: g.orderId, status: "captured" }, orderBy: [{ capturedAt: "asc" }, { id: "asc" }], select: { id: true } });
         const deMas = pedido!.status === "cancelled" || principal?.id !== g.id;
         if (!deMas && pedido!.fulfillmentStatus !== "unfulfilled") throw choca("Ese pedido ya ha salido", "Devolver el dinero de algo ya entregado es una devolución de género.");
+        // Si el pedido vendió tarjetas regalo, dejan de valer; y si alguna ya se ha gastado, no se devuelve nada (se dice antes de mover dinero).
+        if (!deMas) await this.tarjetas.anularLasDe(tx, g.orderId);
         const idem = clave ? `${pagoId}:${clave}` : randomUUID();
         const referencia = this.pasarelas.de(g.provider) ? await this.pasarelas.devolver(tx, g, centimos(g.amount), idem) : null;
         await tx.refund.create({ data: { organizationId: quien.organizacionId!, storeId: tiendaId, paymentId: g.id, orderId: g.orderId, createdById: quien.usuarioId, amount: g.amount, currency: g.currency, reason: motivo, status: "succeeded", providerRefundId: referencia, idempotencyKey: idem } });
@@ -559,16 +581,44 @@ export class PedidosServicio {
         if (deMas) {
           await this.apuntar(tx, quien, tiendaId, g.orderId, pedido!.status, pedido!.status, `Devuelto el cobro de más (${g.amount.toFixed(2).replace(".", ",")} ${g.currency}, ${forma})`);
           await anotar(tx, quien, "pedido.devolver", "pedido", g.orderId, { numero: Number(pedido!.number), forma, deMas: true }, tiendaId);
-        } else {
-          await tx.order.update({ where: { id: g.orderId }, data: { paymentStatus: "refunded", updatedAt: new Date() } });
-          await this.apuntar(tx, quien, tiendaId, g.orderId, pedido!.status, "refunded", motivo);
-          await this.facturas.rectificar(tx, quien, tiendaId, g.orderId, { todo: true }, motivo);
-          await this.archivos.anularEnlaces(tx, g.orderId);
-          await anotar(tx, quien, "pedido.devolver", "pedido", g.orderId, { numero: Number(pedido!.number), forma }, tiendaId);
-          await anunciar(tx, quien, "order.refunded", "order", g.orderId, { number: Number(pedido!.number) }, tiendaId);
-        }
+        } else await this.devueltoEntero(tx, quien, tiendaId, { id: g.orderId, status: pedido!.status, number: pedido!.number }, motivo, forma);
       }
       return this.verPago((await tx.payment.findFirst({ where: { id: pagoId }, select: PAGO }))!);
+    });
+  }
+
+  /**
+   * Lo que pasa al devolver entero el dinero de un pedido que aún no ha salido: queda devuelto, con su factura rectificada y sus
+   * descargas anuladas; lo que pagó una tarjeta regalo vuelve a la tarjeta, y las tarjetas que se vendieron en él dejan de valer.
+   */
+  private async devueltoEntero(tx: Tx, quien: Quien, tiendaId: string, pedido: { id: string; status: string; number: bigint }, motivo: string | null, forma: string): Promise<void> {
+    await this.tarjetas.anularLasDe(tx, pedido.id);
+    await tx.order.update({ where: { id: pedido.id }, data: { paymentStatus: "refunded", updatedAt: new Date() } });
+    await this.apuntar(tx, quien, tiendaId, pedido.id, pedido.status, "refunded", motivo);
+    const aLaTarjeta = await this.tarjetas.reponer(tx, quien, tiendaId, pedido, Number.MAX_SAFE_INTEGER, `Dinero devuelto del pedido #${pedido.number}`);
+    if (aLaTarjeta > 0 && forma !== "Tarjeta regalo") await this.apuntar(tx, quien, tiendaId, pedido.id, "refunded", "refunded", `${euros(aLaTarjeta).replace(".", ",")} € han vuelto a la tarjeta regalo`);
+    await this.facturas.rectificar(tx, quien, tiendaId, pedido.id, { todo: true }, motivo);
+    await this.archivos.anularEnlaces(tx, pedido.id);
+    await anotar(tx, quien, "pedido.devolver", "pedido", pedido.id, { numero: Number(pedido.number), forma }, tiendaId);
+    await anunciar(tx, quien, "order.refunded", "order", pedido.id, { number: Number(pedido.number) }, tiendaId);
+  }
+  /**
+   * Devuelve a su tarjeta regalo un pedido que la tarjeta pagó entero (no tiene ningún otro cobro que devolver). Solo antes de que
+   * salga; después es una devolución de género. Hacerlo dos veces no cambia nada.
+   */
+  async devolverTarjeta(quien: Quien, tiendaId: string, id: string, motivo: string | null) {
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      await this.tiendas.abrir(tx, quien, tiendaId, true);
+      await tx.$queryRaw`SELECT id FROM orders WHERE id = ${id}::uuid AND store_id = ${tiendaId}::uuid FOR UPDATE`;
+      const p = await tx.order.findFirst({ where: { id, storeId: tiendaId }, select: { id: true, status: true, paymentStatus: true, fulfillmentStatus: true, number: true, total: true, giftCardAmount: true } });
+      if (!p) throw noEncontrado("Ese pedido");
+      if (p.paymentStatus === "refunded") return this.entero(tx, tiendaId, id, quien);
+      if (centimos(p.giftCardAmount) === 0) throw choca("Ese pedido no se pagó con una tarjeta regalo");
+      if (await tx.payment.findFirst({ where: { orderId: id, status: "captured" }, select: { id: true } })) throw choca("Ese pedido tiene además otro cobro", "Devuelve ese cobro: lo de la tarjeta regalo vuelve a la tarjeta al mismo tiempo.");
+      if (p.paymentStatus !== "paid") throw choca("Ese pedido no está cobrado", "Si no sigue adelante, cancélalo: el saldo vuelve solo a la tarjeta.");
+      if (p.fulfillmentStatus !== "unfulfilled") throw choca("Ese pedido ya ha salido", "Devolver el dinero de algo ya entregado es una devolución de género.");
+      await this.devueltoEntero(tx, quien, tiendaId, p, motivo, "Tarjeta regalo");
+      return this.entero(tx, tiendaId, id, quien);
     });
   }
 
@@ -620,17 +670,24 @@ export class PedidosServicio {
       }
 
       // El dinero: el importe de las unidades devueltas, sin pasar nunca de lo que queda cobrado.
+      // Si parte del pedido la pagó una tarjeta regalo, el dinero vuelve primero a la tarjeta y lo que pase de ahí, al cobro: así el
+      // saldo de una tarjeta no se convierte en dinero.
       let devueltoAhora = 0;
       if (datos.refund) {
         const cobro = await tx.payment.findFirst({ where: { orderId: id, status: "captured" }, orderBy: [{ capturedAt: "asc" }, { id: "asc" }], select: { id: true, amount: true, provider: true, providerPaymentId: true, currency: true, paymentMethodId: true, refunds: { where: { status: "succeeded" }, select: { amount: true } } } });
-        if (!cobro) throw noValido([{ field: "refund", message: "Este pedido no está cobrado: no hay dinero que devolver" }]);
-        const queda = centimos(cobro.amount) - cobro.refunds.reduce((n, x) => n + centimos(x.amount), 0);
+        const enTarjeta = await this.tarjetas.gastadoEn(tx, id);
+        if (!cobro && enTarjeta === 0) throw noValido([{ field: "refund", message: "Este pedido no está cobrado: no hay dinero que devolver" }]);
+        const delCobro = cobro ? centimos(cobro.amount) - cobro.refunds.reduce((n, x) => n + centimos(x.amount), 0) : 0, queda = enTarjeta + delCobro;
         devueltoAhora = Math.min(queda, datos.items.reduce((n, d) => { const l = lineas.find((x) => x.id === d.orderItemId)!; return n + Math.round((centimos(l.total) * d.quantity) / l.quantity); }, 0));
         if (devueltoAhora > 0) {
-          // Con tarjeta o desde el banco, el dinero lo devuelve el proveedor ahora mismo; si no puede, no se apunta nada de esta devolución.
-          const idem = clave ? `${id}:devolucion:${clave}` : randomUUID();
-          const referencia = this.pasarelas.de(cobro.provider) ? await this.pasarelas.devolver(tx, cobro, devueltoAhora, idem) : null;
-          await tx.refund.create({ data: { ...base, paymentId: cobro.id, orderId: id, returnId: dev.id, createdById: quien.usuarioId, amount: euros(devueltoAhora), currency: p.currency, reason: datos.reason ?? null, status: "succeeded", providerRefundId: referencia, idempotencyKey: idem } });
+          const aLaTarjeta = Math.min(devueltoAhora, enTarjeta), alCobro = devueltoAhora - aLaTarjeta;
+          if (alCobro > 0 && cobro) {
+            // Con tarjeta o desde el banco, el dinero lo devuelve el proveedor ahora mismo; si no puede, no se apunta nada de esta devolución.
+            const idem = clave ? `${id}:devolucion:${clave}` : randomUUID();
+            const referencia = this.pasarelas.de(cobro.provider) ? await this.pasarelas.devolver(tx, cobro, alCobro, idem) : null;
+            await tx.refund.create({ data: { ...base, paymentId: cobro.id, orderId: id, returnId: dev.id, createdById: quien.usuarioId, amount: euros(alCobro), currency: p.currency, reason: datos.reason ?? null, status: "succeeded", providerRefundId: referencia, idempotencyKey: idem } });
+          }
+          if (aLaTarjeta > 0) await this.tarjetas.reponer(tx, quien, tiendaId, { id, number: p.number }, aLaTarjeta, `Devolución del pedido #${p.number}`, dev.id);
           await tx.return.update({ where: { id: dev.id }, data: { status: "refunded", updatedAt: ahora } });
           await tx.order.update({ where: { id }, data: { paymentStatus: devueltoAhora === queda ? "refunded" : "partially_refunded", updatedAt: ahora } });
           await this.facturas.rectificar(tx, quien, tiendaId, id, { unidades: datos.items.map((d) => ({ orderItemId: d.orderItemId, quantity: d.quantity })), importe: devueltoAhora }, datos.reason ?? null);

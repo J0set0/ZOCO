@@ -44,7 +44,7 @@ export class PagosServicio implements OnApplicationBootstrap, OnApplicationShutd
    * También dice adónde vuelve después de pagar: a la página del pedido por la que vino.
    */
   private async pedidoDe(tx: Tx, t: Tienda, de: DeQuien) {
-    const SELECT = { id: true, number: true, email: true, status: true, paymentStatus: true, total: true, currency: true } as const;
+    const SELECT = { id: true, number: true, email: true, status: true, paymentStatus: true, total: true, giftCardAmount: true, currency: true } as const;
     let p;
     if ("clave" in de) p = await tx.order.findFirst({ where: { storeId: t.id, accessKeyHash: huella(de.clave) }, select: SELECT });
     else {
@@ -53,7 +53,9 @@ export class PagosServicio implements OnApplicationBootstrap, OnApplicationShutd
       p = await tx.order.findFirst({ where: { storeId: t.id, customerId: s.customer.id, number: BigInt(de.numero) }, select: SELECT });
     }
     if (!p) throw noEncontrado("Ese pedido");
-    return { ...p, vuelta: "clave" in de ? `/pedido/${de.clave}` : `/cuenta/pedido/${de.numero}` };
+    // Lo que falta por pagar: el total menos lo que ya haya pagado una tarjeta regalo.
+    const falta = Math.round(Number(p.total.toFixed(2)) * 100) - Math.round(Number(p.giftCardAmount.toFixed(2)) * 100);
+    return { ...p, falta, vuelta: "clave" in de ? `/pedido/${de.clave}` : `/cuenta/pedido/${de.numero}` };
   }
 
   // ───────────── Pagar desde la tienda ─────────────
@@ -84,14 +86,14 @@ export class PagosServicio implements OnApplicationBootstrap, OnApplicationShutd
       // El primer intento (el que se crea al hacer el pedido) se usa tal cual; los siguientes son cobros nuevos.
       const pago = ultimo.status === "pending" && !ultimo.providerPaymentId ? ultimo
         : await tx.payment.create({ data: { organizationId: t.organizationId, storeId: t.id, orderId: p.id, paymentMethodId: forma.id, provider: forma.provider, methodType: forma.provider,
-          amount: p.total, currency: p.currency, idempotencyKey: `${p.id}:intento:${Date.now()}`, status: "pending" }, select: { id: true } });
+          amount: (p.falta / 100).toFixed(2), currency: p.currency, idempotencyKey: `${p.id}:intento:${Date.now()}`, status: "pending" }, select: { id: true } });
       // Un pedido con el pago fallido vuelve a estar pendiente de pago mientras se intenta otra vez.
       await tx.order.updateMany({ where: { id: p.id, paymentStatus: "failed" }, data: { paymentStatus: "unpaid", updatedAt: new Date() } });
       const ajustes = await tx.storeSettings.findUnique({ where: { storeId: t.id }, select: { branding: true } });
       const nombre = ((ajustes?.branding ?? {}) as { displayName?: string }).displayName || t.name;
       const base = await direccionPublica(tx, t.id, this.cfg.urlTienda);
       const inicio: Inicio = await pasarela.empezar(claves, {
-        pagoId: pago.id, pedido: `#${p.number}`, tienda: nombre, importe: centimos(p.total), moneda: p.currency, correo: p.email ?? "",
+        pagoId: pago.id, pedido: `#${p.number}`, tienda: nombre, importe: p.falta, moneda: p.currency, correo: p.email ?? "",
         vuelta: `${base}${p.vuelta}?pago=vuelta`, cancelada: `${base}${p.vuelta}?pago=cancelado`, aviso: this.pasarelas.direccionDeAvisos(forma.provider, t.id),
       });
       await tx.payment.update({ where: { id: pago.id }, data: { providerPaymentId: inicio.referencia, updatedAt: new Date() } });

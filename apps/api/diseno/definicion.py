@@ -207,6 +207,7 @@ ruta("GET", f"{T}/gift-cards", "Lista de tarjetas regalo", "pagos.ver", 2, G, "l
 ruta("POST", f"{T}/gift-cards", "Crear una tarjeta regalo. El código se enseña una sola vez", "descuentos.gestionar", 2, G, "idem")
 ruta("GET", f"{T}/gift-cards/{{tarjetaId}}", "Ver una tarjeta regalo y sus movimientos", "pagos.ver", 2, G)
 ruta("POST", f"{T}/gift-cards/{{tarjetaId}}/disable", "Anular una tarjeta regalo", "descuentos.gestionar", 2, G)
+ruta("POST", f"{T}/orders/{{pedidoId}}/gift-card/refund", "Devolver a su tarjeta regalo un pedido que la tarjeta pagó entero", "pagos.reembolsar", 2, G, "idem")
 
 # ───────────────────────── Diseño de la tienda ─────────────────────────
 G = "Diseño"
@@ -250,6 +251,7 @@ ruta("DELETE", f"{E}/carts/{{cartToken}}/items/{{lineaId}}", "Quitar una línea 
 ruta("POST", f"{E}/carts/{{cartToken}}/coupon", "Aplicar un cupón al carrito", "publico", 2, G)
 ruta("DELETE", f"{E}/carts/{{cartToken}}/coupon", "Quitar el cupón del carrito", "publico", 2, G)
 ruta("POST", f"{E}/carts/{{cartToken}}/gift-card", "Usar una tarjeta regalo en el carrito", "publico", 2, G)
+ruta("DELETE", f"{E}/carts/{{cartToken}}/gift-card", "Quitar la tarjeta regalo del carrito", "publico", 2, G)
 ruta("GET", f"{E}/carts/{{cartToken}}/shipping-options", "Formas de envío posibles para una dirección", "publico", 2, G)
 ruta("POST", f"{E}/carts/{{cartToken}}/checkout", "Pasar el carrito a pedido y empezar el pago", "publico", 2, G, "idem")
 ruta("GET", f"{E}/orders/{{orderToken}}", "Ver un pedido con el enlace recibido por correo", "publico", 2, G)

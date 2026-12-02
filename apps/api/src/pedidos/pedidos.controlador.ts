@@ -113,6 +113,13 @@ export class PedidosControlador {
     return this.idempotencia.unaVez(q, "pago.devolver:" + pago, clave, datos, () => this.pedidos.devolver(q, tienda, pago, datos.reason ?? null, clave));
   }
 
+  @Post("orders/:orderId/gift-card/refund") @HttpCode(200) @Permiso("pagos.reembolsar")
+  @ApiOperation({ summary: "Devolver a su tarjeta regalo un pedido que la tarjeta pagó entero" })
+  devolverTarjeta(@Llama() q: Quien, @Param("storeId") t: string, @Param("orderId") p: string, @Body() cuerpo: unknown, @Headers("idempotency-key") clave?: string) {
+    const datos = leer(Devolver, cuerpo ?? {}), tienda = id(t), pedido = id(p);
+    return this.idempotencia.unaVez(q, "pedido.devolver_tarjeta:" + pedido, clave, datos, () => sinCobros(q, this.pedidos.devolverTarjeta(q, tienda, pedido, datos.reason ?? null)));
+  }
+
   @Get("customers/:customerId/orders") @Permiso("pedidos.ver")
   @ApiOperation({ summary: "Pedidos de un cliente" })
   deCliente(@Llama() q: Quien, @Param("storeId") t: string, @Param("customerId") c: string, @Query() consulta: unknown) { return this.pedidos.lista(q, id(t), leer(Pagina, consulta), { customerId: id(c) }); }

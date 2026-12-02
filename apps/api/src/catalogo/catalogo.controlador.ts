@@ -21,7 +21,7 @@ const CambiarVariante = z.object(camposDeVariante).partial().refine((d) => Objec
 
 const camposDeProducto = { title: textoCorto("el nombre del producto", 200), description: textoLibre(20000).optional(), delivery: z.enum(["shipped", "download"], { error: "Di si se envía o se descarga" }).optional(), vendor: textoLibre(120).optional(),
   taxClassId: z.uuid("Ese tipo de impuesto no existe").nullable().optional(), seoTitle: textoLibre(70).optional(), seoDescription: textoLibre(160).optional() };
-const CrearProducto = z.object({ ...camposDeProducto, categoryIds: variosIds("categorías").optional(), variant: z.object({ ...camposDeVariante, title: camposDeVariante.title.optional(), price: Precio.optional() }).optional() });
+const CrearProducto = z.object({ ...camposDeProducto, isGiftCard: z.boolean({ error: "Di si es una tarjeta regalo" }).optional(), categoryIds: variosIds("categorías").optional(), variant: z.object({ ...camposDeVariante, title: camposDeVariante.title.optional(), price: Precio.optional() }).optional() });
 const CambiarProducto = z.object({ ...camposDeProducto, slug: direccion, status: z.enum(["draft", "active"], { error: "Ese estado no existe. Para archivar usa la acción de archivar" }) }).partial().refine((d) => Object.keys(d).length > 0, "No hay nada que cambiar");
 const DeProductos = Pagina.extend({ status: z.enum(["draft", "active", "archived", "live", "all"], { error: "Ese filtro no existe" }).default("live"), q: z.string().trim().max(100).optional(), categoryId: z.uuid("Esa categoría no existe").optional() });
 const Duplicar = z.object({ title: textoCorto("el nombre de la copia", 200).optional() });

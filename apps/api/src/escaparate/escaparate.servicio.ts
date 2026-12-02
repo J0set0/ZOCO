@@ -233,7 +233,7 @@ export class EscaparateServicio {
     const mapa = new Map<string, ReturnType<EscaparateServicio["resumen"]>>();
     if (!ids.length) return mapa;
     const [productos, tipos] = await Promise.all([
-      tx.product.findMany({ where: { id: { in: ids } }, select: { id: true, slug: true, title: true, vendor: true, delivery: true, taxClassId: true,
+      tx.product.findMany({ where: { id: { in: ids } }, select: { id: true, slug: true, title: true, vendor: true, delivery: true, isGiftCard: true, taxClassId: true,
         productVariants: { where: { deletedAt: null }, select: { id: true, trackInventory: true } } } }),
       this.tipos(tx, t),
     ]);
@@ -242,14 +242,14 @@ export class EscaparateServicio {
     for (const p of productos) mapa.set(p.id, this.resumen(t, p, precios, existencias, tipos.get(p.taxClassId) ?? 0, fotos.get(p.id) ?? []));
     return mapa;
   }
-  private resumen(t: Tienda, p: { id: string; slug: string; title: string; vendor: string | null; delivery: string; productVariants: { id: string; trackInventory: boolean }[] },
+  private resumen(t: Tienda, p: { id: string; slug: string; title: string; vendor: string | null; delivery: string; isGiftCard: boolean; productVariants: { id: string; trackInventory: boolean }[] },
     precios: Map<string, { amount: number; compareAt: number | null }>, existencias: Map<string, number>, tipo: number, fotos: FotoPublica[]) {
     const conPrecio = p.productVariants.filter((v) => precios.has(v.id));
     const importes = conPrecio.map((v) => this.bruto(t, precios.get(v.id)!.amount, tipo));
     const anteriores = conPrecio.map((v) => precios.get(v.id)!.compareAt).filter((c): c is number => c !== null).map((c) => this.bruto(t, c, tipo));
     const quedan = (v: { id: string; trackInventory: boolean }) => p.delivery === "download" || !v.trackInventory || (existencias.get(v.id) ?? 0) > 0;
     const min = Math.min(...importes), max = Math.max(...importes);
-    return { id: p.id, slug: p.slug, title: p.title, vendor: p.vendor, delivery: p.delivery,
+    return { id: p.id, slug: p.slug, title: p.title, vendor: p.vendor, delivery: p.delivery, giftCard: p.isGiftCard,
       price: euros(min), priceMax: max > min ? euros(max) : null, compareAtPrice: anteriores.length ? euros(Math.max(...anteriores)) : null, currency: t.defaultCurrency,
       available: conPrecio.some(quedan), image: fotos[0] ?? null, secondImage: fotos[1] ?? null, variantCount: conPrecio.length };
   }
@@ -258,7 +258,7 @@ export class EscaparateServicio {
   async producto(tiendaId: string, slug: string) {
     return this.con(tiendaId, async (tx, t) => {
       const p = await tx.product.findFirst({ where: { storeId: t.id, slug, status: "active", deletedAt: null },
-        select: { id: true, slug: true, title: true, description: true, vendor: true, delivery: true, taxClassId: true, seoTitle: true, seoDescription: true, publishedAt: true } });
+        select: { id: true, slug: true, title: true, description: true, vendor: true, delivery: true, isGiftCard: true, taxClassId: true, seoTitle: true, seoDescription: true, publishedAt: true } });
       if (!p) throw noEncontrado("Ese producto");
       const variantes = await tx.productVariant.findMany({ where: { productId: p.id, deletedAt: null }, orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
         select: { id: true, title: true, sku: true, isDefault: true, trackInventory: true,
@@ -290,7 +290,7 @@ export class EscaparateServicio {
       };
       const otros = relacionados.length ? await this.resumenes(tx, t, relacionados.map((r) => r.relatedProductId)) : new Map();
       const lleva = (await partesDe(tx, aLaVenta.map((v) => v.id))).get(aLaVenta[0]!.id) ?? null;
-      return { id: p.id, slug: p.slug, title: p.title, description: p.description, vendor: p.vendor, delivery: p.delivery, currency: t.defaultCurrency,
+      return { id: p.id, slug: p.slug, title: p.title, description: p.description, vendor: p.vendor, delivery: p.delivery, giftCard: p.isGiftCard, currency: t.defaultCurrency,
         seo: { title: p.seoTitle ?? p.title, description: p.seoDescription ?? (p.description ? p.description.slice(0, 160) : null) },
         taxRate: tipo.toFixed(4), images: fotos.get(p.id) ?? [], options: opciones, variants: aLaVenta.map(verVariante),
         categories: categorias.map((c) => c.category), related: relacionados.map((r) => otros.get(r.relatedProductId)).filter(Boolean),

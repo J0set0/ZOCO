@@ -14,6 +14,7 @@ import { direccionPublica, EscaparateServicio, type Tienda } from "./escaparate.
 import { type ParteVendida } from "../catalogo/packs.js";
 import { DescuentosServicio } from "../descuentos/descuentos.servicio.js";
 import { horas } from "../pagos/pagos.servicio.js";
+import { TarjetasServicio } from "../tarjetas/tarjetas.servicio.js";
 
 /** Un carrito sin tocar durante este tiempo deja de valer. */
 const DIAS_DE_CARRITO = 30;
@@ -22,12 +23,14 @@ const euros = (c: number): string => (c / 100).toFixed(2);
 const centimos = (d: { toFixed(n: number): string }): number => Math.round(Number(d.toFixed(2)) * 100);
 
 export interface DatosDeCompra {
-  email: string; phone?: string | null; shippingAddress?: DireccionDePedido; billingAddress?: DireccionDePedido; shippingMethodId?: string; paymentMethodId: string;
-  customerNote?: string | null; acceptsMarketing?: boolean; expectedTotal?: string;
+  /** La forma de pago hace falta siempre que quede algo por pagar; si una tarjeta regalo lo paga todo, no. */
+  email: string; phone?: string | null; shippingAddress?: DireccionDePedido; billingAddress?: DireccionDePedido; shippingMethodId?: string; paymentMethodId?: string;
+  /** Lo que quien compra ha visto en pantalla: el total del pedido y lo que le queda por pagar tras la tarjeta regalo. Si ya no coinciden, se le avisa. */
+  customerNote?: string | null; acceptsMarketing?: boolean; expectedTotal?: string; expectedDue?: string;
   /** El país del banco de quien paga, para el pago desde el banco cuando el pedido no lleva dirección. */
   payerCountry?: string;
 }
-type Carrito = { id: string; storeId: string; currency: string; status: string; email: string | null; couponId: string | null; updatedAt: Date };
+type Carrito = { id: string; storeId: string; currency: string; status: string; email: string | null; couponId: string | null; giftCardId: string | null; updatedAt: Date };
 type Linea = { id: string; variantId: string; quantity: number; createdAt: Date };
 
 /** Quien hace algo desde la tienda pública: no es nadie del panel. Solo sirve para apuntar en qué organización pasa. */
@@ -39,7 +42,8 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
   private readonly registro = new Logger("Compras");
   private reloj: NodeJS.Timeout | null = null;
   constructor(private readonly escaparate: EscaparateServicio, private readonly pedidos: PedidosServicio, private readonly idempotencia: Idempotencia,
-    private readonly correo: Correo, @Inject(CONFIGURACION) private readonly cfg: Configuracion, private readonly descuentos: DescuentosServicio, private readonly bd: Bd) {}
+    private readonly correo: Correo, @Inject(CONFIGURACION) private readonly cfg: Configuracion, private readonly descuentos: DescuentosServicio, private readonly bd: Bd,
+    private readonly tarjetas: TarjetasServicio) {}
 
   // Cada minuto se avisa por correo de los pagos que han llegado (con tarjeta, desde el banco o confirmados a mano en el panel)
   // y de los paquetes que han salido.
@@ -66,7 +70,9 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
         if (!apuntado.length) return null;
         const t = await tx.store.findFirst({ where: { id: f.store_id }, select: { id: true, organizationId: true, name: true, slug: true, kind: true, country: true, defaultLanguage: true, defaultCurrency: true, pricesIncludeTax: true, timezone: true } });
         if (!t) return null;
-        return this.correoDelCobro(tx, t as Tienda, await this.verPedido(tx, t as Tienda, f.order_id));
+        const pedido = await this.verPedido(tx, t as Tienda, f.order_id);
+        // Si una tarjeta regalo lo pagó todo, no ha llegado ningún pago del que avisar: el correo del pedido ya lo decía.
+        return Number(pedido.amountDue) === 0 && pedido.giftCard ? null : this.correoDelCobro(tx, t as Tienda, pedido);
       });
       if (!mensaje) continue;
       try {
@@ -140,10 +146,11 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
     const marca = (ajustes?.branding ?? {}) as { displayName?: string; supportEmail?: string };
     const nombre = marca.displayName || t.name, base = await direccionPublica(tx, t.id, this.cfg.urlTienda);
     const quien = (p.billingAddress ?? p.shippingAddress)?.name.split(/\s+/)[0];
-    const seEnvia = p.items.some((l) => l.delivery === "shipped"), seDescarga = p.items.some((l) => l.delivery === "download");
+    const seEnvia = p.items.some((l) => l.delivery === "shipped"), seDescarga = p.items.some((l) => l.delivery === "download" && !l.giftCard);
     const texto = [
       quien ? `Hola, ${quien}:` : "Hola:", "",
-      `Hemos recibido el pago de tu pedido ${p.name} en ${nombre}: ${p.total.replace(".", ",")} €. Gracias.`, "",
+      `Hemos recibido el pago de tu pedido ${p.name} en ${nombre}: ${(p.giftCard ? p.amountDue : p.total).replace(".", ",")} €. Gracias.`, "",
+      ...(p.giftCards.length ? ["Aquí tienes tus tarjetas regalo:", ...p.giftCards.map((g) => `${g.code ?? "····" + g.last4}  (${g.amount.replace(".", ",")} €)`), "Se usan al pagar en la tienda, escribiendo el código en «Tarjeta regalo». También las tienes en la página de tu pedido.", ""] : []),
       ...(seEnvia && p.fulfillmentStatus === "unfulfilled" ? ["Ahora lo preparamos para enviártelo."] : []),
       ...(seDescarga ? ["Ya puedes descargar lo que has comprado desde la página de tu pedido: el enlace está en el correo que te mandamos al hacerlo. También desde «Mi cuenta» en la tienda:", `${base}/cuenta`] : []),
       "",
@@ -158,7 +165,7 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
     return this.escaparate.con(tiendaId, async (tx, t) => {
       const token = claveAlAzar(32);
       const c = await tx.cart.create({ data: { organizationId: t.organizationId, storeId: t.id, tokenHash: huella(token), currency: t.defaultCurrency,
-        expiresAt: new Date(Date.now() + DIAS_DE_CARRITO * 86_400_000) }, select: { id: true, storeId: true, currency: true, status: true, email: true, couponId: true, updatedAt: true } });
+        expiresAt: new Date(Date.now() + DIAS_DE_CARRITO * 86_400_000) }, select: { id: true, storeId: true, currency: true, status: true, email: true, couponId: true, giftCardId: true, updatedAt: true } });
       return { token, ...(await this.ver(tx, t, c)) };
     });
   }
@@ -226,6 +233,30 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
     });
   }
 
+  /**
+   * Poner una tarjeta regalo en el carrito: su saldo paga el pedido, entero o en parte. Un código que no existe se rechaza igual que
+   * una tarjeta anulada, caducada o sin saldo, diciendo por qué. Probar códigos a ciegas tiene tope de intentos.
+   */
+  async ponerTarjeta(tiendaId: string, token: string, codigo: string) {
+    return this.escaparate.con(tiendaId, async (tx, t) => {
+      const c = await this.abrir(tx, t, token, true);
+      const tarjeta = await this.tarjetas.porCodigo(tx, t.id, codigo);
+      if (!tarjeta) throw noValido([{ field: "code", message: "Ese código no es de ninguna tarjeta regalo de esta tienda" }]);
+      const motivo = this.tarjetas.motivo(tarjeta, c.currency);
+      if (motivo) throw noValido([{ field: "code", message: motivo }]);
+      await tx.cart.update({ where: { id: c.id }, data: { giftCardId: tarjeta.id } });
+      return this.ver(tx, t, await this.tocar(tx, c.id));
+    });
+  }
+
+  async quitarTarjeta(tiendaId: string, token: string) {
+    return this.escaparate.con(tiendaId, async (tx, t) => {
+      const c = await this.abrir(tx, t, token, true);
+      await tx.cart.update({ where: { id: c.id }, data: { giftCardId: null } });
+      return this.ver(tx, t, await this.tocar(tx, c.id));
+    });
+  }
+
   /** Las formas de envío de la tienda para lo que hay en el carrito y un país: cuánto cuesta cada una, o por qué no se puede usar. */
   async envios(tiendaId: string, token: string, pais: string) {
     return this.escaparate.con(tiendaId, async (tx, t) => {
@@ -267,43 +298,47 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
       // Dos compras del mismo carrito a la vez: la segunda espera y después ve el carrito ya convertido.
       await tx.$queryRaw`SELECT id FROM carts WHERE id = ${carrito}::uuid FOR UPDATE`;
       const c = await this.abrir(tx, t, token, true);
-      const { vista, elegido, motivoDelCupon } = await this.leer(tx, t, c, datos.shippingAddress?.country);
+      const { vista, elegido, motivoDelCupon, tarjeta } = await this.leer(tx, t, c, datos.shippingAddress?.country);
       if (!vista.items.length) throw choca("El carrito está vacío", "Añade algún producto antes de pagar.");
       // Un cupón puesto que no vale no se ignora en silencio: quien compra lo quita o lo arregla.
       if (motivoDelCupon) throw noValido([{ field: "coupon", message: motivoDelCupon }], "El cupón no vale para este pedido");
+      // Lo mismo con la tarjeta regalo: si ha dejado de valer, se dice.
+      if (tarjeta?.motivo) throw noValido([{ field: "giftCard", message: tarjeta.motivo }], "La tarjeta regalo no vale para este pedido");
       const errores: CampoConError[] = vista.items.filter((l) => l.problem).map((l) => ({ field: `items.${l.id}`, message: l.problem! }));
       if (errores.length) throw noValido(errores, "Hay algo en el carrito que no se puede comprar así");
 
-      const forma = await tx.paymentMethod.findFirst({ where: { id: datos.paymentMethodId, storeId: t.id, isEnabled: true }, select: { id: true, provider: true, displayName: true, config: true, credentialsRef: true } });
+      // Sin forma de pago solo se puede comprar si una tarjeta regalo lo paga todo (se comprueba más abajo, con el total ya calculado).
+      if (!datos.paymentMethodId && !tarjeta) throw noValido([{ field: "paymentMethodId", message: "Elige cómo quieres pagar" }]);
+      const forma = datos.paymentMethodId ? await tx.paymentMethod.findFirst({ where: { id: datos.paymentMethodId, storeId: t.id, isEnabled: true }, select: { id: true, provider: true, displayName: true, config: true, credentialsRef: true } }) : null;
       const proveedor = forma ? PROVEEDORES[forma.provider] : undefined;
-      if (!forma || !proveedor || proveedor.soloPruebas || (proveedor.enLinea && !forma.credentialsRef)) throw noValido([{ field: "paymentMethodId", message: "Esa forma de pago no está disponible en esta tienda" }]);
-      if (forma.provider === "gocardless") {
+      if (datos.paymentMethodId && (!forma || !proveedor || proveedor.soloPruebas || (proveedor.enLinea && !forma.credentialsRef))) throw noValido([{ field: "paymentMethodId", message: "Esa forma de pago no está disponible en esta tienda" }]);
+      if (forma?.provider === "gocardless") {
         // El pago desde el banco solo funciona con bancos de los países que tiene la tienda para esa forma de pago.
         const pais = datos.billingAddress?.country ?? datos.shippingAddress?.country ?? datos.payerCountry;
         const paises = ((forma.config ?? {}) as { countries?: string[] }).countries ?? [];
         if (!pais) throw noValido([{ field: "payerCountry", message: "Elige el país de tu banco" }]);
         if (!paises.includes(pais)) throw noValido([{ field: "paymentMethodId", message: `«${forma.displayName}» no está disponible con bancos de ${nombreDePais(pais) ?? pais}` }]);
       }
-      if (proveedor.conEnvio && !vista.requiresShipping) throw noValido([{ field: "paymentMethodId", message: `«${forma.displayName}» solo vale para pedidos que se envían` }]);
+      if (forma && proveedor?.conEnvio && !vista.requiresShipping) throw noValido([{ field: "paymentMethodId", message: `«${forma.displayName}» solo vale para pedidos que se envían` }]);
       if (vista.requiresShipping) {
         const faltan: CampoConError[] = [];
         if (!datos.shippingAddress) faltan.push({ field: "shippingAddress", message: "Escribe la dirección adonde lo enviamos" });
         if (!datos.shippingMethodId) faltan.push({ field: "shippingMethodId", message: "Elige cómo quieres recibirlo" });
         if (faltan.length) throw noValido(faltan);
       }
-      const ajustes = (forma.config ?? {}) as { instructions?: string; surcharge?: string };
-      const recargo = proveedor.conEnvio && ajustes.surcharge ? Math.round(Number(ajustes.surcharge) * 100) : 0;
+      const ajustes = (forma?.config ?? {}) as { instructions?: string; surcharge?: string };
+      const recargo = proveedor?.conEnvio && ajustes.surcharge ? Math.round(Number(ajustes.surcharge) * 100) : 0;
 
       const cliente = await this.cliente(tx, t, datos, ip);
       const claveDelPedido = claveAlAzar(32);
-      let p: { id: string; number: bigint; total: string };
+      let p: { id: string; number: bigint; total: string; enTarjetas: number };
       try {
         p = await this.pedidos.montar(tx, quien, t.id, t, {
           customerId: cliente, email: datos.email, items: vista.items.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
           shippingAddress: vista.requiresShipping ? datos.shippingAddress : undefined, billingAddress: datos.billingAddress ?? (vista.requiresShipping ? datos.shippingAddress : undefined),
           customerNote: datos.customerNote ?? null, shippingMethodId: vista.requiresShipping ? datos.shippingMethodId : undefined,
         }, { origen: "web", nota: "Pedido hecho en la tienda online", cartId: c.id, ip, claveDeAcceso: huella(claveDelPedido), soloALaVenta: true,
-          recargo: recargo > 0 ? { nombre: forma.displayName.toLowerCase(), importe: recargo } : undefined, descuento: elegido ?? undefined });
+          recargo: forma && recargo > 0 ? { nombre: forma.displayName.toLowerCase(), importe: recargo } : undefined, descuento: elegido ?? undefined });
       } catch (e) {
         // Los errores de las líneas del pedido se cuentan con las líneas del carrito, que es lo que ve quien compra.
         if (e instanceof Problema && e.errors) throw new Problema(e.status, e.code, e.title, e.detail, e.errors.map((x) => {
@@ -315,10 +350,19 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
       if (datos.expectedTotal !== undefined && datos.expectedTotal !== p.total)
         throw new Problema(409, "compra.total_cambiado", "El total ha cambiado", `Ahora son ${p.total.replace(".", ",")} ${t.defaultCurrency}. Revisa el pedido y vuelve a confirmarlo.`, [{ field: "expectedTotal", message: p.total }]);
 
-      // El cobro queda a la espera: con transferencia, hasta que llegue el dinero; contra reembolso, hasta que se entregue y se cobre;
-      // con tarjeta o desde el banco, hasta que quien compra pague en la página del proveedor (adonde se le manda ahora).
-      await tx.payment.create({ data: { organizationId: t.organizationId, storeId: t.id, orderId: p.id, paymentMethodId: forma.id, provider: forma.provider, methodType: forma.provider,
-        amount: p.total, currency: t.defaultCurrency, idempotencyKey: `${p.id}:compra`, status: "pending" } });
+      // La tarjeta regalo paga lo que alcance (todo menos otras tarjetas regalo que se estén comprando), y su saldo baja ahora mismo.
+      const total = Math.round(Number(p.total) * 100);
+      const pagado = tarjeta ? await this.tarjetas.gastar(tx, quien, t.id, tarjeta.id, p, Math.max(0, total - p.enTarjetas)) : 0, falta = total - pagado;
+      if (pagado > 0) await tx.order.update({ where: { id: p.id }, data: { giftCardId: tarjeta!.id, giftCardAmount: euros(pagado) } });
+      if (datos.expectedDue !== undefined && datos.expectedDue !== euros(falta))
+        throw new Problema(409, "compra.total_cambiado", "Lo que queda por pagar ha cambiado", `Con la tarjeta regalo, ahora quedan ${euros(falta).replace(".", ",")} ${t.defaultCurrency} por pagar. Revisa el pedido y vuelve a confirmarlo.`, [{ field: "expectedDue", message: euros(falta) }]);
+      if (falta > 0) {
+        if (!forma) throw noValido([{ field: "paymentMethodId", message: `La tarjeta regalo no llega para todo: elige cómo pagar los ${euros(falta).replace(".", ",")} ${t.defaultCurrency} que faltan` }]);
+        // El cobro queda a la espera: con transferencia, hasta que llegue el dinero; contra reembolso, hasta que se entregue y se cobre;
+        // con tarjeta o desde el banco, hasta que quien compra pague en la página del proveedor (adonde se le manda ahora).
+        await tx.payment.create({ data: { organizationId: t.organizationId, storeId: t.id, orderId: p.id, paymentMethodId: forma.id, provider: forma.provider, methodType: forma.provider,
+          amount: euros(falta), currency: t.defaultCurrency, idempotencyKey: `${p.id}:compra`, status: "pending" } });
+      } else await this.pedidos.cobradoConTarjeta(tx, quien, t.id, p.id);
       await tx.cart.update({ where: { id: c.id }, data: { status: "converted", email: datos.email, customerId: cliente, updatedAt: new Date(), lastActivityAt: new Date() } });
       const order = await this.verPedido(tx, t, p.id);
       return { respuesta: { orderToken: claveDelPedido, order }, aviso: await this.correoDelPedido(tx, t, order, claveDelPedido) };
@@ -340,7 +384,9 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
       ...lineas,
       ...(Number(p.discountTotal) ? [`Descuento${p.discount?.code ? ` (${p.discount.code})` : p.discount ? ` (${p.discount.name})` : ""}: −${dinero(p.discountTotal)}`] : []),
       ...(p.shippingMethodName ? [`Envío (${p.shippingMethodName}): ${Number(p.shippingTotal) ? dinero(p.shippingTotal) : "gratis"}`] : []),
-      `Total: ${dinero(p.total)}, impuestos incluidos.`, "",
+      `Total: ${dinero(p.total)}, impuestos incluidos.`,
+      ...(p.giftCard ? [`Pagado con tu tarjeta regalo (termina en ${p.giftCard.last4}): −${dinero(p.giftCard.amount)}`, Number(p.amountDue) ? `Queda por pagar: ${dinero(p.amountDue)}` : "No queda nada por pagar."] : []), "",
+      ...(p.giftCards.length ? ["Tus tarjetas regalo:", ...p.giftCards.map((g) => `${g.code ?? "····" + g.last4}  (${dinero(g.amount)})`), "Se usan al pagar en la tienda, escribiendo el código en «Tarjeta regalo».", ""] : []),
       ...(p.payment ? [`Cómo pagar: ${p.payment.name}.`, ...(p.payment.instructions ? [p.payment.instructions] : []),
         ...(p.payment.canPay ? [`Si no terminaste de pagar, puedes hacerlo desde el enlace de tu pedido. Si no se paga en ${horas(this.cfg.minutosParaPagar)}, el pedido se cancela solo.`] : []), ""] : []),
       "Puedes ver cómo va tu pedido en este enlace:", `${base}/pedido/${clave}`, "",
@@ -378,8 +424,9 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
   async verPedido(tx: Tx, t: Tienda, id: string) {
     const [p, lineas, direcciones, pagos, envios] = await Promise.all([
       tx.order.findFirstOrThrow({ where: { id }, select: { number: true, email: true, status: true, paymentStatus: true, fulfillmentStatus: true, currency: true, taxTotal: true, total: true, pricesIncludeTax: true,
+        giftCardAmount: true, giftCard: { select: { codeLast4: true } },
         discountRedemptions: { take: 1, select: { discount: { select: { name: true } }, coupon: { select: { code: true } } } }, shippingMethodName: true, customerNote: true, placedAt: true, cancelledAt: true } }),
-      tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { productTitle: true, variantTitle: true, delivery: true, quantity: true, bundleItems: true, total: true, discountAmount: true, taxRate: true, variant: { select: { product: { select: { slug: true } } } } } }),
+      tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { productTitle: true, variantTitle: true, delivery: true, quantity: true, bundleItems: true, isGiftCard: true, total: true, discountAmount: true, taxRate: true, variant: { select: { product: { select: { slug: true } } } } } }),
       tx.orderAddress.findMany({ where: { orderId: id }, select: { kind: true, name: true, company: true, line1: true, line2: true, city: true, region: true, postalCode: true, country: true, phone: true } }),
       tx.payment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1, select: { provider: true, status: true, paymentMethod: { select: { displayName: true, config: true, isEnabled: true } } } }),
       tx.shipment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { carrier: true, trackingNumber: true, trackingUrl: true, status: true, shippedAt: true, deliveredAt: true } }),
@@ -390,16 +437,20 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
     const rebaja = (l: (typeof lineas)[number]) => (p.pricesIncludeTax ? centimos(l.discountAmount) : Math.round(centimos(l.discountAmount) * (1 + Number(l.taxRate.toFixed(4)))));
     const descuento = lineas.reduce((n, l) => n + rebaja(l), 0), canje = p.discountRedemptions[0];
     const direccion = (clase: "shipping" | "billing") => { const d = direcciones.find((x) => x.kind === clase); if (!d) return null; const { kind: _clase, ...resto } = d; return resto; };
-    const pago = pagos[0];
+    const pago = pagos[0], conTarjeta = centimos(p.giftCardAmount);
+    // Las tarjetas regalo compradas en este pedido, con su código, en cuanto está cobrado.
+    const compradas = lineas.some((l) => l.isGiftCard) && (p.paymentStatus === "paid" || p.paymentStatus === "partially_refunded") ? await this.tarjetas.dePedido(tx, id) : [];
     const instrucciones = pago?.status === "pending" ? (pago.provider === "transferencia" ? ((pago.paymentMethod?.config ?? {}) as { instructions?: string }).instructions ?? null
       : pago.provider === "contra_reembolso" ? "Pagas al recibir el paquete." : null) : null;
     return {
       number: Number(p.number), name: `#${p.number}`, email: p.email, placedAt: p.placedAt, cancelledAt: p.cancelledAt, status: p.status, paymentStatus: p.paymentStatus, fulfillmentStatus: p.fulfillmentStatus,
-      currency: p.currency, items: lineas.map((l) => ({ title: l.productTitle, variantTitle: l.variantTitle, productSlug: l.variant?.product.slug ?? null, delivery: l.delivery, quantity: l.quantity,
+      currency: p.currency, items: lineas.map((l) => ({ title: l.productTitle, variantTitle: l.variantTitle, productSlug: l.variant?.product.slug ?? null, delivery: l.delivery, giftCard: l.isGiftCard, quantity: l.quantity,
         unitPrice: euros(Math.round((centimos(l.total) + rebaja(l)) / l.quantity)), total: euros(centimos(l.total) + rebaja(l)),
         // Si es un pack, lo que llevaba al comprarlo.
         bundle: l.bundleItems ? (l.bundleItems as unknown as ParteVendida[]).map((x) => ({ title: x.title, quantity: x.quantity })) : null })),
       subtotal: euros(productos + descuento), discountTotal: euros(descuento), discount: canje ? { name: canje.discount.name, code: canje.coupon?.code ?? null } : null, shippingTotal: euros(total - productos), taxTotal: p.taxTotal.toFixed(2), total: euros(total), shippingMethodName: p.shippingMethodName, customerNote: p.customerNote,
+      // Lo que pagó una tarjeta regalo y lo que queda (o quedaba) por pagar con otra forma de pago.
+      giftCard: conTarjeta ? { last4: p.giftCard?.codeLast4 ?? "", amount: euros(conTarjeta) } : null, amountDue: euros(total - conTarjeta), giftCards: compradas,
       shippingAddress: direccion("shipping"), billingAddress: direccion("billing"),
       // Con tarjeta o desde el banco, quien compra puede (volver a) pagar mientras el pedido siga pendiente de pago.
       payment: pago ? { provider: pago.provider, name: pago.paymentMethod?.displayName ?? PROVEEDORES[pago.provider]?.nombre ?? pago.provider, status: pago.status, instructions: instrucciones,
@@ -412,7 +463,7 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
   // ───────────── Piezas ─────────────
   /** Abre un carrito de esta tienda por su clave. Uno ya pagado, caducado o de otra tienda responde igual: no existe. */
   private async abrir(tx: Tx, t: Tienda, token: string, paraCambiar = false): Promise<Carrito> {
-    const c = await tx.cart.findFirst({ where: { tokenHash: huella(token), storeId: t.id }, select: { id: true, storeId: true, currency: true, status: true, email: true, couponId: true, updatedAt: true, expiresAt: true } });
+    const c = await tx.cart.findFirst({ where: { tokenHash: huella(token), storeId: t.id }, select: { id: true, storeId: true, currency: true, status: true, email: true, couponId: true, giftCardId: true, updatedAt: true, expiresAt: true } });
     if (!c || (c.expiresAt && c.expiresAt < new Date())) throw noEncontrado("Ese carrito");
     if (c.status === "converted") throw paraCambiar ? choca("Ese carrito ya es un pedido", "Empieza un carrito nuevo para seguir comprando.") : noEncontrado("Ese carrito");
     const { expiresAt: _caduca, ...resto } = c;
@@ -422,7 +473,7 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
   private tocar(tx: Tx, id: string): Promise<Carrito> {
     const ahora = new Date();
     return tx.cart.update({ where: { id }, data: { status: "open", abandonedAt: null, lastActivityAt: ahora, updatedAt: ahora, expiresAt: new Date(ahora.getTime() + DIAS_DE_CARRITO * 86_400_000) },
-      select: { id: true, storeId: true, currency: true, status: true, email: true, couponId: true, updatedAt: true } });
+      select: { id: true, storeId: true, currency: true, status: true, email: true, couponId: true, giftCardId: true, updatedAt: true } });
   }
 
   /** Una variante que se puede comprar ahora: de un producto a la venta, con precio. Con su precio con impuestos y lo que queda. */
@@ -452,7 +503,7 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
     const ids = lineas.map((l) => l.variantId);
     const variantes = ids.length ? await tx.productVariant.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, trackInventory: true, weightGrams: true, deletedAt: true,
       variantAttributeValues: { select: { attributeValue: { select: { value: true, attribute: { select: { name: true } } } } } },
-      product: { select: { id: true, slug: true, title: true, status: true, delivery: true, taxClassId: true, deletedAt: true } } } }) : [];
+      product: { select: { id: true, slug: true, title: true, status: true, delivery: true, taxClassId: true, deletedAt: true, isGiftCard: true } } } }) : [];
     const [precios, existencias, tipos, fotos] = await Promise.all([this.escaparate.precios(tx, t, ids), this.escaparate.existencias(tx, ids), this.escaparate.tipos(tx, t),
       this.escaparate.fotos(tx, t.id, [...new Set(variantes.map((v) => v.product.id))], true)]);
     // Para el envío cuenta el impuesto del país de destino, si ya se sabe; si no, el de la tienda.
@@ -469,7 +520,7 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
         image: lista.find((f) => f.variantId === v.id) ?? lista[0] ?? null, quantity: l.quantity, unitPrice: euros(unidad),
         compareAtPrice: precio?.compareAt != null ? euros(this.escaparate.bruto(t, precio.compareAt, tipo)) : null, total: euros(unidad * l.quantity),
         maxQuantity: sinLimite ? MAX_UNIDADES : Math.min(MAX_UNIDADES, libre), problem: problema };
-      return { publica, centimos: unidad * l.quantity, tipo, producto: v.product.id,
+      return { publica: { ...publica, giftCard: v.product.isGiftCard }, centimos: unidad * l.quantity, tipo, producto: v.product.id, esTarjeta: v.product.isGiftCard,
         // Lo que pesa la línea en el pedido (con el precio tal como lo guarda la tienda) y su impuesto en el destino.
         envio: { bruto: (precio?.amount ?? 0) * l.quantity, tipo: destino.get(v.product.taxClassId) ?? 0, cantidad: l.quantity, v: { weightGrams: v.weightGrams, product: { delivery: v.product.delivery } } } };
     });
@@ -477,20 +528,29 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
     const total = validas.reduce((n, f) => n + f.centimos, 0);
     // El descuento: el del cupón que se haya puesto o, si no hay cupón, el automático que más ahorra.
     const categorias = await this.descuentos.categoriasDe(tx, t.id, [...new Set(validas.map((f) => f.producto))]);
-    const { elegido, motivo } = validas.length ? await this.descuentos.elegir(tx, t.id, validas.map((f) => ({ clave: f.publica.id, producto: f.producto, categorias: categorias.get(f.producto) ?? [], importe: f.centimos, cantidad: f.publica.quantity })), c.couponId)
+    // Las tarjetas regalo no entran en ningún descuento, ni las puede pagar otra tarjeta regalo.
+    const rebajables = validas.filter((f) => !f.esTarjeta), enTarjetas = validas.filter((f) => f.esTarjeta).reduce((n, f) => n + f.centimos, 0);
+    const { elegido, motivo } = rebajables.length ? await this.descuentos.elegir(tx, t.id, rebajables.map((f) => ({ clave: f.publica.id, producto: f.producto, categorias: categorias.get(f.producto) ?? [], importe: f.centimos, cantidad: f.publica.quantity })), c.couponId)
       : { elegido: null, motivo: null };
     const rebaja = (f: (typeof filas)[number]) => elegido?.porLinea.get(f.publica.id) ?? 0;
     const ahorro = elegido?.ahorroEnProductos ?? 0;
     const impuesto = validas.reduce((n, f) => { const x = f.centimos - rebaja(f); return n + Math.round(x - x / (1 + f.tipo)); }, 0);
     const codigo = c.couponId ? (await tx.coupon.findUnique({ where: { id: c.couponId }, select: { code: true } }))?.code ?? null : null;
+    // La tarjeta regalo puesta: lo que le queda y lo que pagaría de los productos (el envío se suma al pagar). Si ya no vale, se dice por qué.
+    const tarjeta = c.giftCardId ? await tx.giftCard.findFirst({ where: { id: c.giftCardId, storeId: t.id }, select: { id: true, codeLast4: true, currency: true, balanceAmount: true, expiresAt: true, disabledAt: true } }) : null;
+    const saldo = tarjeta ? Math.round(Number(tarjeta.balanceAmount.toFixed(2)) * 100) : 0, motivoDeLaTarjeta = tarjeta ? this.tarjetas.motivo(tarjeta, c.currency) : null;
+    const cubre = tarjeta && !motivoDeLaTarjeta ? Math.min(saldo, Math.max(0, total - ahorro - enTarjetas)) : 0;
     return {
       vista: { currency: c.currency, items: filas.map((f) => ({ ...f.publica, discount: rebaja(f) ? euros(rebaja(f)) : null })), itemCount: validas.reduce((n, f) => n + f.publica.quantity, 0),
         subtotal: euros(total), discountTotal: euros(ahorro), total: euros(total - ahorro), taxIncluded: euros(impuesto),
         discount: elegido ? { name: elegido.nombre, code: elegido.codigo, amount: euros(ahorro), freeShipping: elegido.envioGratis } : null,
         coupon: codigo ? { code: codigo, problem: motivo } : null,
+        // «notCovered» es lo que la tarjeta no puede pagar (otras tarjetas regalo que haya en el carrito).
+        giftCard: tarjeta ? { last4: tarjeta.codeLast4, balance: euros(saldo), applied: euros(cubre), notCovered: euros(enTarjetas), problem: motivoDeLaTarjeta } : null, amountDue: euros(total - ahorro - cubre),
         requiresShipping: envia(t.kind) && validas.some((f) => f.publica.delivery === "shipped"), updatedAt: c.updatedAt },
       paraEnvio: validas.map((f) => f.envio), envioGratis: elegido?.envioGratis ?? false,
       elegido: elegido ? { discountId: elegido.discountId, couponId: elegido.couponId } : null, motivoDelCupon: motivo,
+      tarjeta: tarjeta ? { id: tarjeta.id, motivo: motivoDeLaTarjeta } : null,
     };
   }
 }

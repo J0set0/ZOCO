@@ -14,6 +14,7 @@ import { CarritoServicio } from "./carrito.servicio.js";
 const id = (valor: string) => leer(Identificador, valor);
 /** Las claves de carritos y pedidos tienen siempre la misma forma; cualquier otra cosa responde igual que una clave que no existe. */
 // Probar códigos a ciegas tiene tope (el de la compra: pocos intentos por minuto y por dirección).
+const Tarjeta = z.object({ code: z.string({ error: "Escribe el código de la tarjeta" }).trim().min(1, "Escribe el código de la tarjeta").max(40, "Ese código no es de ninguna tarjeta regalo de esta tienda") }).strict();
 const Cupon = z.object({ code: z.string({ error: "Escribe el código" }).trim().min(1, "Escribe el código").max(40, "Ese código no existe en esta tienda") }).strict();
 const clave = (valor: string, que: string) => { if (!/^[A-Za-z0-9_-]{43}$/.test(valor)) throw noEncontrado(que); return valor; };
 const linea = (valor: string) => { if (!Identificador.safeParse(valor).success) throw noEncontrado("Esa línea del carrito"); return valor; };
@@ -23,8 +24,9 @@ const Cambiar = z.object({ quantity: unidades });
 const Envios = z.object({ country: z.string({ error: "Di a qué país va" }).trim().toUpperCase().regex(/^[A-Z]{2}$/, "Ese país no existe") });
 const Compra = z.object({
   email: correo, phone: textoLibre(30).optional(), shippingAddress: Direccion.optional(), billingAddress: Direccion.optional(),
-  shippingMethodId: z.uuid("Esa forma de envío no existe").optional(), paymentMethodId: z.uuid("Elige cómo quieres pagar"),
+  shippingMethodId: z.uuid("Esa forma de envío no existe").optional(), paymentMethodId: z.uuid("Elige cómo quieres pagar").optional(),
   customerNote: textoLibre(1000).optional(), acceptsMarketing: z.boolean().optional(), expectedTotal: importe.transform((v) => Number(v).toFixed(2)).optional(),
+  expectedDue: z.string().trim().regex(/^\d{1,9}([.,]\d{1,2})?$/, "Ese importe no es válido").transform((v) => Number(v.replace(",", ".")).toFixed(2)).optional(),
   payerCountry: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, "Elige el país de tu banco").optional(),
 });
 const ip = (peticion: Peticion) => { const d = direccionDe(peticion); return isIP(d) ? d : null; };
@@ -63,6 +65,14 @@ export class CarritoControlador {
   @Delete("carts/:cartToken/coupon") @Publico(TOPES.carrito) @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "Quitar el cupón del carrito" })
   quitarCupon(@Param("storeId") t: string, @Param("cartToken") c: string) { return this.carrito.quitarCupon(id(t), clave(c, "Ese carrito")); }
+
+  @Post("carts/:cartToken/gift-card") @HttpCode(200) @Publico(TOPES.cupon) @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Usar una tarjeta regalo en el carrito" })
+  ponerTarjeta(@Param("storeId") t: string, @Param("cartToken") c: string, @Body() cuerpo: unknown) { return this.carrito.ponerTarjeta(id(t), clave(c, "Ese carrito"), leer(Tarjeta, cuerpo).code); }
+
+  @Delete("carts/:cartToken/gift-card") @Publico(TOPES.carrito) @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Quitar la tarjeta regalo del carrito" })
+  quitarTarjeta(@Param("storeId") t: string, @Param("cartToken") c: string) { return this.carrito.quitarTarjeta(id(t), clave(c, "Ese carrito")); }
 
   @Get("carts/:cartToken/shipping-options") @Publico(TOPES.escaparate) @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "Formas de envío posibles para una dirección" })
