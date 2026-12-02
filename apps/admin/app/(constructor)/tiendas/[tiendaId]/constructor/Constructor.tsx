@@ -314,7 +314,7 @@ export function Constructor({ tienda: t, plantilla, tema, categorias, destinos, 
         <form className="cv-cuerpo" ref={formulario} onSubmit={(e) => e.preventDefault()} noValidate>
           {fallo ? <Alerta>{fallo} <button type="button" className="discreto" onClick={() => { intentado.current = ""; void guardar(); }}>Volver a intentarlo</button></Alerta> : null}
           {errores.inicio ? <Alerta>{errores.inicio}</Alerta> : null}
-          {pestana === "estilo" ? <Estilo tiendaId={t.id} estado={estado} cambiar={cambiar} plantilla={plantilla} errores={errores} puedeSubir={puedeSubir} /> : detalle ? (
+          {pestana === "estilo" ? <Estilo tiendaId={t.id} estado={estado} cambiar={cambiar} plantilla={plantilla} errores={errores} puedeSubir={puedeSubir} alTocarBotones={() => decir({ que: "boton" })} /> : detalle ? (
             elegida === "anuncio" ? (
               <div className="cv-form">
                 <div className="cv-cab-sec">

@@ -3,6 +3,7 @@ import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { ConSesion, Llama, Permiso, type Quien } from "../nucleo/acceso.js";
 import { Identificador } from "../nucleo/comun.js";
 import { leer, textoCorto, z } from "../nucleo/validar.js";
+import { ESTILOS_DE_BOTON, FORMAS_DE_BOTON } from "./ajustes.js";
 import { LETRAS, TemasServicio, type AjustesDeTema } from "./temas.servicio.js";
 
 const id = (valor: string) => leer(Identificador, valor);
@@ -35,6 +36,11 @@ const Ajustes = z.object({
   inicio: z.array(Seccion).max(20, "Como mucho 20 secciones en la portada").refine((l) => new Set(l.map((x) => x.id)).size === l.length, "Hay dos secciones con el mismo identificador").optional(),
   colores: z.object({ fondo: color.nullable().optional(), texto: color.nullable().optional() }).strict().optional(),
   letras: z.object({ titulos: z.enum(LETRAS, { error: "Esa letra no está disponible" }).nullable().optional(), texto: z.enum(LETRAS, { error: "Esa letra no está disponible" }).nullable().optional() }).strict().optional(),
+  botones: z.object({
+    forma: z.enum(FORMAS_DE_BOTON, { error: "Elige cómo son las esquinas" }).nullable().optional(), estilo: z.enum(ESTILOS_DE_BOTON, { error: "Elige relleno o solo borde" }).nullable().optional(),
+    grosor: z.union([z.literal(1), z.literal(2), z.literal(3)], { error: "Elige el grosor del borde: fino, medio o grueso" }).nullable().optional(),
+    fondo: color.nullable().optional(), texto: color.nullable().optional(), borde: color.nullable().optional(), mayusculas: z.boolean({ error: "Di si la letra va en mayúsculas" }).nullable().optional(),
+  }).strict().optional(),
 }).strict();
 const Cambiar = z.object({ name: textoCorto("el nombre del tema", 80).optional(), designTokens: Ajustes.optional() }).refine((d) => d.name !== undefined || d.designTokens !== undefined, "No hay nada que cambiar");
 const T = "stores/:storeId/themes";

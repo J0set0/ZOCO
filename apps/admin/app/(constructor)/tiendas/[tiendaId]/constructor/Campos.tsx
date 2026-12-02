@@ -8,13 +8,14 @@ import { Campo, Seleccion } from "../../../../../componentes/piezas";
 import { ACEPTA, subirArchivo } from "../../../../../componentes/subir";
 
 /** Elegir entre pocas opciones, todas a la vista. */
-export function Segmento<T extends string | number>({ etiqueta, valor, opciones, alCambiar }: { etiqueta: string; valor: T; opciones: { valor: T; nombre: string }[]; alCambiar: (v: T) => void }) {
+export function Segmento<T extends string | number>({ etiqueta, valor, opciones, alCambiar, ayuda }: { etiqueta: string; valor: T; opciones: { valor: T; nombre: string }[]; alCambiar: (v: T) => void; ayuda?: string }) {
   return (
     <div className="campo">
       <span className="et">{etiqueta}</span>
       <div className="cv-seg" role="group" aria-label={etiqueta}>
         {opciones.map((o) => <button key={String(o.valor)} type="button" aria-pressed={o.valor === valor} onClick={() => alCambiar(o.valor)}>{o.nombre}</button>)}
       </div>
+      {ayuda ? <div className="ayuda">{ayuda}</div> : null}
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { Cabecera, Pie } from "../../componentes/Armazon";
 import { PuenteDelConstructor } from "../../componentes/cliente/PuenteDelConstructor";
 import { claveDelConstructor, leerCategorias, leerCesta, leerTienda } from "../../lib/api";
 import { baseDe } from "../../lib/base";
-import { plantillaDe, variables } from "../../lib/plantilla";
+import { botonesConBorde, plantillaDe, variables } from "../../lib/plantilla";
 
 type Props = { params: Promise<{ tienda: string }> };
 export const dynamic = "force-dynamic";
@@ -35,9 +35,9 @@ export default async function LayoutDeTienda({ children, params }: Props & { chi
   const [categorias, cesta, enConstructor] = await Promise.all([leerCategorias(t.id), leerCesta(t.id), claveDelConstructor(t.id)]);
   // Dentro del constructor visual del panel: sin el aviso de vista previa (el panel ya lo dice) y con el puente para hablar con él.
   const panel = enConstructor ? origenDelPanel() : null;
-  const base = await baseDe(t.id), p = plantillaDe(t.theme?.template), v = variables(p, t.theme?.tokens?.acento ?? t.branding.accentColor ?? t.branding.primaryColor, { colores: t.theme?.tokens?.colores, letras: t.theme?.tokens?.letras });
+  const base = await baseDe(t.id), p = plantillaDe(t.theme?.template), v = variables(p, t.theme?.tokens?.acento ?? t.branding.accentColor ?? t.branding.primaryColor, { colores: t.theme?.tokens?.colores, letras: t.theme?.tokens?.letras, botones: t.theme?.tokens?.botones });
   return (
-    <div className={`raiz p-${p.metadata.id}${panel ? " en-constructor" : ""}`} style={v as CSSProperties} lang={t.language}>
+    <div className={`raiz p-${p.metadata.id}${panel ? " en-constructor" : ""}`} style={v as CSSProperties} lang={t.language} data-botones={botonesConBorde(t.theme?.tokens?.botones) ? "borde" : undefined}>
       {/* El fondo de la página entera, también lo que asoma al estirar la pantalla del móvil. */}
       <style>{`html,body{background:${v["--fondo"]}}`}</style>
       {panel ? <PuenteDelConstructor panel={panel} /> : null}

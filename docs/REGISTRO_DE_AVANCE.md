@@ -14,6 +14,23 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 2.6b · 2 de diciembre de 2026 · Editor de botones en el constructor
+
+Pedido por Jose Tomas al ver los vídeos del constructor: «Mete un editor de botones también, para los bordes, etc».
+
+**Qué funciona**
+
+- **Dónde está.** En el constructor, pestaña «Colores y letras», grupo «Botones», debajo de las letras.
+- **Qué se cambia**, para todos los botones de la tienda a la vez: las esquinas (rectas, redondas o píldora), el estilo (relleno o solo borde), el grosor del borde (fino, medio o grueso), el color del botón, el de su letra y el del borde, y la letra (mayúsculas o normal).
+- **Se ve al momento** en la tienda de al lado; si no hay ningún botón a la vista (en el móvil, el de la portada queda debajo de la foto), la tienda baja sola hasta uno.
+- **Parte de la plantilla.** Sale marcado lo que trae la plantilla; «Volver a los botones de la plantilla» lo deshace todo.
+- **Siempre se leen.** Una letra que no se lee sobre el botón, o un botón de solo borde que no se distingue del fondo, se avisan en su campo y no se guardan.
+- Va con el borrador y «Publicar», como el resto del constructor.
+
+**Probado.** Prueba nueva en la API (formas, colores que se leen, solo borde sobre fondo claro y oscuro, lo que se guarda limpio) y en la tienda (los botones de cada plantilla que dice la API son los de su archivo; el CSS usa las variables que pone la tienda). Con navegador de verdad, en ordenador y en móvil: cada opción cambia el botón de la tienda de al lado, se publica, la tienda pública lo pinta en la portada y en «Añadir a la cesta», y al pasar el ratón un botón de solo borde se rellena. El recorrido del panel lleva el paso nuevo.
+
+**Sin probar en real.** Lo mismo que el constructor: el panel y las tiendas en dominios https distintos de verdad.
+
 ## Entrega 2.6 · 2 de diciembre de 2026 · Constructor visual
 
 **Qué funciona**

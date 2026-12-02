@@ -1476,6 +1476,30 @@ async def recorrido(nav, ancho, alto, primera):
     comprobar(await cabecera_bien(), "Con el logo puesto, tampoco se monta sobre nada", ancho)
     await medir(pag, ancho, "constructor-colores")
 
+    # Los botones de toda la tienda: colores, esquinas, grosor del borde y solo borde. Cada cosa se ve al momento en la tienda de al lado.
+    boton = lambda: marco.locator("#contenido .boton").first.evaluate("(b) => { const s = getComputedStyle(b); return { radio: parseFloat(s.borderTopLeftRadius), fondo: s.backgroundColor, borde: s.borderTopWidth, letra: s.color }; }")
+    async def tocar_boton(grupo, opcion):
+        b = pag.locator(f".cv-grupo .cv-seg[aria-label='{grupo}'] button", has_text=opcion); await b.scroll_into_view_if_needed(); await b.click()
+    async def hasta(condicion):
+        for _ in range(60):
+            if condicion(await boton()): return True
+            await pag.wait_for_timeout(250)
+        return False
+    await pag.locator(".cv-grupo legend").scroll_into_view_if_needed()
+    await tocar_boton("Estilo", "Relleno")
+    await pag.fill("#cv-boton-fondo", "#F2E9C8"); await pag.fill("#cv-boton-texto", "#FFFFFF")
+    comprobar(await por_corregir() and "no se lee bien sobre ese color de botón" in await pag.inner_text(".cv-grupo"), "Una letra que no se lee sobre el botón se rechaza en su campo", ancho)
+    await pag.fill("#cv-boton-fondo", "#1F5C4A")
+    await tocar_boton("Esquinas", "Píldora"); await tocar_boton("Grosor del borde", "Medio")
+    comprobar(await hasta(lambda b: b["radio"] >= 22 and b["borde"] == "2px" and b["fondo"] == "rgb(31, 92, 74)" and b["letra"] == "rgb(255, 255, 255)") and await borrador(),
+              "Los botones: el color, las esquinas y el grosor del borde se ven al momento en la tienda", ancho)
+    await tocar_boton("Estilo", "Solo borde")
+    comprobar(await hasta(lambda b: b["fondo"] == "rgba(0, 0, 0, 0)" and b["letra"] == "rgb(31, 92, 74)") and await pag.locator("#cv-boton-texto").count() == 0 and await borrador(),
+              "Solo borde: el botón pierde el relleno y lleva su color en el borde y en la letra", ancho)
+    a_la_vista = await marco.locator("#contenido .boton").first.evaluate("(b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }")
+    comprobar(a_la_vista, "Mientras se cambian los botones, en la tienda de al lado hay uno a la vista", ancho)
+    await medir(pag, ancho, "constructor-botones")
+
     if not estrecho:
         # «Vista previa» abre la tienda en otra pestaña, con los cambios sin publicar.
         async with pag.expect_popup() as abierta:
@@ -1494,7 +1518,8 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.click(".hoja .btn.principal"); await pag.wait_for_selector(".hoja", state="detached")
     p = await publico()
     comprobar(await al_dia() and p["tokens"]["inicio"][0]["props"]["titular"] == "Recambios para rodar más lejos" and p["tokens"]["acento"] == "#1F5C4A" and p["tokens"]["letras"]["titulos"] == "DM Serif Display"
-              and p["images"]["logo"] is not None and [x["id"] for x in p["tokens"]["inicio"] if x["visible"]][-1] == "promesa", "Publicado, el público ve la portada nueva, el color, la letra y el logo", ancho)
+              and p["images"]["logo"] is not None and [x["id"] for x in p["tokens"]["inicio"] if x["visible"]][-1] == "promesa"
+              and p["tokens"].get("botones") == {"forma": "pildora", "estilo": "borde", "grosor": 2, "fondo": "#1F5C4A", "texto": "#FFFFFF"}, "Publicado, el público ve la portada nueva, el color, la letra, el logo y los botones", ancho)
 
     # Descartar: un cambio más, y se vuelve a lo publicado.
     await pag.click(".cv-pestanas >> text=Secciones"); await elegir("Portada")

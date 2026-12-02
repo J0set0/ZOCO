@@ -35,8 +35,9 @@ test("se pueden elegir ocho plantillas; una tienda sin temas se ve con la de par
   assert.ok(r.datos.data.every((p) => p.name && p.description));
   // Cada plantilla dice cómo es su portada y sus colores y letras: de ahí parte el constructor visual.
   assert.deepEqual(r.datos.data[0].home, { boton: "Ver la colección", destacados: "Lo más querido", cantidad: 4, categorias: 3 });
-  assert.deepEqual(r.datos.data[0].style, { fondo: "#F5F1EA", texto: "#221E1A", acento: "#8A5A3B", titulos: "Cormorant Garamond", letra: "Jost" });
-  assert.ok(r.datos.data.every((p) => p.home.boton && p.home.destacados && /^#[0-9A-F]{6}$/.test(p.style.fondo) && p.style.titulos && p.style.letra));
+  assert.deepEqual(r.datos.data[0].style, { fondo: "#F5F1EA", texto: "#221E1A", acento: "#8A5A3B", titulos: "Cormorant Garamond", letra: "Jost", boton: { fondo: "#221E1A", texto: "#FBF8F3", radio: 0, mayusculas: true } });
+  assert.ok(r.datos.data.every((p) => p.home.boton && p.home.destacados && /^#[0-9A-F]{6}$/.test(p.style.fondo) && p.style.titulos && p.style.letra
+    && /^#[0-9A-F]{6}$/.test(p.style.boton.fondo) && /^#[0-9A-F]{6}$/.test(p.style.boton.texto) && p.style.boton.radio >= 0 && typeof p.style.boton.mayusculas === "boolean"));
   assert.equal((await anonimo.get("/templates")).status, 401, "sin entrar no se ven");
   assert.deepEqual((await a.nav.get(d.T + "/themes")).datos, { data: [], activeTemplate: "lujo-sereno" });
   assert.deepEqual((await anonimo.get(`/storefront/${d.tienda}`)).datos.theme, { template: "lujo-sereno", tokens: {}, images: { logo: null, hero: null, all: {} }, draft: false });

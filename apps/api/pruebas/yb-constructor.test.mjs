@@ -80,6 +80,38 @@ test("el borrador se comprueba entero: tipos, textos, botones, fotos, categoría
   assert.equal((await b.nav.put(B, { inicio: [] })).status, 404, "otra organización no lo ve");
 });
 
+test("los botones: esquinas, relleno o solo borde, grosor, colores y mayúsculas; lo que no se leería no se guarda", async () => {
+  const B = `${d.T}/themes/${d.tema.id}/draft`, campos = (r) => Object.fromEntries(r.datos.errors.map((x) => [x.field, x.message]));
+  // Lo que no tiene la forma debida se dice en su campo.
+  let r = await a.nav.put(B, { botones: { forma: "estrella", estilo: "degradado", grosor: 7, fondo: "verde", borde: "#12", mayusculas: "si", sombra: true } });
+  assert.equal(r.status, 422, r.texto);
+  assert.deepEqual(Object.keys(campos(r)).sort(), ["botones", "botones.borde", "botones.estilo", "botones.fondo", "botones.forma", "botones.grosor", "botones.mayusculas"]);
+  // El color del botón y el de su letra van juntos, y tienen que leerse.
+  r = await a.nav.put(B, { botones: { fondo: "#1F5C4A" } });
+  assert.deepEqual(campos(r), { "botones.texto": "Elige el color del botón y el de su letra juntos, para que siempre se lea" });
+  r = await a.nav.put(B, { botones: { fondo: "#F2E9C8", texto: "#FFFFFF" } });
+  assert.deepEqual(campos(r), { "botones.texto": "La letra no se lee bien sobre ese color de botón: elige colores más distintos" });
+  // Solo con borde, el botón se pinta con su color sobre el fondo de la tienda: tiene que distinguirse. Vale para el color elegido…
+  const noSeDistingue = { "botones.estilo": "Con solo borde, el botón no se distingue bien del fondo de la tienda: cambia su color o déjalo relleno" };
+  r = await a.nav.put(B, { botones: { estilo: "borde", fondo: "#F2E9C8", texto: "#111111" } });
+  assert.deepEqual(campos(r), noSeDistingue);
+  // …y para el de la plantilla (casi negro en «Lujo sereno») cuando la tienda ha puesto un fondo oscuro.
+  r = await a.nav.put(B, { botones: { estilo: "borde" }, colores: { fondo: "#1E1B18", texto: "#F4EFE8" } });
+  assert.deepEqual(campos(r), noSeDistingue);
+  assert.equal((await a.nav.put(B, { botones: { estilo: "borde" } })).status, 200, "con el fondo claro de la plantilla sí se distingue");
+  assert.equal((await a.nav.put(B, { botones: { estilo: "borde", fondo: "#F2E9C8", texto: "#111111" }, colores: { fondo: "#1E1B18", texto: "#F4EFE8" } })).status, 200, "un botón claro sobre un fondo oscuro, también");
+
+  // Lo bien puesto se guarda limpio: los colores en mayúsculas y sin lo que se deja «como en la plantilla».
+  const tema = await ok(a.nav.put(B, { botones: { forma: "pildora", estilo: "borde", grosor: 2, fondo: "#1f5c4a", texto: "#ffffff", borde: "#8a5a3b", mayusculas: false } }));
+  assert.deepEqual(tema.draftTokens.botones, { forma: "pildora", estilo: "borde", grosor: 2, fondo: "#1F5C4A", texto: "#FFFFFF", borde: "#8A5A3B", mayusculas: false });
+  assert.deepEqual((await ok(a.nav.put(B, { botones: { forma: "redondeadas", estilo: null, grosor: null, fondo: null, texto: null, borde: null, mayusculas: null } }))).draftTokens.botones, { forma: "redondeadas" });
+  assert.equal((await ok(a.nav.put(B, { botones: { forma: null, mayusculas: null } }))).draftTokens.botones, undefined, "todo como en la plantilla: no se guarda nada");
+  // El panel sabe cómo son los botones de cada plantilla, para enseñarlos marcados.
+  const plantillas = (await a.nav.get("/templates")).datos.data;
+  assert.deepEqual(plantillas.find((x) => x.key === "lujo-sereno").style.boton, { fondo: "#221E1A", texto: "#FBF8F3", radio: 0, mayusculas: true });
+  assert.deepEqual(plantillas.find((x) => x.key === "belleza").style.boton, { fondo: "#2B2420", texto: "#FFFFFF", radio: 64, mayusculas: false });
+});
+
 test("guardar un borrador no cambia lo que ve el público; la vista previa sí lo enseña, con sus fotos", async () => {
   const antes = await publico();
   // Con un fondo oscuro, ningún color de acento se lee a la vez sobre el fondo y con letra blanca encima: se avisa.

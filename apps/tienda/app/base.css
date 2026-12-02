@@ -43,11 +43,14 @@ img{display:block;max-width:100%;height:auto}
 .menu-movil nav a:last-child{border-bottom:0}
 
 /* Botones y enlaces */
-.boton{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 30px;background:var(--boton-fondo,var(--texto));color:var(--boton-texto,var(--superficie));border:1px solid var(--boton-fondo,var(--texto));border-radius:var(--radio-boton,0);text-transform:var(--boton-mayus,uppercase);letter-spacing:var(--boton-espaciado,.16em);font-size:var(--boton-letra,13px);font-weight:var(--boton-peso,500);white-space:nowrap;cursor:pointer}
+.boton{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 30px;background:var(--boton-fondo,var(--texto));color:var(--boton-texto,var(--superficie));border:var(--boton-borde,1px) solid var(--boton-linea,var(--boton-fondo,var(--texto)));border-radius:var(--radio-boton,0);text-transform:var(--boton-mayus,uppercase);letter-spacing:var(--boton-espaciado,.16em);font-size:var(--boton-letra,13px);font-weight:var(--boton-peso,500);white-space:nowrap;cursor:pointer}
 .boton:hover{filter:brightness(.88)}
 .boton.claro{background:transparent;color:var(--texto);border-color:var(--texto)}
 .boton.claro:hover{background:var(--texto);color:var(--superficie);filter:none}
 .boton.ancho{width:100%}
+/* Botones solo con borde (se elige en el constructor): sin relleno, con su color en el borde y en la letra; al pasar por encima se rellenan. */
+[data-botones=borde] .boton:not(.claro):not(:disabled):not(.apagado-boton){background:transparent;color:var(--boton-contorno,var(--texto));border-color:var(--boton-linea,var(--boton-contorno,var(--texto)))}
+[data-botones=borde] .boton:not(.claro):not(:disabled):not(.apagado-boton):hover{background:var(--boton-contorno,var(--texto));color:var(--fondo);filter:none}
 .boton:disabled,.boton.apagado-boton{background:var(--linea);border-color:var(--linea);color:var(--apagado);cursor:not-allowed}
 .boton.comprar{letter-spacing:.06em}
 .subrayado{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px;white-space:nowrap}

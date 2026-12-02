@@ -62,7 +62,7 @@ const VALOR_SEGURO = /^[#\w\s.,%()-]{1,60}$/;
  * Los colores, las letras, las esquinas y los ajustes de estilo de la plantilla como variables de CSS. El color de la marca de la
  * tienda sustituye al acento solo si se lee bien con letra blanca encima y sobre el fondo (contraste de 4,5 a 1 o más).
  */
-export function variables(p: Plantilla, acentoDeLaTienda: string | null, propios: { colores?: { fondo?: string; texto?: string }; letras?: { titulos?: string; texto?: string } } = {}): Record<string, string> {
+export function variables(p: Plantilla, acentoDeLaTienda: string | null, propios: { colores?: { fondo?: string; texto?: string }; letras?: { titulos?: string; texto?: string }; botones?: Botones } = {}): Record<string, string> {
   const v: Record<string, string> = {};
   for (const [nombre, valor] of Object.entries(p.designTokens.colors)) v[`--${nombre}`] = valor;
   v["--titulos"] = letra(p.designTokens.fonts.headings);
@@ -79,11 +79,28 @@ export function variables(p: Plantilla, acentoDeLaTienda: string | null, propios
   for (const [nombre, valor] of Object.entries(p.designTokens.radius ?? {})) v[`--radio-${nombre}`] = `${valor}px`;
   const estilo = ajuste(p, "estilo");
   if (estilo && typeof estilo === "object") for (const [clave, valor] of Object.entries(estilo)) if (ESTILO.has(clave) && typeof valor === "string" && VALOR_SEGURO.test(valor)) v[`--${clave}`] = valor;
+  // Los botones elegidos en el constructor. Cada cosa se aplica solo si es de las que hay y se lee bien; si no, se queda la de la plantilla.
+  const b = propios.botones ?? {};
+  if (b.forma && b.forma in ESQUINAS) v["--radio-boton"] = ESQUINAS[b.forma]!;
+  if (b.grosor === 1 || b.grosor === 2 || b.grosor === 3) v["--boton-borde"] = `${b.grosor}px`;
+  if (b.fondo && b.texto && HEX.test(b.fondo) && HEX.test(b.texto) && contraste(b.fondo, b.texto) >= 4.5) { v["--boton-fondo"] = b.fondo; v["--boton-texto"] = b.texto; }
+  if (b.borde && HEX.test(b.borde)) v["--boton-linea"] = b.borde;
+  if (b.mayusculas === true && v["--boton-mayus"] === "none") { v["--boton-mayus"] = "uppercase"; v["--boton-espaciado"] = "0.08em"; v["--boton-letra"] = "14px"; }
+  if (b.mayusculas === false && v["--boton-mayus"] !== "none") { v["--boton-mayus"] = "none"; v["--boton-espaciado"] = "0"; v["--boton-letra"] = "16px"; }
+  if (b.estilo === "borde") {
+    // Solo con borde, el botón se pinta con su color sobre el fondo de la página: si ahí no se lee, se pinta con el del texto.
+    const color = v["--boton-fondo"] ?? v["--texto"] ?? "", pagina = v["--fondo"] ?? "";
+    v["--boton-contorno"] = HEX.test(color) && HEX.test(pagina) && contraste(color, pagina) >= 4.5 ? color : v["--texto"] ?? color;
+  }
   // Y también sobre el fondo de la plantilla: un verde oscuro no vale en una plantilla de fondo negro.
   if (acentoDeLaTienda && /^#[0-9a-fA-F]{6}$/.test(acentoDeLaTienda) && contraste(acentoDeLaTienda, "#FFFFFF") >= 4.5 && contraste(acentoDeLaTienda, v["--fondo"] ?? "#FFFFFF") >= 4.5) v["--acento"] = acentoDeLaTienda;
   return v;
 }
 const HEX = /^#[0-9a-fA-F]{6}$/;
+type Botones = NonNullable<import("./api").AjustesDeTema["botones"]>;
+const ESQUINAS: Record<string, string> = { rectas: "0px", redondeadas: "10px", pildora: "999px" };
+/** Si los botones de la tienda van solo con borde (lo dice la raíz de la página, y el CSS hace el resto). */
+export const botonesConBorde = (botones: Botones | undefined): boolean => botones?.estilo === "borde";
 /** Un color entre dos: «cuanto» es la parte del segundo (0 es el primero tal cual). */
 function mezcla(a: string, b: string, cuanto: number): string {
   const canal = (h: string, i: number) => parseInt(h.slice(i, i + 2), 16);

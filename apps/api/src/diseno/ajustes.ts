@@ -23,6 +23,15 @@ export interface AjustesDeTema {
   /** El color del fondo y el del texto, si no se quieren los de la plantilla. */
   colores?: { fondo?: string | null; texto?: string | null };
   letras?: { titulos?: string | null; texto?: string | null };
+  /** Cómo son los botones, si no se quieren los de la plantilla: sus esquinas, rellenos o solo con borde, sus colores y su letra. */
+  botones?: AjustesDeBotones;
+}
+export const FORMAS_DE_BOTON = ["rectas", "redondeadas", "pildora"] as const;
+export const ESTILOS_DE_BOTON = ["relleno", "borde"] as const;
+export interface AjustesDeBotones {
+  forma?: (typeof FORMAS_DE_BOTON)[number] | null; estilo?: (typeof ESTILOS_DE_BOTON)[number] | null; grosor?: 1 | 2 | 3 | null;
+  /** El color del botón y el de su letra van juntos; el del borde, si no se dice, es el del botón. */
+  fondo?: string | null; texto?: string | null; borde?: string | null; mayusculas?: boolean | null;
 }
 /** Todas las fotos que usa un tema: el logo, la de portada y las de sus secciones. */
 export function fotosDe(a: AjustesDeTema): { campo: string; id: string }[] {

@@ -32,6 +32,8 @@ export interface AjustesDeTema {
   inicio?: { id: string; tipo: string; visible: boolean; props: Record<string, unknown> }[];
   colores?: { fondo?: string; texto?: string };
   letras?: { titulos?: string; texto?: string };
+  /** Cómo son los botones, si la tienda no quiere los de la plantilla. */
+  botones?: { forma?: "rectas" | "redondeadas" | "pildora"; estilo?: "relleno" | "borde"; grosor?: number; fondo?: string; texto?: string; borde?: string; mayusculas?: boolean };
 }
 export interface Categoria { id: string; parentId: string | null; name: string; slug: string; description: string | null; productCount: number }
 export interface Resumen { id: string; slug: string; title: string; vendor: string | null; delivery: string; price: string; priceMax: string | null; compareAtPrice: string | null; currency: string; available: boolean; image: Foto | null; secondImage: Foto | null; variantCount: number }

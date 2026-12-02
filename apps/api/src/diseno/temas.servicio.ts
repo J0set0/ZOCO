@@ -12,18 +12,18 @@ export { fotosDe, LETRAS, type AjustesDeTema, type SeccionDeInicio } from "./aju
 
 /**
  * Las plantillas que sabe pintar la aplicación de las tiendas. Cada una tiene su archivo en apps/tienda/plantillas; de él salen
- * también (y una prueba de la tienda comprueba que coinciden) los textos de su portada y sus colores y letras, que el constructor
- * visual necesita para empezar desde lo que ya se ve.
+ * también (y una prueba de la tienda comprueba que coinciden) los textos de su portada, sus colores y letras y cómo son sus
+ * botones, que el constructor visual necesita para empezar desde lo que ya se ve.
  */
 export const PLANTILLAS = {
-  "lujo-sereno": { nombre: "Lujo sereno", para: "Piezas caras hechas con calma: piel, joyería, cerámica, perfumes", boton: "Ver la colección", destacados: "Lo más querido", cantidad: 4, categorias: 3, fondo: "#F5F1EA", texto: "#221E1A", acento: "#8A5A3B", titulos: "Cormorant Garamond", letra: "Jost" },
-  "vende-rapido": { nombre: "Vende rápido", para: "Ofertas y productos que se compran sin pensarlo mucho", boton: "Comprar ahora", destacados: "Lo más vendido", cantidad: 4, categorias: 3, fondo: "#FFFFFF", texto: "#111111", acento: "#C8370E", titulos: "Archivo", letra: "Archivo" },
-  "gran-catalogo": { nombre: "Gran catálogo", para: "Tiendas con muchos productos y muchas categorías", boton: "Ver todo el catálogo", destacados: "Novedades", cantidad: 8, categorias: 3, fondo: "#F7F7F5", texto: "#1B1F23", acento: "#0B5FCC", titulos: "Manrope", letra: "Manrope" },
-  "moda-editorial": { nombre: "Moda editorial", para: "Ropa y complementos, con fotos que mandan", boton: "Descubrir la colección", destacados: "Recién llegado", cantidad: 4, categorias: 3, fondo: "#FFFFFF", texto: "#141414", acento: "#7A2E1F", titulos: "Instrument Serif", letra: "Inter Tight" },
-  "imagen-y-movimiento": { nombre: "Imagen y movimiento", para: "Marcas con mucha imagen: deporte, montaña, música", boton: "Ver la colección", destacados: "Lo nuevo", cantidad: 4, categorias: 3, fondo: "#0E0F0F", texto: "#F2F1EC", acento: "#D9F24B", titulos: "Anton", letra: "Inter" },
-  belleza: { nombre: "Belleza", para: "Cosmética, cuidado personal y bienestar", boton: "Descubrir", destacados: "Los favoritos", cantidad: 4, categorias: 3, fondo: "#FBF6F1", texto: "#2B2420", acento: "#9C4A55", titulos: "DM Serif Display", letra: "DM Sans" },
-  tecnologia: { nombre: "Tecnología", para: "Electrónica y aparatos con datos técnicos", boton: "Ver los productos", destacados: "Destacados", cantidad: 4, categorias: 3, fondo: "#F5F6F8", texto: "#0D1117", acento: "#2952CC", titulos: "Space Grotesk", letra: "Inter" },
-  "alegre-y-de-barrio": { nombre: "Alegre y de barrio", para: "Tiendas de barrio, alimentación y regalos", boton: "Ver lo que tenemos", destacados: "Lo que más se lleva", cantidad: 4, categorias: 3, fondo: "#FFF8EC", texto: "#1F1A14", acento: "#1F7A4D", titulos: "Bricolage Grotesque", letra: "Inter" },
+  "lujo-sereno": { nombre: "Lujo sereno", para: "Piezas caras hechas con calma: piel, joyería, cerámica, perfumes", boton: "Ver la colección", destacados: "Lo más querido", cantidad: 4, categorias: 3, fondo: "#F5F1EA", texto: "#221E1A", acento: "#8A5A3B", titulos: "Cormorant Garamond", letra: "Jost", botonFondo: "#221E1A", botonTexto: "#FBF8F3", botonRadio: 0, botonMayus: true },
+  "vende-rapido": { nombre: "Vende rápido", para: "Ofertas y productos que se compran sin pensarlo mucho", boton: "Comprar ahora", destacados: "Lo más vendido", cantidad: 4, categorias: 3, fondo: "#FFFFFF", texto: "#111111", acento: "#C8370E", titulos: "Archivo", letra: "Archivo", botonFondo: "#C8370E", botonTexto: "#FFFFFF", botonRadio: 12, botonMayus: false },
+  "gran-catalogo": { nombre: "Gran catálogo", para: "Tiendas con muchos productos y muchas categorías", boton: "Ver todo el catálogo", destacados: "Novedades", cantidad: 8, categorias: 3, fondo: "#F7F7F5", texto: "#1B1F23", acento: "#0B5FCC", titulos: "Manrope", letra: "Manrope", botonFondo: "#0B5FCC", botonTexto: "#FFFFFF", botonRadio: 8, botonMayus: false },
+  "moda-editorial": { nombre: "Moda editorial", para: "Ropa y complementos, con fotos que mandan", boton: "Descubrir la colección", destacados: "Recién llegado", cantidad: 4, categorias: 3, fondo: "#FFFFFF", texto: "#141414", acento: "#7A2E1F", titulos: "Instrument Serif", letra: "Inter Tight", botonFondo: "#141414", botonTexto: "#F4F1EC", botonRadio: 0, botonMayus: true },
+  "imagen-y-movimiento": { nombre: "Imagen y movimiento", para: "Marcas con mucha imagen: deporte, montaña, música", boton: "Ver la colección", destacados: "Lo nuevo", cantidad: 4, categorias: 3, fondo: "#0E0F0F", texto: "#F2F1EC", acento: "#D9F24B", titulos: "Anton", letra: "Inter", botonFondo: "#D9F24B", botonTexto: "#0E0F0F", botonRadio: 0, botonMayus: true },
+  belleza: { nombre: "Belleza", para: "Cosmética, cuidado personal y bienestar", boton: "Descubrir", destacados: "Los favoritos", cantidad: 4, categorias: 3, fondo: "#FBF6F1", texto: "#2B2420", acento: "#9C4A55", titulos: "DM Serif Display", letra: "DM Sans", botonFondo: "#2B2420", botonTexto: "#FFFFFF", botonRadio: 64, botonMayus: false },
+  tecnologia: { nombre: "Tecnología", para: "Electrónica y aparatos con datos técnicos", boton: "Ver los productos", destacados: "Destacados", cantidad: 4, categorias: 3, fondo: "#F5F6F8", texto: "#0D1117", acento: "#2952CC", titulos: "Space Grotesk", letra: "Inter", botonFondo: "#0D1117", botonTexto: "#FFFFFF", botonRadio: 10, botonMayus: false },
+  "alegre-y-de-barrio": { nombre: "Alegre y de barrio", para: "Tiendas de barrio, alimentación y regalos", boton: "Ver lo que tenemos", destacados: "Lo que más se lleva", cantidad: 4, categorias: 3, fondo: "#FFF8EC", texto: "#1F1A14", acento: "#1F7A4D", titulos: "Bricolage Grotesque", letra: "Inter", botonFondo: "#1F7A4D", botonTexto: "#FFFFFF", botonRadio: 64, botonMayus: false },
 } as const;
 export type ClaveDePlantilla = keyof typeof PLANTILLAS;
 export const PLANTILLA_DE_PARTIDA: ClaveDePlantilla = "lujo-sereno";
@@ -35,7 +35,11 @@ function limpiar(a: AjustesDeTema): AjustesDeTema {
   const letras = a.letras ? { titulos: a.letras.titulos ?? undefined, texto: a.letras.texto ?? undefined } : undefined;
   // En las secciones, un texto en blanco tampoco se guarda: la sección pone el suyo (o no lo enseña).
   const inicio = a.inicio?.map((x) => ({ ...x, props: Object.fromEntries(Object.entries(x.props).map(([k, v]) => [k, typeof v === "string" ? vacio(v) : v ?? undefined])) })) as SeccionDeInicio[] | undefined;
+  const b = a.botones ?? {};
+  const botones = { forma: b.forma ?? undefined, estilo: b.estilo ?? undefined, grosor: b.grosor ?? undefined, fondo: b.fondo?.toUpperCase() ?? undefined, texto: b.texto?.toUpperCase() ?? undefined,
+    borde: b.borde?.toUpperCase() ?? undefined, mayusculas: b.mayusculas ?? undefined };
   const r: AjustesDeTema = { acento: a.acento ? a.acento.toUpperCase() : undefined, logo: a.logo ?? undefined, intro: vacio(a.intro), anuncio: a.anuncio,
+    botones: Object.values(botones).some((x) => x !== undefined) ? botones : undefined,
     portada: portada && Object.values(portada).some((x) => x !== undefined) ? JSON.parse(JSON.stringify(portada)) : undefined,
     inicio, colores: colores && (colores.fondo || colores.texto) ? colores : undefined, letras: letras && (letras.titulos || letras.texto) ? letras : undefined };
   return JSON.parse(JSON.stringify(r));
@@ -58,7 +62,8 @@ export class TemasServicio {
     return { data: Object.entries(PLANTILLAS).map(([key, p]) => ({ key, name: p.nombre, description: p.para,
       // La portada tal como la trae la plantilla, y sus colores y letras: de aquí parte el constructor visual.
       home: { boton: p.boton, destacados: p.destacados, cantidad: p.cantidad, categorias: p.categorias },
-      style: { fondo: p.fondo, texto: p.texto, acento: p.acento, titulos: p.titulos, letra: p.letra } })) };
+      style: { fondo: p.fondo, texto: p.texto, acento: p.acento, titulos: p.titulos, letra: p.letra,
+        boton: { fondo: p.botonFondo, texto: p.botonTexto, radio: p.botonRadio, mayusculas: p.botonMayus } } })) };
   }
 
   async lista(quien: Quien, tiendaId: string) {
@@ -97,9 +102,9 @@ export class TemasServicio {
   async cambiar(quien: Quien, tiendaId: string, id: string, datos: { name?: string; designTokens?: AjustesDeTema }) {
     return this.bd.con(contextoDe(quien), async (tx) => {
       await this.tiendas.abrir(tx, quien, tiendaId, true);
-      const t = await tx.theme.findFirst({ where: { id, storeId: tiendaId }, select: { id: true } });
+      const t = await tx.theme.findFirst({ where: { id, storeId: tiendaId }, select: { id: true, templateKey: true } });
       if (!t) throw noEncontrado("Ese tema");
-      const ajustes = datos.designTokens ? await this.comprobar(tx, tiendaId, datos.designTokens) : undefined;
+      const ajustes = datos.designTokens ? await this.comprobar(tx, tiendaId, t.templateKey, datos.designTokens) : undefined;
       const nuevo = await tx.theme.update({ where: { id }, data: { ...(datos.name ? { name: datos.name } : {}), ...(ajustes ? { designTokens: ajustes as object } : {}), updatedAt: new Date() }, select: TEMA });
       await anotar(tx, quien, "tema.cambiar", "tema", id, { apartados: Object.keys(datos) }, tiendaId);
       return ver(nuevo);
@@ -107,7 +112,7 @@ export class TemasServicio {
   }
 
   /** Limpia los ajustes y comprueba lo que no se puede comprobar solo con su forma: colores que se lean, fotos y categorías de esta tienda. */
-  private async comprobar(tx: Tx, tiendaId: string, datos: AjustesDeTema, prefijo = "designTokens."): Promise<AjustesDeTema> {
+  private async comprobar(tx: Tx, tiendaId: string, plantilla: string, datos: AjustesDeTema, prefijo = "designTokens."): Promise<AjustesDeTema> {
     const ajustes = limpiar(datos);
     const errores: { field: string; message: string }[] = [];
     if (ajustes.acento && contraste(ajustes.acento, "#FFFFFF") < 4.5) errores.push({ field: prefijo + "acento", message: "Ese color no se lee bien con letra blanca encima: elige uno más oscuro" });
@@ -115,6 +120,14 @@ export class TemasServicio {
     if (fondo && texto && contraste(fondo, texto) < 4.5) errores.push({ field: prefijo + "colores.texto", message: "El texto no se lee bien sobre ese fondo: elige colores más distintos" });
     if ((fondo && !texto) || (!fondo && texto)) errores.push({ field: `${prefijo}colores.${fondo ? "texto" : "fondo"}`, message: "Elige el color del fondo y el del texto juntos, para que siempre se lea" });
     if (ajustes.acento && fondo && contraste(ajustes.acento, fondo) < 4.5) errores.push({ field: prefijo + "acento", message: "Ese color no se lee bien sobre el fondo elegido" });
+    // Los botones: su color y el de su letra van juntos y tienen que leerse; y con solo borde, el botón tiene que distinguirse del fondo.
+    const b = ajustes.botones, p = PLANTILLAS[plantilla as ClaveDePlantilla] ?? PLANTILLAS[PLANTILLA_DE_PARTIDA];
+    if (b) {
+      if ((b.fondo && !b.texto) || (!b.fondo && b.texto)) errores.push({ field: `${prefijo}botones.${b.fondo ? "texto" : "fondo"}`, message: "Elige el color del botón y el de su letra juntos, para que siempre se lea" });
+      else if (b.fondo && b.texto && contraste(b.fondo, b.texto) < 4.5) errores.push({ field: prefijo + "botones.texto", message: "La letra no se lee bien sobre ese color de botón: elige colores más distintos" });
+      if (b.estilo === "borde" && contraste(b.fondo ?? p.botonFondo, fondo ?? p.fondo) < 4.5)
+        errores.push({ field: prefijo + "botones.estilo", message: "Con solo borde, el botón no se distingue bien del fondo de la tienda: cambia su color o déjalo relleno" });
+    }
     for (const { campo, id } of fotosDe(ajustes)) {
       const a = await tx.asset.findFirst({ where: { id, storeId: tiendaId, deletedAt: null }, select: { kind: true, uploadedAt: true } });
       if (!a || a.kind !== "image" || !a.uploadedAt) errores.push({ field: prefijo + campo, message: "Esa foto no existe en esta tienda o todavía no ha terminado de subir" });
@@ -133,8 +146,9 @@ export class TemasServicio {
   async guardarBorrador(quien: Quien, tiendaId: string, id: string, datos: AjustesDeTema) {
     return this.bd.con(contextoDe(quien), async (tx) => {
       await this.tiendas.abrir(tx, quien, tiendaId, true);
-      if (!(await tx.theme.findFirst({ where: { id, storeId: tiendaId }, select: { id: true } }))) throw noEncontrado("Ese tema");
-      const ajustes = await this.comprobar(tx, tiendaId, datos, "");
+      const tema = await tx.theme.findFirst({ where: { id, storeId: tiendaId }, select: { templateKey: true } });
+      if (!tema) throw noEncontrado("Ese tema");
+      const ajustes = await this.comprobar(tx, tiendaId, tema.templateKey, datos, "");
       const ahora = new Date();
       return ver(await tx.theme.update({ where: { id }, data: { draftTokens: ajustes as object, draftUpdatedAt: ahora, updatedAt: ahora }, select: TEMA }));
     });
@@ -149,7 +163,7 @@ export class TemasServicio {
       if (!t) throw noEncontrado("Ese tema");
       if (!t.draftTokens) throw choca("No hay cambios sin publicar");
       // Se vuelve a comprobar: entre guardar y publicar se puede haber borrado una foto o una categoría.
-      const ajustes = await this.comprobar(tx, tiendaId, t.draftTokens as AjustesDeTema, "");
+      const ajustes = await this.comprobar(tx, tiendaId, t.templateKey, t.draftTokens as AjustesDeTema, "");
       const nuevo = await tx.theme.update({ where: { id }, data: { designTokens: ajustes as object, draftTokens: Modelos.Prisma.DbNull, draftUpdatedAt: null, updatedAt: new Date() }, select: TEMA });
       await anotar(tx, quien, "tema.publicar", "tema", id, { plantilla: t.templateKey, secciones: ajustes.inicio?.length ?? null }, tiendaId);
       if (t.isActive) await anunciar(tx, quien, "theme.published", "theme", id, { template: t.templateKey }, tiendaId);

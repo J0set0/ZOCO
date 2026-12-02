@@ -66,10 +66,25 @@ test("la portada, los colores y las letras que la API dice de cada plantilla (de
       { boton: inicio[0].props.boton, destacados: inicio[3].props.titulo, cantidad: inicio[3].props.cantidad, categorias: inicio[2].props.cantidad }, `los textos de la portada de ${clave}`);
     assert.deepEqual({ fondo: dato("fondo"), texto: dato("texto"), acento: dato("acento"), titulos: dato("titulos"), letra: dato("letra") },
       { fondo: p.designTokens.colors.fondo, texto: p.designTokens.colors.texto, acento: p.designTokens.colors.acento, titulos: p.designTokens.fonts.headings, letra: p.designTokens.fonts.body }, `los colores y letras de ${clave}`);
+    // Los botones de la plantilla, como los pinta la tienda (base.css): su color es el del texto si no dice otro; su letra, la de las tarjetas; en mayúsculas si no dice que no.
+    const estilo = p.theme.estilo ?? {};
+    assert.deepEqual({ fondo: dato("botonFondo"), texto: dato("botonTexto"), radio: dato("botonRadio"), mayusculas: /botonMayus: true/.test(linea) },
+      { fondo: estilo["boton-fondo"] ?? p.designTokens.colors.texto, texto: estilo["boton-texto"] ?? p.designTokens.colors.superficie, radio: p.designTokens.radius?.boton ?? 0, mayusculas: (estilo["boton-mayus"] ?? "uppercase") === "uppercase" },
+      `los botones de ${clave}`);
   }
   // El panel parte de esa misma portada (apps/admin/componentes/aspecto.ts): los mismos nombres de sección.
   const panel = leer("../../admin/componentes/aspecto.ts");
   for (const id of ["portada", "presentacion", "categorias", "destacados", "promesa"]) assert.ok(panel.includes(`"${id}"`), `el panel conoce la sección «${id}»`);
+  // Los botones del constructor: lo que acepta la API es lo que sabe pintar la tienda, y el CSS usa las variables que la tienda pone.
+  const ajustesDeLaApi = leer("../../api/src/diseno/ajustes.ts"), pinta = leer("../lib/plantilla.ts"), css = leer("../app/base.css");
+  for (const forma of JSON.parse(ajustesDeLaApi.match(/FORMAS_DE_BOTON = (\[[^\]]+\])/)[1])) assert.match(pinta.match(/const ESQUINAS[^\n]+/)[0], new RegExp(`\\b${forma}: "`), `la tienda sabe pintar las esquinas «${forma}»`);
+  assert.deepEqual(JSON.parse(ajustesDeLaApi.match(/ESTILOS_DE_BOTON = (\[[^\]]+\])/)[1]), ["relleno", "borde"]);
+  for (const variable of ["--radio-boton", "--boton-borde", "--boton-fondo", "--boton-texto", "--boton-linea", "--boton-mayus", "--boton-contorno"]) {
+    assert.ok(pinta.includes(`v["${variable}"]`), `la tienda pone ${variable}`);
+    assert.ok(css.includes(`var(${variable}`), `el CSS usa ${variable}`);
+  }
+  assert.match(css, /\[data-botones=borde\] \.boton:not\(\.claro\):not\(:disabled\)/, "los botones apagados no cambian con «solo borde»");
+  assert.match(leer("../app/[tienda]/layout.tsx"), /data-botones=\{botonesConBorde\(/);
   const letrasDelPanel = JSON.parse(panel.match(/export const LETRAS = (\[[^\]]+\])/)[1]).sort();
   assert.deepEqual(letrasDelPanel, JSON.parse(leer("../../api/src/diseno/ajustes.ts").match(/export const LETRAS = (\[[^\]]+\])/)[1]).sort());
 });

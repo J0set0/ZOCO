@@ -34,6 +34,12 @@ export function PuenteDelConstructor({ panel }: { panel: string }) {
       const m = e.data as { zoco?: string; que?: string; id?: string | null; nombre?: string; ir?: boolean } | null;
       if (e.origin !== panel || !m || m.zoco !== "constructor") return;
       if (m.que === "refrescar") router.refresh();
+      // Se están cambiando los botones: si no hay ninguno a la vista, se baja hasta el primero para ver cómo quedan.
+      if (m.que === "boton") {
+        const botones = [...document.querySelectorAll<HTMLElement>("#contenido .boton")].filter((b) => b.getBoundingClientRect().height >= 2);
+        const seVe = (b: HTMLElement) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; };
+        if (botones.length && !botones.some(seVe)) botones[0]!.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
       if (m.que === "elegir") {
         elegida.current = typeof m.id === "string" ? { id: m.id, nombre: typeof m.nombre === "string" ? m.nombre.slice(0, 60) : "" } : null;
         remedir();

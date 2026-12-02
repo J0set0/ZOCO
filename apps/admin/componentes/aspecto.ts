@@ -7,8 +7,12 @@ export interface Plantilla {
   /** La portada tal como la trae la plantilla: de aquí parte el constructor si la tienda aún no ha montado la suya. */
   home: { boton: string; destacados: string; cantidad: number; categorias: number };
   /** Sus colores y letras, para enseñarlos cuando la tienda no ha elegido otros. */
-  style: { fondo: string; texto: string; acento: string; titulos: string; letra: string };
+  style: { fondo: string; texto: string; acento: string; titulos: string; letra: string; boton: { fondo: string; texto: string; radio: number; mayusculas: boolean } };
 }
+export type FormaDeBoton = "rectas" | "redondeadas" | "pildora";
+export type EstiloDeBoton = "relleno" | "borde";
+/** Los botones tal como los guarda la API: lo que falta es «como en la plantilla». */
+export interface BotonesGuardados { forma?: FormaDeBoton | null; estilo?: EstiloDeBoton | null; grosor?: 1 | 2 | 3 | null; fondo?: string | null; texto?: string | null; borde?: string | null; mayusculas?: boolean | null }
 export type Lado = "izquierda" | "derecha";
 export type Tipo = "heroe" | "intro" | "categorias" | "rejilla-productos" | "promesa" | "texto-y-foto" | "banner" | "preguntas";
 /** Una sección tal como la guarda la API. */
@@ -17,6 +21,7 @@ export interface Ajustes {
   acento?: string | null; logo?: string | null; intro?: string | null; anuncio?: boolean;
   portada?: { titular?: string | null; boton?: string | null; foto?: string | null };
   inicio?: SeccionGuardada[]; colores?: { fondo?: string | null; texto?: string | null }; letras?: { titulos?: string | null; texto?: string | null };
+  botones?: BotonesGuardados;
 }
 export interface Tema { id: string; name: string; templateKey: string; templateName: string; isActive: boolean; designTokens: Ajustes; draftTokens: Ajustes | null; draftUpdatedAt: string | null }
 export interface Temas { data: Tema[]; activeTemplate: string }
@@ -29,7 +34,22 @@ export interface Pregunta { pregunta: string; respuesta: string }
 /** Lo que se puede cambiar de una sección. Los textos vacíos son «lo que diga la plantilla» (o nada). */
 export interface Props { titular: string; boton: string; foto: string | null; lado: Lado; texto: string; cantidad: number; titulo: string; categoria: string; enlace: string; lista: Pregunta[] }
 export interface Seccion { id: string; tipo: Tipo; visible: boolean; props: Props }
-export interface Estado { anuncio: boolean; logo: string | null; acento: string; fondo: string; texto: string; titulos: string; letra: string; secciones: Seccion[] }
+/** Los botones en pantalla. Vacío (o 0 en el grosor) es «como en la plantilla». */
+export interface Botones { forma: FormaDeBoton | ""; estilo: EstiloDeBoton | ""; grosor: 0 | 1 | 2 | 3; fondo: string; texto: string; borde: string; mayusculas: "si" | "no" | "" }
+export const BOTONES_DE_PLANTILLA: Botones = { forma: "", estilo: "", grosor: 0, fondo: "", texto: "", borde: "", mayusculas: "" };
+export interface Estado { anuncio: boolean; logo: string | null; acento: string; fondo: string; texto: string; titulos: string; letra: string; botones: Botones; secciones: Seccion[] }
+
+/** Las esquinas que trae una plantilla, dichas como las tres formas que se pueden elegir. */
+export const formaDe = (p: Plantilla): FormaDeBoton => (p.style.boton.radio === 0 ? "rectas" : p.style.boton.radio >= 40 ? "pildora" : "redondeadas");
+function luminancia(hex: string): number {
+  const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+/** Cuánto se distinguen dos colores (de 1 a 21). Un texto se lee bien a partir de 4,5. */
+export function contraste(a: string, b: string): number { const [x, y] = [luminancia(a), luminancia(b)].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); }
+/** La letra que mejor se lee sobre un color de botón: la que se propone si se lee; si no, blanca o casi negra. */
+export const letraSobre = (fondo: string, propuesta: string): string =>
+  (/^#[0-9a-fA-F]{6}$/.test(propuesta) && contraste(fondo, propuesta) >= 4.5 ? propuesta.toUpperCase() : contraste(fondo, "#FFFFFF") >= contraste(fondo, "#111111") ? "#FFFFFF" : "#111111");
 
 export const TIPOS: Record<Tipo, { nombre: string; detalle: string; icono: string; unica: boolean }> = {
   heroe: { nombre: "Portada", detalle: "La foto grande con el titular y el botón.", icono: "foto", unica: true },
@@ -77,7 +97,9 @@ export function aEstado(a: Ajustes, p: Plantilla): Estado {
       { ...nueva("rejilla-productos", "destacados", p), props: { ...VACIAS, titulo: p.home.destacados, cantidad: p.home.cantidad } },
       nueva("promesa", "promesa", p),
     ];
-  return { anuncio: a.anuncio !== false, logo: a.logo ?? null, acento: a.acento ?? "", fondo: a.colores?.fondo ?? "", texto: a.colores?.texto ?? "", titulos: a.letras?.titulos ?? "", letra: a.letras?.texto ?? "", secciones };
+  const b = a.botones ?? {};
+  const botones: Botones = { forma: b.forma ?? "", estilo: b.estilo ?? "", grosor: b.grosor ?? 0, fondo: b.fondo ?? "", texto: b.texto ?? "", borde: b.borde ?? "", mayusculas: b.mayusculas === true ? "si" : b.mayusculas === false ? "no" : "" };
+  return { anuncio: a.anuncio !== false, logo: a.logo ?? null, acento: a.acento ?? "", fondo: a.colores?.fondo ?? "", texto: a.colores?.texto ?? "", titulos: a.letras?.titulos ?? "", letra: a.letras?.texto ?? "", botones, secciones };
 }
 
 const o = (v: string): string | null => v.trim() || null;
@@ -119,6 +141,8 @@ export function aGuardar(e: Estado): { cuerpo: Ajustes; enviadas: string[] } {
     acento: o(e.acento), logo: e.logo, anuncio: e.anuncio,
     inicio: completas.map((s) => ({ id: s.id, tipo: s.tipo, visible: s.visible, props: propsParaGuardar(s) })),
     colores: { fondo: o(e.fondo), texto: o(e.texto) }, letras: { titulos: o(e.titulos), texto: o(e.letra) },
+    botones: { forma: e.botones.forma || null, estilo: e.botones.estilo || null, grosor: e.botones.grosor || null, fondo: o(e.botones.fondo), texto: o(e.botones.texto), borde: o(e.botones.borde),
+      mayusculas: e.botones.mayusculas === "si" ? true : e.botones.mayusculas === "no" ? false : null },
   };
   return { cuerpo, enviadas: completas.map((s) => s.id) };
 }

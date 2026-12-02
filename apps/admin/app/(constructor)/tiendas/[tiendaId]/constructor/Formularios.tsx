@@ -1,7 +1,7 @@
 "use client";
 
 // Lo que se puede cambiar de cada sección de la portada, y la pestaña de colores y letras.
-import { falta, LETRAS, TOPE_DE_PREGUNTAS, type Estado, type Plantilla, type Props, type Seccion } from "../../../../../componentes/aspecto";
+import { BOTONES_DE_PLANTILLA, falta, formaDe, LETRAS, letraSobre, TOPE_DE_PREGUNTAS, type Botones, type Estado, type EstiloDeBoton, type FormaDeBoton, type Plantilla, type Props, type Seccion } from "../../../../../componentes/aspecto";
 import { Icono } from "../../../../../componentes/Icono";
 import { Alerta, Area, Campo, Seleccion } from "../../../../../componentes/piezas";
 import { BotonCampos, ColorCampo, FotoCampo, Segmento, type Destino } from "./Campos";
@@ -104,7 +104,9 @@ export function FormularioDeSeccion({ tiendaId, s, cambiar, errores, vacia, cate
 }
 
 /** La pestaña «Colores y letras»: el logo, el color de acento, el fondo y el texto, y las letras de títulos y texto. */
-export function Estilo({ tiendaId, estado: e, cambiar, plantilla: p, errores, puedeSubir }: { tiendaId: string; estado: Estado; cambiar: (cambio: Partial<Estado>) => void; plantilla: Plantilla; errores: Record<string, string>; puedeSubir: boolean }) {
+export function Estilo({ tiendaId, estado: e, cambiar, plantilla: p, errores, puedeSubir, alTocarBotones }: {
+  tiendaId: string; estado: Estado; cambiar: (cambio: Partial<Estado>) => void; plantilla: Plantilla; errores: Record<string, string>; puedeSubir: boolean; alTocarBotones: () => void;
+}) {
   const letras = (deLaPlantilla: string) => [{ valor: "", nombre: `La de la plantilla (${deLaPlantilla})` }, ...LETRAS.map((l) => ({ valor: l, nombre: l }))];
   return (
     <div className="cv-estilo">
@@ -119,7 +121,47 @@ export function Estilo({ tiendaId, estado: e, cambiar, plantilla: p, errores, pu
       {e.fondo || e.texto ? <p className="cv-volver"><button type="button" className="discreto" onClick={() => cambiar({ fondo: "", texto: "" })}>Volver al fondo y al texto de la plantilla</button></p> : null}
       <Seleccion id="cv-titulos" etiqueta="Letra de los títulos" value={e.titulos} onChange={(x) => cambiar({ titulos: x.target.value })} opciones={letras(p.style.titulos)} error={errores["letras.titulos"]} />
       <Seleccion id="cv-letra" etiqueta="Letra del texto" value={e.letra} onChange={(x) => cambiar({ letra: x.target.value })} opciones={letras(p.style.letra)} error={errores["letras.texto"]} />
+      <BotonesDeLaTienda estado={e} cambiar={cambiar} plantilla={p} errores={errores} alTocar={alTocarBotones} />
     </div>
+  );
+}
+
+const FORMAS: { valor: FormaDeBoton; nombre: string }[] = [{ valor: "rectas", nombre: "Rectas" }, { valor: "redondeadas", nombre: "Redondas" }, { valor: "pildora", nombre: "Píldora" }];
+const ESTILOS: { valor: EstiloDeBoton; nombre: string }[] = [{ valor: "relleno", nombre: "Relleno" }, { valor: "borde", nombre: "Solo borde" }];
+const GROSORES: { valor: 1 | 2 | 3; nombre: string }[] = [{ valor: 1, nombre: "Fino" }, { valor: 2, nombre: "Medio" }, { valor: 3, nombre: "Grueso" }];
+const MAYUSCULAS: { valor: "si" | "no"; nombre: string }[] = [{ valor: "si", nombre: "MAYÚSCULAS" }, { valor: "no", nombre: "Normal" }];
+
+/**
+ * Cómo son los botones de toda la tienda: sus esquinas, rellenos o solo con borde, el grosor y el color del borde, sus colores y
+ * su letra. En cada cosa sale marcado lo que trae la plantilla; elegir eso mismo es «como en la plantilla» y no guarda nada.
+ */
+function BotonesDeLaTienda({ estado: e, cambiar, plantilla: p, errores, alTocar }: { estado: Estado; cambiar: (cambio: Partial<Estado>) => void; plantilla: Plantilla; errores: Record<string, string>; alTocar: () => void }) {
+  // Al cambiar algo, la tienda de al lado baja hasta un botón si no hay ninguno a la vista (en el móvil, el de la portada queda debajo de la foto).
+  const b = e.botones, poner = (cambio: Partial<Botones>) => { cambiar({ botones: { ...b, ...cambio } }); alTocar(); };
+  const forma = formaDe(p), mayus = p.style.boton.mayusculas ? "si" : "no", conBorde = b.estilo === "borde";
+  const tocado = JSON.stringify(b) !== JSON.stringify(BOTONES_DE_PLANTILLA);
+  /** El color del botón y el de su letra se guardan juntos: al elegir el del botón, la letra se queda como estaba si se lee, y si no, blanca o casi negra. */
+  const color = (fondo: string) => poner(fondo ? { fondo, texto: letraSobre(fondo, b.texto || p.style.boton.texto) } : { fondo: "", texto: "" });
+  return (
+    <fieldset className="cv-grupo">
+      <legend>Botones</legend>
+      <p className="ayuda cv-grupo-ayuda">Valen para todos los botones de la tienda: la portada, «Añadir a la cesta» y la compra.</p>
+      <Segmento etiqueta="Esquinas" valor={b.forma || forma} opciones={FORMAS} alCambiar={(v) => poner({ forma: v === forma ? "" : v })} />
+      <Segmento etiqueta="Estilo" valor={b.estilo || "relleno"} opciones={ESTILOS} alCambiar={(v) => poner({ estilo: v === "relleno" ? "" : v })} />
+      {errores["botones.estilo"] ? <div className="err cv-err-grupo" role="alert">{errores["botones.estilo"]}</div> : null}
+      <Segmento etiqueta="Grosor del borde" valor={b.grosor || 1} opciones={GROSORES} alCambiar={(v) => poner({ grosor: v === 1 ? 0 : v })}
+        ayuda={conBorde || b.borde ? undefined : "Se nota con «Solo borde» o al elegir un color del borde."} />
+      <ColorCampo id="cv-boton-fondo" etiqueta="Color del botón" valor={b.fondo} dePlantilla={p.style.boton.fondo} quitar={false} alCambiar={color} error={errores["botones.fondo"]}
+        ayuda={conBorde ? "Con solo borde, es el color del borde y de la letra." : undefined} />
+      {conBorde ? null : (
+        <ColorCampo id="cv-boton-texto" etiqueta="Color de la letra del botón" valor={b.texto} dePlantilla={p.style.boton.texto} quitar={false} error={errores["botones.texto"]}
+          alCambiar={(texto) => poner(texto ? { texto, fondo: b.fondo || p.style.boton.fondo } : { fondo: "", texto: "" })} />
+      )}
+      <ColorCampo id="cv-boton-borde" etiqueta="Color del borde" valor={b.borde} dePlantilla={b.fondo || p.style.boton.fondo} alCambiar={(borde) => poner({ borde })} error={errores["botones.borde"]}
+        ayuda="Si no eliges ninguno, el borde lleva el color del botón." />
+      <Segmento etiqueta="Letra" valor={b.mayusculas || mayus} opciones={MAYUSCULAS} alCambiar={(v) => poner({ mayusculas: v === mayus ? "" : v })} />
+      {tocado ? <p className="cv-volver cv-volver-grupo"><button type="button" className="discreto" onClick={() => poner(BOTONES_DE_PLANTILLA)}>Volver a los botones de la plantilla</button></p> : null}
+    </fieldset>
   );
 }
 
