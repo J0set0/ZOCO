@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**312 direcciones**: 1 ya construida, 181 de la fase 1, 104 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**313 direcciones**: 1 ya construida, 181 de la fase 1, 105 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -336,6 +336,7 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | PATCH | `/stores/{storeId}/redirects/{redireccionId}` | Cambiar una redirección | `diseno.editar` | 2 |  |
 | DELETE | `/stores/{storeId}/redirects/{redireccionId}` | Borrar una redirección | `diseno.editar` | 2 |  |
 | POST | `/stores/{storeId}/preview-links` | Crear un enlace privado para ver la tienda sin publicarla | `diseno.editar` | 2 |  |
+| POST | `/stores/{storeId}/preview-links/builder` | La dirección con la que el constructor visual enseña la tienda dentro del panel, con los cambios sin publicar | `diseno.editar` | 2 |  |
 | DELETE | `/stores/{storeId}/preview-links` | Anular todos los enlaces de vista previa dados hasta ahora | `diseno.editar` | 2 |  |
 
 ## Tienda pública

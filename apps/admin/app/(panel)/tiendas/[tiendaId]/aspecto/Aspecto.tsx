@@ -1,27 +1,22 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useState } from "react";
+import type { Plantilla, Tema, Temas } from "../../../../../componentes/aspecto";
 import { Icono } from "../../../../../componentes/Icono";
 import { Hoja } from "../../../../../componentes/Interactivas";
-import { errorDe, pedir, textoDe } from "../../../../../componentes/pedir";
-import { Alerta, Campo, Pildora, Tarjeta } from "../../../../../componentes/piezas";
-import { Area } from "../../../../../componentes/campos";
-import { ACEPTA, subirArchivo } from "../../../../../componentes/subir";
+import { pedir, textoDe } from "../../../../../componentes/pedir";
+import { Alerta, Pildora, Tarjeta } from "../../../../../componentes/piezas";
 import type { Tienda } from "../../../../../componentes/tiendas";
 import { useAccion } from "../../../../../componentes/usarAccion";
 
-export interface Plantilla { key: string; name: string; description: string }
-export interface Ajustes { acento?: string; logo?: string; intro?: string; anuncio?: boolean; portada?: { titular?: string; boton?: string; foto?: string };
-  /** Lo hecho con el constructor visual: este formulario no lo toca, pero lo conserva al guardar. */
-  inicio?: unknown[]; colores?: Record<string, string>; letras?: Record<string, string> }
-export interface Tema { id: string; name: string; templateKey: string; templateName: string; isActive: boolean; designTokens: Ajustes }
-export interface Temas { data: Tema[]; activeTemplate: string }
+export type { Plantilla, Temas };
 
 /** Elegir con qué plantilla se ve la tienda. Cambiarla cambia lo que ve el público al momento, y se puede volver atrás. */
-export function Aspecto({ tienda: t, plantillas, temas, puedo, puedeSubir, urlTienda }: { tienda: Tienda; plantillas: Plantilla[]; temas: Temas; puedo: boolean; puedeSubir: boolean; urlTienda: string }) {
+export function Aspecto({ tienda: t, plantillas, temas, puedo, urlTienda }: { tienda: Tienda; plantillas: Plantilla[]; temas: Temas; puedo: boolean; urlTienda: string }) {
   const accion = useAccion();
   const [elegida, setElegida] = useState<Plantilla | null>(null);
   const actual = plantillas.find((p) => p.key === temas.activeTemplate);
+  const activo = temas.data.find((x) => x.isActive) ?? null;
   const cerrar = () => { setElegida(null); accion.limpiar(); };
 
   async function usar(p: Plantilla) {
@@ -65,7 +60,17 @@ export function Aspecto({ tienda: t, plantillas, temas, puedo, puedeSubir, urlTi
         {!puedo ? <p className="apagado mini" style={{ marginTop: "var(--e4)" }}>Cambiar el aspecto lo hace quien tiene permiso para editar el diseño.</p> : null}
       </Tarjeta>
 
-      <div className="bloque"><AjustesDelTema tienda={t} tema={temas.data.find((x) => x.isActive) ?? null} plantilla={actual} puedo={puedo && t.status !== "archived"} puedeSubir={puedeSubir} /></div>
+      {/* La portada, los colores y las letras se cambian en el constructor visual, viendo cómo queda. */}
+      <div className="bloque">
+        <Tarjeta titulo="Portada, colores y letras" accion={activo?.draftTokens ? <Pildora tono="aviso" punto>Hay cambios sin publicar</Pildora> : null}>
+          <p className="apagado" style={{ marginBottom: "var(--e4)" }}>
+            Con el constructor visual montas la portada sección a sección y cambias las fotos, los textos, el logo, los colores y las letras viendo cómo queda la tienda. Nada llega al público hasta que pulsas «Publicar».
+          </p>
+          {puedo && t.status !== "archived"
+            ? <a className="btn principal" href={`/tiendas/${t.id}/constructor`}><Icono n="pincel" />{activo?.draftTokens ? "Seguir con los cambios" : "Abrir el constructor"}</a>
+            : <p className="apagado mini">{t.status === "archived" ? "La tienda está archivada: recupérala para cambiar su aspecto." : "Lo abre quien tiene permiso para editar el diseño."}</p>}
+        </Tarjeta>
+      </div>
 
       <Hoja abierta={elegida !== null} alCerrar={cerrar} titulo={`¿Usar «${elegida?.name ?? ""}»?`}
         sub={t.status === "published" ? "El público verá la tienda con esta plantilla en cuanto la elijas. Los productos, precios y datos no cambian." : "La tienda se verá con esta plantilla cuando la publiques. Los productos, precios y datos no cambian."}>
@@ -76,101 +81,5 @@ export function Aspecto({ tienda: t, plantillas, temas, puedo, puedeSubir, urlTi
         </div>
       </Hoja>
     </>
-  );
-}
-
-/** Lo que cada tienda ajusta de su plantilla: logo, portada, presentación, color y aviso de envíos. Se guarda en el tema activo. */
-function AjustesDelTema({ tienda: t, tema, plantilla, puedo, puedeSubir }: { tienda: Tienda; tema: Tema | null; plantilla: Plantilla | undefined; puedo: boolean; puedeSubir: boolean }) {
-  const accion = useAccion();
-  const inicial = tema?.designTokens ?? {};
-  const [logo, setLogo] = useState(inicial.logo ?? null);
-  const [foto, setFoto] = useState(inicial.portada?.foto ?? null);
-  const [acento, setAcento] = useState(inicial.acento ?? "");
-  const [anuncio, setAnuncio] = useState(inicial.anuncio !== false);
-  const [subiendo, setSubiendo] = useState<"logo" | "foto" | null>(null);
-  const elegirLogo = useRef<HTMLInputElement>(null), elegirFoto = useRef<HTMLInputElement>(null);
-  const [fallo, setFallo] = useState("");
-  const verFoto = (id: string) => `/api/v1/stores/${t.id}/assets/${id}/content`;
-
-  async function subir(cual: "logo" | "foto", archivo: File | undefined) {
-    if (!archivo) return;
-    setFallo(""); setSubiendo(cual);
-    const r = await subirArchivo(t.id, archivo, "image");
-    setSubiendo(null);
-    if (!r.ok) { setFallo(textoDe(r.problema)); return; }
-    if (cual === "logo") setLogo(r.datos.id); else setFoto(r.datos.id);
-  }
-  function guardar(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget), o = (n: string) => String(f.get(n) ?? "").trim() || null;
-    // Las secciones, colores y letras del constructor visual se conservan tal cual.
-    const designTokens = { ...(inicial.inicio ? { inicio: inicial.inicio } : {}), ...(inicial.colores ? { colores: inicial.colores } : {}), ...(inicial.letras ? { letras: inicial.letras } : {}),
-      acento: acento || null, logo, intro: o("intro"), anuncio, portada: { titular: o("titular"), boton: o("boton"), foto } };
-    void accion.hacer(async () => {
-      // Sin tema activo (la tienda nunca ha elegido plantilla), se crea uno con la que se ve ahora.
-      let id = tema?.id;
-      if (!id) {
-        const nuevo = await pedir<Tema>("POST", `/stores/${t.id}/themes`, { templateKey: plantilla?.key ?? "lujo-sereno" });
-        if (!nuevo.ok) return nuevo;
-        const activo = await pedir<Tema>("POST", `/stores/${t.id}/themes/${nuevo.datos.id}/activate`);
-        if (!activo.ok) return activo;
-        id = nuevo.datos.id;
-      }
-      return pedir<Tema>("PATCH", `/stores/${t.id}/themes/${id}`, { designTokens });
-    }, "Aspecto guardado");
-  }
-  const general = accion.problema && !accion.problema.errors?.length ? textoDe(accion.problema) : "";
-
-  return (
-    <Tarjeta titulo={`Ajustes de «${plantilla?.name ?? "Lujo sereno"}»`}>
-      <form onSubmit={guardar} noValidate key={JSON.stringify(inicial)}>
-        <fieldset className="sin-marco" disabled={!puedo}>
-          {general ? <Alerta>{general}</Alerta> : null}
-          {fallo ? <Alerta>{fallo}</Alerta> : null}
-          <div className="par">
-            <div className="campo">
-              <span className="et">Logo</span>
-              <div className="ajuste-foto">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {logo ? <img src={verFoto(logo)} alt="Logo de la tienda" className="logo" /> : <span className="apagado mini">Sin logo: arriba sale el nombre de la tienda.</span>}
-                {puedo && puedeSubir ? <><input ref={elegirLogo} type="file" accept={ACEPTA.image} hidden aria-label="Subir logo" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void subir("logo", f); }} /><button type="button" className="btn mini" disabled={subiendo !== null} onClick={() => elegirLogo.current?.click()}><Icono n="subir" />{subiendo === "logo" ? "Subiendo…" : logo ? "Cambiar" : "Subir logo"}</button></> : null}
-                {puedo && logo ? <button type="button" className="discreto" onClick={() => setLogo(null)}>Quitar</button> : null}
-              </div>
-              {errorDe(accion.problema, "designTokens.logo") ? <p className="err">{errorDe(accion.problema, "designTokens.logo")}</p> : null}
-            </div>
-            <div className="campo">
-              <span className="et">Foto de portada</span>
-              <div className="ajuste-foto">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {foto ? <img src={verFoto(foto)} alt="Foto de portada" className="portada" /> : <span className="apagado mini">Sin foto propia: sale la de la pieza más cara que quede.</span>}
-                {puedo && puedeSubir ? <><input ref={elegirFoto} type="file" accept={ACEPTA.image} hidden aria-label="Subir foto" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void subir("foto", f); }} /><button type="button" className="btn mini" disabled={subiendo !== null} onClick={() => elegirFoto.current?.click()}><Icono n="subir" />{subiendo === "foto" ? "Subiendo…" : foto ? "Cambiar" : "Subir foto"}</button></> : null}
-                {puedo && foto ? <button type="button" className="discreto" onClick={() => setFoto(null)}>Quitar</button> : null}
-              </div>
-              {errorDe(accion.problema, "designTokens.portada.foto") ? <p className="err">{errorDe(accion.problema, "designTokens.portada.foto")}</p> : null}
-            </div>
-          </div>
-          <div className="par">
-            <Campo id="titular" etiqueta="Titular de la portada" defaultValue={inicial.portada?.titular ?? ""} error={errorDe(accion.problema, "designTokens.portada.titular")} maxLength={80} autoComplete="off"
-              placeholder="El título de la tienda" ayuda="Si lo dejas vacío, sale el título de la tienda para buscadores o su nombre." />
-            <Campo id="boton" etiqueta="Botón de la portada" defaultValue={inicial.portada?.boton ?? ""} error={errorDe(accion.problema, "designTokens.portada.boton")} maxLength={30} autoComplete="off"
-              placeholder="El de la plantilla" ayuda="Lleva a toda la colección." />
-          </div>
-          <Area id="intro" etiqueta="Presentación" defaultValue={inicial.intro ?? ""} error={errorDe(accion.problema, "designTokens.intro")} maxLength={300} rows={3}
-            placeholder="La descripción de la tienda para buscadores" ayuda="Una o dos frases bajo la portada. Si la dejas vacía, sale la descripción de la tienda para buscadores." />
-          <div className="campo">
-            <label className="et" htmlFor="acento">Color de acento</label>
-            <div className="ajuste-color">
-              <input id="acento-muestra" type="color" value={acento || "#8A5A3B"} onChange={(e) => setAcento(e.target.value.toUpperCase())} aria-label="Elegir el color" />
-              <input id="acento" value={acento} onChange={(e) => setAcento(e.target.value.trim())} placeholder="El de la plantilla" maxLength={7} autoComplete="off" spellCheck={false} aria-invalid={Boolean(errorDe(accion.problema, "designTokens.acento")) || undefined} />
-              {acento ? <button type="button" className="discreto" onClick={() => setAcento("")}>Quitar</button> : null}
-            </div>
-            <span className="ayuda">Para los precios, los avisos y lo que se toca. Tiene que leerse bien con letra blanca encima; si no, se queda el de la plantilla.</span>
-            {errorDe(accion.problema, "designTokens.acento") ? <p className="err">{errorDe(accion.problema, "designTokens.acento")}</p> : null}
-          </div>
-          <label className="casilla" style={{ marginBottom: "var(--e4)" }}><input type="checkbox" checked={anuncio} onChange={(e) => setAnuncio(e.target.checked)} /><span>Enseñar arriba desde cuánto es gratis el envío y en cuántos días llega</span></label>
-          {puedo ? <button type="submit" className="btn suave" disabled={accion.ocupado || subiendo !== null}>{accion.ocupado ? "Guardando…" : "Guardar el aspecto"}</button> : null}
-        </fieldset>
-      </form>
-    </Tarjeta>
   );
 }

@@ -51,6 +51,26 @@ test("con el enlace se ve la tienda sin publicar, sin guardarse en ninguna cach�
   assert.equal((await b.nav.post(d.T + "/preview-links")).status, 404);
 });
 
+test("el constructor visual tiene su propia dirección: vale unas horas, lleva la clave y se anula con las demás", async () => {
+  const r = await ok(a.nav.post(d.T + "/preview-links/builder"));
+  const m = /^http:\/\/localhost:3100\/([0-9a-f-]{36})\/constructor\/([^/]+)$/.exec(r.url);
+  assert.ok(m && m[1] === d.tienda, r.url);
+  assert.equal(r.origin, "http://localhost:3100");
+  const horas = (new Date(r.expiresAt) - Date.now()) / 3_600_000;
+  assert.ok(horas > 11.9 && horas <= 12, "vale doce horas: " + horas);
+  const visto = await anonimo.get(d.E, con(m[2]));
+  assert.equal(visto.status, 200);
+  assert.equal(visto.datos.preview, true);
+  // No se apunta en la actividad (no se le da a nadie), y solo la saca quien puede editar el diseño de esa tienda.
+  const antes = (await e.raiz.query("SELECT count(*)::int AS n FROM audit_logs WHERE action = 'tienda.vista_previa'")).rows[0].n;
+  await ok(a.nav.post(d.T + "/preview-links/builder"));
+  assert.equal((await e.raiz.query("SELECT count(*)::int AS n FROM audit_logs WHERE action = 'tienda.vista_previa'")).rows[0].n, antes);
+  assert.equal((await b.nav.post(d.T + "/preview-links/builder")).status, 404);
+  assert.equal((await anonimo.post(d.T + "/preview-links/builder")).status, 401);
+  await ok(a.nav.borrar(d.T + "/preview-links"));
+  assert.equal((await anonimo.get(d.E, con(m[2]))).status, 404, "anulada con las demás");
+});
+
 test("anular deja sin valor todos los enlaces dados; uno nuevo vale al momento; archivada no se ve", async () => {
   const vieja = claveDe((await ok(a.nav.post(d.T + "/preview-links"))).url);
   assert.equal((await anonimo.get(d.E, con(vieja))).status, 200);

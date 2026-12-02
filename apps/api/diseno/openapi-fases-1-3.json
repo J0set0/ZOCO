@@ -16636,6 +16636,78 @@
     ]
    }
   },
+  "/stores/{storeId}/preview-links/builder": {
+   "post": {
+    "operationId": "postStoresStoreidPreviewLinksBuilder",
+    "summary": "La dirección con la que el constructor visual enseña la tienda dentro del panel, con los cambios sin publicar",
+    "tags": [
+     "Diseño"
+    ],
+    "x-zoco-permiso": "diseno.editar",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
   "/storefront/{storeId}": {
    "get": {
     "operationId": "getStorefrontStoreid",

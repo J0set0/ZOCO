@@ -11,7 +11,7 @@ export ZOCO_PRUEBAS_REDIS_URL="${REDIS_BASE%/}/6"
 export ZOCO_BANDEJA_DE_PRUEBAS="$(mktemp -d)/correos.jsonl"
 
 if [ ! -f apps/api/dist/main.js ] || [ -n "$(find apps/api/src -type f -newer apps/api/dist/main.js -print -quit)" ]; then pnpm --filter ./apps/api compilar >/dev/null; fi
-if [ ! -f apps/tienda/.next/BUILD_ID ] || [ -n "$(find apps/tienda/app apps/tienda/componentes apps/tienda/lib apps/tienda/plantillas -type f -newer apps/tienda/.next/BUILD_ID -print -quit)" ]; then pnpm --filter ./apps/tienda compilar >/dev/null; fi
+if [ ! -f apps/tienda/.next/BUILD_ID ] || [ -n "$(find apps/tienda/app apps/tienda/componentes apps/tienda/lib apps/tienda/plantillas apps/tienda/proxy.ts -type f -newer apps/tienda/.next/BUILD_ID -print -quit)" ]; then pnpm --filter ./apps/tienda compilar >/dev/null; fi
 
 ZOCO_PRUEBAS_BD=zoco_recorrido_tienda node apps/api/pruebas/preparar.mjs
 redis-cli -u "$ZOCO_PRUEBAS_REDIS_URL" flushdb >/dev/null

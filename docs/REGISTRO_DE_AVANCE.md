@@ -14,6 +14,26 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 2.6 · 2 de diciembre de 2026 · Constructor visual
+
+**Qué funciona**
+
+- **Dónde está.** En la tienda › Aspecto, «Abrir el constructor». Ocupa toda la pantalla: a un lado lo que se cambia y al otro la tienda de verdad, tal como queda. En el móvil, la tienda arriba y el panel abajo (se puede recoger para ver más tienda).
+- **Secciones de la portada.** Se cambia el texto y la foto de cada una, se añaden (texto con foto, anuncio con foto, productos, preguntas frecuentes), se quitan, se ocultan con el ojo y se mueven: arrastrando o con «Subir» y «Bajar» en ordenador, con las flechas en el móvil. Tocar una sección en la tienda abre su formulario.
+- **Colores y letras.** El logo, el color de acento, el fondo y el texto (juntos, y solo si se leen bien) y la letra de títulos y de texto. Lo que no se toca se queda como en la plantilla.
+- **Borrador y publicar.** Cada cambio se guarda solo como borrador y se ve al momento en la tienda de al lado; el público no lo ve hasta «Publicar». «Descartar» vuelve a lo publicado. «Vista previa» abre la tienda en otra pestaña con los cambios sin publicar.
+- **Errores en su sitio.** Una sección sin terminar dice lo que le falta y no se guarda; un color que no se lee o una dirección mal escrita se dicen en su campo y no dejan publicar hasta corregirlos.
+- **El formulario antiguo de «Aspecto» desaparece**: todo eso está ahora en el constructor, y lo que la tienda tuviera puesto pasa a sus secciones sin que cambie nada a la vista.
+- **De paso:** un nombre de tienda muy largo (o un logo ancho) ya no se mete debajo del menú ni de los iconos en la cabecera de la tienda; y anular los enlaces de vista previa dos veces en el mismo segundo ya no deja vivo ninguno.
+
+**Seguridad.** La tienda solo se deja ver dentro de un marco por la dirección del constructor y solo desde el panel; esa dirección lleva una clave que vale 12 horas y se anula con los demás enlaces de vista previa. Dentro del constructor no se navega ni se compra.
+
+**Pruebas:** 338 de 338 superadas (3 nuevas). **Recorrido del panel:** 1.592 comprobaciones y 1.345 vistas, sin fallos, usando el constructor de punta a punta en los cinco anchos. **Recorrido de la tienda:** 350 comprobaciones y 349 vistas, sin fallos, en las ocho plantillas.
+
+**Revisión de diseño:** las medidas automáticas (desbordes, textos cortados, tamaños de lo que se toca, contraste) salen limpias en los cinco anchos. Además he repasado a ojo las capturas en móvil, tableta y ordenador, y he probado el constructor con la plantilla oscura y con la de muchos productos.
+
+**Lo que no se ha podido probar:** el constructor con el panel y las tiendas en sus direcciones de verdad con https (se ha probado con los dos en el mismo servidor, en puertos distintos).
+
 ## Entrega 2.10 · 1 de diciembre de 2026 · Packs de productos
 
 **Qué funciona**

@@ -10,5 +10,5 @@ export default async function PaginaDeAspecto({ params }: { params: Promise<{ ti
   const [plantillas, temas] = await Promise.all([leerDatos<{ data: Plantilla[] }>("/templates"), leerDatos<Temas>(`/stores/${datos.tienda.id}/themes`)]);
   // La dirección pública de las tiendas, para el enlace «Ver la tienda». Se lee al servir la página, no al compilar.
   const urlTienda = (process.env.ZOCO_URL_TIENDA ?? "http://localhost:3100").replace(/\/$/, "");
-  return <Aspecto tienda={datos.tienda} plantillas={plantillas?.data ?? []} temas={temas ?? { data: [], activeTemplate: "lujo-sereno" }} puedo={datos.disena} puedeSubir={datos.subeFotos} urlTienda={urlTienda} />;
+  return <Aspecto tienda={datos.tienda} plantillas={plantillas?.data ?? []} temas={temas ?? { data: [], activeTemplate: "lujo-sereno" }} puedo={datos.disena} urlTienda={urlTienda} />;
 }

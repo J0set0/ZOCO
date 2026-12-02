@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 import { Cabecera, Pie } from "../../componentes/Armazon";
-import { leerCategorias, leerCesta, leerTienda } from "../../lib/api";
+import { PuenteDelConstructor } from "../../componentes/cliente/PuenteDelConstructor";
+import { claveDelConstructor, leerCategorias, leerCesta, leerTienda } from "../../lib/api";
 import { baseDe } from "../../lib/base";
 import { plantillaDe, variables } from "../../lib/plantilla";
 
@@ -22,17 +23,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/** El origen del panel de ZOCO (https://panel.ejemplo.es), con el que habla la tienda cuando se ve dentro del constructor visual. */
+function origenDelPanel(): string | null {
+  try { const u = new URL(process.env.ZOCO_URL_PANEL ?? ""); return u.protocol === "https:" || u.protocol === "http:" ? u.origin : null; } catch { return null; }
+}
+
 export default async function LayoutDeTienda({ children, params }: Props & { children: ReactNode }) {
   const id = (await params).tienda;
   const t = await leerTienda(id);
   if (!t) notFound();
-  const [categorias, cesta] = await Promise.all([leerCategorias(t.id), leerCesta(t.id)]);
+  const [categorias, cesta, enConstructor] = await Promise.all([leerCategorias(t.id), leerCesta(t.id), claveDelConstructor(t.id)]);
+  // Dentro del constructor visual del panel: sin el aviso de vista previa (el panel ya lo dice) y con el puente para hablar con él.
+  const panel = enConstructor ? origenDelPanel() : null;
   const base = await baseDe(t.id), p = plantillaDe(t.theme?.template), v = variables(p, t.theme?.tokens?.acento ?? t.branding.accentColor ?? t.branding.primaryColor, { colores: t.theme?.tokens?.colores, letras: t.theme?.tokens?.letras });
   return (
-    <div className={`raiz p-${p.metadata.id}`} style={v as CSSProperties} lang={t.language}>
+    <div className={`raiz p-${p.metadata.id}${panel ? " en-constructor" : ""}`} style={v as CSSProperties} lang={t.language}>
       {/* El fondo de la página entera, también lo que asoma al estirar la pantalla del móvil. */}
       <style>{`html,body{background:${v["--fondo"]}}`}</style>
-      {t.preview ? <div className="vista-previa" role="status"><b>Vista previa</b> {t.published
+      {panel ? <PuenteDelConstructor panel={panel} /> : null}
+      {t.preview && !panel ? <div className="vista-previa" role="status"><b>Vista previa</b> {t.published
         ? (t.theme?.draft ? "Así se verá la tienda con los cambios sin publicar. El público todavía no los ve, y desde aquí no se puede comprar." : "No hay cambios sin publicar: así la ve el público. Desde aquí no se puede comprar.")
         : "Así se verá la tienda. Aún no está publicada: solo la ve quien tiene este enlace y no se puede comprar."}</div> : null}
       <Cabecera t={t} p={p} base={base} categorias={categorias} unidades={cesta?.itemCount ?? 0} />

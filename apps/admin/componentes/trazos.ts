@@ -49,4 +49,10 @@ export const TRAZOS = `<symbol id="i-salir" viewBox="0 0 24 24"><path d="M10 4H6
   <symbol id="i-usuarios" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0113 0"/><circle cx="18" cy="9" r="2.500"/><path d="M17 14.500a5 5 0 014.500 5"/></symbol>
   <symbol id="i-tarjeta" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></symbol>
   <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9.500 9.500h5v5h-5zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
-  <symbol id="i-segmento" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.500"/><path d="M2.500 19a5.500 5.500 0 0111 0M14.500 14.300a4.500 4.500 0 017 3.700"/></symbol>`;
+  <symbol id="i-segmento" viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.500"/><path d="M2.500 19a5.500 5.500 0 0111 0M14.500 14.300a4.500 4.500 0 017 3.700"/></symbol>
+  <symbol id="i-ojo" viewBox="0 0 24 24"><path d="M2.500 12s3.500-6.500 9.500-6.500S21.500 12 21.500 12s-3.500 6.500-9.500 6.500S2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-ojo-no" viewBox="0 0 24 24"><path d="M4 4l16 16M9.900 5.800A9.800 9.800 0 0112 5.500c6 0 9.500 6.500 9.500 6.500a17 17 0 01-3.100 3.900M6.200 7.600A16.500 16.500 0 002.500 12s3.500 6.500 9.500 6.500c1.500 0 2.900-.400 4.100-1M9.900 9.900a3 3 0 004.200 4.200"/></symbol>
+  <symbol id="i-arriba" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-abajo" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-agarre" viewBox="0 0 24 24"><path d="M9 6v.010M15 6v.010M9 12v.010M15 12v.010M9 18v.010M15 18v.010" stroke-width="2.600"/></symbol>
+  <symbol id="i-deshacer" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10.500a5.500 5.500 0 010 11H11"/></symbol>`;

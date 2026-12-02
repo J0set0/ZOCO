@@ -10,16 +10,20 @@ import { TiendasServicio } from "../tiendas/tiendas.servicio.js";
 import { fotosDe, type AjustesDeTema, type SeccionDeInicio } from "./ajustes.js";
 export { fotosDe, LETRAS, type AjustesDeTema, type SeccionDeInicio } from "./ajustes.js";
 
-/** Las plantillas que sabe pintar la aplicación de las tiendas. Cada una tiene su archivo en apps/tienda/plantillas. */
+/**
+ * Las plantillas que sabe pintar la aplicación de las tiendas. Cada una tiene su archivo en apps/tienda/plantillas; de él salen
+ * también (y una prueba de la tienda comprueba que coinciden) los textos de su portada y sus colores y letras, que el constructor
+ * visual necesita para empezar desde lo que ya se ve.
+ */
 export const PLANTILLAS = {
-  "lujo-sereno": { nombre: "Lujo sereno", para: "Piezas caras hechas con calma: piel, joyería, cerámica, perfumes" },
-  "vende-rapido": { nombre: "Vende rápido", para: "Ofertas y productos que se compran sin pensarlo mucho" },
-  "gran-catalogo": { nombre: "Gran catálogo", para: "Tiendas con muchos productos y muchas categorías" },
-  "moda-editorial": { nombre: "Moda editorial", para: "Ropa y complementos, con fotos que mandan" },
-  "imagen-y-movimiento": { nombre: "Imagen y movimiento", para: "Marcas con mucha imagen: deporte, montaña, música" },
-  belleza: { nombre: "Belleza", para: "Cosmética, cuidado personal y bienestar" },
-  tecnologia: { nombre: "Tecnología", para: "Electrónica y aparatos con datos técnicos" },
-  "alegre-y-de-barrio": { nombre: "Alegre y de barrio", para: "Tiendas de barrio, alimentación y regalos" },
+  "lujo-sereno": { nombre: "Lujo sereno", para: "Piezas caras hechas con calma: piel, joyería, cerámica, perfumes", boton: "Ver la colección", destacados: "Lo más querido", cantidad: 4, categorias: 3, fondo: "#F5F1EA", texto: "#221E1A", acento: "#8A5A3B", titulos: "Cormorant Garamond", letra: "Jost" },
+  "vende-rapido": { nombre: "Vende rápido", para: "Ofertas y productos que se compran sin pensarlo mucho", boton: "Comprar ahora", destacados: "Lo más vendido", cantidad: 4, categorias: 3, fondo: "#FFFFFF", texto: "#111111", acento: "#C8370E", titulos: "Archivo", letra: "Archivo" },
+  "gran-catalogo": { nombre: "Gran catálogo", para: "Tiendas con muchos productos y muchas categorías", boton: "Ver todo el catálogo", destacados: "Novedades", cantidad: 8, categorias: 3, fondo: "#F7F7F5", texto: "#1B1F23", acento: "#0B5FCC", titulos: "Manrope", letra: "Manrope" },
+  "moda-editorial": { nombre: "Moda editorial", para: "Ropa y complementos, con fotos que mandan", boton: "Descubrir la colección", destacados: "Recién llegado", cantidad: 4, categorias: 3, fondo: "#FFFFFF", texto: "#141414", acento: "#7A2E1F", titulos: "Instrument Serif", letra: "Inter Tight" },
+  "imagen-y-movimiento": { nombre: "Imagen y movimiento", para: "Marcas con mucha imagen: deporte, montaña, música", boton: "Ver la colección", destacados: "Lo nuevo", cantidad: 4, categorias: 3, fondo: "#0E0F0F", texto: "#F2F1EC", acento: "#D9F24B", titulos: "Anton", letra: "Inter" },
+  belleza: { nombre: "Belleza", para: "Cosmética, cuidado personal y bienestar", boton: "Descubrir", destacados: "Los favoritos", cantidad: 4, categorias: 3, fondo: "#FBF6F1", texto: "#2B2420", acento: "#9C4A55", titulos: "DM Serif Display", letra: "DM Sans" },
+  tecnologia: { nombre: "Tecnología", para: "Electrónica y aparatos con datos técnicos", boton: "Ver los productos", destacados: "Destacados", cantidad: 4, categorias: 3, fondo: "#F5F6F8", texto: "#0D1117", acento: "#2952CC", titulos: "Space Grotesk", letra: "Inter" },
+  "alegre-y-de-barrio": { nombre: "Alegre y de barrio", para: "Tiendas de barrio, alimentación y regalos", boton: "Ver lo que tenemos", destacados: "Lo que más se lleva", cantidad: 4, categorias: 3, fondo: "#FFF8EC", texto: "#1F1A14", acento: "#1F7A4D", titulos: "Bricolage Grotesque", letra: "Inter" },
 } as const;
 export type ClaveDePlantilla = keyof typeof PLANTILLAS;
 export const PLANTILLA_DE_PARTIDA: ClaveDePlantilla = "lujo-sereno";
@@ -50,7 +54,12 @@ export class TemasServicio {
   constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio) {}
 
   /** Las plantillas que se pueden elegir, en su orden. */
-  plantillas() { return { data: Object.entries(PLANTILLAS).map(([key, p]) => ({ key, name: p.nombre, description: p.para })) }; }
+  plantillas() {
+    return { data: Object.entries(PLANTILLAS).map(([key, p]) => ({ key, name: p.nombre, description: p.para,
+      // La portada tal como la trae la plantilla, y sus colores y letras: de aquí parte el constructor visual.
+      home: { boton: p.boton, destacados: p.destacados, cantidad: p.cantidad, categorias: p.categorias },
+      style: { fondo: p.fondo, texto: p.texto, acento: p.acento, titulos: p.titulos, letra: p.letra } })) };
+  }
 
   async lista(quien: Quien, tiendaId: string) {
     return this.bd.con(contextoDe(quien), async (tx) => {

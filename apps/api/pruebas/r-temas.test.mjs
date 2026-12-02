@@ -33,6 +33,10 @@ test("se pueden elegir ocho plantillas; una tienda sin temas se ve con la de par
   assert.equal(r.status, 200, r.texto);
   assert.deepEqual(r.datos.data.map((p) => p.key), ["lujo-sereno", "vende-rapido", "gran-catalogo", "moda-editorial", "imagen-y-movimiento", "belleza", "tecnologia", "alegre-y-de-barrio"]);
   assert.ok(r.datos.data.every((p) => p.name && p.description));
+  // Cada plantilla dice cómo es su portada y sus colores y letras: de ahí parte el constructor visual.
+  assert.deepEqual(r.datos.data[0].home, { boton: "Ver la colección", destacados: "Lo más querido", cantidad: 4, categorias: 3 });
+  assert.deepEqual(r.datos.data[0].style, { fondo: "#F5F1EA", texto: "#221E1A", acento: "#8A5A3B", titulos: "Cormorant Garamond", letra: "Jost" });
+  assert.ok(r.datos.data.every((p) => p.home.boton && p.home.destacados && /^#[0-9A-F]{6}$/.test(p.style.fondo) && p.style.titulos && p.style.letra));
   assert.equal((await anonimo.get("/templates")).status, 401, "sin entrar no se ven");
   assert.deepEqual((await a.nav.get(d.T + "/themes")).datos, { data: [], activeTemplate: "lujo-sereno" });
   assert.deepEqual((await anonimo.get(`/storefront/${d.tienda}`)).datos.theme, { template: "lujo-sereno", tokens: {}, images: { logo: null, hero: null, all: {} }, draft: false });

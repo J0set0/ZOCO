@@ -323,6 +323,20 @@ try {
     assert.match(general.html, /<fieldset[^>]*disabled/);
     for (const apartado of ["/impuestos", "/pagos", "/envios"]) assert.doesNotMatch(pantalla((await jose.get(`/tiendas/${id}${apartado}`)).html), /<button/, "quedan botones en " + apartado);
     assert.match((await jose.get("/tiendas")).html, /Archivadas \(1\)/);
+    // El constructor visual: se abre desde «Aspecto», ocupa toda la pantalla (sin el menú del panel) y solo para quien puede editar el diseño.
+    const aspecto = await jose.get(`/tiendas/${d.tienda}/aspecto`);
+    for (const t of ["Plantilla de la tienda", "Portada, colores y letras", `href="/tiendas/${d.tienda}/constructor"`, "Abrir el constructor"]) assert.ok(aspecto.html.includes(t), `falta «${t}» en Aspecto`);
+    const constructor = await jose.get(`/tiendas/${d.tienda}/constructor`);
+    assert.equal(constructor.status, 200);
+    for (const t of ["<title>Constructor visual · ZOCO</title>", "Añadir sección", "Colores y letras", "Aviso de envíos", "Portada", "Publicar"]) assert.ok(constructor.html.includes(t), `falta «${t}» en el constructor`);
+    assert.doesNotMatch(constructor.html, /class="lateral"/, "el constructor no lleva el menú del panel");
+    assert.equal((await jose.get("/tiendas/00000000-0000-4000-8000-000000000000/constructor")).status, 404);
+    assert.equal((await nadie.get(`/tiendas/${d.tienda}/constructor`)).destino, "/entrar", "sin entrar, el constructor no se ve");
+    assert.equal((await marta.get(`/tiendas/${d.tienda}/constructor`)).destino, `/tiendas/${d.tienda}/aspecto`, "quien solo lee no entra al constructor");
+    assert.doesNotMatch((await marta.get(`/tiendas/${d.tienda}/aspecto`)).html, /Abrir el constructor/);
+    // Una tienda archivada no ofrece el constructor, y si se va a su dirección devuelve a «Aspecto».
+    assert.doesNotMatch((await jose.get(`/tiendas/${id}/aspecto`)).html, /Abrir el constructor/);
+    assert.equal((await jose.get(`/tiendas/${id}/constructor`)).destino, `/tiendas/${id}/aspecto`);
     // Marta solo puede leer: ve las tiendas, pero ni crea ni encuentra con qué cambiar.
     const lista = await marta.get("/tiendas");
     assert.match(lista.html, /Bici Sur/);

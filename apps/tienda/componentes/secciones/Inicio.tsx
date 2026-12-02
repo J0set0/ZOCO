@@ -2,7 +2,7 @@
 import type { Categoria, Lista, Tienda } from "../../lib/api";
 import { leer, leerCategorias } from "../../lib/api";
 import { euros, plazo } from "../../lib/formato";
-import { enlace, numero, texto, type Plantilla, type Seccion } from "../../lib/plantilla";
+import { enlace, numero, pagina, texto, type Plantilla, type Seccion } from "../../lib/plantilla";
 import { Foto } from "../Foto";
 import { Icono } from "../Iconos";
 import { Tarjeta } from "../Tarjeta";
@@ -61,6 +61,9 @@ export async function Categorias({ s, c }: { s: Seccion; c: Contexto }) {
   );
 }
 
+/** Un texto de la portada tal como lo trae la plantilla, para lo que el constructor visual no deja cambiar (así no cambia al usarlo). */
+const deLaPlantilla = (c: Contexto, tipo: string, clave: string): string => texto(pagina(c.p, "inicio").sections.find((x) => x.type === tipo)?.props ?? {}, clave);
+
 export async function Rejilla({ s, c }: { s: Seccion; c: Contexto }) {
   // Lo agotado no se destaca: se piden de más y se enseñan los primeros que quedan.
   // Con una categoría elegida en el constructor, los de esa categoría; si no, los destacados de la tienda.
@@ -72,7 +75,7 @@ export async function Rejilla({ s, c }: { s: Seccion; c: Contexto }) {
   const columnas = numero(s.props, "columnas", cantidad % 3 === 0 && cantidad < 8 ? 3 : 4);
   return (
     <section className="contenedor seccion" aria-labelledby={`t-${s.id}`}>
-      <div className="titulo-sec"><h2 className="serif" id={`t-${s.id}`}>{titulo}</h2><a className="subrayado" href={`${c.base}/coleccion${categoria ? `/${categoria}` : ""}`}>{texto(s.props, "enlace", "Ver todo")}</a></div>
+      <div className="titulo-sec"><h2 className="serif" id={`t-${s.id}`}>{titulo}</h2><a className="subrayado" href={`${c.base}/coleccion${categoria ? `/${categoria}` : ""}`}>{texto(s.props, "enlace") || deLaPlantilla(c, "rejilla-productos", "enlace") || "Ver todo"}</a></div>
       <div className={`rejilla c${columnas}`}>{quedan.map((p) => <Tarjeta key={p.id} p={p} base={c.base} />)}</div>
     </section>
   );

@@ -54,3 +54,30 @@ test("todas las secciones que deja poner el constructor visual las sabe pintar l
   const servidas = [...bloque.matchAll(/(?:"([^"]+)"|([A-Za-z]+)): '/g)].map((m) => m[1] ?? m[2]).sort();
   assert.deepEqual(deLaApi, servidas);
 });
+
+test("la portada, los colores y las letras que la API dice de cada plantilla (de ahí parte el constructor visual) son los de su archivo", () => {
+  const api = leer("../../api/src/diseno/temas.servicio.ts");
+  for (const [clave, p] of plantillas) {
+    const linea = api.split("\n").find((l) => new RegExp(`^\\s+"?${clave}"?: \\{ nombre:`).test(l));
+    const dato = (campo) => { const m = new RegExp(`\\b${campo}: (?:"([^"]*)"|(\\d+))`).exec(linea); return m[1] ?? Number(m[2]); };
+    const inicio = p.pages.find((x) => x.id === "inicio").sections;
+    assert.deepEqual(inicio.map((x) => [x.id, x.type]), [["portada", "heroe"], ["presentacion", "intro"], ["categorias", "categorias"], ["destacados", "rejilla-productos"], ["promesa", "promesa"]], `la portada de ${clave}`);
+    assert.deepEqual({ boton: dato("boton"), destacados: dato("destacados"), cantidad: dato("cantidad"), categorias: dato("categorias") },
+      { boton: inicio[0].props.boton, destacados: inicio[3].props.titulo, cantidad: inicio[3].props.cantidad, categorias: inicio[2].props.cantidad }, `los textos de la portada de ${clave}`);
+    assert.deepEqual({ fondo: dato("fondo"), texto: dato("texto"), acento: dato("acento"), titulos: dato("titulos"), letra: dato("letra") },
+      { fondo: p.designTokens.colors.fondo, texto: p.designTokens.colors.texto, acento: p.designTokens.colors.acento, titulos: p.designTokens.fonts.headings, letra: p.designTokens.fonts.body }, `los colores y letras de ${clave}`);
+  }
+  // El panel parte de esa misma portada (apps/admin/componentes/aspecto.ts): los mismos nombres de sección.
+  const panel = leer("../../admin/componentes/aspecto.ts");
+  for (const id of ["portada", "presentacion", "categorias", "destacados", "promesa"]) assert.ok(panel.includes(`"${id}"`), `el panel conoce la sección «${id}»`);
+  const letrasDelPanel = JSON.parse(panel.match(/export const LETRAS = (\[[^\]]+\])/)[1]).sort();
+  assert.deepEqual(letrasDelPanel, JSON.parse(leer("../../api/src/diseno/ajustes.ts").match(/export const LETRAS = (\[[^\]]+\])/)[1]).sort());
+});
+
+test("solo el panel puede meter la tienda en un marco, y solo por la dirección del constructor visual", () => {
+  const proxy = leer("../proxy.ts"), config = leer("../next.config.mjs");
+  assert.ok(!/X-Frame-Options/.test(config), "quién enmarca se decide en cada petición, no al compilar");
+  assert.match(proxy, /frame-ancestors 'self' \$\{origen\}/);
+  assert.match(proxy, /frame-ancestors 'self'"\); r\.headers\.set\("X-Frame-Options", "SAMEORIGIN"\)/);
+  assert.match(proxy, /cabeceras\.delete\("x-zoco-constructor"\)/, "la cabecera del constructor no se acepta de fuera");
+});

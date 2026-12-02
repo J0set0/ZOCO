@@ -23,14 +23,15 @@ img{display:block;max-width:100%;height:auto}
 /* Aviso, cabecera y menú */
 .aviso{display:flex;justify-content:center;gap:28px;padding:10px 16px;background:var(--texto);color:var(--fondo);text-align:center}
 .aviso span+span{display:none}
-.cab{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;min-height:68px;border-bottom:1px solid var(--linea);position:relative}
+/* La columna del menú nunca se queda sin sitio: un nombre de tienda muy largo se corta con puntos suspensivos antes de meterse debajo. */
+.cab{display:grid;grid-template-columns:minmax(30px,1fr) auto 1fr;align-items:center;min-height:68px;border-bottom:1px solid var(--linea);position:relative}
 .cab .izq{display:flex;align-items:center;min-width:0}
 .cab nav.principal{display:none;gap:28px}
 .cab nav.principal a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;white-space:nowrap}
 .cab nav.principal a:hover{text-decoration:underline;text-underline-offset:6px}
 .marca{font-family:var(--titulos);font-size:var(--marca-letra,20px);font-weight:var(--marca-peso,600);letter-spacing:var(--marca-espaciado,.2em);text-transform:var(--marca-mayus,uppercase);padding:8px 0;text-align:center;max-width:58vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .marca.con-logo{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:6px 0}
-.marca.con-logo img{height:36px;width:auto;max-width:min(180px,50vw);object-fit:contain}
+.marca.con-logo img{height:36px;width:auto;max-width:min(180px,50vw,100%);object-fit:contain}
 .iconos{display:flex;justify-content:flex-end;gap:2px}
 .icono-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;background:none;border:0;cursor:pointer}
 .cuenta-cesta{position:absolute;top:4px;right:2px;min-width:18px;height:18px;border-radius:9px;background:var(--acento);color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 4px}
@@ -283,6 +284,8 @@ img{display:block;max-width:100%;height:auto}
 }
 @media (min-width:1100px){
   .cab nav.principal{display:flex}
+  /* Con el menú a la vista, el nombre de la tienda se queda con lo que dejan el menú y los iconos, y se corta antes de pisarlos. */
+  .cab{grid-template-columns:minmax(min-content,1fr) minmax(0,auto) minmax(min-content,1fr);column-gap:24px}
   .solo-movil{display:none}
   .marca{font-size:var(--marca-letra-grande,28px);letter-spacing:var(--marca-espaciado-grande,.28em);max-width:40vw}
   .rejilla.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -299,6 +302,12 @@ img{display:block;max-width:100%;height:auto}
 /* Vista previa de una tienda sin publicar: aviso propio de ZOCO, igual en todas las plantillas */
 .vista-previa{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;padding:10px 16px;background:#FFF1BF;color:#3B2F00;border-bottom:1px solid #E5D48A;font:400 14px/1.45 var(--letra);text-align:center}
 .vista-previa b{font-weight:600}
+/* Dentro del constructor visual del panel: cada sección se puede tocar para cambiarla, y la que se está cambiando va enmarcada. */
+.en-constructor #contenido > [data-id]{cursor:pointer}
+.en-constructor #contenido > [data-id]:hover{outline:2px dashed #5A48EA;outline-offset:-2px}
+.en-constructor a,.en-constructor button{cursor:pointer}
+.marca-constructor{position:absolute;z-index:2147483000;pointer-events:none;border:2px solid #5A48EA;border-radius:3px;box-sizing:border-box}
+.marca-constructor span{position:absolute;left:-2px;top:0;transform:translateY(-100%);max-width:min(280px,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#5A48EA;color:#fff;font:600 12px/1 system-ui,-apple-system,"Segoe UI",sans-serif;padding:6px 9px;border-radius:8px 8px 0 0}
 .aviso-vista{margin:0 0 24px;padding:12px 16px;border-radius:var(--radio-ctrl,8px);background:#FFF1BF;color:#3B2F00;border:1px solid #E5D48A;font:400 14px/1.5 var(--letra)}
 
 /* Cupón de descuento en la cesta */

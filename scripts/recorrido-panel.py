@@ -112,6 +112,11 @@ async def medir(pag, ancho, nombre, completa=True):
         fallos.append((ancho, nombre, sorted(set(encontrados))))
 
 
+async def _tema_publico(fuera, tienda):
+    """El aspecto de la tienda tal como lo ve el público ahora mismo."""
+    return (await (await fuera.request.get(f"{BASE}/api/v1/storefront/{tienda}")).json())["theme"]
+
+
 async def api(pag, metodo, ruta, cuerpo=None):
     """Pide algo a la API a través del panel, como lo haría la propia página (con su sesión y su sello). Solo para preparar datos."""
     return await pag.evaluate("""async ([m, r, c]) => {
@@ -1352,20 +1357,163 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.click(".hoja .btn.principal"); await aviso("La tienda ya se ve con «Lujo sereno»")
     temas = (await api(pag, "GET", f"/stores/{tienda}/themes"))["datos"]
     comprobar(len(temas["data"]) == 2 and temas["activeTemplate"] == "lujo-sereno", "Volver a la de antes deja los dos temas guardados y vuelve a estar en uso la primera", ancho)
-    # Ajustar el aspecto de la plantilla en uso: logo, titular, color de acento y aviso de envíos.
-    await pag.locator(".ajuste-foto").first.locator("input[type=file]").set_input_files(str(ARCHIVOS / "logo.png"))
-    await pag.wait_for_selector(".ajuste-foto img.logo")
-    await pag.fill("#titular", "Recambios para rodar más lejos")
-    await pag.fill("#acento", "#FFE14D"); await pag.click("text=Guardar el aspecto"); await pag.wait_for_selector(".campo .err")
-    comprobar("no se lee bien con letra blanca" in await pag.inner_text("main") and await pag.input_value("#titular") == "Recambios para rodar más lejos", "Un color que no se lee con letra blanca se rechaza en su campo, sin perder lo demás", ancho)
-    await medir(pag, ancho, "tienda-aspecto-error")
-    await pag.fill("#acento", "#1F5C4A"); await pag.locator("label.casilla", has_text="Enseñar arriba").click()
-    await pag.click("text=Guardar el aspecto"); await aviso("Aspecto guardado")
-    publica = (await (await fuera.request.get(f"{BASE}/api/v1/storefront/{tienda}")).json())["theme"]
-    comprobar(publica["tokens"].get("portada", {}).get("titular") == "Recambios para rodar más lejos" and publica["tokens"].get("acento") == "#1F5C4A" and publica["tokens"].get("anuncio") is False and publica["images"]["logo"] is not None,
-              "Lo ajustado lo ve el público: titular, color, sin aviso y con su logo", ancho)
-    await pag.reload(wait_until="networkidle")
-    comprobar(await pag.input_value("#titular") == "Recambios para rodar más lejos" and await pag.input_value("#acento") == "#1F5C4A" and await pag.locator(".ajuste-foto img.logo").count() == 1, "Lo guardado sigue ahí al volver", ancho)
+    # El constructor visual: la portada sección a sección, colores y letras, viendo la tienda al lado. Borrador, publicar y descartar.
+    estrecho = ancho < 900
+    publico = lambda: _tema_publico(fuera, tienda)
+    marco = pag.frame_locator(".cv-lienzo iframe")
+    async def situacion(*textos):
+        await pag.wait_for_timeout(150)
+        await pag.wait_for_function("() => { const t = document.querySelector('.cv-titulo .pildora')?.textContent ?? ''; return t !== '' && !t.startsWith('Guardando'); }", timeout=15000)
+        dice = await pag.inner_text(".cv-titulo .pildora")
+        return any(t in dice for t in textos)
+    borrador = lambda: situacion("Borrador: cambios sin publicar", "Sin publicar")
+    al_dia = lambda: situacion("Sin cambios pendientes", "Todo publicado")
+    por_corregir = lambda: situacion("Hay algo que corregir", "Algo que corregir")
+    async def a_la_lista():
+        if estrecho and await pag.locator(".cv-cab-sec").count(): await pag.click(".cv-cab-sec >> [aria-label='Volver a la lista de secciones']")
+    async def elegir(nombre):
+        await a_la_lista()
+        fila = pag.locator(".cv-fila", has=pag.locator(".cv-nombre", has_text=nombre)).first
+        if "elegida" not in (await fila.get_attribute("class") or ""): await fila.locator(".cv-nombre").click()
+        await pag.wait_for_selector(".cv-form")
+    async def nombres():
+        await a_la_lista()
+        return [" ".join(x.split()) for x in await pag.locator(".cv-lista .cv-nombre > span:not(.pildora)").all_inner_texts()]
+    async def mover(nombre, sentido):
+        await elegir(nombre)
+        await pag.click(f".cv-cab-sec >> [aria-label='{sentido} la sección']" if estrecho else f".cv-pie-sec >> text={sentido}")
+    orden_en_tienda = lambda: marco.locator("#contenido > [data-id]").evaluate_all("xs => xs.filter((x) => x.getBoundingClientRect().height > 2).map((x) => x.dataset.id)")
+
+    await pag.click("text=Abrir el constructor"); await pag.wait_for_url(re.compile(r"/constructor$"))
+    await marco.locator("h1").wait_for(timeout=30000); await pag.wait_for_selector(".cv-espera", state="detached")
+    comprobar((await nombres())[:3] == ["Aviso de envíos", "Portada", "Presentación"] and len(await nombres()) == 6 and await al_dia() and await pag.locator(".cv-acciones .btn.principal").is_disabled(),
+              "El constructor abre con la portada de la plantilla, sin nada que publicar", ancho)
+    await medir(pag, ancho, "constructor")
+    # La cabecera de la tienda aguanta un nombre larguísimo (o un logo ancho) sin que se meta debajo del menú ni de los iconos.
+    cabecera_bien = lambda: marco.locator(".cab").evaluate("""(cab) => { const r = (e) => e.getBoundingClientRect(), m = r(cab.querySelector('.marca'));
+      const otros = [...cab.querySelectorAll('.izq svg, .izq nav.principal a, .iconos a')].map(r).filter((x) => x.width > 0 && x.height > 0);
+      return otros.length > 0 && otros.every((x) => x.right <= m.left + 1 || x.left >= m.right - 1); }""")
+    comprobar(await cabecera_bien(), "En la tienda, el nombre no se monta sobre el menú ni sobre los iconos", ancho)
+
+    # Cambiar el titular: se guarda solo como borrador y la tienda de al lado lo enseña; el público, no.
+    await elegir("Portada")
+    await pag.fill(".cv-form input[id$='-titular']", "Recambios para rodar más lejos")
+    comprobar(await borrador(), "Un cambio se guarda solo y queda como borrador", ancho)
+    await marco.locator("h1", has_text="Recambios para rodar más lejos").wait_for(timeout=15000)
+    comprobar("inicio" not in (await publico())["tokens"], "El público no ve el borrador", ancho)
+    await pag.click(".cv-form .cv-seg >> text=Izquierda")
+    await marco.locator(".heroe.foto-izquierda").wait_for(timeout=15000)
+    comprobar(await marco.locator(".marca-constructor span").inner_text() == "Portada", "La sección que se cambia va enmarcada en la tienda, con su nombre", ancho)
+    await medir(pag, ancho, "constructor-portada")
+
+    # Añadir «Texto con foto»: sin terminar no se guarda; terminada, sale debajo de la que estaba elegida.
+    await a_la_lista()
+    await pag.click("text=Añadir sección"); await pag.wait_for_selector(".hoja .cv-tipos")
+    comprobar(await pag.locator(".hoja .cv-tipos li").count() == 4 and "Portada" not in await pag.inner_text(".hoja .cv-tipos"), "Se pueden añadir cuatro tipos; los que solo van una vez y ya están no se ofrecen", ancho)
+    await medir(pag, ancho, "constructor-hoja-anadir", completa=False)
+    await pag.click(".hoja .cv-tipos >> text=Texto con foto"); await pag.wait_for_selector(".cv-form .alerta.aviso")
+    comprobar("Sin terminar: falta el título y el texto" in await pag.inner_text(".cv-form"), "Una sección sin terminar dice lo que le falta", ancho)
+    await medir(pag, ancho, "constructor-sin-terminar")
+    await pag.fill(".cv-form input[id$='-titulo']", "Nuestro taller"); await pag.fill(".cv-form textarea[id$='-texto']", "Cosemos cada pieza a mano, sin prisas.\n\nVen a vernos cuando quieras.")
+    await marco.locator(".texto-y-foto h2", has_text="Nuestro taller").wait_for(timeout=15000)
+    # En ordenador se pone debajo de la que estaba elegida (la portada); en el móvil, donde no hay ninguna elegida al añadir, al final.
+    orden = await orden_en_tienda()
+    comprobar(orden[-1 if estrecho else 1] == "texto-y-foto-1", "Terminada, sale en la tienda: debajo de la portada en ordenador, al final en el móvil", ancho)
+    # El botón: texto y adónde lleva. Una dirección mal escrita se dice en su campo y no deja publicar.
+    await pag.fill(".cv-form input[id$='-boton']", "Conócenos"); await pag.wait_for_selector(".cv-form select[id$='-destino']")
+    await pag.select_option(".cv-form select[id$='-destino']", "otra"); await pag.wait_for_selector(".cv-form input[id$='-enlace']")
+    comprobar(await por_corregir() and "Tiene que empezar por https://" in await pag.inner_text(".cv-form") and await pag.locator(".cv-acciones .btn.principal").is_disabled(), "Una dirección a medias se rechaza en su campo y no deja publicar", ancho)
+    await medir(pag, ancho, "constructor-error")
+    await pag.fill(".cv-form input[id$='-enlace']", "https://ejemplo.es/taller")
+    comprobar(await borrador(), "Corregida, se guarda", ancho)
+    await pag.locator(".cv-form input[type=file]").set_input_files(str(ARCHIVOS / "maillot-frontal.jpg")); await pag.wait_for_selector(".cv-form .ajuste-foto img")
+    await marco.locator(".texto-y-foto.con-foto img").wait_for(timeout=15000)
+    # La foto todavía es de un borrador: se ve porque la página del constructor la pide con su clave.
+    cargada = await marco.locator(".texto-y-foto.con-foto img").evaluate("async (i) => { i.loading = 'eager'; for (let n = 0; n < 80 && !(i.complete && i.naturalWidth > 0); n++) await new Promise((r) => setTimeout(r, 100)); return i.naturalWidth > 0; }")
+    comprobar(cargada and await marco.locator(".texto-y-foto a.boton").get_attribute("href") == "https://ejemplo.es/taller", "La foto subida (se ve de verdad, aunque aún es de un borrador) y el botón salen en la tienda", ancho)
+
+    # Mover y ocultar.
+    if estrecho:
+        for _ in range(3): await mover("Nuestro taller", "Subir")
+    else:
+        await mover("Nuestro taller", "Bajar")
+    comprobar((await nombres())[1:4] == ["Portada", "Presentación", "Nuestro taller"], "Subir o bajar una sección la cambia de sitio en la lista", ancho)
+    await a_la_lista()
+    await pag.click("[aria-label='Ocultar «Presentación»']")
+    await borrador()
+    await marco.locator("#contenido > [data-id='presentacion']").wait_for(state="detached", timeout=15000)
+    comprobar((await orden_en_tienda())[:2] == ["portada", "texto-y-foto-1"], "En la tienda, la oculta no sale y el taller queda donde se ha puesto", ancho)
+    if not estrecho:
+        if await pag.locator(".cv-fila.elegida").count(): await pag.click(".cv-fila.elegida .cv-nombre")  # con el formulario recogido, la lista entera cabe a la vista
+        desde, hasta = await pag.locator(".cv-fila", has_text="Promesas").bounding_box(), await pag.locator(".cv-fila", has_text="Portada").first.bounding_box()
+        await pag.mouse.move(desde["x"] + 14, desde["y"] + 22); await pag.mouse.down()
+        await pag.mouse.move(desde["x"] + 30, desde["y"] + 10, steps=4); await pag.mouse.move(hasta["x"] + 100, hasta["y"] + 38, steps=10); await pag.wait_for_timeout(150)
+        await pag.mouse.move(hasta["x"] + 101, hasta["y"] + 38); await pag.wait_for_timeout(150)
+        await medir(pag, ancho, "constructor-arrastrando", completa=False)
+        await pag.mouse.up(); await pag.wait_for_timeout(200)
+        comprobar((await nombres())[1:3] == ["Portada", "Promesas"], "Arrastrar una sección la deja donde se suelta", ancho)
+        await mover("Promesas", "Bajar"); await mover("Promesas", "Bajar"); await mover("Promesas", "Bajar"); await mover("Promesas", "Bajar")
+    comprobar((await nombres())[-1] == "Promesas", "Promesas queda al final", ancho)
+
+    # Tocar una sección en la tienda la elige en el panel.
+    await a_la_lista()
+    await marco.locator("#contenido > [data-id='texto-y-foto-1'] h2").click()
+    await pag.wait_for_selector("#s-texto-y-foto-1-titulo")
+    comprobar(await pag.input_value("#s-texto-y-foto-1-titulo") == "Nuestro taller" and (estrecho or "Nuestro taller" in await pag.locator(".cv-fila.elegida .cv-nombre").inner_text()), "Tocar una sección en la tienda abre su formulario", ancho)
+    await elegir("Lo más querido")
+    await pag.select_option("#s-destacados-cantidad", "3")
+    comprobar(await borrador(), "Cuántos productos se enseñan también se guarda", ancho)
+
+    # Colores y letras.
+    await pag.click(".cv-pestanas >> text=Colores y letras"); await pag.wait_for_selector("#cv-acento")
+    await pag.fill("#cv-acento", "#FFE14D")
+    comprobar(await por_corregir() and "no se lee bien con letra blanca" in await pag.inner_text(".cv-estilo"), "Un color de acento que no se lee se rechaza en su campo", ancho)
+    await pag.fill("#cv-acento", "#1F5C4A"); await pag.select_option("#cv-titulos", "DM Serif Display")
+    await pag.locator(".cv-estilo input[type=file]").set_input_files(str(ARCHIVOS / "logo.png")); await pag.wait_for_selector(".cv-estilo .ajuste-foto img.logo")
+    comprobar(await borrador(), "El color, la letra y el logo se guardan", ancho)
+    await marco.locator(".raiz[style*='DM Serif Display']").wait_for(timeout=15000)
+    await marco.locator(".cab .marca.con-logo img").wait_for(timeout=15000)
+    comprobar(await cabecera_bien(), "Con el logo puesto, tampoco se monta sobre nada", ancho)
+    await medir(pag, ancho, "constructor-colores")
+
+    if not estrecho:
+        # «Vista previa» abre la tienda en otra pestaña, con los cambios sin publicar.
+        async with pag.expect_popup() as abierta:
+            await pag.click(".cv-previa")
+        otra = await abierta.value
+        await otra.wait_for_url(re.compile(r"/[0-9a-f-]{36}$"), timeout=20000); await otra.wait_for_load_state("networkidle")
+        origen = "/".join((await pag.locator(".cv-lienzo iframe").get_attribute("src")).split("/")[:3])
+        comprobar(otra.url.startswith(origen + "/") and "cambios sin publicar" in await otra.inner_text(".vista-previa") and await otra.locator(".texto-y-foto h2", has_text="Nuestro taller").count() == 1,
+                  "«Vista previa» abre la tienda en otra pestaña con los cambios sin publicar", ancho)
+        await otra.close()
+
+    # Publicar.
+    await pag.click(".cv-acciones .btn.principal"); await pag.wait_for_selector(".hoja")
+    comprobar("El público verá la tienda así en cuanto publiques" in await pag.inner_text(".hoja"), "Antes de publicar se dice qué pasa", ancho)
+    await medir(pag, ancho, "constructor-hoja-publicar", completa=False)
+    await pag.click(".hoja .btn.principal"); await pag.wait_for_selector(".hoja", state="detached")
+    p = await publico()
+    comprobar(await al_dia() and p["tokens"]["inicio"][0]["props"]["titular"] == "Recambios para rodar más lejos" and p["tokens"]["acento"] == "#1F5C4A" and p["tokens"]["letras"]["titulos"] == "DM Serif Display"
+              and p["images"]["logo"] is not None and [x["id"] for x in p["tokens"]["inicio"] if x["visible"]][-1] == "promesa", "Publicado, el público ve la portada nueva, el color, la letra y el logo", ancho)
+
+    # Descartar: un cambio más, y se vuelve a lo publicado.
+    await pag.click(".cv-pestanas >> text=Secciones"); await elegir("Portada")
+    await pag.fill(".cv-form input[id$='-titular']", "Esto no se va a publicar")
+    await borrador()
+    await pag.click("[aria-label='Descartar los cambios sin publicar']"); await pag.wait_for_selector(".hoja")
+    await medir(pag, ancho, "constructor-hoja-descartar", completa=False)
+    await pag.click(".hoja .btn.principal"); await pag.wait_for_selector(".hoja", state="detached")
+    await elegir("Portada")
+    comprobar(await al_dia() and await pag.input_value(".cv-form input[id$='-titular']") == "Recambios para rodar más lejos", "Descartar vuelve a lo publicado", ancho)
+    await pag.reload(wait_until="networkidle"); await marco.locator("h1", has_text="Recambios para rodar más lejos").wait_for(timeout=30000)
+    comprobar("Nuestro taller" in await nombres() and await al_dia(), "Al volver a entrar, todo sigue como se publicó", ancho)
+    if estrecho:
+        await pag.click(".cv-plegar"); await pag.wait_for_timeout(200)
+        comprobar(await pag.locator(".cv-cuerpo").is_hidden(), "En el móvil, el panel se recoge para ver más tienda", ancho)
+        await medir(pag, ancho, "constructor-recogido")
+        await pag.click(".cv-plegar")
+    await pag.click(".cv-salir"); await pag.wait_for_url(re.compile(r"/aspecto$"))
+    comprobar(await sale("Portada, colores y letras", "Abrir el constructor") and await pag.locator(".pildora", has_text="Hay cambios sin publicar").count() == 0, "Salir vuelve al aspecto de la tienda, sin cambios pendientes", ancho)
     await medir(pag, ancho, "tienda-aspecto-ajustado")
     # Páginas propias: crear «Sobre nosotros» con su modelo, escribirla, publicarla, cambiarla, volver a una versión y borrarla.
     await pag.goto(f"{BASE}/tiendas/{tienda}/paginas", wait_until="networkidle")

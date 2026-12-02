@@ -11,6 +11,24 @@ const propios = (): Set<string> => {
   return s;
 };
 const ES_UUID = /^\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/|$)/i;
+/** La dirección con la que el constructor visual del panel enseña una tienda dentro de su pantalla: lleva la clave de vista previa. */
+const DE_CONSTRUCTOR = /^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/constructor\/([0-9a-f]{32}\.[0-9a-z]{1,10}\.[0-9a-z]{1,10}\.[A-Za-z0-9_-]{43})\/?$/i;
+/** El origen del panel (https://panel.ejemplo.es), si está configurado y bien escrito. */
+const panel = (): string | null => { try { const u = new URL(process.env.ZOCO_URL_PANEL ?? ""); return u.protocol === "https:" || u.protocol === "http:" ? u.origin : null; } catch { return null; } };
+
+/**
+ * Quién puede meter esta página en un marco. Lo normal es que nadie de fuera (así nadie puede engañar a un cliente poniendo la tienda
+ * debajo de otra página). La única excepción es la dirección del constructor visual, que solo puede enmarcar el panel de ZOCO.
+ */
+function conMarco(r: NextResponse, deConstructor: boolean): NextResponse {
+  const origen = deConstructor ? panel() : null;
+  if (origen) r.headers.set("Content-Security-Policy", `frame-ancestors 'self' ${origen}`);
+  else { r.headers.set("Content-Security-Policy", "frame-ancestors 'self'"); r.headers.set("X-Frame-Options", "SAMEORIGIN"); }
+  // La dirección lleva la clave: no se guarda ni se le dice a nadie de fuera de dónde se viene. A la propia tienda sí (same-origin),
+  // porque así las fotos que pide esta página pueden enseñar de dónde vienen y verse aunque la tienda no esté publicada.
+  if (deConstructor) { r.headers.set("Cache-Control", "no-store"); r.headers.set("Referrer-Policy", "same-origin"); r.headers.set("X-Robots-Tag", "noindex, nofollow"); }
+  return r;
+}
 
 async function tiendaDe(host: string) {
   const ya = recuerdo.get(host);
@@ -29,23 +47,30 @@ async function tiendaDe(host: string) {
 export async function proxy(peticion: NextRequest) {
   const cabeceras = new Headers(peticion.headers);
   cabeceras.delete("x-zoco-tienda"); // solo la pone este paso: nadie de fuera puede fingirla
+  cabeceras.delete("x-zoco-constructor");
   const host = (peticion.headers.get("x-forwarded-host") ?? peticion.headers.get("host") ?? "").split(",")[0]!.trim().toLowerCase().replace(/:\d+$/, "");
-  if (!host || propios().has(host)) return NextResponse.next({ request: { headers: cabeceras } });
   const ruta = peticion.nextUrl.pathname;
+  if (!host || propios().has(host)) {
+    // El constructor visual solo entra por la dirección de ZOCO. Su clave se pasa a la página en una cabecera, porque dentro del
+    // marco del panel no se puede contar con las cookies. Que la clave valga lo decide la API, como con cualquier vista previa.
+    const c = DE_CONSTRUCTOR.exec(ruta);
+    if (c) cabeceras.set("x-zoco-constructor", `${c[1]!.toLowerCase()} ${c[2]!}`);
+    return conMarco(NextResponse.next({ request: { headers: cabeceras } }), Boolean(c));
+  }
   const t = await tiendaDe(host);
-  if (t === undefined) return new NextResponse("La tienda no responde. Inténtalo dentro de un momento.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "retry-after": "30" } });
-  if (!t) return new NextResponse("Esta tienda no existe", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+  if (t === undefined) return conMarco(new NextResponse("La tienda no responde. Inténtalo dentro de un momento.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "retry-after": "30" } }), false);
+  if (!t) return conMarco(new NextResponse("Esta tienda no existe", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } }), false);
   // Si hay un dominio principal y se entra por otro, se lleva al principal (mejor para los buscadores y para el candado).
   if (t.primary && t.primary !== host) {
     const destino = new URL(peticion.nextUrl.pathname + peticion.nextUrl.search, `https://${t.primary}`);
-    return NextResponse.redirect(destino, 308);
+    return conMarco(NextResponse.redirect(destino, 308), false);
   }
   cabeceras.set("x-zoco-tienda", t.storeId);
   // Lo que ya va con el número de una tienda o es de la propia aplicación (fotos, estáticos) no se toca.
-  if (ES_UUID.test(ruta) || ruta.startsWith("/api/") || ruta.startsWith("/_next/")) return NextResponse.next({ request: { headers: cabeceras } });
+  if (ES_UUID.test(ruta) || ruta.startsWith("/api/") || ruta.startsWith("/_next/")) return conMarco(NextResponse.next({ request: { headers: cabeceras } }), false);
   const dentro = peticion.nextUrl.clone();
   dentro.pathname = `/${t.storeId}${ruta === "/" ? "" : ruta}`;
-  return NextResponse.rewrite(dentro, { request: { headers: cabeceras } });
+  return conMarco(NextResponse.rewrite(dentro, { request: { headers: cabeceras } }), false);
 }
 
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };

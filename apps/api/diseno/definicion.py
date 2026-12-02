@@ -229,6 +229,7 @@ ruta("PUT", f"{T}/menus/{{menu}}", "Guardar un menú entero, con sus enlaces en 
 ruta("DELETE", f"{T}/menus/{{menu}}", "Quitar el menú propio: la tienda vuelve al de siempre", "diseno.editar", 2, G)
 fichero(f"{T}/redirects", "una redirección", "redirecciones", "tiendas.ver", "diseno.editar", 2, G, sin=("ver",))
 ruta("POST", f"{T}/preview-links", "Crear un enlace privado para ver la tienda sin publicarla", "diseno.editar", 2, G)
+ruta("POST", f"{T}/preview-links/builder", "La dirección con la que el constructor visual enseña la tienda dentro del panel, con los cambios sin publicar", "diseno.editar", 2, G)
 ruta("DELETE", f"{T}/preview-links", "Anular todos los enlaces de vista previa dados hasta ahora", "diseno.editar", 2, G)
 
 # ───────────────────────── Tienda pública ─────────────────────────

@@ -11,6 +11,10 @@
 - En el resumen del pago de la tienda ya no queda un hueco grande bajo el texto legal.
 - Constructor visual, por dentro: la portada de cada tienda se puede montar con secciones (portada, presentación, categorías, productos de una categoría, promesas, texto con foto, anuncio con foto y preguntas frecuentes), con colores de fondo y texto y letras propias. Se guarda como borrador, que se ve con el enlace de vista previa (también con la tienda publicada) y no el público, y se publica o se descarta. La pantalla para hacerlo llega cuando elijas una de las tres propuestas.
 - Migración 18: el borrador del tema.
+- Constructor visual, la pantalla: en la tienda › Aspecto, «Abrir el constructor». A un lado, las secciones de la portada (cambiar textos y fotos, añadir, quitar, ocultar, mover) y los colores, las letras y el logo; al otro, la tienda tal como queda, en ordenador o en móvil. Los cambios se guardan solos como borrador y «Publicar» los pone a la vista del público; «Descartar» vuelve a lo publicado.
+- El formulario de ajustes de «Aspecto» desaparece: todo eso se cambia ahora en el constructor.
+- La aplicación de las tiendas necesita saber la dirección del panel (`ZOCO_URL_PANEL`) para dejarse ver dentro del constructor. Sin ella, la tienda funciona igual pero el constructor no puede enseñarla.
+- Corregido: anular los enlaces de vista previa dos veces en el mismo segundo dejaba vivo un enlace dado entre las dos.
 - Packs de productos: en la ficha de un producto, «Convertir en pack» y elegir lo que lleva (y cuántas de cada cosa). El pack no tiene existencias propias: se vende mientras quede de lo que lleva, y al venderlo se aparta y sale lo que lleva. La tienda enseña «Lo que lleva» en su ficha y en el pedido; el panel, en el pedido y en la lista de productos.
 - Correo «Pago recibido»: cuando un pedido de la tienda queda cobrado, quien compró recibe un correo con lo que ha pagado y lo que viene ahora. Sale una sola vez.
 - Migración 20: cuándo se avisó del pago de cada pedido.

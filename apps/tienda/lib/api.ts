@@ -107,8 +107,16 @@ export const leerCategorias = (id: string) => leer<{ data: Categoria[] }>(`/stor
 export const COOKIE_DE_VISTA = "zoco_vista";
 export const CLAVE_DE_VISTA = /^[0-9a-f]{32}\.[0-9a-z]{1,10}\.[0-9a-z]{1,10}\.[A-Za-z0-9_-]{43}$/;
 export async function claveDeVista(tiendaId: string): Promise<string | null> {
+  // Dentro del constructor visual del panel la clave viene en la dirección (proxy.ts la pasa en esta cabecera, que nadie de fuera puede poner).
+  const deConstructor = await claveDelConstructor(tiendaId);
+  if (deConstructor) return deConstructor;
   const valor = (await cookies()).get(`${COOKIE_DE_VISTA}_${tiendaId.replaceAll("-", "")}`)?.value ?? null;
   return valor && CLAVE_DE_VISTA.test(valor) ? valor : null;
+}
+/** La clave con la que el constructor visual del panel está enseñando esta tienda, si esta petición es suya. */
+export async function claveDelConstructor(tiendaId: string): Promise<string | null> {
+  const [tienda, clave] = ((await headers()).get("x-zoco-constructor") ?? "").split(" ");
+  return tienda === tiendaId.toLowerCase() && clave && CLAVE_DE_VISTA.test(clave) ? clave : null;
 }
 
 // ───────────── «Mi cuenta» ─────────────
