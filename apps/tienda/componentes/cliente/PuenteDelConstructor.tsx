@@ -6,7 +6,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { PROBAR, type Prueba } from "./Movimiento";
 
+const ZONAS = ["botones", "fotos", "secciones", "cesta"];
 interface Marca { nombre: string; top: number; left: number; width: number; height: number }
 
 export function PuenteDelConstructor({ panel }: { panel: string }) {
@@ -31,9 +33,15 @@ export function PuenteDelConstructor({ panel }: { panel: string }) {
     const remedir = () => { if (!pendiente) pendiente = requestAnimationFrame(medir); };
 
     function alMensaje(e: MessageEvent) {
-      const m = e.data as { zoco?: string; que?: string; id?: string | null; nombre?: string; ir?: boolean } | null;
+      const m = e.data as { zoco?: string; que?: string; id?: string | null; nombre?: string; ir?: boolean; zona?: string; valor?: string } | null;
       if (e.origin !== panel || !m || m.zoco !== "constructor") return;
       if (m.que === "refrescar") router.refresh();
+      // Se ha elegido una animación: se pone ya (sin esperar a que se guarde) y se enseña una muestra de cómo queda.
+      if (m.que === "probar" && typeof m.zona === "string" && typeof m.valor === "string" && ZONAS.includes(m.zona) && /^[a-z-]{1,20}$/.test(m.valor)) {
+        const raiz = document.querySelector<HTMLElement>(".raiz");
+        if (raiz && m.zona !== "cesta") raiz.setAttribute(`data-anim-${m.zona}`, m.valor);
+        window.dispatchEvent(new CustomEvent(PROBAR, { detail: { zona: m.zona, valor: m.valor } satisfies Prueba }));
+      }
       // Se están cambiando los botones: si no hay ninguno a la vista, se baja hasta el primero para ver cómo quedan.
       if (m.que === "boton") {
         const botones = [...document.querySelectorAll<HTMLElement>("#contenido .boton")].filter((b) => b.getBoundingClientRect().height >= 2);

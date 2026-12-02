@@ -1465,7 +1465,7 @@ async def recorrido(nav, ancho, alto, primera):
     comprobar(await borrador(), "Cuántos productos se enseñan también se guarda", ancho)
 
     # Colores y letras.
-    await pag.click(".cv-pestanas >> text=Colores y letras"); await pag.wait_for_selector("#cv-acento")
+    await pag.click(".cv-pestanas >> text=Estilo"); await pag.wait_for_selector("#cv-acento")
     await pag.fill("#cv-acento", "#FFE14D")
     comprobar(await por_corregir() and "no se lee bien con letra blanca" in await pag.inner_text(".cv-estilo"), "Un color de acento que no se lee se rechaza en su campo", ancho)
     await pag.fill("#cv-acento", "#1F5C4A"); await pag.select_option("#cv-titulos", "DM Serif Display")
@@ -1485,7 +1485,7 @@ async def recorrido(nav, ancho, alto, primera):
             if condicion(await boton()): return True
             await pag.wait_for_timeout(250)
         return False
-    await pag.locator(".cv-grupo legend").scroll_into_view_if_needed()
+    await pag.locator(".cv-grupo legend", has_text="Botones").scroll_into_view_if_needed()
     await tocar_boton("Estilo", "Relleno")
     await pag.fill("#cv-boton-fondo", "#F2E9C8"); await pag.fill("#cv-boton-texto", "#FFFFFF")
     comprobar(await por_corregir() and "no se lee bien sobre ese color de botón" in await pag.inner_text(".cv-grupo"), "Una letra que no se lee sobre el botón se rechaza en su campo", ancho)
@@ -1499,6 +1499,20 @@ async def recorrido(nav, ancho, alto, primera):
     a_la_vista = await marco.locator("#contenido .boton").first.evaluate("(b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }")
     comprobar(a_la_vista, "Mientras se cambian los botones, en la tienda de al lado hay uno a la vista", ancho)
     await medir(pag, ancho, "constructor-botones")
+
+    # Las animaciones, zona por zona: se ponen al momento en la tienda de al lado, que enseña una muestra.
+    animaciones = pag.locator(".cv-grupo", has=pag.locator("legend", has_text="Animaciones"))
+    async def animar(zona, opcion):
+        b = animaciones.locator(f".cv-seg[aria-label='{zona}'] button", has_text=opcion); await b.scroll_into_view_if_needed(); await b.click()
+    await animaciones.locator("legend").scroll_into_view_if_needed()
+    await animar("Botones", "Crece"); await animar("Secciones al bajar", "Aparecen")
+    await pag.locator("#cv-anim-cesta").scroll_into_view_if_needed(); await pag.select_option("#cv-anim-cesta", "deslizante"); await pag.wait_for_timeout(700)
+    puesto = await marco.locator(".raiz").evaluate("(r) => [r.dataset.animBotones, r.dataset.animFotos, r.dataset.animSecciones].join()")
+    comprobar(puesto == "crecer,acercar,aparecer" and await marco.locator("dialog.cesta-lado").evaluate("(d) => d.open") and await borrador(), f"Las animaciones elegidas se ponen al momento y la cesta de al lado se abre de muestra: {puesto}", ancho)
+    await medir(pag, ancho, "constructor-animaciones")
+    await pag.wait_for_timeout(3300)
+    comprobar(not await marco.locator("dialog.cesta-lado").evaluate("(d) => d.open") and await marco.locator("#contenido > [data-id]:not(.visto)").evaluate_all("xs => xs.filter((x) => { const r = x.getBoundingClientRect(); return r.height > 2 && r.top < innerHeight * .8 && r.bottom > 0; }).length") == 0,
+              "La muestra de la cesta se cierra sola y ninguna sección a la vista se queda escondida", ancho)
 
     if not estrecho:
         # «Vista previa» abre la tienda en otra pestaña, con los cambios sin publicar.
@@ -1519,7 +1533,8 @@ async def recorrido(nav, ancho, alto, primera):
     p = await publico()
     comprobar(await al_dia() and p["tokens"]["inicio"][0]["props"]["titular"] == "Recambios para rodar más lejos" and p["tokens"]["acento"] == "#1F5C4A" and p["tokens"]["letras"]["titulos"] == "DM Serif Display"
               and p["images"]["logo"] is not None and [x["id"] for x in p["tokens"]["inicio"] if x["visible"]][-1] == "promesa"
-              and p["tokens"].get("botones") == {"forma": "pildora", "estilo": "borde", "grosor": 2, "fondo": "#1F5C4A", "texto": "#FFFFFF"}, "Publicado, el público ve la portada nueva, el color, la letra, el logo y los botones", ancho)
+              and p["tokens"].get("botones") == {"forma": "pildora", "estilo": "borde", "grosor": 2, "fondo": "#1F5C4A", "texto": "#FFFFFF"}
+              and p["tokens"].get("animaciones") == {"botones": "crecer", "secciones": "aparecer", "cesta": "deslizante"}, "Publicado, el público ve la portada nueva, el color, la letra, el logo, los botones y las animaciones", ancho)
 
     # Descartar: un cambio más, y se vuelve a lo publicado.
     await pag.click(".cv-pestanas >> text=Secciones"); await elegir("Portada")

@@ -328,7 +328,7 @@ try {
     for (const t of ["Plantilla de la tienda", "Portada, colores y letras", `href="/tiendas/${d.tienda}/constructor"`, "Abrir el constructor"]) assert.ok(aspecto.html.includes(t), `falta «${t}» en Aspecto`);
     const constructor = await jose.get(`/tiendas/${d.tienda}/constructor`);
     assert.equal(constructor.status, 200);
-    for (const t of ["<title>Constructor visual · ZOCO</title>", "Añadir sección", "Colores y letras", "Aviso de envíos", "Portada", "Publicar"]) assert.ok(constructor.html.includes(t), `falta «${t}» en el constructor`);
+    for (const t of ["<title>Constructor visual · ZOCO</title>", "Añadir sección", "Estilo", "Aviso de envíos", "Portada", "Publicar"]) assert.ok(constructor.html.includes(t), `falta «${t}» en el constructor`);
     assert.doesNotMatch(constructor.html, /class="lateral"/, "el constructor no lleva el menú del panel");
     assert.equal((await jose.get("/tiendas/00000000-0000-4000-8000-000000000000/constructor")).status, 404);
     assert.equal((await nadie.get(`/tiendas/${d.tienda}/constructor`)).destino, "/entrar", "sin entrar, el constructor no se ve");

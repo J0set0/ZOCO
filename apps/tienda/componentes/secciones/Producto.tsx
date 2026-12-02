@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Producto } from "../../lib/api";
 import { leer } from "../../lib/api";
 import { euros, plazo } from "../../lib/formato";
-import { numero, texto, type Seccion } from "../../lib/plantilla";
+import { animacionesDe, numero, texto, type Seccion } from "../../lib/plantilla";
 import { Comprar } from "../cliente/Comprar";
 import { Tarjeta } from "../Tarjeta";
 import type { Contexto } from "./Inicio";
@@ -23,7 +23,7 @@ export async function Ficha({ c, slug }: { s: Seccion; c: Contexto; slug: string
       <nav className="migas" aria-label="Estás en">
         <a href={c.base || "/"}>Inicio</a> / <a href={`${c.base}/coleccion`}>La colección</a> / {p.categories[0] ? <><a href={`${c.base}/coleccion/${p.categories[0].slug}`}>{p.categories[0].name}</a> / </> : null}<span aria-current="page">{p.title}</span>
       </nav>
-      <Comprar p={p} tiendaId={c.t.id} base={c.base} garantias={garantias} />
+      <Comprar p={p} tiendaId={c.t.id} base={c.base} garantias={garantias} confirma={["las-dos", "salto"].includes(animacionesDe(c.t.theme?.tokens?.animaciones).cesta)} />
     </div>
   );
 }

@@ -99,6 +99,21 @@ export function variables(p: Plantilla, acentoDeLaTienda: string | null, propios
 const HEX = /^#[0-9a-fA-F]{6}$/;
 type Botones = NonNullable<import("./api").AjustesDeTema["botones"]>;
 const ESQUINAS: Record<string, string> = { rectas: "0px", redondeadas: "10px", pildora: "999px" };
+/**
+ * Las animaciones que sabe hacer la tienda en cada zona (las mismas que acepta la API). La primera de cada lista es la de costumbre.
+ * Lo que la tienda haya elegido y no esté en la lista se queda en la de costumbre.
+ */
+export const ANIMACIONES = {
+  botones: ["ninguna", "elevar", "crecer", "brillo"],
+  fotos: ["acercar", "ninguna"],
+  secciones: ["ninguna", "aparecer", "subir"],
+  cesta: ["las-dos", "salto", "deslizante", "ninguna"],
+} as const;
+export type Animaciones = { [Z in keyof typeof ANIMACIONES]: (typeof ANIMACIONES)[Z][number] };
+export function animacionesDe(elegidas: import("./api").AjustesDeTema["animaciones"] | undefined): Animaciones {
+  const una = <Z extends keyof typeof ANIMACIONES>(zona: Z): Animaciones[Z] => ((ANIMACIONES[zona] as readonly string[]).includes(elegidas?.[zona] ?? "") ? elegidas![zona] : ANIMACIONES[zona][0]) as Animaciones[Z];
+  return { botones: una("botones"), fotos: una("fotos"), secciones: una("secciones"), cesta: una("cesta") };
+}
 /** Si los botones de la tienda van solo con borde (lo dice la raíz de la página, y el CSS hace el resto). */
 export const botonesConBorde = (botones: Botones | undefined): boolean => botones?.estilo === "borde";
 /** Un color entre dos: «cuanto» es la parte del segundo (0 es el primero tal cual). */

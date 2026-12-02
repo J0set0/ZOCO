@@ -135,7 +135,15 @@ async def recorrido(nav, tienda, ancho, alto):
     await pag.click(".valor:has-text('Negro')")
     await pag.click("form button.boton.ancho"); await pag.wait_for_selector(".resultado .bien")
     comprobar(await sale("Añadido a tu cesta.", "Ver la cesta") and await pag.locator(".cuenta-cesta").inner_text() == "1", "Añadir lo confirma y la cesta de la cabecera cuenta una pieza", ancho)
+    # Al añadir se abre la cesta desde un lado, con lo añadido y los botones para pagar o ver la cesta entera.
+    cesta_lado = pag.locator("dialog.cesta-lado"); await cesta_lado.locator(".cesta-lado-lineas li").first.wait_for(timeout=15000); await pag.wait_for_timeout(450)
+    caja = await cesta_lado.evaluate("(d) => { const r = d.getBoundingClientRect(); return [d.open, Math.round(innerWidth - r.right), Math.round(r.height - innerHeight), r.width <= 420.5 && r.width <= innerWidth * .93]; }")
+    dentro = await cesta_lado.inner_text()
+    comprobar(caja == [True, 0, 0, True] and all(x in dentro for x in ["Tu cesta", "Bolso Alba", "Color: Negro", "1 pieza", "Seguir comprando"]) and await cesta_lado.locator("a.boton").count() == 2,
+              f"Al añadir se abre la cesta desde un lado, con lo añadido y los botones de pagar y de ver la cesta: {caja}", ancho)
     await medir(pag, ancho, "producto-anadido")
+    await cesta_lado.locator("[aria-label='Cerrar la cesta']").click()
+    comprobar(not await cesta_lado.evaluate("(d) => d.open"), "La cesta de al lado se cierra con su botón", ancho)
     await pag.goto(f"{T}/producto/bolso-lienzo", wait_until="networkidle")
     comprobar(await pag.locator("form button.boton.ancho").is_disabled() and await sale("Agotado", "Antes:"), "Lo agotado no se puede añadir y enseña el precio anterior tachado", ancho)
     await medir(pag, ancho, "producto-agotado")

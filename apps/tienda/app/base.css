@@ -297,10 +297,63 @@ img{display:block;max-width:100%;height:auto}
   .linea{grid-template-columns:140px minmax(0,1fr)}
   .pago{grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr);gap:56px}
 }
+/* ───── Lo que se mueve. Cada tienda lo elige en el constructor, zona por zona, y la raíz de la página lo dice (data-anim-…).
+   Nada de esto se mueve para quien ha pedido menos movimiento en su aparato. «.demo» es la muestra que pide el constructor. ───── */
 @media (prefers-reduced-motion:no-preference){
+  /* Fotos de producto: se acercan un poco al pasar por encima. */
   .tarjeta .foto img{transition:transform .6s ease}
-  .tarjeta:hover .foto img{transform:scale(1.03)}
+  [data-anim-fotos=acercar] .tarjeta:hover .foto img,[data-anim-fotos=acercar] .tarjeta.demo .foto img{transform:scale(1.05)}
+
+  /* Botones: al pulsar se hunden un poco; al pasar por encima se elevan, crecen o les cruza un brillo. */
+  [data-anim-botones=elevar] .boton,[data-anim-botones=crecer] .boton,[data-anim-botones=brillo] .boton{transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease,color .18s ease,filter .18s ease}
+  [data-anim-botones=elevar] .boton:not(:disabled):not(.apagado-boton).demo{transform:translateY(-3px);box-shadow:0 10px 22px color-mix(in srgb,var(--texto) 22%,transparent)}
+  [data-anim-botones=crecer] .boton:not(:disabled):not(.apagado-boton).demo{transform:scale(1.05)}
+  [data-anim-botones=brillo] .boton{position:relative;overflow:hidden}
+  [data-anim-botones=brillo] .boton::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 32%,rgba(255,255,255,.42) 50%,transparent 68%);transform:translateX(-130%);pointer-events:none}
+  [data-anim-botones=brillo] .boton:not(:disabled):not(.apagado-boton).demo::after{transform:translateX(130%);transition:transform .7s ease}
+  @media (hover:hover){
+    [data-anim-botones=elevar] .boton:not(:disabled):not(.apagado-boton):hover{transform:translateY(-3px);box-shadow:0 10px 22px color-mix(in srgb,var(--texto) 22%,transparent)}
+    [data-anim-botones=crecer] .boton:not(:disabled):not(.apagado-boton):hover{transform:scale(1.05)}
+    [data-anim-botones=brillo] .boton:not(:disabled):not(.apagado-boton):hover::after{transform:translateX(130%);transition:transform .7s ease}
+  }
+  [data-anim-botones=elevar] .boton:not(:disabled):not(.apagado-boton):active,[data-anim-botones=crecer] .boton:not(:disabled):not(.apagado-boton):active,[data-anim-botones=brillo] .boton:not(:disabled):not(.apagado-boton):active{transform:scale(.97);box-shadow:none}
+
+  /* Secciones: aparecen (o suben) al llegar a ellas. Solo se esconden cuando la página ya está lista para enseñarlas (data-aparicion). */
+  [data-aparicion=lista][data-anim-secciones=aparecer] #contenido > [data-id],[data-aparicion=lista][data-anim-secciones=subir] #contenido > [data-id]{transition:opacity .7s ease,transform .7s ease}
+  [data-aparicion=lista][data-anim-secciones=aparecer] #contenido > [data-id]:not(.visto),[data-aparicion=lista][data-anim-secciones=subir] #contenido > [data-id]:not(.visto){opacity:0}
+  [data-aparicion=lista][data-anim-secciones=subir] #contenido > [data-id]:not(.visto){transform:translateY(32px)}
+
+  /* La cesta: su icono salta y el número late al añadir algo; el botón de añadir lo confirma; la cesta de al lado entra deslizándose. */
+  .cesta-icono.salta{animation:salto-de-cesta .7s ease}
+  .cesta-icono.salta .cuenta-cesta{animation:latido-de-cuenta .7s ease}
+  .boton.hecho .ico{animation:visto-de-boton .35s ease}
+  .cesta-lado[open]{animation:entra-la-cesta .3s cubic-bezier(.2,.8,.2,1)}
+  .cesta-lado[open]::backdrop{animation:entra-el-fondo .3s ease}
 }
+@keyframes salto-de-cesta{0%,100%{transform:none}25%{transform:translateY(-7px) rotate(-10deg)}50%{transform:translateY(0) rotate(7deg)}75%{transform:translateY(-3px) rotate(-3deg)}}
+@keyframes latido-de-cuenta{0%,100%{transform:none}40%{transform:scale(1.45)}}
+@keyframes visto-de-boton{from{transform:scale(.2);opacity:0}to{transform:none;opacity:1}}
+@keyframes entra-la-cesta{from{transform:translateX(100%)}to{transform:none}}
+@keyframes entra-el-fondo{from{opacity:0}to{opacity:1}}
+
+/* La cesta que se abre desde un lado al añadir algo. */
+.cesta-lado{position:fixed;inset:0 0 0 auto;margin:0;padding:0;border:0;width:min(420px,92vw);max-width:none;height:100dvh;max-height:none;background:var(--fondo);color:var(--texto);box-shadow:-12px 0 40px rgba(0,0,0,.18);overflow:hidden}
+.cesta-lado::backdrop{background:rgba(0,0,0,.45)}
+.cesta-lado-caja{display:flex;flex-direction:column;height:100%;min-height:0}
+.cesta-lado header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 12px 14px 22px;border-bottom:1px solid var(--linea)}
+.cesta-lado header h2{font-size:26px;line-height:1.1;margin:0}
+.cesta-lado-lineas{list-style:none;margin:0;padding:4px 22px;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.cesta-lado-lineas li{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:14px;align-items:start;padding:16px 0;border-bottom:1px solid var(--linea)}
+.cesta-lado-lineas li:last-child{border-bottom:0}
+.cesta-lado-lineas .que{display:grid;gap:2px;min-width:0;justify-items:start}
+.cesta-lado-lineas .nombre{display:inline-flex;align-items:center;min-height:44px;margin-top:-10px;font-family:var(--titulos);font-size:18px;line-height:1.25;overflow-wrap:anywhere}
+.cesta-lado .det{color:var(--apagado);font-size:13.5px;line-height:1.4}
+.cesta-lado-lineas .total{white-space:nowrap;padding-top:2px}
+.cesta-lado-pie{display:grid;gap:10px;padding:16px 22px 6px;border-top:1px solid var(--linea)}
+.cesta-lado-pie .suma{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0;font-size:17px}
+.cesta-lado-pie .det{margin:-4px 0 4px}
+.cesta-lado-vacia{flex:1 1 auto;display:grid;place-content:center;padding:32px 22px;text-align:center;color:var(--apagado)}
+.cesta-lado .seguir{align-self:center;min-height:44px;margin:4px 0 calc(8px + env(safe-area-inset-bottom,0px));padding:0 12px;background:none;border:0;cursor:pointer;font-size:14.5px}
 
 /* Vista previa de una tienda sin publicar: aviso propio de ZOCO, igual en todas las plantillas */
 .vista-previa{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;padding:10px 16px;background:#FFF1BF;color:#3B2F00;border-bottom:1px solid #E5D48A;font:400 14px/1.45 var(--letra);text-align:center}

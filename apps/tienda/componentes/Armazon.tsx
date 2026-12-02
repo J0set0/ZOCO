@@ -50,7 +50,7 @@ export function Cabecera({ t, p, base, categorias, unidades }: { t: Tienda; p: P
         <div className="iconos">
           <a className="icono-btn" href={`${base}/coleccion#buscar`} aria-label="Buscar"><Icono n="buscar" /></a>
           <a className="icono-btn" href={`${base}/cuenta`} aria-label="Mi cuenta"><Icono n="persona" /></a>
-          <a className="icono-btn" href={`${base}/cesta`} aria-label={unidades ? `Tu cesta, ${unidades === 1 ? "1 pieza" : `${unidades} piezas`}` : "Tu cesta, vacía"}>
+          <a className="icono-btn cesta-icono" href={`${base}/cesta`} aria-label={unidades ? `Tu cesta, ${unidades === 1 ? "1 pieza" : `${unidades} piezas`}` : "Tu cesta, vacía"}>
             <Icono n="cesta" />{unidades ? <span className="cuenta-cesta num" aria-hidden="true">{unidades > 99 ? "99+" : unidades}</span> : null}
           </a>
         </div>

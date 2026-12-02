@@ -25,7 +25,21 @@ export interface AjustesDeTema {
   letras?: { titulos?: string | null; texto?: string | null };
   /** Cómo son los botones, si no se quieren los de la plantilla: sus esquinas, rellenos o solo con borde, sus colores y su letra. */
   botones?: AjustesDeBotones;
+  /** Lo que se mueve en la tienda, zona por zona. Lo que no se dice va como de costumbre (ver ANIMACIONES). */
+  animaciones?: AjustesDeAnimaciones;
 }
+/**
+ * Las animaciones que se pueden elegir en cada zona. La primera de cada lista es la de costumbre (la que hay si no se elige otra):
+ * los botones no se mueven, las fotos de producto se acercan al pasar, las secciones no se animan, y al añadir a la cesta salta su
+ * icono y se abre la cesta desde un lado. La tienda las apaga todas a quien ha pedido menos movimiento en su aparato.
+ */
+export const ANIMACIONES = {
+  botones: ["ninguna", "elevar", "crecer", "brillo"],
+  fotos: ["acercar", "ninguna"],
+  secciones: ["ninguna", "aparecer", "subir"],
+  cesta: ["las-dos", "salto", "deslizante", "ninguna"],
+} as const;
+export type AjustesDeAnimaciones = { [Z in keyof typeof ANIMACIONES]?: (typeof ANIMACIONES)[Z][number] | null };
 export const FORMAS_DE_BOTON = ["rectas", "redondeadas", "pildora"] as const;
 export const ESTILOS_DE_BOTON = ["relleno", "borde"] as const;
 export interface AjustesDeBotones {

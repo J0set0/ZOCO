@@ -1,7 +1,7 @@
 "use client";
 
 // Lo que se puede cambiar de cada sección de la portada, y la pestaña de colores y letras.
-import { BOTONES_DE_PLANTILLA, falta, formaDe, LETRAS, letraSobre, TOPE_DE_PREGUNTAS, type Botones, type Estado, type EstiloDeBoton, type FormaDeBoton, type Plantilla, type Props, type Seccion } from "../../../../../componentes/aspecto";
+import { ANIMACIONES, ANIMACIONES_DE_COSTUMBRE, BOTONES_DE_PLANTILLA, falta, formaDe, type Zona, LETRAS, letraSobre, TOPE_DE_PREGUNTAS, type Botones, type Estado, type EstiloDeBoton, type FormaDeBoton, type Plantilla, type Props, type Seccion } from "../../../../../componentes/aspecto";
 import { Icono } from "../../../../../componentes/Icono";
 import { Alerta, Area, Campo, Seleccion } from "../../../../../componentes/piezas";
 import { BotonCampos, ColorCampo, FotoCampo, Segmento, type Destino } from "./Campos";
@@ -103,9 +103,10 @@ export function FormularioDeSeccion({ tiendaId, s, cambiar, errores, vacia, cate
   );
 }
 
-/** La pestaña «Colores y letras»: el logo, el color de acento, el fondo y el texto, y las letras de títulos y texto. */
-export function Estilo({ tiendaId, estado: e, cambiar, plantilla: p, errores, puedeSubir, alTocarBotones }: {
+/** La pestaña «Estilo»: el logo, los colores y las letras; cómo son los botones; y lo que se mueve en la tienda. */
+export function Estilo({ tiendaId, estado: e, cambiar, plantilla: p, errores, puedeSubir, alTocarBotones, alProbar }: {
   tiendaId: string; estado: Estado; cambiar: (cambio: Partial<Estado>) => void; plantilla: Plantilla; errores: Record<string, string>; puedeSubir: boolean; alTocarBotones: () => void;
+  alProbar: (zona: Zona, valor: string) => void;
 }) {
   const letras = (deLaPlantilla: string) => [{ valor: "", nombre: `La de la plantilla (${deLaPlantilla})` }, ...LETRAS.map((l) => ({ valor: l, nombre: l }))];
   return (
@@ -122,7 +123,30 @@ export function Estilo({ tiendaId, estado: e, cambiar, plantilla: p, errores, pu
       <Seleccion id="cv-titulos" etiqueta="Letra de los títulos" value={e.titulos} onChange={(x) => cambiar({ titulos: x.target.value })} opciones={letras(p.style.titulos)} error={errores["letras.titulos"]} />
       <Seleccion id="cv-letra" etiqueta="Letra del texto" value={e.letra} onChange={(x) => cambiar({ letra: x.target.value })} opciones={letras(p.style.letra)} error={errores["letras.texto"]} />
       <BotonesDeLaTienda estado={e} cambiar={cambiar} plantilla={p} errores={errores} alTocar={alTocarBotones} />
+      <AnimacionesDeLaTienda estado={e} cambiar={cambiar} alProbar={alProbar} />
     </div>
+  );
+}
+
+/**
+ * Lo que se mueve en la tienda, zona por zona. Al elegir algo, la tienda de al lado enseña una muestra al momento (un botón que se
+ * eleva, las secciones que vuelven a aparecer, la cesta que se abre). «Volver a lo de costumbre» lo deja como viene.
+ */
+function AnimacionesDeLaTienda({ estado: e, cambiar, alProbar }: { estado: Estado; cambiar: (cambio: Partial<Estado>) => void; alProbar: (zona: Zona, valor: string) => void }) {
+  const a = e.animaciones;
+  const poner = (zona: Zona, valor: string) => { cambiar({ animaciones: { ...a, [zona]: valor } }); alProbar(zona, valor); };
+  const tocado = (Object.keys(ANIMACIONES) as Zona[]).some((z) => a[z] !== ANIMACIONES_DE_COSTUMBRE[z]);
+  return (
+    <fieldset className="cv-grupo">
+      <legend>Animaciones</legend>
+      <p className="ayuda cv-grupo-ayuda">Lo que se mueve en la tienda. Al elegir, la tienda de al lado te enseña una muestra. Quien tiene pedido «menos movimiento» en su móvil u ordenador no las ve.</p>
+      <Segmento etiqueta="Botones" valor={a.botones} opciones={[...ANIMACIONES.botones]} alCambiar={(v) => poner("botones", v)} ayuda="Al pasar el ratón por encima; al pulsar se hunden un poco." />
+      <Segmento etiqueta="Fotos de producto" valor={a.fotos} opciones={[...ANIMACIONES.fotos]} alCambiar={(v) => poner("fotos", v)} ayuda="Al pasar el ratón por un producto de una lista." />
+      <Segmento etiqueta="Secciones al bajar" valor={a.secciones} opciones={[...ANIMACIONES.secciones]} alCambiar={(v) => poner("secciones", v)} ayuda="Cómo entra cada sección al llegar a ella." />
+      <Seleccion id="cv-anim-cesta" etiqueta="Al añadir a la cesta" value={a.cesta} onChange={(x) => poner("cesta", x.target.value)} opciones={[...ANIMACIONES.cesta]}
+        ayuda="La cesta se abre desde un lado con lo que se lleva y el botón de pagar." />
+      {tocado ? <p className="cv-volver cv-volver-grupo"><button type="button" className="discreto" onClick={() => cambiar({ animaciones: ANIMACIONES_DE_COSTUMBRE })}>Volver a las animaciones de costumbre</button></p> : null}
+    </fieldset>
   );
 }
 

@@ -307,14 +307,14 @@ export function Constructor({ tienda: t, plantilla, tema, categorias, destinos, 
         <div className="cv-cabecera">
           <div className="cv-seg cv-pestanas" role="tablist" aria-label="Qué cambiar">
             <button type="button" role="tab" aria-selected={pestana === "secciones"} onClick={() => { setPestana("secciones"); setPlegado(false); }}><Icono n="capas" />Secciones</button>
-            <button type="button" role="tab" aria-selected={pestana === "estilo"} onClick={() => { setPestana("estilo"); setPlegado(false); }}><Icono n="pincel" />Colores y letras</button>
+            <button type="button" role="tab" aria-selected={pestana === "estilo"} onClick={() => { setPestana("estilo"); setPlegado(false); }}><Icono n="pincel" />Estilo</button>
           </div>
           <button type="button" className="cv-icono cv-plegar" aria-expanded={!plegado} aria-label={plegado ? "Abrir el panel de cambios" : "Recoger el panel para ver más tienda"} onClick={() => setPlegado(!plegado)}><Icono n="chev" /></button>
         </div>
         <form className="cv-cuerpo" ref={formulario} onSubmit={(e) => e.preventDefault()} noValidate>
           {fallo ? <Alerta>{fallo} <button type="button" className="discreto" onClick={() => { intentado.current = ""; void guardar(); }}>Volver a intentarlo</button></Alerta> : null}
           {errores.inicio ? <Alerta>{errores.inicio}</Alerta> : null}
-          {pestana === "estilo" ? <Estilo tiendaId={t.id} estado={estado} cambiar={cambiar} plantilla={plantilla} errores={errores} puedeSubir={puedeSubir} alTocarBotones={() => decir({ que: "boton" })} /> : detalle ? (
+          {pestana === "estilo" ? <Estilo tiendaId={t.id} estado={estado} cambiar={cambiar} plantilla={plantilla} errores={errores} puedeSubir={puedeSubir} alTocarBotones={() => decir({ que: "boton" })} alProbar={(zona, valor) => decir({ que: "probar", zona, valor })} /> : detalle ? (
             elegida === "anuncio" ? (
               <div className="cv-form">
                 <div className="cv-cab-sec">

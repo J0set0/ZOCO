@@ -112,6 +112,22 @@ test("los botones: esquinas, relleno o solo borde, grosor, colores y mayúsculas
   assert.deepEqual(plantillas.find((x) => x.key === "belleza").style.boton, { fondo: "#2B2420", texto: "#FFFFFF", radio: 64, mayusculas: false });
 });
 
+test("las animaciones se eligen zona por zona; solo se guarda lo que se sale de lo de costumbre", async () => {
+  const B = `${d.T}/themes/${d.tema.id}/draft`;
+  let r = await a.nav.put(B, { animaciones: { botones: "girar", fotos: "explotar", secciones: 3, cesta: "volar", cabecera: "subir" } });
+  assert.equal(r.status, 422, r.texto);
+  assert.deepEqual(r.datos.errors.map((x) => x.field).sort(), ["animaciones", "animaciones.botones", "animaciones.cesta", "animaciones.fotos", "animaciones.secciones"]);
+  assert.equal(r.datos.errors.find((x) => x.field === "animaciones.botones").message, "Esa animación de los botones no existe");
+  // Todo lo que se puede elegir en cada zona se acepta.
+  for (const [zona, valores] of Object.entries({ botones: ["ninguna", "elevar", "crecer", "brillo"], fotos: ["acercar", "ninguna"], secciones: ["ninguna", "aparecer", "subir"], cesta: ["las-dos", "salto", "deslizante", "ninguna"] }))
+    for (const [n, valor] of valores.entries()) {
+      const guardado = (await ok(a.nav.put(B, { animaciones: { [zona]: valor } }))).draftTokens.animaciones;
+      assert.deepEqual(guardado, n === 0 ? undefined : { [zona]: valor }, `${zona}: ${valor} (la primera es la de costumbre y no se guarda)`);
+    }
+  const tema = await ok(a.nav.put(B, { animaciones: { botones: "elevar", fotos: "acercar", secciones: "subir", cesta: null } }));
+  assert.deepEqual(tema.draftTokens.animaciones, { botones: "elevar", secciones: "subir" });
+});
+
 test("guardar un borrador no cambia lo que ve el público; la vista previa sí lo enseña, con sus fotos", async () => {
   const antes = await publico();
   // Con un fondo oscuro, ningún color de acento se lee a la vez sobre el fondo y con letra blanca encima: se avisa.

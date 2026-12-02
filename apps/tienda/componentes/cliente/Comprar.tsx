@@ -1,16 +1,29 @@
 "use client";
 // La parte de la ficha que se toca: elegir talla o color, ver la foto y el precio de esa opción y añadirla a la cesta.
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
 import { anadirALaCesta, type EstadoDeAnadir } from "../../app/[tienda]/acciones";
 import type { Producto } from "../../lib/api";
 import { euros } from "../../lib/formato";
 import { Icono } from "../Iconos";
+import { ANADIDO } from "./Movimiento";
 
-export function Comprar({ p, tiendaId, base, garantias }: { p: Producto; tiendaId: string; base: string; garantias: string[] }) {
+export function Comprar({ p, tiendaId, base, garantias, confirma }: { p: Producto; tiendaId: string; base: string; garantias: string[]; confirma: boolean }) {
   const inicial = p.variants.find((v) => v.available && v.isDefault) ?? p.variants.find((v) => v.available) ?? p.variants[0]!;
   const [elegidas, setElegidas] = useState<Record<string, string>>(inicial.options);
   const [foto, setFoto] = useState(() => (inicial.imageId ? Math.max(0, p.images.findIndex((f) => f.id === inicial.imageId)) : 0));
   const [estado, anadir, ocupado] = useActionState(anadirALaCesta.bind(null, tiendaId), { ok: false, mensaje: "", vez: 0 } satisfies EstadoDeAnadir);
+
+  // Al añadir algo se avisa a quien anima la cesta (el salto del icono, la cesta de al lado) y, si la tienda lo quiere, el propio
+  // botón lo confirma un momento con un visto.
+  const [recien, setRecien] = useState(false);
+  useEffect(() => {
+    if (!estado.ok || estado.vez === 0) return;
+    window.dispatchEvent(new CustomEvent(ANADIDO));
+    setRecien(true);
+    const r = window.setTimeout(() => setRecien(false), 1800);
+    return () => window.clearTimeout(r);
+  }, [estado]);
+  const hecho = recien && confirma && !ocupado;
 
   // La variante que corresponde a lo elegido. Si una opción no existe con las demás (no hay «L» en negro), no hay variante.
   const variante = useMemo(() => p.variants.find((v) => p.options.every((o) => v.options[o.name] === elegidas[o.name])) ?? null, [p, elegidas]);
@@ -70,8 +83,8 @@ export function Comprar({ p, tiendaId, base, garantias }: { p: Producto; tiendaI
             </fieldset>
           ))}
           {variante?.lowStock ? <p className="pocas">Quedan pocas unidades.</p> : null}
-          <button className="boton ancho" type="submit" disabled={!variante || !variante.available || ocupado}>
-            {!variante ? "Elige otra combinación" : !variante.available ? "Agotado" : ocupado ? "Añadiendo…" : `Añadir a la cesta · ${euros(variante.price, p.currency)}`}
+          <button className={`boton ancho${hecho ? " hecho" : ""}`} type="submit" disabled={!variante || !variante.available || ocupado}>
+            {!variante ? "Elige otra combinación" : !variante.available ? "Agotado" : ocupado ? "Añadiendo…" : hecho ? <><Icono n="ok" tam={18} />Añadido</> : `Añadir a la cesta · ${euros(variante.price, p.currency)}`}
           </button>
           <div className="resultado" role="status" aria-live="polite" key={estado.vez}>
             {estado.mensaje ? (

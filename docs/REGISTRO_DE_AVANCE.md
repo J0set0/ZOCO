@@ -14,13 +14,32 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 2.6c · 2 de diciembre de 2026 · Animaciones y cesta que se abre desde un lado
+
+Pedido por Jose Tomas: «También quiero poder meter animaciones en la tienda, carrito, botones, etc». Eligió por encuesta: animaciones por zonas y, al añadir a la cesta, las dos cosas (salto del icono y cesta deslizante).
+
+**Qué funciona**
+
+- **Dónde está.** En el constructor, pestaña «Estilo», grupo «Animaciones», debajo de «Botones».
+- **Botones:** ninguna, se eleva, crece o brillo (al pasar el ratón); al pulsar se hunden un poco.
+- **Fotos de producto:** se acercan al pasar por encima, o ninguna.
+- **Secciones al bajar:** ninguna, aparecen o suben al llegar a cada una.
+- **Al añadir a la cesta:** salta el icono y el botón lo confirma con un visto, se abre la cesta desde un lado, las dos cosas (lo de costumbre) o nada.
+- **La cesta de al lado** (pieza nueva de la tienda): lo que se lleva con su foto, opciones, unidades y precio; el total; «Pagar», «Ver la cesta» y «Seguir comprando». Se cierra con su botón, tocando fuera o con Escape, y mientras está abierta no se puede tocar el resto.
+- **Muestra al momento.** Al elegir algo en el constructor, la tienda de al lado lo enseña: un botón que se eleva, las secciones que vuelven a entrar, el icono que salta, la cesta que se abre y se cierra sola.
+- **Menos movimiento.** Quien lo tiene pedido en su aparato no ve ninguna animación, y ninguna sección se queda escondida.
+
+**Probado.** Pruebas nuevas en la API (lo que se acepta y lo que se guarda) y en la tienda (la API, la tienda y el panel conocen las mismas animaciones; el CSS sabe hacer cada una y todas respetan «menos movimiento»). Con navegador de verdad, en ordenador y en móvil: añadir abre la cesta bien colocada, salta el icono, el botón confirma, y se cierra de las cuatro maneras; el botón se eleva al pasar; las secciones de abajo esperan y aparecen al bajar; con «menos movimiento» nada se mueve ni se esconde; la muestra del constructor; publicar y volver a lo de costumbre. Los dos recorridos llevan sus pasos nuevos.
+
+**Sin probar en real.** Un móvil de verdad (el tacto y la suavidad de las animaciones solo se han visto en un navegador de pruebas), y lo mismo que el constructor: panel y tiendas en dominios https distintos.
+
 ## Entrega 2.6b · 2 de diciembre de 2026 · Editor de botones en el constructor
 
 Pedido por Jose Tomas al ver los vídeos del constructor: «Mete un editor de botones también, para los bordes, etc».
 
 **Qué funciona**
 
-- **Dónde está.** En el constructor, pestaña «Colores y letras», grupo «Botones», debajo de las letras.
+- **Dónde está.** En el constructor, pestaña «Estilo» (antes «Colores y letras»), grupo «Botones», debajo de las letras.
 - **Qué se cambia**, para todos los botones de la tienda a la vez: las esquinas (rectas, redondas o píldora), el estilo (relleno o solo borde), el grosor del borde (fino, medio o grueso), el color del botón, el de su letra y el del borde, y la letra (mayúsculas o normal).
 - **Se ve al momento** en la tienda de al lado; si no hay ningún botón a la vista (en el móvil, el de la portada queda debajo de la foto), la tienda baja sola hasta uno.
 - **Parte de la plantilla.** Sale marcado lo que trae la plantilla; «Volver a los botones de la plantilla» lo deshace todo.

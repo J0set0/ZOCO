@@ -6,7 +6,9 @@ import { Cabecera, Pie } from "../../componentes/Armazon";
 import { PuenteDelConstructor } from "../../componentes/cliente/PuenteDelConstructor";
 import { claveDelConstructor, leerCategorias, leerCesta, leerTienda } from "../../lib/api";
 import { baseDe } from "../../lib/base";
-import { botonesConBorde, plantillaDe, variables } from "../../lib/plantilla";
+import { animacionesDe, botonesConBorde, plantillaDe, variables } from "../../lib/plantilla";
+import { CestaAlLado } from "../../componentes/CestaAlLado";
+import { Movimiento } from "../../componentes/cliente/Movimiento";
 
 type Props = { params: Promise<{ tienda: string }> };
 export const dynamic = "force-dynamic";
@@ -36,8 +38,12 @@ export default async function LayoutDeTienda({ children, params }: Props & { chi
   // Dentro del constructor visual del panel: sin el aviso de vista previa (el panel ya lo dice) y con el puente para hablar con él.
   const panel = enConstructor ? origenDelPanel() : null;
   const base = await baseDe(t.id), p = plantillaDe(t.theme?.template), v = variables(p, t.theme?.tokens?.acento ?? t.branding.accentColor ?? t.branding.primaryColor, { colores: t.theme?.tokens?.colores, letras: t.theme?.tokens?.letras, botones: t.theme?.tokens?.botones });
+  // Lo que se mueve: lo dice la raíz, y el CSS y dos piezas pequeñas hacen el resto. La cesta de al lado va también dentro del
+  // constructor aunque la tienda no la use, para poder enseñarla de muestra al elegirla.
+  const anima = animacionesDe(t.theme?.tokens?.animaciones), conCesta = anima.cesta === "las-dos" || anima.cesta === "deslizante";
   return (
-    <div className={`raiz p-${p.metadata.id}${panel ? " en-constructor" : ""}`} style={v as CSSProperties} lang={t.language} data-botones={botonesConBorde(t.theme?.tokens?.botones) ? "borde" : undefined}>
+    <div className={`raiz p-${p.metadata.id}${panel ? " en-constructor" : ""}`} style={v as CSSProperties} lang={t.language} data-botones={botonesConBorde(t.theme?.tokens?.botones) ? "borde" : undefined}
+      data-anim-botones={anima.botones} data-anim-fotos={anima.fotos} data-anim-secciones={anima.secciones}>
       {/* El fondo de la página entera, también lo que asoma al estirar la pantalla del móvil. */}
       <style>{`html,body{background:${v["--fondo"]}}`}</style>
       {panel ? <PuenteDelConstructor panel={panel} /> : null}
@@ -47,6 +53,8 @@ export default async function LayoutDeTienda({ children, params }: Props & { chi
       <Cabecera t={t} p={p} base={base} categorias={categorias} unidades={cesta?.itemCount ?? 0} />
       <main id="contenido">{children}</main>
       <Pie t={t} p={p} base={base} categorias={categorias} />
+      <Movimiento salto={anima.cesta === "las-dos" || anima.cesta === "salto"} secciones={anima.secciones !== "ninguna"} />
+      {conCesta || panel ? <CestaAlLado cesta={cesta} base={base} alAnadir={conCesta} deMuestra={Boolean(panel)} /> : null}
     </div>
   );
 }

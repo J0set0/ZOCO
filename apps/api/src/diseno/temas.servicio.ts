@@ -7,7 +7,7 @@ import { anotar, anunciar } from "../nucleo/comun.js";
 import { choca, noEncontrado, noValido } from "../nucleo/errores.js";
 import { Bd } from "../nucleo/servicios.js";
 import { TiendasServicio } from "../tiendas/tiendas.servicio.js";
-import { fotosDe, type AjustesDeTema, type SeccionDeInicio } from "./ajustes.js";
+import { ANIMACIONES, fotosDe, type AjustesDeTema, type SeccionDeInicio } from "./ajustes.js";
 export { fotosDe, LETRAS, type AjustesDeTema, type SeccionDeInicio } from "./ajustes.js";
 
 /**
@@ -40,6 +40,8 @@ function limpiar(a: AjustesDeTema): AjustesDeTema {
     borde: b.borde?.toUpperCase() ?? undefined, mayusculas: b.mayusculas ?? undefined };
   const r: AjustesDeTema = { acento: a.acento ? a.acento.toUpperCase() : undefined, logo: a.logo ?? undefined, intro: vacio(a.intro), anuncio: a.anuncio,
     botones: Object.values(botones).some((x) => x !== undefined) ? botones : undefined,
+    // De las animaciones solo se guarda lo que se sale de lo de costumbre (la primera de cada lista).
+    animaciones: (() => { const m = Object.fromEntries(Object.entries(a.animaciones ?? {}).filter(([zona, v]) => v && v !== ANIMACIONES[zona as keyof typeof ANIMACIONES]?.[0])); return Object.keys(m).length ? m : undefined; })(),
     portada: portada && Object.values(portada).some((x) => x !== undefined) ? JSON.parse(JSON.stringify(portada)) : undefined,
     inicio, colores: colores && (colores.fondo || colores.texto) ? colores : undefined, letras: letras && (letras.titulos || letras.texto) ? letras : undefined };
   return JSON.parse(JSON.stringify(r));

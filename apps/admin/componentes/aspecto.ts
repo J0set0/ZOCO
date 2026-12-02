@@ -22,6 +22,7 @@ export interface Ajustes {
   portada?: { titular?: string | null; boton?: string | null; foto?: string | null };
   inicio?: SeccionGuardada[]; colores?: { fondo?: string | null; texto?: string | null }; letras?: { titulos?: string | null; texto?: string | null };
   botones?: BotonesGuardados;
+  animaciones?: { botones?: string | null; fotos?: string | null; secciones?: string | null; cesta?: string | null };
 }
 export interface Tema { id: string; name: string; templateKey: string; templateName: string; isActive: boolean; designTokens: Ajustes; draftTokens: Ajustes | null; draftUpdatedAt: string | null }
 export interface Temas { data: Tema[]; activeTemplate: string }
@@ -37,7 +38,20 @@ export interface Seccion { id: string; tipo: Tipo; visible: boolean; props: Prop
 /** Los botones en pantalla. Vacío (o 0 en el grosor) es «como en la plantilla». */
 export interface Botones { forma: FormaDeBoton | ""; estilo: EstiloDeBoton | ""; grosor: 0 | 1 | 2 | 3; fondo: string; texto: string; borde: string; mayusculas: "si" | "no" | "" }
 export const BOTONES_DE_PLANTILLA: Botones = { forma: "", estilo: "", grosor: 0, fondo: "", texto: "", borde: "", mayusculas: "" };
-export interface Estado { anuncio: boolean; logo: string | null; acento: string; fondo: string; texto: string; titulos: string; letra: string; botones: Botones; secciones: Seccion[] }
+/**
+ * Lo que se mueve en la tienda, zona por zona, con las opciones de cada una (las mismas que acepta la API). La primera de cada
+ * lista es la de costumbre: es la que hay si no se elige otra, y elegirla no guarda nada.
+ */
+export const ANIMACIONES = {
+  botones: [{ valor: "ninguna", nombre: "Ninguna" }, { valor: "elevar", nombre: "Se eleva" }, { valor: "crecer", nombre: "Crece" }, { valor: "brillo", nombre: "Brillo" }],
+  fotos: [{ valor: "acercar", nombre: "Se acercan" }, { valor: "ninguna", nombre: "Ninguna" }],
+  secciones: [{ valor: "ninguna", nombre: "Ninguna" }, { valor: "aparecer", nombre: "Aparecen" }, { valor: "subir", nombre: "Suben" }],
+  cesta: [{ valor: "las-dos", nombre: "Salta el icono y se abre la cesta" }, { valor: "salto", nombre: "Solo salta el icono" }, { valor: "deslizante", nombre: "Solo se abre la cesta" }, { valor: "ninguna", nombre: "Nada" }],
+} as const;
+export type Zona = keyof typeof ANIMACIONES;
+export type Animaciones = Record<Zona, string>;
+export const ANIMACIONES_DE_COSTUMBRE: Animaciones = { botones: ANIMACIONES.botones[0].valor, fotos: ANIMACIONES.fotos[0].valor, secciones: ANIMACIONES.secciones[0].valor, cesta: ANIMACIONES.cesta[0].valor };
+export interface Estado { anuncio: boolean; logo: string | null; acento: string; fondo: string; texto: string; titulos: string; letra: string; botones: Botones; animaciones: Animaciones; secciones: Seccion[] }
 
 /** Las esquinas que trae una plantilla, dichas como las tres formas que se pueden elegir. */
 export const formaDe = (p: Plantilla): FormaDeBoton => (p.style.boton.radio === 0 ? "rectas" : p.style.boton.radio >= 40 ? "pildora" : "redondeadas");
@@ -97,9 +111,11 @@ export function aEstado(a: Ajustes, p: Plantilla): Estado {
       { ...nueva("rejilla-productos", "destacados", p), props: { ...VACIAS, titulo: p.home.destacados, cantidad: p.home.cantidad } },
       nueva("promesa", "promesa", p),
     ];
+  const zonas = Object.keys(ANIMACIONES) as Zona[];
+  const animaciones = Object.fromEntries(zonas.map((z) => [z, ANIMACIONES[z].some((x) => x.valor === a.animaciones?.[z]) ? a.animaciones![z]! : ANIMACIONES_DE_COSTUMBRE[z]])) as Animaciones;
   const b = a.botones ?? {};
   const botones: Botones = { forma: b.forma ?? "", estilo: b.estilo ?? "", grosor: b.grosor ?? 0, fondo: b.fondo ?? "", texto: b.texto ?? "", borde: b.borde ?? "", mayusculas: b.mayusculas === true ? "si" : b.mayusculas === false ? "no" : "" };
-  return { anuncio: a.anuncio !== false, logo: a.logo ?? null, acento: a.acento ?? "", fondo: a.colores?.fondo ?? "", texto: a.colores?.texto ?? "", titulos: a.letras?.titulos ?? "", letra: a.letras?.texto ?? "", botones, secciones };
+  return { anuncio: a.anuncio !== false, logo: a.logo ?? null, acento: a.acento ?? "", fondo: a.colores?.fondo ?? "", texto: a.colores?.texto ?? "", titulos: a.letras?.titulos ?? "", letra: a.letras?.texto ?? "", botones, animaciones, secciones };
 }
 
 const o = (v: string): string | null => v.trim() || null;
@@ -143,6 +159,7 @@ export function aGuardar(e: Estado): { cuerpo: Ajustes; enviadas: string[] } {
     colores: { fondo: o(e.fondo), texto: o(e.texto) }, letras: { titulos: o(e.titulos), texto: o(e.letra) },
     botones: { forma: e.botones.forma || null, estilo: e.botones.estilo || null, grosor: e.botones.grosor || null, fondo: o(e.botones.fondo), texto: o(e.botones.texto), borde: o(e.botones.borde),
       mayusculas: e.botones.mayusculas === "si" ? true : e.botones.mayusculas === "no" ? false : null },
+    animaciones: Object.fromEntries((Object.keys(ANIMACIONES) as Zona[]).map((z) => [z, e.animaciones[z] === ANIMACIONES_DE_COSTUMBRE[z] ? null : e.animaciones[z]])),
   };
   return { cuerpo, enviadas: completas.map((s) => s.id) };
 }

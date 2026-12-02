@@ -85,6 +85,21 @@ test("la portada, los colores y las letras que la API dice de cada plantilla (de
   }
   assert.match(css, /\[data-botones=borde\] \.boton:not\(\.claro\):not\(:disabled\)/, "los botones apagados no cambian con «solo borde»");
   assert.match(leer("../app/[tienda]/layout.tsx"), /data-botones=\{botonesConBorde\(/);
+  // Las animaciones: la API, la tienda y el panel conocen las mismas, en el mismo orden (la primera de cada zona es la de costumbre),
+  // y el CSS sabe hacer cada una. Todo lo que se mueve va dentro de «si no se ha pedido menos movimiento».
+  const lista = (texto, zona) => [...texto.match(new RegExp(`\\b${zona}: \\[([^\\]]+)\\]`))[1].matchAll(/"([a-z-]+)"(?=[,\s]*(?:\{|"|$|,))|valor: "([a-z-]+)"/g)].map((m) => m[2] ?? m[1]);
+  const bloque = (texto) => texto.slice(texto.indexOf("export const ANIMACIONES = {"), texto.indexOf("} as const;", texto.indexOf("export const ANIMACIONES = {")));
+  const deApi = bloque(ajustesDeLaApi), deTienda = bloque(pinta), dePanel = bloque(panel);
+  for (const zona of ["botones", "fotos", "secciones", "cesta"]) {
+    const valores = lista(deApi, zona);
+    assert.ok(valores.length >= 2, `la zona «${zona}» tiene opciones`);
+    assert.deepEqual(lista(deTienda, zona), valores, `la tienda conoce las animaciones de «${zona}» que acepta la API`);
+    assert.deepEqual(lista(dePanel, zona), valores, `el panel ofrece las animaciones de «${zona}» que acepta la API`);
+    if (zona !== "cesta") for (const v of valores.filter((x) => x !== "ninguna")) assert.ok(css.includes(`[data-anim-${zona}=${v}]`), `el CSS sabe hacer «${v}» en «${zona}»`);
+  }
+  const quieto = css.replace(/@media \(prefers-reduced-motion:no-preference\)\{[\s\S]*?\n\}\n/g, "");
+  assert.ok(!/animation:|transition:[^;}]*transform/.test(quieto.slice(quieto.indexOf("Lo que se mueve"), quieto.indexOf("Vista previa de una tienda sin publicar"))), "fuera de «sin menos movimiento» no queda ninguna animación de las elegibles");
+  for (const pieza of ["data-anim-botones={anima.botones}", "data-anim-fotos={anima.fotos}", "data-anim-secciones={anima.secciones}", "<Movimiento ", "<CestaAlLado "]) assert.ok(leer("../app/[tienda]/layout.tsx").includes(pieza), `la página lleva ${pieza}`);
   const letrasDelPanel = JSON.parse(panel.match(/export const LETRAS = (\[[^\]]+\])/)[1]).sort();
   assert.deepEqual(letrasDelPanel, JSON.parse(leer("../../api/src/diseno/ajustes.ts").match(/export const LETRAS = (\[[^\]]+\])/)[1]).sort());
 });
