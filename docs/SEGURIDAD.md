@@ -49,7 +49,14 @@ Probado sobre PostgreSQL. Falta la parte de la API, que llega con las entregas d
 - Los errores no enseñan nada del interior; llevan un código para localizarlos en el registro.
 - Cada entrada fallida, cambio de contraseña y cambio del doble paso queda apuntado como suceso de seguridad.
 
-**Pendiente para internet (fase 8):** un servidor intermedio que fije la dirección de quien llama, cabeceras de seguridad del panel (política de contenido) y https.
+**Para salir a internet (entrega 8.1, hecha):**
+
+- Delante va Caddy, que pone el https, lleva a https a quien entra sin él, dice al navegador que solo se entra así durante un año y fija la dirección de quien llama. La API solo se cree esa dirección si viene del propio servidor.
+- La API, el panel, las tiendas, PostgreSQL y Redis escuchan solo en `127.0.0.1`. Con `ZOCO_ESCUCHA=127.0.0.1` la API no acepta nada de fuera aunque no hubiera cortafuegos.
+- Todas las pantallas del panel llevan su política de contenido: todo sale del propio panel (`default-src 'self'`), nadie lo enmarca (`frame-ancestors 'none'` y `X-Frame-Options: DENY`), no envía formularios fuera, solo habla con su propia dirección y solo puede enmarcar las tiendas. Además, `nosniff`, `Referrer-Policy` y sin cámara, micrófono ni ubicación.
+- Los ajustes con las claves (`/etc/zoco/zoco.env`) solo los leen el administrador y el usuario del programa. Las copias de seguridad, solo el administrador.
+
+**Pendiente (8.2):** quitar del panel los programas en línea (`'unsafe-inline'`, que hoy necesita Next.js) con un sello por petición, y una auditoría de seguridad hecha por alguien de fuera.
 
 ## Archivos y descargas (entrega 1.5b, construida y probada)
 

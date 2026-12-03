@@ -35,47 +35,114 @@ Hace falta tener instalados Node.js 22, pnpm 10 y Docker.
 
 Todos escuchan solo en el propio ordenador, no en internet.
 
-## En un servidor (producción)
+## En un servidor (para usarlo de verdad)
 
-No está preparado todavía: es la fase 8. Lo que ya se sabe que hará falta:
+ZOCO se instala con una sola orden en un servidor con **Ubuntu 24.04** (también vale Debian 12). Queda con https, arrancando solo al encender el servidor y con una copia de seguridad cada noche.
 
-- Un servidor o servicio en la nube con Docker, y un dominio para el panel.
-- PostgreSQL con dos usuarios: el dueño, que aplica las migraciones, y `zoco_app`, que usa la aplicación y no puede saltarse la separación entre organizaciones. Desde la fase 1, un tercero, `zoco_acceso`, para la entrada al programa, y un cuarto, `zoco_descargas`, para las descargas de productos digitales sin entrar. Los dos últimos no inician sesión: solo son dueños de sus operaciones.
-- Certificados https automáticos y copias de seguridad cifradas fuera del servidor, con la restauración probada. Las copias tienen que incluir también el almacén de archivos (fotos y descargas), no solo la base de datos.
-- Para las fotos y los archivos: un almacén compatible con S3 (`S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET`, y `S3_REGION` si el proveedor lo pide), o, en un servidor pequeño, una carpeta propia (`ZOCO_ALMACEN=local` y `ZOCO_CARPETA_DE_ARCHIVOS`) fuera de cualquier carpeta pública. El almacén S3 se ha probado contra un servidor S3 de pruebas, no contra MinIO ni un proveedor real.
-- Las claves de los proveedores (pagos, correo, IA) guardadas como secretos del servidor, nunca en el repositorio.
-- Las tiendas necesitan además `ZOCO_URL_PANEL` (la dirección pública del panel): con ella dejan que el constructor visual del panel —y nadie más— las enseñe dentro de su pantalla. El panel necesita `ZOCO_URL_TIENDA` para el enlace «Ver la tienda». El constructor se ha probado con el panel y las tiendas en el mismo servidor (puertos distintos); falta probarlo con los dos en sus direcciones de verdad con https.
-- Las tiendas (`apps/tienda`, puerto 3100) necesitan `API_URL` (la dirección interna de la API) y la API necesita `ZOCO_URL_TIENDA` (su dirección pública, para los enlaces de los correos de los pedidos). Delante de las tiendas tiene que haber un proxy con https que pase la dirección de quien compra en `X-Forwarded-For`: la tienda se la pasa a la API, y la API solo se la cree a quien la llama desde el mismo servidor (`trust proxy: loopback`). Si la tienda y la API van en máquinas distintas, hay que decirle a la API en qué dirección confiar, o todos los que compran contarán como una sola persona en los límites de peticiones.
+### Lo que tienes que tener antes
+
+1. **Un servidor** con Ubuntu 24.04. Lo mejor, uno solo para ZOCO. Con 4 GB de memoria y 40 GB de disco va holgado; con 2 GB funciona (el instalador le añade memoria de intercambio para poder compilar).
+2. **Dos direcciones** de un dominio tuyo, apuntando las dos a la IP del servidor con un registro **A** en el DNS del dominio:
+   - una para el panel, por ejemplo `panel.tuempresa.es`
+   - otra para las tiendas, por ejemplo `tiendas.tuempresa.es`
+3. Poder entrar en el servidor por SSH (te lo da el proveedor al crearlo).
+
+### Instalar
+
+Entra en el servidor y copia estas tres órdenes, una a una, cambiando las dos direcciones y el correo por los tuyos:
+
+```bash
+sudo apt-get update && sudo apt-get install -y git
+sudo git clone https://github.com/J0set0/ZOCO.git /opt/zoco
+sudo bash /opt/zoco/infrastructure/servidor/instalar.sh panel.tuempresa.es tiendas.tuempresa.es tu@correo.es
+```
+
+La tercera tarda entre 10 y 20 minutos y va diciendo por qué paso va, del 1 al 7. Al terminar debes ver un recuadro que empieza por **«ZOCO está instalado»**, con la dirección del panel y el **código de instalación**.
+
+Si algo falla, lo dice en una línea que empieza por «No se ha podido». Se puede volver a lanzar la misma orden las veces que haga falta: no borra nada de lo que ya hay.
+
+### Lo primero, nada más instalar
+
+1. Abre la dirección del panel. Te pide crear tu cuenta: escribe el código de instalación, tu nombre, tu correo y una contraseña de al menos 10 caracteres.
+2. En Configuración, activa el doble paso.
+3. Pon el correo saliente. Sin él no salen los correos de los pedidos ni el de «he olvidado mi contraseña» (ZOCO lo avisa y no envía nada):
+
+```bash
+sudo bash /opt/zoco/infrastructure/servidor/ajustar.sh SMTP_URL 'smtp://usuario:clave@servidor.de.correo:587'
+sudo bash /opt/zoco/infrastructure/servidor/ajustar.sh CORREO_REMITENTE 'Mi Tienda <pedidos@mitienda.es>'
+```
+
+4. Crea tu tienda en el panel y, en la tienda › Pagos, conecta tus formas de cobro (más abajo).
+
+### Las órdenes del día a día
+
+| Para qué | Orden |
+| --- | --- |
+| Ver cómo está todo (versión, servicios, última copia, disco) | `sudo bash /opt/zoco/infrastructure/servidor/estado.sh` |
+| Actualizar a la última versión | `sudo bash /opt/zoco/infrastructure/servidor/actualizar.sh` |
+| Hacer una copia de seguridad ahora | `sudo bash /opt/zoco/infrastructure/servidor/copia.sh` |
+| Ver las copias que hay | `sudo bash /opt/zoco/infrastructure/servidor/restaurar.sh` |
+| Volver a una copia | `sudo bash /opt/zoco/infrastructure/servidor/restaurar.sh 20261202-033000` |
+| Cambiar un ajuste (correo saliente, remitente…) | `sudo bash /opt/zoco/infrastructure/servidor/ajustar.sh NOMBRE 'valor'` |
+
+- **Actualizar** hace antes una copia de seguridad, para ZOCO unos minutos mientras compila y lo vuelve a arrancar. Si la versión nueva no compila, vuelve sola a la que había.
+- **Volver a una copia** pide confirmación, guarda antes una copia de cómo está en ese momento y deja la base de datos y los archivos como estaban. Lo hecho después de esa copia se pierde.
+
+### Copias de seguridad
+
+Cada noche, a las 3:30, se guarda en `/var/backups/zoco` una copia con tres archivos de la misma fecha: la base de datos, las fotos y archivos, y los ajustes. Se guardan 14 días.
+
+**Una copia en el mismo servidor no basta:** si el servidor se pierde, se pierde con él. Llévatelas fuera cada cierto tiempo (o contrata las copias del proveedor del servidor). Trátalas como una llave: el archivo de ajustes lleva el secreto con el que se cifran las claves de pago.
+
+Para pasar ZOCO a otro servidor: se instala allí con la misma orden, se copian a su `/var/backups/zoco` los tres archivos de una copia y se lanza `restaurar.sh` con su fecha. El secreto de la copia pasa solo a los ajustes del servidor nuevo.
+
+### Dónde queda cada cosa
+
+| Qué | Dónde |
+| --- | --- |
+| El programa | `/opt/zoco` |
+| Los ajustes y las claves (solo los lee el administrador y el propio ZOCO) | `/etc/zoco/zoco.env` |
+| Las fotos y los archivos de descarga | `/var/lib/zoco/archivos` |
+| Las copias de seguridad | `/var/backups/zoco` |
+| Los cuatro servicios | `zoco-api`, `zoco-trabajador`, `zoco-panel` y `zoco-tienda` |
+| Lo que ha ido diciendo un servicio | `sudo journalctl -u zoco-api -n 50` |
+
+### Cómo queda protegido
+
+- Desde internet solo se llega a Caddy, por los puertos 80 y 443. La API, el panel, las tiendas, PostgreSQL y Redis escuchan solo dentro del servidor (`127.0.0.1`).
+- Quien entra sin https es llevado a https, y el navegador recuerda durante un año que solo se entra así.
+- Los certificados los pide y los renueva Caddy solo. Para los dominios propios de las tiendas, pide el certificado en la primera visita y solo si ZOCO le confirma que ese dominio es de una tienda publicada.
+- ZOCO corre con un usuario propio (`zoco`) que no es administrador. En la base de datos entra con un usuario que no puede saltarse la separación entre organizaciones. No hay guardada ninguna contraseña de administrador de la base de datos: las copias y las migraciones entran por el usuario `postgres` del sistema.
+- El panel no se deja meter en un marco por nadie y no carga programas ni estilos de otras webs. La única web que enseña dentro de su pantalla es la de las tiendas (el constructor visual).
+
+### Si el servidor ya tiene otras webs
+
+El instalador no toca lo que no es suyo:
+
+- Si el servidor ya tenía un `Caddyfile` con otras webs, **no lo cambia**. Deja la parte de ZOCO en `/etc/zoco/Caddyfile.zoco` y avisa: hay que añadirla a mano al archivo que ya había y lanzar `sudo systemctl reload caddy`. Hasta entonces, ZOCO no se ve desde fuera.
+- Si los puertos 3000, 3100 o 4000 están ocupados por otro programa, coge los siguientes que estén libres.
+- Si ya había una base de datos llamada `zoco`, la conserva y le aplica las novedades.
+
+### Si pones el repositorio en privado
+
+Hoy el repositorio de GitHub es público y por eso se baja sin más. Si lo pasas a privado, el servidor necesita permiso para bajarlo: una «deploy key» de solo lectura (GitHub › el repositorio › Settings › Deploy keys). Pídemelo y te dejo los pasos exactos.
+
+### Qué se ha probado y qué no
+
+**Probado**, con `scripts/ensayo-servidor.sh` (ver PRUEBAS.md): sobre una copia limpia bajada del repositorio, el instalador crea los ajustes, la base de datos y los servicios; los cuatro servicios arrancan leyendo sus archivos de systemd; con Caddy delante y https (con certificados hechos por el propio Caddy), un navegador crea la primera cuenta con el código de instalación, crea y publica una tienda, abre el constructor visual (el panel en un dominio y la tienda en otro) y compra; un dominio que no es de nadie no recibe certificado; la copia, la restauración, cambiar un ajuste y actualizar (a una versión nueva y a una que no compila) hacen lo que dicen.
+
+**Sin probar en real:** la instalación de los paquetes del sistema en un servidor recién creado (PostgreSQL, Redis, Caddy y Node.js desde sus repositorios), systemd arrancando los servicios y la copia de cada noche, y los certificados de verdad de Let's Encrypt. Es lo que se verá la primera vez que lo instales: si algo falla ahí, el instalador lo dice y se corrige.
 
 ## Dominios propios de las tiendas
 
-Cada tienda puede verse en su propio dominio (mitienda.es). Para eso, en el servidor:
+Cada tienda puede verse en su propio dominio (mitienda.es). El instalador ya deja el servidor preparado (`ZOCO_TIENDAS_IP`, `ZOCO_TIENDAS_DESTINO` y Caddy pidiendo los certificados cuando hacen falta). Solo queda, por cada dominio:
 
-1. Di adónde deben apuntar los dominios, en las variables de la API:
-   - `ZOCO_TIENDAS_IP`: la dirección IPv4 del servidor (para los dominios sin «www», con un registro A).
-   - `ZOCO_TIENDAS_DESTINO`: un nombre que ya apunte al servidor, por ejemplo `tiendas.tuempresa.es` (para los demás, con un registro CNAME).
-2. Pon delante de la tienda pública un servidor web que pida los certificados solo cuando haga falta y pregunte antes a ZOCO. Con Caddy:
+1. En el panel, en la tienda, apartado «Dominios»: se añade el dominio y salen los dos registros que hay que poner en su DNS (el TXT que demuestra que es tuyo y el A o CNAME que lo trae al servidor).
+2. Se ponen esos dos registros en el DNS del dominio y se pulsa «Comprobar». Los cambios del DNS pueden tardar unas horas en verse.
 
-```
-{
-  on_demand_tls {
-    ask http://127.0.0.1:4000/api/v1/storefront/domains/tls-allowed
-  }
-}
+Caddy pregunta a ZOCO (`…/storefront/domains/tls-allowed?domain=mitienda.es`) y solo pide el certificado si es un dominio comprobado de una tienda publicada.
 
-https:// {
-  tls {
-    on_demand
-  }
-  reverse_proxy 127.0.0.1:3100
-}
-```
-
-Caddy pregunta `…/storefront/domains/tls-allowed?domain=mitienda.es` y solo pide el certificado si ZOCO responde que es un dominio comprobado de una tienda publicada.
-
-3. En el panel, en la tienda, apartado «Dominios»: se añade el dominio, se ponen en su DNS los dos registros que salen (el TXT que demuestra que es tuyo y el A o CNAME que lo trae aquí) y se pulsa «Comprobar». Los cambios del DNS pueden tardar unas horas en verse.
-
-Lo que no se ha podido probar todavía: el DNS de verdad y Caddy pidiendo un certificado real. Las pruebas usan un DNS de pruebas y piden la tienda con la cabecera del dominio.
+Lo que no se ha podido probar todavía: el DNS de verdad y Caddy pidiendo un certificado real para un dominio propio. Las pruebas usan un DNS de pruebas y piden la tienda con la cabecera del dominio; el ensayo de la instalación comprueba que un dominio desconocido no recibe certificado.
 
 ## Pago con tarjeta y desde el banco
 

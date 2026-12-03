@@ -7,5 +7,7 @@ generated
 __pycache__
 *.rdb
 generado
-datos/
+# La carpeta de fotos y archivos cuando se guardan en el propio servidor (nunca la del código de importar y exportar, apps/api/src/datos).
+/datos/
+/apps/*/datos/
 *.tsbuildinfo

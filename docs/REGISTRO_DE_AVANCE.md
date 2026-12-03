@@ -14,6 +14,28 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 8.1 · 2 de diciembre de 2026 · Instalación en un servidor
+
+Pediste «el programa listo para usar». Lo que faltaba para eso no era una función más, sino poder ponerlo en un servidor: hasta hoy solo arrancaba en un ordenador de desarrollo. Lo he adelantado de la fase 8.
+
+**Qué funciona**
+
+- **Instalar con una orden** (`infrastructure/servidor/instalar.sh`, con la dirección del panel, la de las tiendas y tu correo). En siete pasos deja PostgreSQL, Redis, Caddy y Node.js, crea los ajustes con sus claves al azar y el código de instalación, la base de datos, compila, y deja cuatro servicios que arrancan solos, https y una copia cada noche. Se puede lanzar más de una vez sin que borre nada.
+- **Ver cómo está** (`estado.sh`): versión, servicios, si la API contesta, si falta el correo saliente, la última copia y el disco.
+- **Actualizar** (`actualizar.sh`): copia antes, baja lo nuevo, compila y arranca. Si no compila, vuelve sola a la versión que había.
+- **Copias** (`copia.sh`, sola cada noche): base de datos, archivos y ajustes. Comprueba que la copia se puede leer antes de darla por buena. Guarda 14 días.
+- **Volver a una copia** (`restaurar.sh`): pide confirmación, guarda antes cómo está, y deja datos y archivos como estaban. Sirve también para pasar ZOCO a otro servidor.
+- **Cambiar un ajuste** (`ajustar.sh`): el correo saliente, el remitente y poco más. Si con el valor nuevo ZOCO no arranca, vuelve al anterior.
+- **Seguridad para salir a internet:** todo escucha solo dentro del servidor menos Caddy; https obligado; el panel con sus cabeceras (nadie lo enmarca, nada se carga de otras webs); ninguna contraseña de administrador de la base de datos guardada.
+
+**Lo que encontró el ensayo (y era grave).** Una copia limpia bajada de GitHub **no compilaba**: la carpeta con el código de importar y exportar CSV nunca se había guardado en GitHub. La dejaba fuera una regla pensada para la carpeta de fotos, que se llama igual. En mi copia de trabajo estaba, y por eso las pruebas pasaban. Está corregido y la carpeta ya está en GitHub. Desde ahora el ensayo de la instalación parte siempre de una copia limpia.
+
+**Probado.** `scripts/ensayo-servidor.sh`: 33 comprobaciones de las órdenes y 15 con un navegador entrando por https, sin fallos (entre ellas, 45 pantallas del panel abiertas con la política de contenido puesta). Incluye lo que estaba apuntado como «sin probar»: el constructor visual con el panel y las tiendas en dos dominios con https. Las 364 pruebas pasan, y el recorrido del panel se ha repetido entero después de los cambios (1.662 comprobaciones y 1.395 vistas, sin fallos).
+
+**Sin probar en real.** Un servidor de verdad: la instalación de los paquetes del sistema, systemd arrancando los servicios y los certificados de Let's Encrypt. Se verá la primera vez que lo instales.
+
+**Decisiones:** 237 a 244 de `DECISIONES.md`. Dos son para ti: el repositorio de GitHub es público, y dónde instalarlo.
+
 ## Entrega 2.9 · 2 de diciembre de 2026 · Tarjetas regalo
 
 Lo que decidiste: se venden en la tienda y también se dan desde el panel; sin IVA al venderlas, IVA al canjearlas.

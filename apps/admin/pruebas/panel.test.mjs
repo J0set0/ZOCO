@@ -103,6 +103,21 @@ try {
     assert.match(p.html, />Salir</);
   });
 
+  await prueba("las pantallas del panel llevan sus cabeceras de seguridad: nadie lo enmarca y nada se carga de otras webs", async () => {
+    for (const ruta of ["/entrar", "/", "/esto-no-existe"]) {
+      const c = (await fetch(PANEL + ruta, { redirect: "manual" })).headers, csp = c.get("content-security-policy") ?? "";
+      for (const trozo of ["default-src 'self'", "frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "connect-src 'self'"]) assert.ok(csp.includes(trozo), `en ${ruta} falta «${trozo}»: ${csp}`);
+      // La única web de fuera que el panel enseña dentro de su pantalla es la de las tiendas (el constructor visual).
+      assert.match(csp, /frame-src 'self' http:\/\/localhost:\d+(;|$)/, ruta);
+      assert.doesNotMatch(csp, /unsafe-eval|\*/, ruta);
+      assert.equal(c.get("x-frame-options"), "DENY", ruta);
+      assert.equal(c.get("x-content-type-options"), "nosniff", ruta);
+      assert.equal(c.get("referrer-policy"), "strict-origin-when-cross-origin", ruta);
+    }
+    // Lo que viene de la API a través del panel lleva las cabeceras de la API, no las de una pantalla.
+    assert.equal((await fetch(PANEL + "/api/v1/salud")).headers.get("content-security-policy"), null);
+  });
+
   await prueba("sin haber entrado no se ve ninguna pantalla del panel: todas mandan a entrar", async () => {
     for (const ruta of ["/", "/tiendas", "/productos", "/configuracion", "/muestra"]) {
       const r = await nadie.get(ruta);

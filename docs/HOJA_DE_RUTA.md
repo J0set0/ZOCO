@@ -3,14 +3,14 @@
 | Fase | Contenido | Estado |
 | --- | --- | --- |
 | 0 | Descubrimiento y arquitectura | Cerrada el 30 nov 2026 |
-| 1 | Comercio básico: acceso, organizaciones, tiendas, productos, existencias, clientes, pedidos y pagos. Importar y exportar datos por CSV | En curso |
-| 2 | Tienda pública: motor, temas, constructor visual, formato de plantillas, dominios y publicación. Cupones, packs, tarjetas regalo y traducciones | Pendiente |
+| 1 | Comercio básico: acceso, organizaciones, tiendas, productos, existencias, clientes, pedidos y pagos. Importar y exportar datos por CSV | Hecha, salvo VeriFactu (1.8e), que va más adelante |
+| 2 | Tienda pública: motor, temas, constructor visual, formato de plantillas, dominios y publicación. Cupones, packs, tarjetas regalo y traducciones | Hecha, salvo las traducciones (2.11) |
 | 3 | Centro de mando: panel global, analítica, comparativas y alertas | Pendiente |
 | 4 | Plantillas inteligentes: biblioteca, importadores, conversión, versiones y asignación. Traer una tienda entera desde Shopify, WooCommerce o PrestaShop | Pendiente |
 | 5 | Inteligencia: agente director, registro de agentes, memoria, investigación y constructor por IA. Asistente de IA en cada pantalla | Pendiente |
 | 6 | Comercio autónomo: conversión, pruebas A/B, precios, previsión y motor de límites | Pendiente |
 | 7 | Funciones avanzadas: marketing, SEO, clientes, integraciones. Reseñas, ventanas emergentes, fidelización y blog. Suscripciones y venta a empresas | Pendiente |
-| 8 | Producción: auditoría, rendimiento, copias, vigilancia y despliegue | Pendiente |
+| 8 | Producción: auditoría, rendimiento, copias, vigilancia y despliegue | En parte: la instalación en un servidor está hecha (8.1). Falta lo demás |
 
 ## Fase 0, por entregas
 
@@ -62,3 +62,10 @@
 | 2.10 | Packs de productos | Hecha |
 | 2.11 | Traducciones | Pendiente (decidido: la IA propone y quien lleva la tienda revisa) |
 | 2.12 | Cuentas de cliente en la tienda: entrar con código por correo o con contraseña, sus pedidos y sus descargas | Hecha |
+
+## Fase 8, por entregas
+
+| Entrega | Contenido | Estado |
+| --- | --- | --- |
+| 8.1 | Instalación en un servidor con una orden: https, arranque automático, copia de cada noche, restaurar, actualizar y cabeceras de seguridad del panel | Hecha y ensayada (falta instalarla en un servidor de verdad) |
+| 8.2 | Auditoría de seguridad, rendimiento con mucha carga, vigilancia y avisos si algo se cae, copias fuera del servidor | Pendiente |

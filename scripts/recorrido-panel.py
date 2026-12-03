@@ -150,9 +150,12 @@ async def entrar(pag, clave=CLAVE):
     await pag.click("button[type=submit]")
 
 
+# Los navegadores de este recorrido se saltan la política de contenido del panel (bypass_csp). No es que el panel la incumpla:
+# es que la herramienta, para esperar a que algo pase en la pantalla, mete un programa suyo que esa política (con razón) no deja correr.
+# Que las pantallas del panel funcionan con la política puesta lo comprueba scripts/ensayo-servidor.py, que no usa esas esperas.
 async def recorrido(nav, ancho, alto, primera):
     errores = []
-    ctx = await nav.new_context(viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
+    ctx = await nav.new_context(bypass_csp=True, viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
     pag = await ctx.new_page()
     pag.on("console", lambda m: errores.append(m.text) if m.type == "error" and not re.search(r"40[1349]|422|429|503", m.text) else None)
     pag.on("pageerror", lambda e: errores.append(str(e)))
@@ -237,7 +240,7 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.click(".hoja >> text=Cancelar")
 
     # ───── Otra persona abre sesión con la misma cuenta: le pide el código ─────
-    otro = await nav.new_context(viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
+    otro = await nav.new_context(bypass_csp=True, viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
     p2 = await otro.new_page()
     await entrar(p2)
     await p2.wait_for_selector("text=Segundo paso")
@@ -292,7 +295,7 @@ async def recorrido(nav, ancho, alto, primera):
     await medir(pag, ancho, "personas-con-invitaciones")
 
     # La persona invitada abre su enlace, crea su cuenta y entra como «Solo lectura».
-    nueva = await nav.new_context(viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
+    nueva = await nav.new_context(bypass_csp=True, viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
     p4 = await nueva.new_page()
     await p4.goto(enlace, wait_until="networkidle")
     comprobar("Te han invitado" in await p4.inner_text("h1"), "El enlace debe enseñar la invitación", ancho)
@@ -1289,7 +1292,7 @@ async def recorrido(nav, ancho, alto, primera):
     comprobar(await publicacion.locator(".marca-req.bien").count() == 5 and await publicacion.locator(".marca-req.aviso").count() == 0 and await publicacion.locator("button:has-text('Publicar la tienda')").is_enabled(),
               "Con producto, cobro, envío, datos fiscales y correo, la lista para publicar sale entera hecha y deja publicar", ancho)
     await medir(pag, ancho, "tienda-lista-para-publicar")
-    fuera = await nav.new_context(locale="es-ES")
+    fuera = await nav.new_context(bypass_csp=True, locale="es-ES")
     r = await fuera.request.get(f"{BASE}/api/v1/storefront/{tienda}/products")
     comprobar(r.status == 404, "Antes de publicarla, quien no ha entrado no ve nada de la tienda", ancho)
     # Vista previa: un enlace privado deja ver la tienda sin publicar; anulado, deja de valer.
@@ -1854,7 +1857,7 @@ async def recorrido(nav, ancho, alto, primera):
     await medir(pag, ancho, "clientes-importados")
 
     # ───── Recuperar la contraseña por correo (solo en el primer ancho: cambia la contraseña de verdad) ─────
-    anonimo = await nav.new_context(viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
+    anonimo = await nav.new_context(bypass_csp=True, viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
     p3 = await anonimo.new_page()
     await p3.goto(BASE + "/recuperar", wait_until="networkidle")
     comprobar("no tiene el correo configurado" in await p3.inner_text("body"), "Debe avisar de que el correo no está configurado", ancho)

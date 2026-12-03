@@ -25,6 +25,10 @@
 - Correo «Tu pedido ha salido»: por cada paquete de un pedido de la tienda, con lo que lleva, el transportista y el seguimiento; si el pedido va en varios paquetes, lo dice.
 - Migración 21: cuándo se avisó de cada paquete.
 - Migración 19: los packs, lo que llevaba cada pack vendido y el cupón del carrito atado a su tienda.
+- Instalación en un servidor con una orden (`infrastructure/servidor/instalar.sh`): deja ZOCO con https, arrancando solo y con copia de seguridad cada noche. Y las órdenes del día a día: `estado.sh`, `actualizar.sh`, `copia.sh`, `restaurar.sh` y `ajustar.sh`. Los pasos están en DESPLIEGUE.md.
+- El panel lleva cabeceras de seguridad en todas sus pantallas (nadie lo enmarca, nada se carga de otras webs).
+- La API puede escuchar solo dentro del servidor (`ZOCO_ESCUCHA`).
+- Corregido: el código de importar y exportar CSV no se estaba guardando en GitHub (lo dejaba fuera una regla pensada para la carpeta de archivos). Una copia bajada de GitHub no compilaba. Lo encontró el ensayo de la instalación.
 - Tarjetas regalo, en el panel: en Productos › «Tarjetas regalo» se da una tarjeta con su saldo, una nota y, si se quiere, fecha de caducidad. Su código se enseña una sola vez. La lista dice el saldo que le queda a cada una; su ficha, todos sus movimientos con el pedido de cada uno; y se puede anular.
 - Tarjetas regalo, en la tienda: en la cesta, «¿Tienes una tarjeta regalo?». La cesta, el pago, el pedido y los correos dicen lo que paga la tarjeta y lo que queda. Si lo paga todo no se pregunta cómo pagar y el pedido queda pagado al momento.
 - Vender tarjetas regalo: «Venderlas en la tienda» crea el producto (un importe por opción: 25 €, 50 €…). Se venden sin IVA, sin envío y sin descuentos. Al cobrarse el pedido, quien la compró ve el código en la página de su pedido y lo recibe por correo.

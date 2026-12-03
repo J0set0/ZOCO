@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 // Lee la configuración de las variables de entorno (ver .env.example en la raíz).
 export interface Configuracion {
   puerto: number;
+  /** Por dónde escucha la API. En un servidor, solo «127.0.0.1»: desde internet se llega a ella a través del panel y de las tiendas, nunca directamente. */
+  escucha: string | null;
   baseDeDatos: string;
   redis: string;
   version: string;
@@ -47,6 +49,7 @@ export function leerConfiguracion(entorno: NodeJS.ProcessEnv = process.env): Con
     throw new Error("ZOCO_SECRETO sigue con el valor de ejemplo. Cámbialo antes de usar ZOCO en internet.");
   return {
     puerto: Number(entorno.PUERTO_API ?? 4000),
+    escucha: entorno.ZOCO_ESCUCHA?.trim() || null,
     baseDeDatos,
     redis: entorno.REDIS_URL ?? "redis://localhost:6379",
     version: versionDelPaquete(),
