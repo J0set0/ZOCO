@@ -84,6 +84,7 @@ sudo bash /opt/zoco/infrastructure/servidor/ajustar.sh CORREO_REMITENTE 'Mi Tien
 | Ver las copias que hay | `sudo bash /opt/zoco/infrastructure/servidor/restaurar.sh` |
 | Volver a una copia | `sudo bash /opt/zoco/infrastructure/servidor/restaurar.sh 20261202-033000` |
 | Cambiar un ajuste (correo saliente, remitente…) | `sudo bash /opt/zoco/infrastructure/servidor/ajustar.sh NOMBRE 'valor'` |
+| Volver a unir ZOCO a Caddy (si deja de verse desde fuera) | `sudo bash /opt/zoco/infrastructure/servidor/caddy.sh` |
 
 - **Actualizar** hace antes una copia de seguridad, para ZOCO unos minutos mientras compila y lo vuelve a arrancar. Si la versión nueva no compila, vuelve sola a la que había.
 - **Volver a una copia** pide confirmación, guarda antes una copia de cómo está en ese momento y deja la base de datos y los archivos como estaban. Lo hecho después de esa copia se pierde.
@@ -120,7 +121,7 @@ Para pasar ZOCO a otro servidor: se instala allí con la misma orden, se copian 
 Se puede instalar en un servidor que ya tenga otras webs. El instalador no toca lo que no es suyo:
 
 - **Antes de empezar** mira la memoria y el disco. Si el servidor tiene menos de 2 GB de memoria o menos de 6 GB libres, lo dice y no toca nada: hay que ampliarlo y volver a lanzar la orden.
-- **Caddy.** Si el servidor ya tenía un `Caddyfile` con otras webs, las conserva tal cual y les añade lo de ZOCO: una línea al final que trae sus sitios (están aparte, en `zoco.caddy`) y el permiso para los dominios propios. Antes guarda una copia al lado (`Caddyfile.antes-de-zoco-…`) y comprueba que el conjunto es válido. Si no lo es, no cambia nada, lo avisa y dice por qué; las otras webs siguen igual.
+- **Caddy.** Si el servidor ya tenía un `Caddyfile` con otras webs, las conserva tal cual y les añade lo de ZOCO: una línea al final que trae sus sitios (están aparte, en `zoco.caddy`) y el permiso para los dominios propios. Antes guarda una copia al lado (`Caddyfile.antes-de-zoco-…`) y comprueba que el conjunto es válido. Si no lo es, no cambia nada, lo avisa y dice por qué; las otras webs siguen igual. Y si más adelante el instalador de otra web vuelve a escribir el `Caddyfile` y se lleva lo de ZOCO, un vigilante lo vuelve a unir solo en cuanto el archivo cambia (también se puede lanzar a mano: `caddy.sh`). `estado.sh` dice si ZOCO está o no en Caddy.
 - **Puertos.** Si el 3000, el 3100 o el 4000 están ocupados por otro programa, coge los siguientes que estén libres.
 - **Node.js.** ZOCO necesita la versión 22. Si el servidor tiene una anterior, la actualiza (y lo dice): lo que ya use Node.js sigue funcionando con la nueva.
 - **Base de datos.** Si ya había una llamada `zoco`, la conserva y le aplica las novedades.

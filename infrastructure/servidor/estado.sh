@@ -16,6 +16,8 @@ if [ "$PRUEBA" != 1 ]; then
   done
   di
 fi
+if grep -qF "import $(dirname "$CADDYFILE")/zoco.caddy" "$CADDYFILE" 2>/dev/null; then di "Caddy: ZOCO está en su configuración."
+else di "Caddy: ZOCO NO está en su configuración, así que no se ve desde fuera. Se arregla con: sudo bash $RAIZ/infrastructure/servidor/caddy.sh"; fi
 if salud="$(curl -fsS --max-time 5 "http://127.0.0.1:${PUERTO_API}/api/v1/salud" 2>/dev/null)"; then di "La API contesta: $salud"; else di "La API NO contesta."; fi
 [ -n "${SMTP_URL:-}" ] && di "Correo saliente: puesto." || di "Correo saliente: SIN PONER. Los correos de los pedidos no salen. Se pone con ajustar.sh SMTP_URL …"
 ultima="$(ls -1t "$COPIAS"/zoco-*.dump 2>/dev/null | head -n 1 || true)"

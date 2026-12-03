@@ -197,58 +197,35 @@ Persistent=true
 WantedBy=timers.target
 UNIDAD
 
-# Caddy pone el https. Los sitios de ZOCO van en un archivo aparte, y el Caddyfile del servidor solo lleva una línea que los trae
-# y el permiso para los dominios propios. Si el servidor ya tenía otras webs en Caddy, se conservan tal cual: se les añade lo de
-# ZOCO, se comprueba que el conjunto es válido y, si no lo es, no se toca nada.
-SITIOS="$(dirname "$CADDYFILE")/zoco.caddy"
-mkdir -p "$(dirname "$CADDYFILE")"
-cat > "$SITIOS" <<CADDY
-# ZOCO · el panel, las tiendas y los dominios propios de las tiendas. Lo escribe instalar.sh: no lo cambies a mano.
-${DOMINIO_PANEL} {
-	encode zstd gzip
-	header Strict-Transport-Security "max-age=31536000"
-	reverse_proxy 127.0.0.1:${PUERTO_PANEL}
-}
+# Caddy pone el https. Si el servidor ya tenía otras webs en Caddy, se conservan y se les añade lo de ZOCO (lo hace caddy.sh).
+# Y por si otro instalador vuelve a escribir el Caddyfile del servidor más adelante, un vigilante vuelve a unir ZOCO en cuanto cambie.
+cat > "$UNIDADES/zoco-caddy.service" <<UNIDAD
+[Unit]
+Description=ZOCO · Volver a unir ZOCO a Caddy
 
-${DOMINIO_TIENDAS} {
-	encode zstd gzip
-	header Strict-Transport-Security "max-age=31536000"
-	reverse_proxy 127.0.0.1:${PUERTO_TIENDA}
-}
+[Service]
+Type=oneshot
+ExecStart=/bin/bash $RAIZ/infrastructure/servidor/caddy.sh
+UNIDAD
+cat > "$UNIDADES/zoco-caddy.path" <<UNIDAD
+[Unit]
+Description=ZOCO · Vigila el Caddyfile del servidor
 
-https:// {
-	tls {
-		on_demand
-	}
-	encode zstd gzip
-	header Strict-Transport-Security "max-age=31536000"
-	reverse_proxy 127.0.0.1:${PUERTO_TIENDA}
-}
-CADDY
-chmod 644 "$SITIOS"
+[Path]
+PathChanged=$CADDYFILE
+Unit=zoco-caddy.service
+
+[Install]
+WantedBy=multi-user.target
+UNIDAD
 CADDY_A_MANO=""
-hecho="$(node "$RAIZ/infrastructure/servidor/unir-caddy.mjs" "$CADDYFILE" "$SITIOS" "$PUERTO_API" "${ZOCO_CORREO_CERTIFICADOS:-$CORREO}")"
-case "$hecho" in
-  igual) ;;
-  nuevo|unido)
-    if command -v caddy >/dev/null 2>&1 && ! motivo="$(caddy validate --adapter caddyfile --config "$CADDYFILE.con-zoco" 2>&1)"; then
-      CADDY_A_MANO="Caddy no da por bueno el resultado: $(printf '%s' "$motivo" | tail -n 1)"
-      mv "$CADDYFILE.con-zoco" "$ETC/Caddyfile.propuesto"
-    else
-      if [ -s "$CADDYFILE" ]; then cp -p "$CADDYFILE" "$CADDYFILE.antes-de-zoco-$(date +%Y%m%d-%H%M%S)"; fi
-      # Se escribe encima sin cambiar de archivo, para conservar su dueño y sus permisos.
-      cat "$CADDYFILE.con-zoco" > "$CADDYFILE" && rm -f "$CADDYFILE.con-zoco"
-      if [ "$hecho" = unido ]; then di "Este servidor ya tenía otras webs en Caddy: se conservan, y se les ha añadido ZOCO. La copia de antes está al lado del Caddyfile."; fi
-    fi ;;
-  a-mano:*) CADDY_A_MANO="${hecho#a-mano: }" ;;
-  *) fallo "no se ha podido preparar la configuración de Caddy: $hecho" ;;
-esac
+if salida="$(bash "$RAIZ/infrastructure/servidor/caddy.sh" 2>&1)"; then di "$salida"; else CADDY_A_MANO="$salida"; fi
 if [ "$PRUEBA" != 1 ]; then
   systemctl daemon-reload
-  systemctl enable "${SERVICIOS[@]}" zoco-copia.timer >/dev/null 2>&1
+  systemctl enable "${SERVICIOS[@]}" zoco-copia.timer zoco-caddy.path >/dev/null 2>&1
   systemctl restart "${SERVICIOS[@]}"
-  systemctl start zoco-copia.timer
-  [ -n "$CADDY_A_MANO" ] || { systemctl enable caddy >/dev/null 2>&1; systemctl reload caddy 2>/dev/null || systemctl restart caddy; }
+  systemctl start zoco-copia.timer zoco-caddy.path
+  systemctl enable caddy >/dev/null 2>&1 || true
 fi
 di "Servicios: ${SERVICIOS[*]}. Copia de seguridad: cada noche a las 3:30."
 
@@ -291,7 +268,7 @@ if [ -n "$CADDY_A_MANO" ]; then
 
 AVISO: ZOCO está instalado y en marcha, pero todavía NO se ve desde fuera.
 Este servidor ya tenía otras webs en Caddy ($CADDYFILE) y no se ha podido añadir ZOCO sin riesgo, así que no se ha tocado.
-Motivo: $CADDY_A_MANO
+$CADDY_A_MANO
 Las otras webs siguen funcionando igual. Dile a quien te ayuda con ZOCO este motivo: es un ajuste de un par de líneas.
 AVISO
 fi

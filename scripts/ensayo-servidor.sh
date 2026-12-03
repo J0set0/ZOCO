@@ -73,12 +73,12 @@ git clone -q "$D/origen.git" "$D/zoco"
 bash "$S/instalar.sh" panel.zoco.test tiendas.zoco.test jose@ejemplo.es > "$D/instalar.txt" 2>&1 || { tail -n 40 "$D/instalar.txt"; exit 1; }
 comprobar "$(grep -c 'ZOCO está instalado' "$D/instalar.txt")" 1 "El instalador termina y lo dice"
 comprobar "$(stat -c %a "$D/etc/zoco.env")" 600 "Los ajustes, con las claves, solo los puede leer su dueño"
-comprobar "$(systemd-analyze verify "$D"/unidades/*.service "$D"/unidades/*.timer 2>&1 | wc -l)" 0 "systemd da por buenos los seis archivos de servicio"
+comprobar "$(systemd-analyze verify "$D"/unidades/*.service "$D"/unidades/*.timer 2>&1 | wc -l)" 0 "systemd da por buenos los ocho archivos de servicio"
 comprobar "$(caddy validate --adapter caddyfile --config "$D/caddy/Caddyfile" 2>&1 | grep -c 'Valid configuration')" 1 "Caddy da por buena su configuración"
-comprobar "$(grep -c 'otra.zoco.test {' "$D/caddy/Caddyfile") $(grep -c 'tls-allowed' "$D/caddy/Caddyfile") $(grep -c "^import $D/caddy/zoco.caddy$" "$D/caddy/Caddyfile") $(grep -c 'se conservan' "$D/instalar.txt")" "1 1 1 1" "La otra web del servidor se conserva, y se le añade ZOCO"
+comprobar "$(grep -c 'otra.zoco.test {' "$D/caddy/Caddyfile") $(grep -c 'tls-allowed' "$D/caddy/Caddyfile") $(grep -c "^import $D/caddy/zoco.caddy$" "$D/caddy/Caddyfile") $(grep -c 'se les ha añadido ZOCO' "$D/instalar.txt")" "1 1 1 1" "La otra web del servidor se conserva, y se le añade ZOCO"
 comprobar "$(ls "$D/caddy" | grep -c '^Caddyfile.antes-de-zoco-')" 1 "Antes de tocar el Caddyfile se guarda una copia"
 bash "$S/instalar.sh" > "$D/instalar-2.txt" 2>&1
-comprobar "$(ls "$D/caddy" | grep -c '^Caddyfile.antes-de-zoco-') $(grep -c 'tls-allowed' "$D/caddy/Caddyfile")" "1 1" "Lanzado otra vez, no vuelve a tocar el Caddyfile"
+comprobar "$(ls "$D/caddy" | grep -c '^Caddyfile.antes-de-zoco-') $(grep -c 'tls-allowed' "$D/caddy/Caddyfile") $(grep -c 'ZOCO ya estaba' "$D/instalar-2.txt")" "1 1 1" "Lanzado otra vez, no vuelve a tocar el Caddyfile"
 comprobar "$(grep -c 'se respetan' "$D/instalar-2.txt")" 1 "Lanzado otra vez, respeta los ajustes y la base de datos que ya había"
 
 echo "── Los servicios en marcha y https delante"
@@ -123,6 +123,14 @@ comprobar "$(sql "SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE proname = 
 comprobar "$(ls "$D/copias" | grep -c '\.dump$')" 2 "Antes de restaurar se guardó una copia de cómo estaba"
 arrancar
 comprobar "$(pedir -o /dev/null -w '%{http_code}' --resolve tiendas.zoco.test:443:127.0.0.1 "https://tiendas.zoco.test/$(sed -n 's/.*"tienda": "\(.*\)".*/\1/p' "$D/navegador.txt")")" 200 "Después de restaurar, la tienda se sigue viendo"
+
+echo "── Otro instalador vuelve a escribir el Caddyfile del servidor: ZOCO se vuelve a unir"
+printf '{\n\temail webmaster@ejemplo.es\n}\n\notra.zoco.test {\n\troot * %s\n\tfile_server\n}\n' "$D/otra-web" > "$D/caddy/Caddyfile"
+comprobar "$(bash "$S/estado.sh" | grep -c 'ZOCO NO está en su configuración')" 1 "El estado avisa de que ZOCO ha desaparecido de Caddy"
+comprobar "$(bash "$S/caddy.sh" | grep -c 'se les ha añadido ZOCO')" 1 "La orden de Caddy lo vuelve a unir"
+comprobar "$(grep -c 'otra.zoco.test {' "$D/caddy/Caddyfile") $(grep -c "^import $D/caddy/zoco.caddy$" "$D/caddy/Caddyfile") $(caddy validate --adapter caddyfile --config "$D/caddy/Caddyfile" 2>&1 | grep -c 'Valid configuration')" "1 1 1" "…conservando la otra web, y el conjunto sigue siendo válido"
+comprobar "$(bash "$S/caddy.sh" | grep -c 'No se ha cambiado nada')" 1 "Lanzada otra vez, no cambia nada"
+comprobar "$(grep -c '^PathChanged=' "$D/unidades/zoco-caddy.path") $(grep -c 'caddy.sh$' "$D/unidades/zoco-caddy.service")" "1 1" "Queda un vigilante que la lanza solo cuando cambia el Caddyfile"
 
 echo "── Cambiar un ajuste y ver el estado"
 bash "$S/ajustar.sh" CORREO_REMITENTE 'Bici Sur <pedidos@bicisur.es>' >/dev/null
