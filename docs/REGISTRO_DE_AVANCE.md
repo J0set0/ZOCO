@@ -32,6 +32,8 @@ Pediste «el programa listo para usar». Lo que faltaba para eso no era una func
 
 **Probado.** `scripts/ensayo-servidor.sh`: 33 comprobaciones de las órdenes y 15 con un navegador entrando por https, sin fallos (entre ellas, 45 pantallas del panel abiertas con la política de contenido puesta). Incluye lo que estaba apuntado como «sin probar»: el constructor visual con el panel y las tiendas en dos dominios con https. Las 364 pruebas pasan, y el recorrido del panel se ha repetido entero después de los cambios (1.662 comprobaciones y 1.395 vistas, sin fallos).
 
+**3 de diciembre: en el servidor de Fitora.** Dijiste que lo quieres alojar en el servidor de Fitora, que ya tiene su web y su gestor de proyectos en Caddy. El instalador ya no deja esa parte para hacerla a mano: conserva las otras webs y les añade ZOCO él solo, con copia antes y comprobando que el conjunto vale. También mira la memoria y el disco antes de empezar. El ensayo se hace ahora sobre un servidor que ya tiene otra web (43 comprobaciones de las órdenes y 15 con navegador, sin fallos).
+
 **Sin probar en real.** Un servidor de verdad: la instalación de los paquetes del sistema, systemd arrancando los servicios y los certificados de Let's Encrypt. Se verá la primera vez que lo instales.
 
 **Decisiones:** 237 a 244 de `DECISIONES.md`. Dos son para ti: el repositorio de GitHub es público, y dónde instalarlo.

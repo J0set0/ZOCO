@@ -52,7 +52,21 @@ limpiar() { parar; sql "DROP DATABASE IF EXISTS zoco_ensayo WITH (FORCE)" postgr
 trap limpiar EXIT
 pedir() { curl -sk --noproxy '*' -m 20 "$@"; }
 
-echo "── Copia limpia de lo guardado en git, e instalación"
+echo "── Unir ZOCO al Caddy de un servidor que ya tiene otras webs (caso a caso)"
+U="$ORIGEN/infrastructure/servidor/unir-caddy.mjs"; mkdir -p "$D/union"; echo "# sitios de prueba" > "$D/union/zoco.caddy"
+unir() { printf '%s' "$2" > "$D/union/$1"; rm -f "$D/union/$1.con-zoco"; node "$U" "$D/union/$1" "$D/union/zoco.caddy" 4000 jose@ejemplo.es; }
+vale() { caddy validate --adapter caddyfile --config "$D/union/$1.con-zoco" 2>&1 | grep -c 'Valid configuration'; }
+rm -f "$D/union/vacio"; comprobar "$(node "$U" "$D/union/vacio" "$D/union/zoco.caddy" 4000 jose@ejemplo.es) $(vale vacio)" "nuevo 1" "Sin Caddyfile, se escribe entero"
+comprobar "$(unir muestra $'# The Caddyfile is an easy way to configure your Caddy web server.\n:80 {\n\troot * /usr/share/caddy\n\tfile_server\n}\n') $(vale muestra)" "nuevo 1" "El Caddyfile de muestra que trae Caddy se sustituye"
+comprobar "$(unir sin-general $'web.ejemplo.test {\n\trespond \"hola\"\n}\n') $(vale sin-general) $(grep -c 'web.ejemplo.test {' "$D/union/sin-general.con-zoco")" "unido 1 1" "Con otras webs y sin bloque general, se añade el bloque y se conservan las webs"
+comprobar "$(unir con-general $'{\n\temail otro@ejemplo.es\n\tservers {\n\t\tprotocols h1 h2\n\t}\n}\n\nweb.ejemplo.test {\n\theader X-Sitio {host}\n\trespond \"hola {http.request.uri}\"\n}\n') $(vale con-general) $(grep -c 'email otro@ejemplo.es' "$D/union/con-general.con-zoco") $(grep -c '^{$' "$D/union/con-general.con-zoco")" "unido 1 1 1" "Con bloque general (y bloques dentro), el permiso se mete en él sin abrir otro"
+cp "$D/union/con-general.con-zoco" "$D/union/ya-unido"
+comprobar "$(node "$U" "$D/union/ya-unido" "$D/union/zoco.caddy" 4000)" "igual" "Si ZOCO ya estaba unido, no cambia nada"
+comprobar "$(unir ocupado $'{\n\ton_demand_tls {\n\t\task http://127.0.0.1:9999/otra-cosa\n\t}\n}\nweb.ejemplo.test {\n\trespond \"hola\"\n}\n' | cut -c1-7) $(ls "$D/union" | grep -c 'ocupado.con-zoco')" "a-mano: 0" "Si el servidor ya usa los certificados a demanda para otra cosa, no se toca y se dice"
+
+echo "── Copia limpia de lo guardado en git, e instalación (en un servidor que ya tiene otra web en Caddy)"
+mkdir -p "$D/caddy" "$D/otra-web"; echo "La otra web sigue aquí" > "$D/otra-web/index.html"
+printf '{\n\temail webmaster@ejemplo.es\n}\n\notra.zoco.test {\n\troot * %s\n\tfile_server\n}\n' "$D/otra-web" > "$D/caddy/Caddyfile"
 sql "DROP DATABASE IF EXISTS zoco_ensayo WITH (FORCE)" postgres >/dev/null
 git clone -q --bare "$ORIGEN" "$D/origen.git"
 git clone -q "$D/origen.git" "$D/zoco"
@@ -61,7 +75,10 @@ comprobar "$(grep -c 'ZOCO está instalado' "$D/instalar.txt")" 1 "El instalador
 comprobar "$(stat -c %a "$D/etc/zoco.env")" 600 "Los ajustes, con las claves, solo los puede leer su dueño"
 comprobar "$(systemd-analyze verify "$D"/unidades/*.service "$D"/unidades/*.timer 2>&1 | wc -l)" 0 "systemd da por buenos los seis archivos de servicio"
 comprobar "$(caddy validate --adapter caddyfile --config "$D/caddy/Caddyfile" 2>&1 | grep -c 'Valid configuration')" 1 "Caddy da por buena su configuración"
+comprobar "$(grep -c 'otra.zoco.test {' "$D/caddy/Caddyfile") $(grep -c 'tls-allowed' "$D/caddy/Caddyfile") $(grep -c "^import $D/caddy/zoco.caddy$" "$D/caddy/Caddyfile") $(grep -c 'se conservan' "$D/instalar.txt")" "1 1 1 1" "La otra web del servidor se conserva, y se le añade ZOCO"
+comprobar "$(ls "$D/caddy" | grep -c '^Caddyfile.antes-de-zoco-')" 1 "Antes de tocar el Caddyfile se guarda una copia"
 bash "$S/instalar.sh" > "$D/instalar-2.txt" 2>&1
+comprobar "$(ls "$D/caddy" | grep -c '^Caddyfile.antes-de-zoco-') $(grep -c 'tls-allowed' "$D/caddy/Caddyfile")" "1 1" "Lanzado otra vez, no vuelve a tocar el Caddyfile"
 comprobar "$(grep -c 'se respetan' "$D/instalar-2.txt")" 1 "Lanzado otra vez, respeta los ajustes y la base de datos que ya había"
 
 echo "── Los servicios en marcha y https delante"
@@ -75,6 +92,7 @@ print(sorted({l.split(':')[0] for l in sys.stdin if int(l.strip().split(':')[1],
 comprobar "$escuchan" "['0100007F']" "La API, el panel y las tiendas escuchan solo dentro del servidor (127.0.0.1)"
 comprobar "$(pedir -o /dev/null -w '%{http_code} %{redirect_url}' --resolve panel.zoco.test:80:127.0.0.1 http://panel.zoco.test/)" "308 https://panel.zoco.test/" "Quien entra sin https es llevado a https"
 comprobar "$(pedir -o /dev/null -w '%{http_code}' --resolve otra-web.test:443:127.0.0.1 https://otra-web.test/)" 000 "Un dominio que no es de ninguna tienda no recibe certificado"
+comprobar "$(pedir --resolve otra.zoco.test:443:127.0.0.1 https://otra.zoco.test/)" "La otra web sigue aquí" "La otra web del servidor se sigue viendo como antes"
 cabeceras="$(pedir -D - -o /dev/null --resolve panel.zoco.test:443:127.0.0.1 https://panel.zoco.test/instalar | tr -d '\r')"
 comprobar "$(echo "$cabeceras" | grep -ci "^strict-transport-security: max-age=31536000$")" 1 "El panel dice al navegador que solo se entra por https"
 comprobar "$(echo "$cabeceras" | grep -ci "^content-security-policy: .*frame-src 'self' https://tiendas.zoco.test;.*frame-ancestors 'none'")" 1 "El panel solo deja enmarcar las tiendas, y nadie lo enmarca a él"

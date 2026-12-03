@@ -41,7 +41,7 @@ ZOCO se instala con una sola orden en un servidor con **Ubuntu 24.04** (también
 
 ### Lo que tienes que tener antes
 
-1. **Un servidor** con Ubuntu 24.04. Lo mejor, uno solo para ZOCO. Con 4 GB de memoria y 40 GB de disco va holgado; con 2 GB funciona (el instalador le añade memoria de intercambio para poder compilar).
+1. **Un servidor** con Ubuntu 24.04. Lo mejor, uno solo para ZOCO. Con 4 GB de memoria y 40 GB de disco va holgado; con 2 GB funciona (el instalador le añade memoria de intercambio para poder compilar). Con menos de 2 GB no se instala. También puede ser un servidor que ya tengas con otras webs (más abajo).
 2. **Dos direcciones** de un dominio tuyo, apuntando las dos a la IP del servidor con un registro **A** en el DNS del dominio:
    - una para el panel, por ejemplo `panel.tuempresa.es`
    - otra para las tiendas, por ejemplo `tiendas.tuempresa.es`
@@ -117,11 +117,13 @@ Para pasar ZOCO a otro servidor: se instala allí con la misma orden, se copian 
 
 ### Si el servidor ya tiene otras webs
 
-El instalador no toca lo que no es suyo:
+Se puede instalar en un servidor que ya tenga otras webs. El instalador no toca lo que no es suyo:
 
-- Si el servidor ya tenía un `Caddyfile` con otras webs, **no lo cambia**. Deja la parte de ZOCO en `/etc/zoco/Caddyfile.zoco` y avisa: hay que añadirla a mano al archivo que ya había y lanzar `sudo systemctl reload caddy`. Hasta entonces, ZOCO no se ve desde fuera.
-- Si los puertos 3000, 3100 o 4000 están ocupados por otro programa, coge los siguientes que estén libres.
-- Si ya había una base de datos llamada `zoco`, la conserva y le aplica las novedades.
+- **Antes de empezar** mira la memoria y el disco. Si el servidor tiene menos de 2 GB de memoria o menos de 6 GB libres, lo dice y no toca nada: hay que ampliarlo y volver a lanzar la orden.
+- **Caddy.** Si el servidor ya tenía un `Caddyfile` con otras webs, las conserva tal cual y les añade lo de ZOCO: una línea al final que trae sus sitios (están aparte, en `zoco.caddy`) y el permiso para los dominios propios. Antes guarda una copia al lado (`Caddyfile.antes-de-zoco-…`) y comprueba que el conjunto es válido. Si no lo es, no cambia nada, lo avisa y dice por qué; las otras webs siguen igual.
+- **Puertos.** Si el 3000, el 3100 o el 4000 están ocupados por otro programa, coge los siguientes que estén libres.
+- **Node.js.** ZOCO necesita la versión 22. Si el servidor tiene una anterior, la actualiza (y lo dice): lo que ya use Node.js sigue funcionando con la nueva.
+- **Base de datos.** Si ya había una llamada `zoco`, la conserva y le aplica las novedades.
 
 ### Si pones el repositorio en privado
 
@@ -129,7 +131,7 @@ Hoy el repositorio de GitHub es público y por eso se baja sin más. Si lo pasas
 
 ### Qué se ha probado y qué no
 
-**Probado**, con `scripts/ensayo-servidor.sh` (ver PRUEBAS.md): sobre una copia limpia bajada del repositorio, el instalador crea los ajustes, la base de datos y los servicios; los cuatro servicios arrancan leyendo sus archivos de systemd; con Caddy delante y https (con certificados hechos por el propio Caddy), un navegador crea la primera cuenta con el código de instalación, crea y publica una tienda, abre el constructor visual (el panel en un dominio y la tienda en otro) y compra; un dominio que no es de nadie no recibe certificado; la copia, la restauración, cambiar un ajuste y actualizar (a una versión nueva y a una que no compila) hacen lo que dicen.
+**Probado**, con `scripts/ensayo-servidor.sh` (ver PRUEBAS.md): sobre una copia limpia bajada del repositorio, el instalador crea los ajustes, la base de datos y los servicios; los cuatro servicios arrancan leyendo sus archivos de systemd; se instala en un servidor que ya tiene otra web en Caddy, que se conserva y se sigue viendo; con Caddy delante y https (con certificados hechos por el propio Caddy), un navegador crea la primera cuenta con el código de instalación, crea y publica una tienda, abre el constructor visual (el panel en un dominio y la tienda en otro) y compra; un dominio que no es de nadie no recibe certificado; la copia, la restauración, cambiar un ajuste y actualizar (a una versión nueva y a una que no compila) hacen lo que dicen.
 
 **Sin probar en real:** la instalación de los paquetes del sistema en un servidor recién creado (PostgreSQL, Redis, Caddy y Node.js desde sus repositorios), systemd arrancando los servicios y la copia de cada noche, y los certificados de verdad de Let's Encrypt. Es lo que se verá la primera vez que lo instales: si algo falla ahí, el instalador lo dice y se corrige.
 

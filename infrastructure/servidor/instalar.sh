@@ -31,8 +31,14 @@ if [ "$PRUEBA" != 1 ]; then
     *) [ "${ZOCO_FORZAR:-0}" = 1 ] || fallo "este instalador está hecho para Ubuntu 24.04 y Debian 12 o posteriores, y este servidor es ${PRETTY_NAME:-otro sistema}." ;;
   esac
   case "$RAIZ" in /root/*|/home/*) fallo "ZOCO está en $RAIZ, y ahí el servidor no deja que arranque solo. Muévelo a /opt/zoco (sudo mv \"$RAIZ\" /opt/zoco) y lanza esta orden desde allí." ;; esac
-  # Compilar el panel y las tiendas pide memoria: en un servidor pequeño y sin intercambio, se le da un archivo de 2 GB.
   memoria="$(awk '/MemTotal/ { print int($2 / 1024) }' /proc/meminfo)"
+  disco="$(df -Pm "$(dirname "$RAIZ")" | awk 'NR == 2 { print int($4 / 1024) }')"
+  di "Memoria: ${memoria} MB. Disco libre: ${disco} GB."
+  if [ "${ZOCO_FORZAR:-0}" != 1 ]; then
+    [ "$memoria" -ge 1700 ] || fallo "este servidor tiene ${memoria} MB de memoria y ZOCO necesita al menos 2 GB (4 GB para ir holgado). Amplíalo desde el panel de tu proveedor y vuelve a lanzar esta orden. No se ha tocado nada."
+    [ "$disco" -ge 6 ] || fallo "quedan ${disco} GB libres en el disco y ZOCO necesita al menos 6 GB. Amplía el disco y vuelve a lanzar esta orden. No se ha tocado nada."
+  fi
+  # Compilar el panel y las tiendas pide memoria: en un servidor pequeño y sin intercambio, se le da un archivo de 2 GB.
   if [ "$memoria" -lt 3500 ] && [ "$(swapon --noheadings | wc -l)" = 0 ] && [ ! -e /swapfile ]; then
     di "El servidor tiene ${memoria} MB de memoria: se añade un archivo de intercambio de 2 GB para poder compilar."
     fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab
@@ -47,6 +53,7 @@ if [ "$PRUEBA" != 1 ]; then
   apt-get update -qq
   apt-get install -y -qq ca-certificates curl gnupg git postgresql postgresql-contrib redis-server caddy >/dev/null
   if ! command -v node >/dev/null 2>&1 || [ "$(node -p 'Number(process.versions.node.split(".")[0])')" -lt 22 ]; then
+    command -v node >/dev/null 2>&1 && di "Este servidor tiene Node.js $(node -v) y ZOCO necesita el 22: se actualiza. Lo que ya use Node.js seguirá funcionando con el nuevo."
     curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
     apt-get install -y -qq nodejs >/dev/null
   fi
@@ -190,19 +197,13 @@ Persistent=true
 WantedBy=timers.target
 UNIDAD
 
-# Caddy pone el https. Si el servidor ya tenía un Caddyfile propio (otras webs), no se toca: se deja la parte de ZOCO al lado.
-MARCA="# ZOCO · escrito por instalar.sh"
-caddyfile_de_zoco() {
-  cat <<CADDY
-$MARCA. Si lo cambias a mano, quita esta línea para que no se vuelva a escribir encima.
-{
-	email ${ZOCO_CORREO_CERTIFICADOS:-$CORREO}
-	# Los dominios propios de las tiendas piden su certificado al llegar la primera visita, y solo si ZOCO dice que el dominio es suyo.
-	on_demand_tls {
-		ask http://127.0.0.1:${PUERTO_API}/api/v1/storefront/domains/tls-allowed
-	}
-}
-
+# Caddy pone el https. Los sitios de ZOCO van en un archivo aparte, y el Caddyfile del servidor solo lleva una línea que los trae
+# y el permiso para los dominios propios. Si el servidor ya tenía otras webs en Caddy, se conservan tal cual: se les añade lo de
+# ZOCO, se comprueba que el conjunto es válido y, si no lo es, no se toca nada.
+SITIOS="$(dirname "$CADDYFILE")/zoco.caddy"
+mkdir -p "$(dirname "$CADDYFILE")"
+cat > "$SITIOS" <<CADDY
+# ZOCO · el panel, las tiendas y los dominios propios de las tiendas. Lo escribe instalar.sh: no lo cambies a mano.
 ${DOMINIO_PANEL} {
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"
@@ -224,24 +225,30 @@ https:// {
 	reverse_proxy 127.0.0.1:${PUERTO_TIENDA}
 }
 CADDY
-}
-CADDY_A_MANO=0
-if [ ! -s "$CADDYFILE" ] || grep -qF "$MARCA" "$CADDYFILE" || ! grep -Eqv '^\s*(#.*)?$|^\s*:80\s*\{|^\s*root \* /usr/share/caddy|^\s*file_server|^\s*\}' "$CADDYFILE"; then
-  [ -s "$CADDYFILE" ] && ! grep -qF "$MARCA" "$CADDYFILE" && cp "$CADDYFILE" "$CADDYFILE.antes-de-zoco"
-  mkdir -p "$(dirname "$CADDYFILE")"; caddyfile_de_zoco > "$CADDYFILE"
-else
-  CADDY_A_MANO=1; caddyfile_de_zoco > "$ETC/Caddyfile.zoco"
-fi
-if command -v caddy >/dev/null 2>&1; then
-  if [ "$CADDY_A_MANO" = 1 ]; then destino="$ETC/Caddyfile.zoco"; else destino="$CADDYFILE"; fi
-  caddy validate --adapter caddyfile --config "$destino" >/dev/null 2>&1 || fallo "la configuración de Caddy ($destino) no es válida. Lánzalo para ver el motivo: caddy validate --adapter caddyfile --config $destino"
-fi
+chmod 644 "$SITIOS"
+CADDY_A_MANO=""
+hecho="$(node "$RAIZ/infrastructure/servidor/unir-caddy.mjs" "$CADDYFILE" "$SITIOS" "$PUERTO_API" "${ZOCO_CORREO_CERTIFICADOS:-$CORREO}")"
+case "$hecho" in
+  igual) ;;
+  nuevo|unido)
+    if command -v caddy >/dev/null 2>&1 && ! motivo="$(caddy validate --adapter caddyfile --config "$CADDYFILE.con-zoco" 2>&1)"; then
+      CADDY_A_MANO="Caddy no da por bueno el resultado: $(printf '%s' "$motivo" | tail -n 1)"
+      mv "$CADDYFILE.con-zoco" "$ETC/Caddyfile.propuesto"
+    else
+      if [ -s "$CADDYFILE" ]; then cp -p "$CADDYFILE" "$CADDYFILE.antes-de-zoco-$(date +%Y%m%d-%H%M%S)"; fi
+      # Se escribe encima sin cambiar de archivo, para conservar su dueño y sus permisos.
+      cat "$CADDYFILE.con-zoco" > "$CADDYFILE" && rm -f "$CADDYFILE.con-zoco"
+      if [ "$hecho" = unido ]; then di "Este servidor ya tenía otras webs en Caddy: se conservan, y se les ha añadido ZOCO. La copia de antes está al lado del Caddyfile."; fi
+    fi ;;
+  a-mano:*) CADDY_A_MANO="${hecho#a-mano: }" ;;
+  *) fallo "no se ha podido preparar la configuración de Caddy: $hecho" ;;
+esac
 if [ "$PRUEBA" != 1 ]; then
   systemctl daemon-reload
   systemctl enable "${SERVICIOS[@]}" zoco-copia.timer >/dev/null 2>&1
   systemctl restart "${SERVICIOS[@]}"
   systemctl start zoco-copia.timer
-  [ "$CADDY_A_MANO" = 1 ] || { systemctl enable caddy >/dev/null 2>&1; systemctl reload caddy 2>/dev/null || systemctl restart caddy; }
+  [ -n "$CADDY_A_MANO" ] || { systemctl enable caddy >/dev/null 2>&1; systemctl reload caddy 2>/dev/null || systemctl restart caddy; }
 fi
 di "Servicios: ${SERVICIOS[*]}. Copia de seguridad: cada noche a las 3:30."
 
@@ -279,12 +286,12 @@ cat <<FIN
  Actualizar ........... sudo bash $RAIZ/infrastructure/servidor/actualizar.sh
 ════════════════════════════════════════════════════════════════
 FIN
-if [ "$CADDY_A_MANO" = 1 ]; then
+if [ -n "$CADDY_A_MANO" ]; then
   cat <<AVISO
 
-AVISO: este servidor ya tenía otras webs en Caddy ($CADDYFILE) y no se ha tocado.
-La parte de ZOCO está en $ETC/Caddyfile.zoco: hay que añadirla a ese archivo (el bloque de arriba, entre llaves,
-va dentro del bloque general que ya tengas) y después lanzar:  sudo systemctl reload caddy
-Hasta entonces, el panel y las tiendas no se ven desde fuera.
+AVISO: ZOCO está instalado y en marcha, pero todavía NO se ve desde fuera.
+Este servidor ya tenía otras webs en Caddy ($CADDYFILE) y no se ha podido añadir ZOCO sin riesgo, así que no se ha tocado.
+Motivo: $CADDY_A_MANO
+Las otras webs siguen funcionando igual. Dile a quien te ayuda con ZOCO este motivo: es un ajuste de un par de líneas.
 AVISO
 fi

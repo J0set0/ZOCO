@@ -45,7 +45,9 @@ Tampoco entra en `pnpm probar`. Comprueba las órdenes de `infrastructure/servid
 sudo bash scripts/ensayo-servidor.sh capturas-ensayo
 ```
 
-Última pasada: 33 comprobaciones de las órdenes y 15 con el navegador, sin fallos. Una de las del navegador abre 45 pantallas del panel con su política de contenido puesta y comprueba que ninguna se queja en la consola. (El recorrido del panel se la salta, porque la herramienta que lo hace necesita meter programas suyos en la pantalla y la política, con razón, no la deja.)
+El servidor del ensayo ya tiene otra web en Caddy: se comprueba que se conserva, que se sigue viendo y que ZOCO se le une solo; y, caso a caso, cómo se une a un Caddyfile vacío, al de muestra, a uno sin bloque general, a uno con él y a uno que no se puede tocar.
+
+Última pasada: 43 comprobaciones de las órdenes y 15 con el navegador, sin fallos. Una de las del navegador abre 45 pantallas del panel con su política de contenido puesta y comprueba que ninguna se queja en la consola. (El recorrido del panel se la salta, porque la herramienta que lo hace necesita meter programas suyos en la pantalla y la política, con razón, no la deja.)
 
 No puede comprobar: systemd arrancando los servicios, los certificados de verdad ni la instalación de los paquetes del sistema. Eso solo se ve en un servidor.
 
