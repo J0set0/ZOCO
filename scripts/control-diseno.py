@@ -59,7 +59,9 @@ MEDIR = r"""() => {
   }
   // Textos prohibidos
   const texto = document.body.innerText;
-  for (const malo of ['undefined', 'NaN', 'null', 'Lorem', '[object']) if (texto.includes(malo)) fallos.push('Aparece el texto «' + malo + '»');
+  // Como palabra suelta: una clave al azar (la de comprobar un dominio, por ejemplo) puede llevar «NaN» o «null» dentro sin que sea un fallo.
+  for (const malo of ['undefined', 'NaN', 'null', 'Lorem']) if (new RegExp('(^|[^A-Za-z0-9_-])' + malo + '($|[^A-Za-z0-9_-])').test(texto)) fallos.push('Aparece el texto «' + malo + '»');
+  if (texto.includes('[object')) fallos.push('Aparece el texto «[object»');
   // Contraste de los textos
   const lum = (c) => { const v = c.map((x) => { x /= 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
   const rgba = (t) => { const m = t.match(/[\d.]+/g); return m ? m.map(Number) : null; };

@@ -5,7 +5,7 @@
 | 0 | Descubrimiento y arquitectura | Cerrada el 30 nov 2026 |
 | 1 | Comercio básico: acceso, organizaciones, tiendas, productos, existencias, clientes, pedidos y pagos. Importar y exportar datos por CSV | Hecha, salvo VeriFactu (1.8e), que va más adelante |
 | 2 | Tienda pública: motor, temas, constructor visual, formato de plantillas, dominios y publicación. Cupones, packs, tarjetas regalo y traducciones | Hecha, salvo las traducciones (2.11) |
-| 3 | Centro de mando: panel global, analítica, comparativas y alertas | Pendiente |
+| 3 | Centro de mando: panel global, analítica, comparativas y alertas | En parte: el inicio con cifras de verdad está hecho (3.1). Falta lo demás |
 | 4 | Plantillas inteligentes: biblioteca, importadores, conversión, versiones y asignación. Traer una tienda entera desde Shopify, WooCommerce o PrestaShop | Pendiente |
 | 5 | Inteligencia: agente director, registro de agentes, memoria, investigación y constructor por IA. Asistente de IA en cada pantalla | Pendiente |
 | 6 | Comercio autónomo: conversión, pruebas A/B, precios, previsión y motor de límites | Pendiente |
@@ -62,6 +62,13 @@
 | 2.10 | Packs de productos | Hecha |
 | 2.11 | Traducciones | Pendiente (decidido: la IA propone y quien lleva la tienda revisa) |
 | 2.12 | Cuentas de cliente en la tienda: entrar con código por correo o con contraseña, sus pedidos y sus descargas | Hecha |
+
+## Fase 3, por entregas
+
+| Entrega | Contenido | Estado |
+| --- | --- | --- |
+| 3.1 | Inicio con cifras de verdad: ventas de hoy y del mes, lo que hay por hacer, los últimos pedidos, las ventas de 30 días y las de cada tienda | Hecha |
+| 3.2 | Analítica: visitas, conversión, margen, comparativas entre tiendas y periodos, y alertas | Pendiente |
 
 ## Fase 8, por entregas
 

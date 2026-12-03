@@ -14,6 +14,28 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 3.1 · 3 de diciembre de 2026 · Inicio con cifras de verdad
+
+Al ensayar la instalación vi lo primero que ve quien entra: una pantalla de inicio con tres rayas y «Llegará con la analítica». Los datos para llenarla ya estaban en los pedidos, así que la he hecho de verdad. Es la primera pieza de la fase 3.
+
+**Qué funciona**
+
+- **Cuatro cifras:** ventas de hoy (con cuántos pedidos cobrados), ventas del mes (con la subida o la bajada respecto al mes pasado a estas alturas, dicha con palabras), pedidos del mes y compra media.
+- **Por hacer**, tienda por tienda y con su botón: pedidos por preparar, transferencias por confirmar y productos con pocas unidades. Si no hay nada, «Todo al día».
+- **Últimos pedidos:** los seis últimos, cada uno entero como enlace a su ficha, con quién compró, el importe y si está cobrado.
+- **Ventas de los últimos 30 días**, con el gráfico que ya tenía el panel. Si hay varias tiendas, al lado, las ventas del mes de cada una.
+- **Estado de los servicios** dice ahora también si el correo saliente está puesto.
+- **En Pedidos**, dos vistas nuevas: «Por preparar» y «Por cobrar».
+- Quien solo lleva una tienda ve solo lo de esa tienda. Quien no puede ver pedidos no ve cifras.
+
+**Cómo se cuenta** (decisión 247): ventas es lo cobrado, el día en que se cobra, sin lo cancelado, sin lo devuelto y sin lo que pagó una tarjeta regalo.
+
+**Probado.** 10 pruebas nuevas en la API (374 en total, todas superadas) y la del panel ampliada. Vista con datos en móvil, tableta y ordenador, medida sin fallos. Mirando las capturas corregí dos cosas: los pedidos recientes se salían de su tarjeta en el móvil con un nombre largo, y solo se podía tocar el número del pedido (ahora, la fila entera). El recorrido del panel, que usa tiendas de nombre muy largo, encontró una tercera: las ventas por tienda desbordaban la pantalla. Corregida, y repetido entero: 1.677 comprobaciones y 1.405 vistas en cinco anchos, sin fallos.
+
+**Lo que no hace todavía:** visitas y tasa de conversión (hacen falta las visitas de la tienda, que es la analítica de la entrega 3.2), ni elegir otro periodo.
+
+**Decisiones:** 246 a 249.
+
 ## Entrega 8.1 · 2 de diciembre de 2026 · Instalación en un servidor
 
 Pediste «el programa listo para usar». Lo que faltaba para eso no era una función más, sino poder ponerlo en un servidor: hasta hoy solo arrancaba en un ordenador de desarrollo. Lo he adelantado de la fase 8.

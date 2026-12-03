@@ -322,7 +322,9 @@ try {
     for (const mala of ["/tiendas/00000000-0000-4000-8000-000000000000", "/tiendas/no-es-una-tienda", `/tiendas/${id}/no-existe`]) assert.equal((await jose.get(mala)).status, 404, mala);
     const portada = await jose.get("/");
     assert.match(portada.html, /Mis tiendas \(2\)/);
-    assert.match(portada.html, /Tiendas publicadas/);
+    // Con tiendas y sin ventas todavía, el inicio enseña las cifras a cero y dice que todo está al día: nada de «próximamente».
+    for (const t of ["Ventas de hoy", "Todavía ningún cobro", "Ventas del mes", "Pedidos del mes", "Todo al día", "Aún no hay pedidos", "Aún no hay ventas que enseñar", "Ventas del mes por tienda"]) assert.ok(portada.html.includes(t), "falta «" + t + "» en el inicio");
+    assert.doesNotMatch(portada.html, /Llegará con la analítica|Tasa de conversión/);
     d.tienda = id;
   });
 
@@ -492,10 +494,23 @@ try {
     const esperando = pantalla((await jose.get(ficha)).html);
     for (const t of ["Transferencia bancaria · ", "Apuntado el", "A la espera", "Confirmar que ha llegado el dinero"]) assert.ok(esperando.includes(t), "falta «" + t + "» con el cobro a la espera");
     assert.doesNotMatch(esperando, /Cobrar 119,80/, "con un cobro a la espera no se ofrece empezar otro");
+    // El inicio lo cuenta como algo por hacer (no como venta), y la lista de pedidos tiene su vista «Por cobrar».
+    let inicio = pantalla((await jose.get("/")).html);
+    for (const t of ["Ventas de hoy", "Todavía ningún cobro", "Ventas del mes", "Pedidos del mes", "Compra media del mes", "Por hacer", "1 transferencia por confirmar", `href="/pedidos?tienda=${d.tienda}&amp;ver=por-cobrar"`, "Últimos pedidos", `href="/pedidos/${d.tienda}/${pedido.id}"`, "Correo saliente"])
+      assert.ok(inicio.includes(t), "falta «" + t + "» en el inicio con una transferencia a la espera");
+    assert.doesNotMatch(inicio, /Llegará con la analítica|por preparar/);
+    assert.match(pantalla((await jose.get(`/pedidos?tienda=${d.tienda}&ver=por-cobrar`)).html), /#1001 · /);
+    assert.match(pantalla((await jose.get(`/pedidos?tienda=${d.tienda}&ver=por-preparar`)).html), /Nada por preparar/);
     assert.equal((await jose.post(`${T}/payments/${JSON.parse(cobro.html).id}/capture`)).status, 200);
     const cobrada = pantalla((await jose.get(ficha)).html);
     for (const t of ["Confirmado", "Cobrado", "Pedido confirmado", "«Cobrado: Transferencia bancaria»", "Este pedido está cobrado. Para cancelarlo, devuelve antes el dinero", "Devolver el dinero"]) assert.ok(cobrada.includes(t), "falta «" + t + "» con el pedido cobrado");
     assert.doesNotMatch(cobrada, /Cobrar 119,80|Cancelar el pedido|Confirmar que ha llegado/, "un pedido cobrado no ofrece ni cobrar ni cancelar");
+    // Cobrado, el inicio lo cuenta como venta de hoy y lo pasa a «por preparar».
+    inicio = pantalla((await jose.get("/")).html);
+    for (const t of ["119,80\u00a0€", "1 pedido cobrado", "1 pedido por preparar", `href="/pedidos?tienda=${d.tienda}&amp;ver=por-preparar"`, "Ventas de los últimos 30 días"]) assert.ok(inicio.includes(t), "falta «" + t + "» en el inicio con un pedido cobrado");
+    assert.doesNotMatch(inicio, /por confirmar/);
+    assert.match(pantalla((await jose.get(`/pedidos?tienda=${d.tienda}&ver=por-preparar`)).html), /#1001 · /);
+    assert.match(pantalla((await jose.get(`/pedidos?tienda=${d.tienda}&ver=por-cobrar`)).html), /Nada por cobrar/);
     for (const t of ["Entrega", "Todavía no ha salido", "Dar salida al pedido"]) assert.ok(cobrada.includes(t), "falta «" + t + "» antes de dar salida");
     // Sale en dos paquetes: primero una unidad, después la otra.
     assert.equal((await jose.post(`${T}/orders/${pedido.id}/shipments`, { carrier: "Correos", trackingNumber: "PK1", items: [{ orderItemId: pedido.items[0].id, quantity: 1 }] })).status, 201);

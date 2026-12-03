@@ -26,6 +26,8 @@
 - Migración 21: cuándo se avisó de cada paquete.
 - Migración 19: los packs, lo que llevaba cada pack vendido y el cupón del carrito atado a su tienda.
 - Instalación en un servidor con una orden (`infrastructure/servidor/instalar.sh`): deja ZOCO con https, arrancando solo y con copia de seguridad cada noche. Y las órdenes del día a día: `estado.sh`, `actualizar.sh`, `copia.sh`, `restaurar.sh` y `ajustar.sh`. Los pasos están en DESPLIEGUE.md.
+- Inicio con cifras de verdad: ventas de hoy y del mes (comparadas con el mes pasado a estas alturas), pedidos del mes y compra media; «Por hacer» (pedidos por preparar, transferencias por confirmar y productos con pocas unidades, cada uno con su botón); los últimos pedidos; las ventas de los últimos 30 días; las ventas del mes por tienda si hay varias; y si falta el correo saliente.
+- En Pedidos, dos vistas nuevas: «Por preparar» y «Por cobrar».
 - El instalador sirve también para un servidor que ya tiene otras webs: las conserva y les añade ZOCO en Caddy él solo, mira la memoria y el disco antes de empezar, y avisa si actualiza Node.js. Si otro instalador pisa después la configuración de Caddy, ZOCO se vuelve a unir solo (`caddy.sh`).
 - El panel lleva cabeceras de seguridad en todas sus pantallas (nadie lo enmarca, nada se carga de otras webs).
 - La API puede escuchar solo dentro del servidor (`ZOCO_ESCUCHA`).

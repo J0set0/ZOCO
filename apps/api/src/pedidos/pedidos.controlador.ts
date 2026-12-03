@@ -17,7 +17,7 @@ const CrearPedido = z.object({
     .min(1, "Añade al menos un producto").max(200, "Como mucho 200 líneas").refine((l) => new Set(l.map((x) => x.variantId)).size === l.length, "Hay un producto repetido: junta sus unidades en una sola línea"),
   shippingAddress: direccion.optional(), billingAddress: direccion.optional(), customerNote: textoLibre(1000).optional(), shippingMethodId: z.uuid("Esa forma de envío no existe").optional(),
 });
-const DePedidos = Pagina.extend({ status: z.enum(["open", "pending", "confirmed", "processing", "completed", "cancelled"], { error: "Ese filtro no existe" }).optional(), q: z.string().trim().max(100).optional() });
+const DePedidos = Pagina.extend({ status: z.enum(["open", "to_ship", "to_collect", "pending", "confirmed", "processing", "completed", "cancelled"], { error: "Ese filtro no existe" }).optional(), q: z.string().trim().max(100).optional() });
 const Cancelar = z.object({ reason: textoLibre(300).optional() });
 const direccionDeSeguimiento = z.string().trim().max(500, "Esa dirección es demasiado larga").refine((u) => /^https?:\/\/[^\s]+\.[^\s]+$/i.test(u), "Escribe una dirección completa, que empiece por https://").nullable().optional();
 const Enviar = z.object({ carrier: textoLibre(80).optional(), trackingNumber: textoLibre(80).optional(), trackingUrl: direccionDeSeguimiento,

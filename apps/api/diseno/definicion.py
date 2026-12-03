@@ -276,6 +276,7 @@ ruta("POST", f"{E}/events", "Apuntar lo que pasa en la tienda para la analítica
 
 # ───────────────────────── Centro de mando ─────────────────────────
 G = "Analítica"
+ruta("GET", "/overview", "La pantalla de inicio: lo cobrado hoy y este mes, lo que hay por hacer (por preparar, por cobrar, pocas unidades) y los últimos pedidos, en las tiendas a las que llega quien llama", "pedidos.ver", 3, G)
 ruta("GET", "/analytics/overview", "Cifras de todas las tiendas: vendido, cobrado, margen, pedidos y conversión", "analitica.ver", 3, G)
 ruta("GET", "/analytics/stores", "Comparativa entre tiendas", "analitica.ver", 3, G)
 ruta("GET", "/analytics/timeseries", "Evolución día a día de una cifra, por tienda", "analitica.ver", 3, G)

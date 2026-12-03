@@ -11,7 +11,8 @@ import { tiendaElegida } from "../productos/elegida";
 
 export const metadata: Metadata = { title: "Pedidos" };
 export const dynamic = "force-dynamic";
-const VISTAS: Record<string, { nombre: string; filtro: string }> = { abiertos: { nombre: "En marcha", filtro: "open" }, todos: { nombre: "Todos", filtro: "" }, cancelados: { nombre: "Cancelados", filtro: "cancelled" } };
+const VISTAS: Record<string, { nombre: string; filtro: string }> = { abiertos: { nombre: "En marcha", filtro: "open" }, "por-preparar": { nombre: "Por preparar", filtro: "to_ship" }, "por-cobrar": { nombre: "Por cobrar", filtro: "to_collect" },
+  todos: { nombre: "Todos", filtro: "" }, cancelados: { nombre: "Cancelados", filtro: "cancelled" } };
 
 /** El estado de un pedido en una o dos píldoras: cancelado o completado mandan; si no, si está cobrado y si ya ha salido. */
 function Estado({ p }: { p: PedidoEnLista }) {
@@ -57,6 +58,8 @@ export default async function Pedidos({ searchParams }: { searchParams: Promise<
         {pedidos.length === 0 ? (
           busca ? <Vacio titulo="Ningún pedido coincide" icono="buscar" accion={<Link className="btn" href={`/pedidos?tienda=${t.id}`}>Ver los que están en marcha</Link>}>{`No hay ningún pedido con «${busca}». Busca por su número (1001) o por el correo de quien compró.`}</Vacio>
             : vista === "abiertos" ? <Vacio titulo="No hay pedidos en marcha" icono="pedido" accion={crear ?? undefined}>{`Los pedidos de «${t.name}» aparecerán aquí cuando lleguen. También puedes apuntar tú uno hecho por teléfono o en el mostrador.`}</Vacio>
+            : vista === "por-preparar" ? <Vacio titulo="Nada por preparar" icono="ok">Aquí salen los pedidos ya cobrados (o que se cobran al entregar) que todavía no han salido enteros del almacén.</Vacio>
+            : vista === "por-cobrar" ? <Vacio titulo="Nada por cobrar" icono="ok">Aquí salen los pedidos que esperan una transferencia. Cuando llegue a tu banco, entra en el pedido y confírmala.</Vacio>
             : vista === "cancelados" ? <Vacio titulo="No hay pedidos cancelados" icono="ok">Aquí quedan los pedidos que se cancelen, con su motivo.</Vacio>
             : <Vacio titulo="Aún no hay pedidos" icono="pedido" accion={crear ?? undefined}>{`Los pedidos de «${t.name}» aparecerán aquí cuando lleguen.`}</Vacio>
         ) : (

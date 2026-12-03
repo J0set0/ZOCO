@@ -43,7 +43,7 @@ export function Tarjeta({ titulo, accion, children, estilo }: { titulo?: ReactNo
 }
 
 /** Tarjeta de cifra: icono, etiqueta, valor y, si la hay, su variación. */
-export function Cifra({ icono, etiqueta, valor, nota, sube }: { icono: string; etiqueta: string; valor: string; nota?: string; sube?: string }) {
+export function Cifra({ icono, etiqueta, valor, nota, sube, baja }: { icono: string; etiqueta: string; valor: string; nota?: string; sube?: string; baja?: string }) {
   return (
     <div className="tarjeta cifra">
       <span className="ic">
@@ -54,6 +54,7 @@ export function Cifra({ icono, etiqueta, valor, nota, sube }: { icono: string; e
         <div className="val">
           <b className="num">{valor}</b>
           {sube ? <span className="sube">↑ {sube}</span> : null}
+          {baja ? <span className="baja">↓ {baja}</span> : null}
           {nota ? <span className="apagado">{nota}</span> : null}
         </div>
       </div>

@@ -19027,6 +19027,49 @@
     "security": []
    }
   },
+  "/overview": {
+   "get": {
+    "operationId": "getOverview",
+    "summary": "La pantalla de inicio: lo cobrado hoy y este mes, lo que hay por hacer (por preparar, por cobrar, pocas unidades) y los últimos pedidos, en las tiendas a las que llega quien llama",
+    "tags": [
+     "Analítica"
+    ],
+    "x-zoco-permiso": "pedidos.ver",
+    "x-zoco-fase": 3,
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
   "/analytics/overview": {
    "get": {
     "operationId": "getAnalyticsOverview",

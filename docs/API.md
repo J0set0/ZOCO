@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**315 direcciones**: 1 ya construida, 181 de la fase 1, 107 de la fase 2 y 26 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**316 direcciones**: 1 ya construida, 181 de la fase 1, 107 de la fase 2 y 27 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -387,6 +387,7 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 
 | Método | Dirección | Qué hace | Quién puede | Fase | Notas |
 | --- | --- | --- | --- | --- | --- |
+| GET | `/overview` | La pantalla de inicio: lo cobrado hoy y este mes, lo que hay por hacer (por preparar, por cobrar, pocas unidades) y los últimos pedidos, en las tiendas a las que llega quien llama | `pedidos.ver` | 3 |  |
 | GET | `/analytics/overview` | Cifras de todas las tiendas: vendido, cobrado, margen, pedidos y conversión | `analitica.ver` | 3 |  |
 | GET | `/analytics/stores` | Comparativa entre tiendas | `analitica.ver` | 3 |  |
 | GET | `/analytics/timeseries` | Evolución día a día de una cifra, por tienda | `analitica.ver` | 3 |  |

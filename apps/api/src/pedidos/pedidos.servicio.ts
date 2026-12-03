@@ -1,4 +1,5 @@
 // ZOCO · Pedidos: se crean a mano desde el panel (los de la tienda pública llegan en la fase 2), apartan género, se cobran y se cancelan.
+import { POR_COBRAR, POR_PREPARAR } from "../resumen/resumen.servicio.js";
 import { randomUUID } from "node:crypto";
 import { Injectable } from "@nestjs/common";
 import type { Tx } from "@zoco/database";
@@ -110,7 +111,7 @@ export class PedidosServicio {
       if (filtro.customerId && !(await tx.customer.findFirst({ where: { id: filtro.customerId, storeId: tiendaId, deletedAt: null }, select: { id: true } }))) throw noEncontrado("Ese cliente");
       const q = filtro.q?.replace(/^#/, "").trim();
       const filas = await tx.order.findMany({
-        where: { storeId: tiendaId, ...(filtro.customerId ? { customerId: filtro.customerId } : {}), ...(filtro.status === "open" ? { status: { in: [...ABIERTOS] } } : filtro.status ? { status: filtro.status as "pending" } : {}),
+        where: { storeId: tiendaId, ...(filtro.customerId ? { customerId: filtro.customerId } : {}), ...(filtro.status === "open" ? { status: { in: [...ABIERTOS] } } : filtro.status === "to_ship" ? POR_PREPARAR : filtro.status === "to_collect" ? POR_COBRAR : filtro.status ? { status: filtro.status as "pending" } : {}),
           ...(q ? (/^\d{1,15}$/.test(q) ? { number: BigInt(q) } : { email: { contains: q, mode: "insensitive" as const } }) : {}) },
         orderBy: [{ placedAt: "desc" }, { id: "desc" }], ...trozo(pagina), select: { ...PEDIDO, orderItems: { select: { quantity: true } } } });
       return enPagina(filas.map(({ orderItems, ...p }) => ({ ...this.ver(p), units: orderItems.reduce((n, l) => n + l.quantity, 0) })), pagina);

@@ -674,7 +674,7 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.goto(BASE + "/tiendas/00000000-0000-4000-8000-000000000000", wait_until="networkidle")
     comprobar("Página no encontrada" in await pag.inner_text("body"), "Una tienda que no existe da «no encontrado»", ancho)
     await pag.goto(BASE + "/", wait_until="networkidle")
-    comprobar("Mis tiendas (" in await pag.inner_text("main") and 1 <= await pag.locator("main a.fila").count() <= 6 and "Aún no tienes tiendas" not in await pag.inner_text("main"), "La portada enseña las tiendas que hay, seis como mucho", ancho)
+    comprobar("Mis tiendas (" in await pag.inner_text("main") and 1 <= await pag.locator("main a.fila[href^='/tiendas/']").count() <= 6 and "Aún no tienes tiendas" not in await pag.inner_text("main"), "La portada enseña las tiendas que hay, seis como mucho", ancho)
     await medir(pag, ancho, "inicio-con-tiendas")
 
     # ───── El catálogo: características, categorías, productos, variantes y precios ─────
@@ -1491,7 +1491,13 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.locator(".cv-grupo legend", has_text="Botones").scroll_into_view_if_needed()
     await tocar_boton("Estilo", "Relleno")
     await pag.fill("#cv-boton-fondo", "#F2E9C8"); await pag.fill("#cv-boton-texto", "#FFFFFF")
-    comprobar(await por_corregir() and "no se lee bien sobre ese color de botón" in await pag.inner_text(".cv-grupo"), "Una letra que no se lee sobre el botón se rechaza en su campo", ancho)
+    async def dice_en_el_grupo(texto):
+        """El aviso de un campo llega un instante después de que el borrador diga que hay algo por corregir: se espera a que salga."""
+        for _ in range(24):
+            if any(texto in t for t in await pag.locator(".cv-grupo").all_inner_texts()): return True
+            await pag.wait_for_timeout(250)
+        return False
+    comprobar(await por_corregir() and await dice_en_el_grupo("no se lee bien sobre ese color de botón"), "Una letra que no se lee sobre el botón se rechaza en su campo", ancho)
     await pag.fill("#cv-boton-fondo", "#1F5C4A")
     await tocar_boton("Esquinas", "Píldora"); await tocar_boton("Grosor del borde", "Medio")
     comprobar(await hasta(lambda b: b["radio"] >= 22 and b["borde"] == "2px" and b["fondo"] == "rgb(31, 92, 74)" and b["letra"] == "rgb(255, 255, 255)") and await borrador(),
@@ -1765,6 +1771,17 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.click(".pestanas >> text=Todos"); await pag.wait_for_url("**ver=todos**")
     comprobar(await sale(f"#1001 · {cliente_largo}", "Devuelto", "#1002", "Cancelado"), "La pestaña «Todos» enseña los dos, cada uno con su estado", ancho)
     await medir(pag, ancho, "pedidos")
+    # Las dos vistas de trabajo (lo que hay que preparar y lo que hay que cobrar) y el inicio, que ya cuenta con estos pedidos.
+    await pag.click(".pestanas >> text=Por preparar"); await pag.wait_for_url("**ver=por-preparar**")
+    comprobar(await sale("Nada por preparar"), "Sin nada cobrado y por salir, «Por preparar» lo dice", ancho)
+    await medir(pag, ancho, "pedidos-por-preparar")
+    await pag.click(".pestanas >> text=Por cobrar"); await pag.wait_for_url("**ver=por-cobrar**")
+    comprobar(await sale("Nada por cobrar"), "Sin transferencias a la espera, «Por cobrar» lo dice", ancho)
+    await pag.goto(BASE + "/", wait_until="networkidle")
+    comprobar(await sale("Ventas de hoy", "Ventas del mes", "Pedidos del mes", "Compra media del mes", "Por hacer", "Últimos pedidos", "#1001", "Correo saliente") and "Llegará con la analítica" not in await pag.inner_text("main"),
+              "El inicio enseña las ventas, lo que hay por hacer y los últimos pedidos, sin huecos de «próximamente»", ancho)
+    await medir(pag, ancho, "inicio-con-pedidos")
+    await pag.goto(f"{BASE}/pedidos?tienda={tienda}&ver=todos", wait_until="networkidle")
     await exportar(pag, ancho, "pedidos", "Número;Fecha;Estado", None)
     await pag.fill("#busca-pedidos", "1002"); await pag.click("form[role=search] button"); await pag.wait_for_url("**q=1002**")
     comprobar(await sale("#1002") and "#1001" not in await pag.inner_text("main"), "Buscar por número encuentra ese pedido aunque esté cancelado", ancho)
