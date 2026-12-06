@@ -83,6 +83,7 @@
 - La IA se conecta con una clave de Anthropic en el servidor (`ajustar.sh ZOCO_IA_CLAVE`); sin ella, las traducciones se escriben a mano.
 - Migración 23: las traducciones y el idioma de cada pedido.
 - El logotipo de ZOCO: en la entrada, en el menú y en la cabecera del móvil; icono en la pestaña del navegador y en la pantalla de inicio del móvil. El saludo del inicio va sin emoticono.
+- Móviles: el desplegable «Ordenar» de la tienda y el de grupos de «Clientes» del panel ya no hacen que el iPhone amplíe la pantalla al tocarlos, y el botón «Pedido con obligación de pago» ya no se corta en los móviles más estrechos. El control de diseño lo comprueba desde ahora en todas las pantallas.
 
 ## 0.4.0 · en curso (fase 1)
 

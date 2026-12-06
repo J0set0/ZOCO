@@ -47,7 +47,9 @@ img{display:block;max-width:100%;height:auto}
 .boton:hover{filter:brightness(.88)}
 .boton.claro{background:transparent;color:var(--texto);border-color:var(--texto)}
 .boton.claro:hover{background:var(--texto);color:var(--superficie);filter:none}
-.boton.ancho{width:100%}
+/* Un botón a todo el ancho con un rótulo largo («Pedido con obligación de pago») no se corta en un móvil estrecho: baja a dos líneas, centrado. */
+.boton.ancho{width:100%;white-space:normal;text-align:center;text-wrap:balance;line-height:1.3;padding-block:10px}
+@media (max-width:379px){.boton.ancho{padding-inline:14px}}
 /* Botones solo con borde (se elige en el constructor): sin relleno, con su color en el borde y en la letra; al pasar por encima se rellenan. */
 [data-botones=borde] .boton:not(.claro):not(:disabled):not(.apagado-boton){background:transparent;color:var(--boton-contorno,var(--texto));border-color:var(--boton-linea,var(--boton-contorno,var(--texto)))}
 [data-botones=borde] .boton:not(.claro):not(:disabled):not(.apagado-boton):hover{background:var(--boton-contorno,var(--texto));color:var(--fondo);filter:none}
@@ -112,7 +114,8 @@ img{display:block;max-width:100%;height:auto}
 .buscar:focus-within{outline:2px solid var(--texto);outline-offset:3px}
 .buscar button{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;background:none;cursor:pointer}
 .ordenar{display:flex;align-items:center;gap:8px;font-size:14px}
-.ordenar select{min-height:44px;border:0;border-bottom:1px solid var(--linea);background:transparent;padding:0 4px;font-size:15px;max-width:58vw}
+/* Letra de 16 px: con menos, el iPhone amplía la pantalla al tocar el desplegable. */
+.ordenar select{min-height:44px;border:0;border-bottom:1px solid var(--linea);background:transparent;padding:0 4px;font-size:16px;max-width:58vw}
 .paginas{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:48px 0 88px}
 .vacio{text-align:center;padding:56px 0 88px;display:grid;justify-items:center;gap:18px}
 .vacio h1{font-size:44px;line-height:1.05}

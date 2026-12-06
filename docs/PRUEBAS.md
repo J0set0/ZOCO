@@ -23,7 +23,11 @@ ZOCO_PRUEBAS_REDIS_URL=redis://servidor:6379 pnpm probar
 
 ## Control de diseño
 
-No entra en `pnpm probar`: necesita un navegador (Playwright para Python). Mide cada pantalla en 360, 390, 768, 1100 y 1440 px y guarda capturas. Con `ZOCO_ANCHOS=1600x900` se repasa otro ancho.
+No entra en `pnpm probar`: necesita un navegador (Playwright para Python). Mide cada pantalla en 360, 390, 768, 1100 y 1440 px y guarda capturas. Con `ZOCO_ANCHOS=1600x900` se repasa otro ancho (también vale en los dos recorridos de más abajo).
+
+En cada pantalla comprueba que nada se sale a lo ancho ni de su tarjeta, que ningún texto se corta ni se estruja, que todo lo que se toca mide 44 px, el contraste, que la barra inferior no tapa nada y que no quedan textos de relleno. Desde el 6 de diciembre de 2026 comprueba además que la página dice que se adapta al ancho del aparato y deja ampliar con los dedos, que en el móvil ningún campo tiene la letra de menos de 16 px (con menos, el iPhone amplía la pantalla al tocarlo y no vuelve a su sitio) y que ninguna foto se ve deformada.
+
+Pasada ampliada del 6 de diciembre de 2026: el recorrido de la tienda en nueve anchos (320, 360, 390, 430, 768, 1024, 1100, 1440 y 1920 px), con las ocho plantillas: 654 vistas medidas y 665 comprobaciones. La primera vez encontró dos fallos (el desplegable «Ordenar» provocaba el zoom del iPhone en todas las plantillas, y a 320 px se cortaba el botón «Pedido con obligación de pago»); corregidos, salió sin fallos. El recorrido del panel en 360, 390 y 768 px (860 vistas) encontró otro (el desplegable de grupos de «Clientes»), también corregido. No sustituye a probarlo en un iPhone y un Android de verdad.
 
 ```bash
 python3 scripts/control-diseno.py docs/maqueta/index.html capturas-maqueta

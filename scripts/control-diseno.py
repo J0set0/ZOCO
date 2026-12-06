@@ -28,6 +28,22 @@ MEDIR = r"""() => {
     const enDesplazable = e.closest('.chips,.pestanas,.ed-menu,.pasos');
     if (!enDesplazable && (r.right > ancho + 1 || r.left < -1)) fallos.push('Se sale de la pantalla: ' + quien(e));
   }
+  // La página se adapta al ancho del aparato y deja ampliar con los dedos a quien lo necesite
+  const vista = document.querySelector('meta[name=viewport]')?.content || '';
+  if (!/width=device-width/.test(vista)) fallos.push('La página no dice que se adapte al ancho del aparato (viewport): «' + vista + '»');
+  if (/user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0)?\b/.test(vista)) fallos.push('La página impide ampliar con los dedos: «' + vista + '»');
+  // En el móvil, el iPhone amplía la pantalla sola al tocar un campo con letra de menos de 16 px (y ya no vuelve a su sitio)
+  if (innerWidth < 900) for (const c of document.querySelectorAll('input, select, textarea')) {
+    if (!visible(c) || ['checkbox', 'radio', 'hidden', 'range', 'file', 'color', 'submit', 'button'].includes(c.type)) continue;
+    const letra = parseFloat(getComputedStyle(c).fontSize);
+    if (letra < 16) fallos.push('Campo con letra de ' + letra + ' px: el iPhone ampliaría la pantalla al tocarlo (' + (c.id || c.name || c.getAttribute('aria-label') || c.placeholder || c.tagName) + ')');
+  }
+  // Las fotos no se deforman: se ven con la misma proporción con la que se recortan
+  for (const f of document.querySelectorAll('img')) {
+    if (!visible(f) || !f.naturalWidth || !f.naturalHeight) continue;
+    const r = f.getBoundingClientRect(), ajuste = getComputedStyle(f).objectFit;
+    if ((ajuste === 'fill' || ajuste === '') && r.width > 24 && Math.abs(r.width / r.height - f.naturalWidth / f.naturalHeight) > 0.06 * (f.naturalWidth / f.naturalHeight)) fallos.push('Imagen deformada: ' + (f.alt || f.getAttribute('src')));
+  }
   // Texto cortado sin puntos suspensivos
   for (const e of document.querySelectorAll('h1,h2,h3,p,b,span,dd,dt,label,button,a,div.val,div.et')) {
     if (!visible(e) || e.classList.contains('oculto') || e.children.length > 0 && !['B','SPAN','BUTTON','A'].includes(e.tagName)) continue;

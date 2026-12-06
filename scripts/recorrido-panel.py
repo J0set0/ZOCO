@@ -26,6 +26,8 @@ CODIGO = os.environ["ZOCO_CODIGO_INSTALACION"]
 BANDEJA = pathlib.Path(os.environ["ZOCO_BANDEJA_DE_PRUEBAS"])
 REDIS = os.environ.get("ZOCO_PRUEBAS_REDIS_URL", "redis://localhost:6379/0")
 ANCHOS = [(360, 740), (390, 844), (768, 1024), (1100, 800), (1440, 900)]
+if os.environ.get("ZOCO_ANCHOS"):  # para mirar otros aparatos: ZOCO_ANCHOS=320x640,430x932
+    ANCHOS = [tuple(int(n) for n in par.split("x")) for par in os.environ["ZOCO_ANCHOS"].split(",")]
 # Las claves de pruebas del simulador de pagos (apps/api/pruebas/_pasarelas-de-mentira.mjs): solo valen contra él.
 STRIPE_BUENA, SECRETO_STRIPE, CLAVE_REDSYS = "sk_test_ZocoDePruebas1234567890", "whsec_ZocoDePruebasSecreto123", "sq7HjrUOBfKmC576ILgskD5srU870gJ7"
 CORREO, NOMBRE, ORG = "jose@ejemplo.es", "Jose Tomas Fernández de la Vega", "Mis Tiendas Online, Sociedad Limitada"
