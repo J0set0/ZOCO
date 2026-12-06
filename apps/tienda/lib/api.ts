@@ -2,8 +2,13 @@
 import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
+import type { U } from "./marcar";
+import { conDiccionario, ponerTextos } from "./textos";
+import { u } from "./textos";
 
 const BASE = process.env.API_URL ?? "http://localhost:4000";
+/** La cabecera con el idioma en el que se ve la tienda. Solo la pone proxy.ts: nadie de fuera puede fingirla. */
+export const CABECERA_DE_IDIOMA = "x-zoco-idioma";
 export const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // ───────────── Lo que devuelve la API pública ─────────────
@@ -13,7 +18,11 @@ export interface Tienda {
   preview?: boolean;
   /** Si la tienda ya está publicada (en la vista previa, para decir si se ven cambios sin publicar o la tienda entera). */
   published?: boolean;
-  id: string; name: string; slug: string; kind: string; country: string; language: string; currency: string;
+  id: string; name: string; slug: string; kind: string; country: string; currency: string;
+  /** El idioma en el que viene esta respuesta, el principal de la tienda y todos los que tiene. */
+  language: string; defaultLanguage?: string; languages?: string[];
+  /** Las traducciones de los textos fijos de la tienda (botones, avisos) al idioma de esta respuesta: de su texto en español al traducido. */
+  ui?: Record<string, string>;
   branding: { primaryColor: string | null; accentColor: string | null }; contact: { email: string | null; phone: string | null };
   seo: { title: string | null; description: string | null }; legal: { name: string | null; taxId: string | null; address: string | null };
   /** Las de tarjeta o banco («online») se pagan en la página del proveedor; el pago desde el banco, solo con bancos de «countries». */
@@ -89,8 +98,11 @@ export type Respuesta<T> = { ok: true; datos: T } | { ok: false; problema: Probl
 /** Pide algo a la API. Lo normal es que responda enseguida; ir a pagar puede tardar más, porque la API habla con el proveedor de pagos. */
 export async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, extra: Record<string, string> = {}, segundos = 8): Promise<Respuesta<T>> {
   const cabeceras: Record<string, string> = { accept: "application/json", ...extra };
-  const origen = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim();
+  const deQuien = await headers(), origen = deQuien.get("x-forwarded-for")?.split(",")[0]?.trim();
   if (origen) cabeceras["x-forwarded-for"] = origen;
+  // El idioma en el que se está viendo la tienda (lo pone proxy.ts a partir de la dirección): la API contesta con sus textos en ese idioma.
+  const idioma = deQuien.get(CABECERA_DE_IDIOMA);
+  if (idioma) cabeceras[CABECERA_DE_IDIOMA] = idioma;
   if (cuerpo !== undefined) cabeceras["content-type"] = "application/json";
   // Quien abrió un enlace de vista previa de esta tienda lleva su clave en una cookie: se pasa a la API para ver la tienda sin publicar.
   const tienda = /^\/storefront\/([0-9a-f-]{36})(\/|$)/i.exec(ruta)?.[1];
@@ -102,10 +114,10 @@ export async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, e
   try {
     r = await fetch(`${BASE}/api/v1${ruta}`, { method: metodo, headers: cabeceras, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo), cache: "no-store", signal: AbortSignal.timeout(segundos * 1000) });
   } catch {
-    return { ok: false, problema: { status: 503, title: "La tienda no responde", detail: "Inténtalo dentro de un momento." } };
+    return { ok: false, problema: { status: 503, title: u("La tienda no responde"), detail: u("Inténtalo dentro de un momento.") } };
   }
   const datos = await r.json().catch(() => null);
-  if (!r.ok) return { ok: false, problema: (datos as Problema | null) ?? { status: r.status, title: "Algo no ha ido bien" } };
+  if (!r.ok) return { ok: false, problema: (datos as Problema | null) ?? { status: r.status, title: u("Algo no ha ido bien") } };
   return { ok: true, datos: datos as T };
 }
 
@@ -113,7 +125,19 @@ export async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, e
 const leerUnaVez = cache(async (ruta: string): Promise<unknown> => { const r = await pedir("GET", ruta); return r.ok ? r.datos : null; });
 export const leer = <T>(ruta: string): Promise<T | null> => leerUnaVez(ruta) as Promise<T | null>;
 
-export const leerTienda = (id: string) => (ES_UUID.test(id) ? leer<Tienda>(`/storefront/${id}`) : Promise.resolve(null));
+/** Los datos de la tienda. Al leerlos se apunta en qué idioma se pinta la página y las traducciones de sus textos fijos. */
+export async function leerTienda(id: string): Promise<Tienda | null> {
+  if (!ES_UUID.test(id)) return null;
+  const t = await leer<Tienda>(`/storefront/${id}`);
+  if (!t) return null;
+  // Si la dirección pide un idioma (…/en/…), tiene que ser uno de los de la tienda y no el principal, que va sin código: si no, la página no existe.
+  const pedido = (await headers()).get(CABECERA_DE_IDIOMA);
+  if (pedido && (t.language !== pedido || pedido === t.defaultLanguage)) return null;
+  ponerTextos(t.language, t.ui);
+  return t;
+}
+/** Lo que traduce los textos fijos en una acción del servidor (que no pinta ninguna página): const u = await uDe(tiendaId). */
+export async function uDe(tiendaId: string): Promise<U> { return conDiccionario((await leerTienda(tiendaId))?.ui); }
 export const leerCategorias = (id: string) => leer<{ data: Categoria[] }>(`/storefront/${id}/categories`).then((r) => r?.data ?? []);
 
 // ───────────── La vista previa ─────────────

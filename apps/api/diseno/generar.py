@@ -107,6 +107,7 @@ M = ["# API · Diseño de las fases 1 a 3", "",
      "- **Listas por páginas:** `?limit=50&cursor=…`. La respuesta trae `data` y `nextCursor`. Se filtra con parámetros (`status`, `q`, `created_from`…) y se ordena con `sort` (`-created_at`).",
      "- **Fechas e importes:** fechas en formato ISO 8601 y en UTC. Los importes viajan como texto decimal (`\"49.90\"`) con su moneda, nunca como número con coma flotante.",
      "- **Nombres de los datos:** en inglés y sin guiones (`createdAt`, `storeId`), como en la base de datos. Los textos que lee una persona (títulos y explicaciones de los errores) van en español.",
+     "- **Idioma de la tienda pública:** lo que empieza por `/storefront/{storeId}` contesta en el idioma que diga la cabecera `X-ZOCO-Idioma` (`en`, `fr`…), si la tienda lo tiene; si no, en su idioma principal. Salen traducidos los textos de la tienda (solo lo revisado), los avisos de error y los correos que se manden; la respuesta de la tienda dice en qué idioma va (`language`) y trae los textos fijos traducidos (`ui`). El resto de la API contesta siempre en español.",
      "- **Errores:** todos con la misma forma (`application/problem+json`): código, título en español, qué se puede hacer, los campos que fallan y un identificador para localizarlo.",
      "- **Avisos del proveedor de pagos:** se comprueba la firma, se apunta cada aviso y uno repetido no se atiende dos veces.", ""]
 anterior = None

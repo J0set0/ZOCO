@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import type { ReactNode } from "react";
 // Las letras de todas las plantillas, servidas por la propia tienda. El navegador solo descarga las que usa la plantilla de cada tienda.
 import "@fontsource/cormorant-garamond/500.css";
@@ -30,9 +31,11 @@ import "./plantillas/alegre-y-de-barrio.css";
 export const metadata: Metadata = { title: "Tienda", robots: { index: false, follow: false } };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#F5F1EA" };
 
-export default function Raiz({ children }: { children: ReactNode }) {
+export default async function Raiz({ children }: { children: ReactNode }) {
+  // El idioma que dice la dirección (…/en/…). El de cada tienda lo dice además su propia raíz, por si su idioma principal no es el español.
+  const idioma = (await headers()).get("x-zoco-idioma") ?? "es";
   return (
-    <html lang="es">
+    <html lang={idioma}>
       <body>{children}</body>
     </html>
   );

@@ -77,6 +77,11 @@
 - Lo que ve el público, sin entrar: datos de la tienda (marca, contacto, aviso legal, formas de pago y a dónde envía), categorías en árbol, productos a la venta con precio con IVA, búsqueda, orden y páginas, ficha de cada producto con sus variantes y fotos.
 - Nueva pieza «Comprobación» para listas de requisitos, en la página de muestra.
 - Migración 8: la puerta de lo público.
+- Traducciones: cada tienda puede estar en varios idiomas. En la tienda › Traducciones se ve, idioma a idioma y grupo a grupo, qué está traducido, por revisar, sin traducir o por actualizar; la IA propone (texto a texto o todo lo que falta de un grupo) y tú revisas, corriges o escribes a mano. En la tienda solo se ve lo revisado, y si el original cambia se ve el original hasta que se revise.
+- La tienda pública en cada idioma tiene su dirección (…/en/…), un cambio de idioma en el pie y le dice a los buscadores dónde está cada página en cada idioma. Los botones, avisos, textos legales, precios, fechas, avisos de error y correos salen en el idioma de quien compra; el inglés viene de serie.
+- Los correos del pedido, del pago, del paquete y del código de entrada van en el idioma en el que se compró.
+- La IA se conecta con una clave de Anthropic en el servidor (`ajustar.sh ZOCO_IA_CLAVE`); sin ella, las traducciones se escriben a mano.
+- Migración 23: las traducciones y el idioma de cada pedido.
 
 ## 0.4.0 · en curso (fase 1)
 

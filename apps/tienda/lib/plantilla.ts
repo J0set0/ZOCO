@@ -2,6 +2,7 @@
 // validador, la aplicación no arranca. Una plantilla solo dice qué secciones van en cada página, con qué textos, colores y letras;
 // cómo se pinta cada sección lo sabe esta aplicación (componentes/secciones), así que una plantilla nunca lleva código.
 import { validarPlantilla, type Plantilla } from "@zoco/template-core";
+import type { U } from "./marcar";
 import alegre from "../plantillas/alegre-y-de-barrio.json";
 import belleza from "../plantillas/belleza.json";
 import catalogo from "../plantillas/gran-catalogo.json";
@@ -27,6 +28,15 @@ export const DE_PARTIDA = "lujo-sereno";
 export const plantillaDe = (clave: string | undefined): Plantilla => PLANTILLAS[clave ?? DE_PARTIDA] ?? PLANTILLAS[DE_PARTIDA]!;
 
 export type { Plantilla };
+
+/** Las propiedades de una plantilla que son texto para quien compra (las demás son direcciones, medidas o nombres de piezas). */
+export const CON_TEXTO = new Set(["boton", "enlace", "label", "texto", "title", "titulo", "subtitulo", "titular", "intro", "aviso", "pie", "pregunta", "respuesta"]);
+/** La plantilla con sus textos de serie (los rótulos del menú, los títulos y botones de sus secciones) en el idioma de la visita. */
+export function traducida(p: Plantilla, u: U): Plantilla {
+  const pasa = (x: unknown): unknown => (Array.isArray(x) ? x.map(pasa) : x && typeof x === "object"
+    ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === "string" && CON_TEXTO.has(k) && !v.startsWith("/") ? u(v) : pasa(v)])) : x);
+  return { ...p, navigation: pasa(p.navigation) as Plantilla["navigation"], pages: pasa(p.pages) as Plantilla["pages"] };
+}
 export type Pagina = Plantilla["pages"][number];
 export type Seccion = Pagina["sections"][number];
 export type Pieza = Seccion["components"][number];

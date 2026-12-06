@@ -2,12 +2,6 @@
 -- Archivo generado a partir de diseno/definicion.py: no se edita a mano.
 -- Se aplica después de crear las tablas. Al construir cada fase, su bloque pasa a una migración.
 
--- translations · Traducciones de los textos de la tienda (productos, categorías, páginas), hechas por IA o a mano
-ALTER TABLE "translations" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "translations" FORCE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE, DELETE ON "translations" TO zoco_app;
-CREATE POLICY translations_propia ON "translations" TO zoco_app USING ("organization_id" = app_organization_id()) WITH CHECK ("organization_id" = app_organization_id());
-
 -- components · Catálogo de piezas con las que se montan las páginas. Las de sistema las ven todas las organizaciones
 ALTER TABLE "components" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "components" FORCE ROW LEVEL SECURITY;

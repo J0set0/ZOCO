@@ -7642,17 +7642,143 @@
    }
   },
   "/stores/{storeId}/translations": {
-   "put": {
-    "operationId": "putStoresStoreidTranslations",
-    "summary": "Guardar traducciones de productos, categorías y páginas",
+   "get": {
+    "operationId": "getStoresStoreidTranslations",
+    "summary": "Cuánto hay traducido, por revisar y sin traducir en cada idioma de la tienda, y si la IA está conectada",
     "tags": [
      "Catálogo"
     ],
-    "x-zoco-permiso": "productos.gestionar",
+    "x-zoco-permiso": "tiendas.ver",
     "x-zoco-fase": 2,
     "parameters": [
      {
       "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/stores/{storeId}/translations/{language}": {
+   "get": {
+    "operationId": "getStoresStoreidTranslationsLanguage",
+    "summary": "Los textos de un grupo en un idioma: el original, su traducción y su estado",
+    "tags": [
+     "Catálogo"
+    ],
+    "x-zoco-permiso": "tiendas.ver",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "language",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   },
+   "put": {
+    "operationId": "putStoresStoreidTranslationsLanguage",
+    "summary": "Escribir o corregir una traducción a mano. Queda revisada y se ve en la tienda",
+    "tags": [
+     "Catálogo"
+    ],
+    "x-zoco-permiso": "tiendas.gestionar",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "language",
       "in": "path",
       "required": true,
       "schema": {
@@ -7711,14 +7837,16 @@
       "claveDeApi": []
      }
     ]
-   },
-   "get": {
-    "operationId": "getStoresStoreidTranslations",
-    "summary": "Traducciones guardadas de una ficha",
+   }
+  },
+  "/stores/{storeId}/translations/{language}/propose": {
+   "post": {
+    "operationId": "postStoresStoreidTranslationsLanguagePropose",
+    "summary": "Pedir a la IA que proponga traducciones. Quedan por revisar: no se ven en la tienda",
     "tags": [
      "Catálogo"
     ],
-    "x-zoco-permiso": "productos.ver",
+    "x-zoco-permiso": "tiendas.gestionar",
     "x-zoco-fase": 2,
     "parameters": [
      {
@@ -7728,11 +7856,19 @@
       "schema": {
        "type": "string"
       }
+     },
+     {
+      "name": "language",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
      }
     ],
     "responses": {
-     "200": {
-      "description": "Hecho",
+     "201": {
+      "description": "Creado",
       "content": {
        "application/json": {
         "schema": {
@@ -7740,6 +7876,9 @@
         }
        }
       }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
      },
      "401": {
       "$ref": "#/components/responses/Problema"
@@ -7750,11 +7889,184 @@
      "404": {
       "$ref": "#/components/responses/Problema"
      },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
      "429": {
       "$ref": "#/components/responses/Problema"
      },
      "500": {
       "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/stores/{storeId}/translations/{language}/review": {
+   "post": {
+    "operationId": "postStoresStoreidTranslationsLanguageReview",
+    "summary": "Dar por buenas las propuestas de la IA",
+    "tags": [
+     "Catálogo"
+    ],
+    "x-zoco-permiso": "tiendas.gestionar",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "language",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/stores/{storeId}/translations/{language}/remove": {
+   "post": {
+    "operationId": "postStoresStoreidTranslationsLanguageRemove",
+    "summary": "Quitar unas traducciones",
+    "tags": [
+     "Catálogo"
+    ],
+    "x-zoco-permiso": "tiendas.gestionar",
+    "x-zoco-fase": 2,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "language",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
      }
     },
     "security": [

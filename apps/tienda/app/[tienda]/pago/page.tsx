@@ -1,9 +1,9 @@
-import type { Metadata } from "next";
 import { Pagina } from "../../../componentes/secciones";
-import { contexto } from "../../../lib/contexto";
+import { contexto, conTitulo } from "../../../lib/contexto";
+import { n } from "../../../lib/marcar";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Hacer el pedido", robots: { index: false } };
+export const generateMetadata = (p: { params: Promise<{ tienda: string }> }) => conTitulo(p.params, n("Hacer el pedido"), { robots: { index: false } });
 export default async function Pagina_({ params }: { params: Promise<{ tienda: string }> }) {
   return <Pagina id="pago" c={await contexto(params)} />;
 }

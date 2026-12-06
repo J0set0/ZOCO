@@ -6,8 +6,10 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icono } from "../Iconos";
 import { ANADIDO, PROBAR, type Prueba } from "./Movimiento";
+import { useU } from "./textos";
 
 export function CestaDeslizante({ children, alAnadir, deMuestra }: { children: ReactNode; alAnadir: boolean; deMuestra: boolean }) {
+  const u = useU();
   const caja = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const abrir = () => { const d = caja.current; if (d && !d.open) d.showModal(); };
@@ -29,11 +31,11 @@ export function CestaDeslizante({ children, alAnadir, deMuestra }: { children: R
     <dialog ref={caja} className="cesta-lado" aria-labelledby="t-cesta-lado" onClick={(e) => { if (e.target === caja.current) cerrar(); }}>
       <div className="cesta-lado-caja">
         <header>
-          <h2 className="serif" id="t-cesta-lado">Tu cesta</h2>
-          <button type="button" className="icono-btn" aria-label="Cerrar la cesta" onClick={cerrar}><Icono n="cerrar" /></button>
+          <h2 className="serif" id="t-cesta-lado">{u("Tu cesta")}</h2>
+          <button type="button" className="icono-btn" aria-label={u("Cerrar la cesta")} onClick={cerrar}><Icono n="cerrar" /></button>
         </header>
         {children}
-        <button type="button" className="seguir subrayado" onClick={cerrar}>Seguir comprando</button>
+        <button type="button" className="seguir subrayado" onClick={cerrar}>{u("Seguir comprando")}</button>
       </div>
     </dialog>
   );

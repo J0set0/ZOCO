@@ -142,6 +142,11 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 - `carts.gift_card_id`: la tarjeta puesta en un carrito. `orders.gift_card_id` y `orders.gift_card_amount`: la tarjeta con la que se pagó un pedido y cuánto pagó (entre cero y el total; si hay importe, hay tarjeta).
 - `products.is_gift_card` y `order_items.is_gift_card`: el producto que es una tarjeta regalo (siempre digital, sin impuesto y nunca un pack) y las líneas de pedido que lo son, para crear una tarjeta por unidad al cobrarse.
 
+## Migración 23 · Traducciones
+
+- `translations` (estaba en el diseño): una fila por texto, idioma y tienda. Dice de qué es el texto (un producto, una página, un texto fijo de la tienda…), qué parte (el título, la descripción), lo que dice traducido, si lo propuso la IA, cuándo se revisó (vacío mientras está por revisar) y la huella del original del que salió (`source_hash`), con la que se sabe si el original ha cambiado. No puede haber dos traducciones del mismo texto al mismo idioma. Cada organización ve solo las suyas.
+- `orders.language`: el idioma en el que se hizo el pedido, para escribir en él los correos que salen después.
+
 ## Diseño de las fases 1 a 3
 
 El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 11 de fuera del diseño (las 10 del principio y los códigos de entrada de los clientes) suman 98. Las 61 de la fase 1 ya están en la base de datos real (migración 3). De las 26 de las fases 2 y 3, 13 están ya construidas; las otras 13 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.

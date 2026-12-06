@@ -67,6 +67,7 @@ model Organization {
   webhookEvents WebhookEvent[]
   storeCounters StoreCounter[]
   storeLanguages StoreLanguage[]
+  translations Translation[]
   storeCurrencies StoreCurrency[]
   taxClasses TaxClass[]
   taxRates TaxRate[]
@@ -132,7 +133,6 @@ model Organization {
   importMappings ImportMapping[]
   exportJobs ExportJob[]
 
-  translations Translation[]
   components Component[]
   sections Section[]
   storePublications StorePublication[]
@@ -282,6 +282,7 @@ model Store {
   webhookEvents WebhookEvent[]
   storeCounters StoreCounter[]
   storeLanguages StoreLanguage[]
+  translations Translation[]
   storeCurrencies StoreCurrency[]
   taxClasses TaxClass[]
   taxRates TaxRate[]
@@ -343,7 +344,6 @@ model Store {
   importMappings ImportMapping[]
   exportJobs ExportJob[]
 
-  translations Translation[]
   sections Section[]
   storePublications StorePublication[]
   publicationPages PublicationPage[]
@@ -1799,6 +1799,8 @@ model Order {
   total Decimal @db.Decimal(14, 2)
   giftCardId String? @map("gift_card_id") @db.Uuid
   giftCardAmount Decimal @default(0) @map("gift_card_amount") @db.Decimal(14, 2)
+  /// El idioma en el que compró, para escribirle en él los correos del pedido. Sin él, el principal de la tienda.
+  language String?
   shippingMethodName String? @map("shipping_method_name")
   customerNote String? @map("customer_note")
   source String @default("web")
@@ -2709,6 +2711,30 @@ model BundleItem {
   @@map("bundle_items")
 }
 
+// Fase 2 · Traducciones de los textos de la tienda (productos, categorías, páginas, menús y textos fijos), propuestas por la IA o escritas a mano. Solo se enseñan en la tienda las revisadas, y mientras el original no cambie.
+model Translation {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  entityType String @map("entity_type")
+  entityId String @map("entity_id") @db.Uuid
+  field String
+  language String
+  value String
+  isMachine Boolean @default(false) @map("is_machine")
+  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  sourceHash String @map("source_hash")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([storeId, entityType, entityId, field, language])
+  @@index([organizationId])
+  @@map("translations")
+}
+
 enum ReportRunStatus {
   queued
   running
@@ -2724,29 +2750,6 @@ enum AlertStatus {
   resolved
 
   @@map("alert_status")
-}
-
-// Fase 2 · Traducciones de los textos de la tienda (productos, categorías, páginas), hechas por IA o a mano.
-model Translation {
-  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String @map("organization_id") @db.Uuid
-  storeId String @map("store_id") @db.Uuid
-  entityType String @map("entity_type")
-  entityId String @map("entity_id") @db.Uuid
-  field String
-  language String
-  value String
-  isMachine Boolean @default(false) @map("is_machine")
-  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz(6)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
-
-  @@unique([storeId, entityType, entityId, field, language])
-  @@index([organizationId])
-  @@map("translations")
 }
 
 // Fase 2 · Catálogo de piezas con las que se montan las páginas. Las de sistema las ven todas las organizaciones.

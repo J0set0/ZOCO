@@ -125,6 +125,15 @@ Probado sobre PostgreSQL. Falta la parte de la API, que llega con las entregas d
 - La sesión es de una tienda, dura 30 días, se guarda solo como huella y viaja en una cookie que solo lee el servidor de la tienda; esa cookie solo se pasa a la API en las direcciones de la cuenta. Cambiar la contraseña cierra las demás sesiones.
 - Un cliente solo ve sus pedidos y sus descargas; los de otro responden «no existe».
 
+## Traducciones e IA (entrega 2.11, construida y probada contra un simulador)
+
+- La clave de la IA (Anthropic) vive solo en los ajustes del servidor (`/etc/zoco/zoco.env`, que solo lee el usuario de ZOCO). No se guarda en la base de datos ni vuelve nunca a la pantalla: el panel solo sabe si está conectada y con qué modelo.
+- A la IA se le mandan los textos que se traducen, numerados, y el nombre de la tienda. No se le mandan identificadores, ni datos de clientes, ni pedidos, ni precios.
+- Lo que devuelve la IA es un dato más, no una orden: se guarda como texto, se enseña escapado como cualquier otro texto, y no se ve en la tienda hasta que una persona lo da por bueno. Una respuesta vacía, que no es texto o desmedida para lo que se pidió se descarta.
+- Traducir pide el permiso de gestionar la tienda; ver las traducciones, el de verla. Cada organización ve solo las suyas (la base de datos lo impide por su cuenta, como en el resto de tablas).
+- El idioma en el que se ve la tienda lo pone la propia aplicación de la tienda a partir de la dirección: una cabecera con ese nombre que llegue de fuera se descarta. Solo vale un idioma que la tienda tenga.
+- Los avisos de error traducidos salen de una lista cerrada; lo que va en sus huecos (el nombre de un producto, una cifra) se pone tal cual, como texto.
+
 ## Lo que entra en cada fase
 
 | Fase | Medida |

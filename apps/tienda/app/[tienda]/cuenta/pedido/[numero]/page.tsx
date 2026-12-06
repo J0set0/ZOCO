@@ -1,11 +1,12 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { VistaDePedido, type AvisoDePago } from "../../../../../componentes/secciones/Compra";
 import { pedir, type Pedido } from "../../../../../lib/api";
-import { contexto } from "../../../../../lib/contexto";
+import { contexto, conTitulo } from "../../../../../lib/contexto";
+import { u } from "../../../../../lib/textos";
+import { n } from "../../../../../lib/marcar";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Tu pedido", robots: { index: false, follow: false } };
+export const generateMetadata = (p: { params: Promise<{ tienda: string }> }) => conTitulo(p.params, n("Tu pedido"), { robots: { index: false, follow: false } });
 
 type Props = { params: Promise<{ tienda: string; numero: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -19,5 +20,5 @@ export default async function PedidoDeLaCuenta({ params, searchParams }: Props) 
   const r = await pedir<Pedido>("GET", `/storefront/${c.t.id}/customers/me/orders/${numero}`);
   if (!r.ok && r.problema.status === 401) redirect(`${c.base}/cuenta`);
   if (!r.ok) notFound();
-  return <VistaDePedido p={r.datos} volver={{ href: `${c.base}/cuenta`, texto: "Mi cuenta" }} pagar={{ tienda: c.t.id, de: { numero } }} aviso={pago} />;
+  return <VistaDePedido p={r.datos} volver={{ href: `${c.base}/cuenta`, texto: u("Mi cuenta") }} pagar={{ tienda: c.t.id, de: { numero } }} aviso={pago} />;
 }

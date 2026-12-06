@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { leer } from "../../lib/api";
 import type { Seccion } from "../../lib/plantilla";
 import type { Contexto } from "./Inicio";
+import { u } from "../../lib/textos";
 
 export interface PaginaPropia { title: string; slug: string; seo: { title: string; description: string | null }; content: { sections: { id: string; type: string; props: { titulo?: string; texto?: string } }[] } }
 export const leerPagina = (tiendaId: string, slug: string) => (/^[a-z0-9-]{1,120}$/.test(slug) ? leer<PaginaPropia>(`/storefront/${tiendaId}/pages/${slug}`) : Promise.resolve(null));
@@ -27,7 +28,7 @@ export async function Propia({ c, slug }: { s: Seccion; c: Contexto; slug: strin
   if (!p) notFound();
   return (
     <article className="contenedor legal propia">
-      <nav className="migas" aria-label="Estás en"><a href={c.base || "/"}>Inicio</a> / <span aria-current="page">{p.title}</span></nav>
+      <nav className="migas" aria-label={u("Estás en")}><a href={c.base || "/"}>{u("Inicio")}</a> / <span aria-current="page">{p.title}</span></nav>
       <h1 className="serif">{p.title}</h1>
       {p.content.sections.filter((b) => b.type === "texto" && b.props.texto).map((b) => (
         <section key={b.id}>{b.props.titulo ? <h2>{b.props.titulo}</h2> : null}<Texto texto={b.props.texto!} /></section>

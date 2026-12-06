@@ -55,7 +55,9 @@ export class PagosServicio implements OnApplicationBootstrap, OnApplicationShutd
     if (!p) throw noEncontrado("Ese pedido");
     // Lo que falta por pagar: el total menos lo que ya haya pagado una tarjeta regalo.
     const falta = Math.round(Number(p.total.toFixed(2)) * 100) - Math.round(Number(p.giftCardAmount.toFixed(2)) * 100);
-    return { ...p, falta, vuelta: "clave" in de ? `/pedido/${de.clave}` : `/cuenta/pedido/${de.numero}` };
+    // Vuelve a la tienda en el idioma en el que la estaba viendo (el principal va sin código en la dirección).
+    const enIdioma = t.tr.idioma ? `/${t.tr.idioma}` : "";
+    return { ...p, falta, vuelta: "clave" in de ? `${enIdioma}/pedido/${de.clave}` : `${enIdioma}/cuenta/pedido/${de.numero}` };
   }
 
   // ───────────── Pagar desde la tienda ─────────────

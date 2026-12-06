@@ -1,6 +1,7 @@
 // ZOCO · Errores de la API. Todos salen con la misma forma y en español (ver docs/API.md).
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger } from "@nestjs/common";
 import type { Request, Response } from "express";
+import { peticionPublica } from "./vista-previa.js";
 
 export interface CampoConError { field: string; message: string }
 
@@ -35,9 +36,11 @@ export class FiltroDeErrores implements ExceptionFilter {
     const respuesta = http.getResponse<Response>();
     const problema = this.traducir(error, peticion);
     if (problema.cabeceras) for (const [nombre, valor] of Object.entries(problema.cabeceras)) respuesta.setHeader(nombre, valor);
+    // A quien compra en una tienda que se ve en otro idioma, el aviso se le dice en ese idioma (si se sabe cómo).
+    const tr = peticionPublica.getStore()?.traductor, dice = (texto: string): string => (tr ? tr.aviso(texto) : texto);
     respuesta.status(problema.status).type("application/problem+json").send(JSON.stringify({
-      type: "about:blank", status: problema.status, code: problema.code, title: problema.title,
-      ...(problema.detail ? { detail: problema.detail } : {}), ...(problema.errors ? { errors: problema.errors } : {}),
+      type: "about:blank", status: problema.status, code: problema.code, title: dice(problema.title),
+      ...(problema.detail ? { detail: dice(problema.detail) } : {}), ...(problema.errors ? { errors: problema.errors.map((e) => ({ ...e, message: dice(e.message) })) } : {}),
       requestId: peticion.idDePeticion,
     }));
   }

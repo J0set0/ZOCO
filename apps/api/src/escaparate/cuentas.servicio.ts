@@ -42,9 +42,10 @@ export class CuentasServicio {
       const ajustes = await tx.storeSettings.findUnique({ where: { storeId: t.id }, select: { branding: true } });
       const marca = (ajustes?.branding ?? {}) as { displayName?: string; supportEmail?: string };
       const nombre = marca.displayName || t.name;
-      return { para: correo, asunto: `Tu código para entrar en ${nombre}: ${codigo}`, ...(marca.supportEmail ? { responderA: marca.supportEmail } : {}),
-        texto: [`Tu código para entrar en tu cuenta de ${nombre} es:`, "", codigo, "", `Caduca en ${MINUTOS_DEL_CODIGO} minutos y solo vale una vez.`,
-          "Si no lo has pedido tú, no hagas nada: nadie puede entrar sin este código.", "", nombre].join("\n") };
+      const u = t.tr.u; // el correo va en el idioma en el que se está viendo la tienda
+      return { para: correo, asunto: u("Tu código para entrar en {tienda}: {codigo}", { tienda: nombre, codigo }), ...(marca.supportEmail ? { responderA: marca.supportEmail } : {}),
+        texto: [u("Tu código para entrar en tu cuenta de {tienda} es:", { tienda: nombre }), "", codigo, "", u("Caduca en {n} minutos y solo vale una vez.", { n: MINUTOS_DEL_CODIGO }),
+          u("Si no lo has pedido tú, no hagas nada: nadie puede entrar sin este código."), "", nombre].join("\n") };
     });
     if (mensaje) await this.correo.enviar(mensaje).catch((e: unknown) => this.registro.error(`No se pudo mandar el código de entrada: ${String(e)}`));
     return { sent: true, minutes: MINUTOS_DEL_CODIGO };
@@ -66,7 +67,7 @@ export class CuentasServicio {
         }
         await tx.customerLoginCode.update({ where: { id: c.id }, data: { usedAt: new Date() } });
         const [nuevo] = await tx.$queryRaw<{ id: string }[]>`
-          INSERT INTO customers (organization_id, store_id, email, locale) VALUES (${t.organizationId}::uuid, ${t.id}::uuid, ${datos.email}, ${t.defaultLanguage})
+          INSERT INTO customers (organization_id, store_id, email, locale) VALUES (${t.organizationId}::uuid, ${t.id}::uuid, ${datos.email}, ${t.tr.lengua})
           ON CONFLICT (store_id, email) DO NOTHING RETURNING id`;
         if (nuevo) clienteId = nuevo.id;
         else {

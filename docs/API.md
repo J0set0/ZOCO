@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**316 direcciones**: 1 ya construida, 181 de la fase 1, 107 de la fase 2 y 27 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**320 direcciones**: 1 ya construida, 181 de la fase 1, 111 de la fase 2 y 27 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -14,6 +14,7 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 - **Listas por páginas:** `?limit=50&cursor=…`. La respuesta trae `data` y `nextCursor`. Se filtra con parámetros (`status`, `q`, `created_from`…) y se ordena con `sort` (`-created_at`).
 - **Fechas e importes:** fechas en formato ISO 8601 y en UTC. Los importes viajan como texto decimal (`"49.90"`) con su moneda, nunca como número con coma flotante.
 - **Nombres de los datos:** en inglés y sin guiones (`createdAt`, `storeId`), como en la base de datos. Los textos que lee una persona (títulos y explicaciones de los errores) van en español.
+- **Idioma de la tienda pública:** lo que empieza por `/storefront/{storeId}` contesta en el idioma que diga la cabecera `X-ZOCO-Idioma` (`en`, `fr`…), si la tienda lo tiene; si no, en su idioma principal. Salen traducidos los textos de la tienda (solo lo revisado), los avisos de error y los correos que se manden; la respuesta de la tienda dice en qué idioma va (`language`) y trae los textos fijos traducidos (`ui`). El resto de la API contesta siempre en español.
 - **Errores:** todos con la misma forma (`application/problem+json`): código, título en español, qué se puede hacer, los campos que fallan y un identificador para localizarlo.
 - **Avisos del proveedor de pagos:** se comprueba la firma, se apunta cada aviso y uno repetido no se atiende dos veces.
 
@@ -161,8 +162,12 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | POST | `/stores/{storeId}/attributes` | Crear una característica | `productos.gestionar` | 1 |  |
 | PATCH | `/stores/{storeId}/attributes/{caracteristicaId}` | Cambiar una característica | `productos.gestionar` | 1 |  |
 | DELETE | `/stores/{storeId}/attributes/{caracteristicaId}` | Borrar una característica | `productos.gestionar` | 1 |  |
-| PUT | `/stores/{storeId}/translations` | Guardar traducciones de productos, categorías y páginas | `productos.gestionar` | 2 |  |
-| GET | `/stores/{storeId}/translations` | Traducciones guardadas de una ficha | `productos.ver` | 2 |  |
+| GET | `/stores/{storeId}/translations` | Cuánto hay traducido, por revisar y sin traducir en cada idioma de la tienda, y si la IA está conectada | `tiendas.ver` | 2 |  |
+| GET | `/stores/{storeId}/translations/{language}` | Los textos de un grupo en un idioma: el original, su traducción y su estado | `tiendas.ver` | 2 |  |
+| PUT | `/stores/{storeId}/translations/{language}` | Escribir o corregir una traducción a mano. Queda revisada y se ve en la tienda | `tiendas.gestionar` | 2 |  |
+| POST | `/stores/{storeId}/translations/{language}/propose` | Pedir a la IA que proponga traducciones. Quedan por revisar: no se ven en la tienda | `tiendas.gestionar` | 2 |  |
+| POST | `/stores/{storeId}/translations/{language}/review` | Dar por buenas las propuestas de la IA | `tiendas.gestionar` | 2 |  |
+| POST | `/stores/{storeId}/translations/{language}/remove` | Quitar unas traducciones | `tiendas.gestionar` | 2 |  |
 
 ## Archivos
 

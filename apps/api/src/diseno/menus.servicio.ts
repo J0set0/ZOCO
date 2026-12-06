@@ -23,7 +23,7 @@ const ENLACE = {
   category: { select: { name: true, slug: true } },
 } as const;
 
-type Fila = { label: string; linkKind: TipoDeEnlace; url: string | null; page: { title: string; slug: string; status: string; deletedAt: Date | null } | null;
+type Fila = { id: string; label: string; linkKind: TipoDeEnlace; url: string | null; page: { title: string; slug: string; status: string; deletedAt: Date | null } | null;
   product: { title: string; slug: string; status: string; deletedAt: Date | null } | null; category: { name: string; slug: string } | null };
 /** Si el público puede llegar a donde lleva el enlace: una página publicada, un producto a la venta, una categoría o una dirección. */
 const llega = (f: Fila): boolean =>
@@ -97,12 +97,12 @@ export class MenusServicio {
   }
 
   /** Lo que ve el público: los enlaces a los que puede llegar, con su dirección dentro de la tienda. Sin menú propio, null. */
-  static async publico(tx: Tx, tiendaId: string, clave: ClaveDeMenu) {
+  static async publico(tx: Tx, tiendaId: string, clave: ClaveDeMenu, rotulo: (id: string, label: string) => string = (_id, label) => label) {
     const m = await tx.navigationMenu.findUnique({ where: { storeId_key: { storeId: tiendaId, key: clave } },
       select: { navigationItems: { where: { parentId: null }, orderBy: [{ position: "asc" }, { id: "asc" }], select: ENLACE } } });
     if (!m) return null;
     return (m.navigationItems as unknown as Fila[]).filter(llega).map((f) => ({
-      label: f.label, kind: f.linkKind,
+      label: rotulo(f.id, f.label), kind: f.linkKind,
       // Las direcciones de la tienda van sin el número de la tienda delante: la tienda pública se lo pone.
       path: f.linkKind === "page" ? `/pagina/${f.page!.slug}` : f.linkKind === "product" ? `/producto/${f.product!.slug}` : f.linkKind === "category" ? `/coleccion/${f.category!.slug}`
         : f.url!.startsWith("/") ? f.url! : null,

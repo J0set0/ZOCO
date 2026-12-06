@@ -3,11 +3,12 @@
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { anadirALaCesta, type EstadoDeAnadir } from "../../app/[tienda]/acciones";
 import type { Producto } from "../../lib/api";
-import { euros } from "../../lib/formato";
 import { Icono } from "../Iconos";
 import { ANADIDO } from "./Movimiento";
+import { useFormato, useU } from "./textos";
 
 export function Comprar({ p, tiendaId, base, garantias, confirma }: { p: Producto; tiendaId: string; base: string; garantias: string[]; confirma: boolean }) {
+  const u = useU(), { euros } = useFormato();
   const inicial = p.variants.find((v) => v.available && v.isDefault) ?? p.variants.find((v) => v.available) ?? p.variants[0]!;
   const [elegidas, setElegidas] = useState<Record<string, string>>(inicial.options);
   const [foto, setFoto] = useState(() => (inicial.imageId ? Math.max(0, p.images.findIndex((f) => f.id === inicial.imageId)) : 0));
@@ -46,11 +47,11 @@ export function Comprar({ p, tiendaId, base, garantias, confirma }: { p: Product
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={grande.url} alt={grande.alt ?? p.title} width={grande.width ?? undefined} height={grande.height ?? undefined} fetchPriority="high" />
           </div>
-        ) : <div className="foto sin-foto" style={{ aspectRatio: "4 / 5" }} role="img" aria-label={`${p.title}, sin foto`}><span>{p.title}</span></div>}
+        ) : <div className="foto sin-foto" style={{ aspectRatio: "4 / 5" }} role="img" aria-label={u("{nombre}, sin foto", { nombre: p.title })}><span>{p.title}</span></div>}
         {p.images.length > 1 ? (
-          <div className="miniaturas" role="group" aria-label="Fotos">
+          <div className="miniaturas" role="group" aria-label={u("Fotos")}>
             {p.images.map((f, i) => (
-              <button key={f.id} type="button" className={i === foto ? "activa" : ""} aria-pressed={i === foto} aria-label={`Foto ${i + 1} de ${p.images.length}`} onClick={() => setFoto(i)}>
+              <button key={f.id} type="button" className={i === foto ? "activa" : ""} aria-pressed={i === foto} aria-label={u("Foto {n} de {total}", { n: i + 1, total: p.images.length })} onClick={() => setFoto(i)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={f.url} alt="" width={f.width ?? undefined} height={f.height ?? undefined} loading="lazy" />
               </button>
@@ -63,9 +64,9 @@ export function Comprar({ p, tiendaId, base, garantias, confirma }: { p: Product
         {p.categories[0] ? <a className="versalitas apagado" href={`${base}/coleccion/${p.categories[0].slug}`}>{p.categories[0].name}</a> : null}
         <h1 className="serif">{p.title}</h1>
         <div className="precio num" aria-live="polite">
-          {variante ? <>{euros(variante.price, p.currency)}{variante.compareAtPrice ? <s className="antes"><span className="oculto">Antes: </span>{euros(variante.compareAtPrice, p.currency)}</s> : null}</> : "Esa combinación no existe"}
+          {variante ? <>{euros(variante.price, p.currency)}{variante.compareAtPrice ? <s className="antes"><span className="oculto">{u("Antes:")} </span>{euros(variante.compareAtPrice, p.currency)}</s> : null}</> : u("Esa combinación no existe")}
         </div>
-        <p className="impuestos">Impuestos incluidos.</p>
+        <p className="impuestos">{u("Impuestos incluidos.")}</p>
 
         <form action={anadir}>
           <input type="hidden" name="variante" value={variante?.id ?? ""} />
@@ -76,21 +77,21 @@ export function Comprar({ p, tiendaId, base, garantias, confirma }: { p: Product
                 {o.values.map((valor) => (
                   <button key={valor} type="button" className={`valor${quedan(o.name, valor) ? "" : " sin"}`} aria-pressed={elegidas[o.name] === valor}
                     disabled={!existe(o.name, valor)} onClick={() => elegir(o.name, valor)}>
-                    {valor}<span className="oculto">{quedan(o.name, valor) ? "" : " (agotado)"}</span>
+                    {valor}<span className="oculto">{quedan(o.name, valor) ? "" : ` ${u("(agotado)")}`}</span>
                   </button>
                 ))}
               </div>
             </fieldset>
           ))}
-          {variante?.lowStock ? <p className="pocas">Quedan pocas unidades.</p> : null}
+          {variante?.lowStock ? <p className="pocas">{u("Quedan pocas unidades.")}</p> : null}
           <button className={`boton ancho${hecho ? " hecho" : ""}`} type="submit" disabled={!variante || !variante.available || ocupado}>
-            {!variante ? "Elige otra combinación" : !variante.available ? "Agotado" : ocupado ? "Añadiendo…" : hecho ? <><Icono n="ok" tam={18} />Añadido</> : `Añadir a la cesta · ${euros(variante.price, p.currency)}`}
+            {!variante ? u("Elige otra combinación") : !variante.available ? u("Agotado") : ocupado ? u("Añadiendo…") : hecho ? <><Icono n="ok" tam={18} />{u("Añadido")}</> : `${u("Añadir a la cesta")} · ${euros(variante.price, p.currency)}`}
           </button>
           <div className="resultado" role="status" aria-live="polite" key={estado.vez}>
             {estado.mensaje ? (
               <p className={estado.ok ? "bien" : "mal"}>
                 <Icono n={estado.ok ? "ok" : "aviso"} tam={18} />{estado.mensaje}
-                {estado.ok ? <a className="subrayado" href={`${base}/cesta`}>Ver la cesta</a> : null}
+                {estado.ok ? <a className="subrayado" href={`${base}/cesta`}>{u("Ver la cesta")}</a> : null}
               </p>
             ) : null}
           </div>
@@ -99,17 +100,17 @@ export function Comprar({ p, tiendaId, base, garantias, confirma }: { p: Product
         {garantias.length ? <div className="garantias">{garantias.map((g, i) => <span key={g}><Icono n={i === 0 ? "camion" : "pago"} tam={18} />{g}</span>)}</div> : null}
         {p.bundle?.length ? (
           <details open className="lleva">
-            <summary>Lo que lleva <Icono n="abajo" tam={16} /></summary>
+            <summary>{u("Lo que lleva")} <Icono n="abajo" tam={16} /></summary>
             <ul>{p.bundle.map((x) => <li key={x.title}><span className="num">{x.quantity} ×</span> {x.title}</li>)}</ul>
           </details>
         ) : null}
         {p.description ? (
           <details open>
-            <summary>Descripción <Icono n="abajo" tam={16} /></summary>
+            <summary>{u("Descripción")} <Icono n="abajo" tam={16} /></summary>
             {p.description.split(/\n{2,}/).map((parrafo, i) => <p key={i}>{parrafo}</p>)}
           </details>
         ) : null}
-        {p.vendor ? <details><summary>Quién lo hace <Icono n="abajo" tam={16} /></summary><p>{p.vendor}</p></details> : null}
+        {p.vendor ? <details><summary>{u("Quién lo hace")} <Icono n="abajo" tam={16} /></summary><p>{p.vendor}</p></details> : null}
       </div>
     </div>
   );

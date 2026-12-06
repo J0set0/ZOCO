@@ -3,9 +3,15 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac, hkdfSync, timingSafeEqual } from "node:crypto";
 import type { Response } from "express";
+import type { Traductor } from "../traducciones/traducciones.servicio.js";
 
-/** Lo que trae cada petición pública: la clave de vista previa (si la hay) y la respuesta, para no dejar guardar en caché lo privado. */
-export const peticionPublica = new AsyncLocalStorage<{ vista: string | null; respuesta: Response; usada?: boolean }>();
+/**
+ * Lo que trae cada petición pública: la clave de vista previa (si la hay), la respuesta (para no dejar guardar en caché lo privado) y,
+ * en las de una tienda, con qué se traducen sus textos al idioma en el que se está viendo.
+ */
+export const peticionPublica = new AsyncLocalStorage<{ vista: string | null; respuesta: Response; usada?: boolean; traductor?: Traductor }>();
+/** El idioma en el que se está viendo la tienda pública. Lo manda la aplicación de la tienda, que lo saca de la dirección (…/en/…). */
+export const CABECERA_DE_IDIOMA = "x-zoco-idioma";
 export const CABECERA_DE_VISTA = "x-zoco-vista";
 
 const firma = (secreto: string, texto: string): Buffer =>

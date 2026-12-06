@@ -727,6 +727,36 @@ try {
     for (const mala of [`/productos/tarjetas/00000000-0000-4000-8000-000000000000?tienda=${d.tienda}`, `/productos/tarjetas/no-es-una-tarjeta?tienda=${d.tienda}`]) assert.equal((await jose.get(mala)).status, 404, mala);
   });
 
+  await prueba("traducciones: con un solo idioma se explica; con más, cada idioma con sus grupos, sus textos, lo que falta y el inglés de serie", async () => {
+    const api = async (metodo, ruta, cuerpo) => { const r = await jose.pedir(metodo, "/api/v1" + ruta, cuerpo); assert.ok(r.status < 300, `${metodo} ${ruta}: ${r.html}`); return JSON.parse(r.html || "null"); };
+    const T = `/stores/${d.tienda}`, P = `/tiendas/${d.tienda}/traducciones`;
+    const antes = (await api("GET", T)).languages;
+    await api("PUT", T + "/languages", { languages: ["es"], default: "es" });
+    let html = pantalla((await jose.get(P)).html);
+    for (const t of ["La tienda está en un solo idioma", "Añadir idiomas", "la IA propone y tú revisas"]) assert.ok(html.includes(t), "falta «" + t + "» con un solo idioma");
+    await api("PUT", T + "/languages", { languages: ["es", "en", "fr"], default: "es" });
+    const r = await jose.get(P);
+    assert.equal(r.status, 200);
+    assert.match(r.html, /aria-current="page"[^>]*>Traducciones</, "el apartado sale marcado en el menú de la tienda");
+    html = pantalla(r.html);
+    for (const t of ["La IA no está conectada", ">Inglés<", ">Francés<", "Qué traducir", "Productos", "Botones y avisos de la tienda", "Correos a quien compra", "Todo traducido", "sin traducir"]) assert.ok(html.includes(t), "falta «" + t + "» en las traducciones");
+    // En francés no hay nada de serie; en inglés, los botones y avisos vienen traducidos y se dice de dónde salen.
+    html = pantalla((await jose.get(`${P}?idioma=fr&grupo=fijos&q=${encodeURIComponent("Añadir a la cesta")}`)).html);
+    for (const t of ["Añadir a la cesta", "Sin traducir todavía", "Escribir", "Todos los grupos", "Sin traducir ("]) assert.ok(html.includes(t), "falta «" + t + "» en los textos fijos en francés");
+    assert.doesNotMatch(html, /Traducir con IA/, "sin IA conectada no se ofrece");
+    html = pantalla((await jose.get(`${P}?idioma=en&grupo=fijos&q=${encodeURIComponent("Añadir a la cesta")}`)).html);
+    for (const t of ["Add to basket", "Es el inglés que trae ZOCO de serie", "Revisado", "Corregir"]) assert.ok(html.includes(t), "falta «" + t + "» en los textos fijos en inglés");
+    // Lo que se escribe a mano queda revisado y sale en la lista.
+    const x = (await api("GET", `${T}/translations/fr?group=fijos&q=${encodeURIComponent("Añadir a la cesta")}`)).data.find((y) => y.source === "Añadir a la cesta");
+    await api("PUT", `${T}/translations/fr`, { key: x.key, value: "Ajouter au panier" });
+    html = pantalla((await jose.get(`${P}?idioma=fr&grupo=fijos&estado=reviewed`)).html);
+    for (const t of ["Ajouter au panier", "Revisado", "Quitar", "Revisados (1)"]) assert.ok(html.includes(t), "falta «" + t + "» tras traducir a mano");
+    // Un idioma o un grupo que no existen no rompen nada: se enseña el primero y la lista de grupos.
+    assert.ok(pantalla((await jose.get(`${P}?idioma=xx&grupo=nada`)).html).includes("Qué traducir"));
+    await api("POST", `${T}/translations/fr/remove`, { keys: [x.key] });
+    await api("PUT", T + "/languages", { languages: antes, default: "es" });
+  });
+
   await prueba("al salir, el panel vuelve a pedir la entrada", async () => {
     const r = await jose.post("/api/v1/auth/logout");
     assert.equal(r.status, 200);

@@ -585,6 +585,77 @@ async def tarjetas_regalo(nav, tienda, panel):
     panel.pedir("POST", f"{T}/products/{regalo['id']}/archive")
 
 
+async def idiomas(nav, tienda, panel):
+    """La tienda en varios idiomas: en inglés (con el inglés de serie y lo que la tienda ha traducido), en francés (solo lo revisado) y el cambio
+    de idioma. Se compra en inglés y el correo llega en inglés. Después la tienda se deja otra vez solo en español."""
+    T, R = f"/stores/{tienda}", f"/stores/{tienda}/translations"
+    panel.pedir("PUT", T + "/languages", {"languages": ["es", "en", "fr"], "default": "es"})
+    def traducir(idioma, grupo, original, valor):
+        x = next(x for x in panel.pedir("GET", f"{R}/{idioma}?group={grupo}&limit=100&q={urllib.parse.quote(original)}")["data"] if x["source"] == original)
+        panel.pedir("PUT", f"{R}/{idioma}", {"key": x["key"], "value": valor})
+    for grupo, original, valor in [("categorias", "Bolsos", "Bags"), ("categorias", "Pequeña piel", "Small leather goods"), ("categorias", "Cinturones", "Belts"), ("opciones", "Color", "Colour"),
+                                   ("opciones", "Arena", "Sand"), ("opciones", "Negro", "Black"), ("productos", "Bolso Alba", "Alba handbag"), ("compra", "Transferencia bancaria", "Bank transfer")]:
+        traducir("en", grupo, original, valor)
+    for grupo, original, valor in [("categorias", "Bolsos", "Sacs"), ("fijos", "Buscar", "Rechercher"), ("fijos", "Añadir a la cesta", "Ajouter au panier")]:
+        traducir("fr", grupo, original, valor)
+    await asyncio.sleep(21)  # la tienda recuerda las traducciones unos segundos: se espera a que las vuelva a leer
+    en = f"{BASE}/{tienda}/en"
+    for ancho, alto in [(390, 844), (1440, 900)]:
+        subprocess.run(["redis-cli", "-u", os.environ["ZOCO_PRUEBAS_REDIS_URL"], "flushdb"], stdout=subprocess.DEVNULL)
+        ctx = await nav.new_context(viewport={"width": ancho, "height": alto}, locale="es-ES", timezone_id="Europe/Madrid")
+        pag = await ctx.new_page()
+        errores = []
+        pag.on("pageerror", lambda e: errores.append(str(e)))
+        pag.on("console", lambda m: errores.append(m.text) if m.type == "error" else None)
+        r = await pag.goto(en, wait_until="networkidle")
+        await medir(pag, ancho, "idiomas-en-portada")
+        comprobar(r.status == 200 and await pag.evaluate("document.documentElement.lang") == "en", "la portada en inglés responde y dice que está en inglés", ancho)
+        alternos = dict(await pag.evaluate("[...document.querySelectorAll('link[rel=alternate][hreflang]')].map((l) => [l.hreflang, l.href])"))
+        comprobar(sorted(alternos) == ["en", "es", "fr", "x-default"] and alternos.get("en") == en and alternos.get("es") == f"{BASE}/{tienda}", f"dice a los buscadores dónde está en cada idioma: {alternos}", ancho)
+        comprobar(await pag.locator("a[aria-label='Search']").count() >= 1 and await pag.locator(".pie a", has_text="Legal notice").count() == 1, "la cabecera y el pie están en inglés", ancho)
+        enlaces = await pag.evaluate(f"[...document.querySelectorAll('header a[href^=\"/{tienda}\"], .pie .cols a[href^=\"/{tienda}\"]')].map((a) => a.getAttribute('href'))")
+        comprobar(len(enlaces) > 5 and all(h.startswith(f"/{tienda}/en") for h in enlaces), "todos los enlaces de la cabecera y del pie siguen en inglés", ancho)
+        await pag.goto(en + "/coleccion", wait_until="networkidle"); await medir(pag, ancho, "idiomas-en-coleccion")
+        await pag.locator("a", has_text="Alba handbag").first.click(); await pag.wait_for_url(re.compile("/en/producto/")); await medir(pag, ancho, "idiomas-en-producto")
+        boton = pag.locator("form button[type=submit].boton")
+        comprobar((await boton.inner_text()).lower().startswith("add to basket · €"), f"el botón de comprar, en inglés y con el precio a la inglesa: «{await boton.inner_text()}»", ancho)
+        comprobar(await pag.locator("legend", has_text="Colour").count() == 1 and await pag.locator(".impuestos", has_text="Taxes included.").count() == 1, "las opciones y los rótulos del producto, en inglés", ancho)
+        await boton.click(); await pag.locator("text=Added to your basket.").first.wait_for(timeout=15000)
+        await pag.goto(en + "/cesta", wait_until="networkidle"); await medir(pag, ancho, "idiomas-en-cesta")
+        comprobar(await pag.locator("h1", has_text="Your basket").count() == 1 and "Alba handbag" in await pag.inner_text("main"), "la cesta, en inglés", ancho)
+        await pag.goto(en + "/pago", wait_until="networkidle"); await medir(pag, ancho, "idiomas-en-pago")
+        await pag.fill("#correo", f"emma-{ancho}@example.com"); await pag.fill("#nombre", "Emma Clarke"); await pag.fill("#direccion", "Calle Mayor, 3"); await pag.fill("#postal", "123"); await pag.fill("#ciudad", "La Solana")
+        await pag.locator("label.opcion-radio", has_text="Bank transfer").click()
+        enviar = pag.locator("button[type=submit]", has_text="Order with obligation to pay")
+        await enviar.click()
+        await pag.locator("text=In Spain the postcode has five digits, for example 13300").first.wait_for(timeout=15000)
+        await medir(pag, ancho, "idiomas-en-pago-error", completa=False)
+        await pag.fill("#postal", "13240"); await enviar.click()
+        await pag.wait_for_url(re.compile("/en/pedido/"), timeout=30000); await medir(pag, ancho, "idiomas-en-pedido")
+        comprobar(await pag.locator("h1", has_text="Thank you for your order").count() == 1, "la página del pedido, en inglés", ancho)
+        correo = next((c for c in reversed(correos()) if c["para"] == f"emma-{ancho}@example.com"), None)
+        comprobar(bool(correo) and correo["asunto"].startswith("Your order #") and "Hello Emma," in correo["texto"] and f"/{tienda}/en/pedido/" in correo["texto"] and "Hola" not in correo["texto"],
+            f"el correo del pedido llega en inglés y su enlace abre el pedido en inglés: {correo and correo['asunto']}", ancho)
+        for pagina in ("aviso-legal", "privacidad", "cuenta"):
+            await pag.goto(f"{en}/{pagina}", wait_until="networkidle"); await medir(pag, ancho, f"idiomas-en-{pagina}")
+        # El cambio de idioma del pie lleva a la misma página en el otro idioma.
+        await pag.goto(en + "/coleccion/bolsos", wait_until="networkidle")
+        comprobar(await pag.locator("h1", has_text="Bags").count() == 1, "la categoría, con su nombre en inglés", ancho)
+        await pag.locator(".idiomas a", has_text="Español").click(); await pag.wait_for_url(f"{BASE}/{tienda}/coleccion/bolsos"); await pag.wait_for_load_state("networkidle")
+        comprobar(await pag.locator("h1", has_text="Bolsos").count() == 1 and await pag.locator("a[aria-label='Buscar']").count() >= 1, "al cambiar a español se ve la misma página en español", ancho)
+        await pag.locator(".idiomas a", has_text="Français").click(); await pag.wait_for_url(f"{BASE}/{tienda}/fr/coleccion/bolsos"); await medir(pag, ancho, "idiomas-fr-coleccion")
+        comprobar(await pag.locator("h1", has_text="Sacs").count() == 1 and await pag.locator("a[aria-label='Rechercher']").count() >= 1 and await pag.locator("a[aria-label='Mi cuenta']").count() == 1,
+            "en francés sale lo que la tienda ha traducido y revisado, y lo demás sigue en español", ancho)
+        comprobar(not errores, f"sin errores en la consola: {errores[:3]}", ancho)
+        # Un idioma que la tienda no tiene, o el principal con su código delante, no existen.
+        for malo in ("de", "es"):
+            r = await pag.goto(f"{BASE}/{tienda}/{malo}/coleccion")
+            comprobar(r.status == 404, f"/{malo}/coleccion responde {r.status} y debería ser 404", ancho)
+        await ctx.close()
+    panel.pedir("PUT", T + "/languages", {"languages": ["es"], "default": "es"})
+    await asyncio.sleep(21)
+
+
 async def vista_previa(nav, tienda, panel):
     """Una tienda retirada se ve con un enlace privado: aviso arriba, productos, cesta, y en el pago se dice que no se compra."""
     panel.pedir("POST", f"/stores/{tienda}/unpublish")
@@ -666,6 +737,7 @@ async def main():
         await constructor(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         await packs(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         await tarjetas_regalo(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
+        await idiomas(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         if os.environ.get("ZOCO_SOLO_LUJO") != "1":
             await plantillas(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))
         await vista_previa(nav, tienda, Panel(sembrada["correo"], sembrada["clave"]))

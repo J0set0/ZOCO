@@ -116,6 +116,11 @@ ZOCO_CARPETA_DE_ARCHIVOS=${DATOS}/archivos
 SMTP_URL=
 CORREO_REMITENTE="ZOCO <no-responder@${DOMINIO_PANEL}>"
 
+# Traducciones con IA (opcional). Con una clave de la API de Anthropic, la IA propone las traducciones de cada tienda y tú las revisas.
+# Sin ella todo funciona igual y las traducciones se escriben a mano. Solo se le mandan los textos que se traducen.
+ZOCO_IA_CLAVE=
+ZOCO_IA_MODELO=claude-haiku-5-5
+
 # Certificados https y copias.
 ZOCO_CORREO_CERTIFICADOS=${CORREO}
 ZOCO_COPIAS_DIAS=14
@@ -258,6 +263,8 @@ cat <<FIN
   2. Pon el correo saliente (sin él no salen los correos de los pedidos):
        sudo bash $RAIZ/infrastructure/servidor/ajustar.sh SMTP_URL 'smtp://usuario:clave@servidor:587'
   3. Guarda las copias fuera del servidor: están en $COPIAS
+  4. Si quieres tiendas en varios idiomas con la IA proponiendo las traducciones (es opcional):
+       sudo bash $RAIZ/infrastructure/servidor/ajustar.sh ZOCO_IA_CLAVE 'sk-ant-…'
 
  Ver cómo está todo ... sudo bash $RAIZ/infrastructure/servidor/estado.sh
  Actualizar ........... sudo bash $RAIZ/infrastructure/servidor/actualizar.sh

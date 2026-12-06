@@ -2,7 +2,7 @@
 
 Plataforma privada para crear, alojar y llevar varias tiendas online desde un solo panel, con agentes de IA.
 
-**Estado:** el comercio básico (fase 1) y la tienda pública (fase 2) están hechos y probados, salvo VeriFactu y las traducciones. Se puede instalar en un servidor y vender. Los agentes de IA y lo demás (fases 3 a 8) están por hacer. El detalle de cada entrega, con lo probado y lo que falta, está en `docs/REGISTRO_DE_AVANCE.md`.
+**Estado:** el comercio básico (fase 1) y la tienda pública (fase 2) están hechos y probados, salvo VeriFactu. Se puede instalar en un servidor y vender. Los agentes de IA y lo demás (fases 3 a 8) están por hacer. El detalle de cada entrega, con lo probado y lo que falta, está en `docs/REGISTRO_DE_AVANCE.md`.
 
 ## Qué hay ya
 
@@ -17,12 +17,13 @@ Plataforma privada para crear, alojar y llevar varias tiendas online desde un so
 - **La tienda pública**: ocho plantillas, constructor visual (secciones, colores, letras, botones y animaciones), páginas y menús propios, dominios propios, carrito, compra, cuentas de cliente y correos de cada pedido.
 - **Cobros en la tienda**: transferencia, contra reembolso, tarjeta con Stripe o Redsys y pago desde el banco con GoCardless. Cada tienda conecta sus cuentas. Probado contra simuladores, no con cuentas de verdad.
 - **Para vender más**: descuentos y cupones, packs de productos y tarjetas regalo.
+- **Varios idiomas**: cada tienda puede verse en español, catalán, gallego, euskera, inglés, francés, portugués, alemán e italiano, cada idioma con su dirección. La IA propone las traducciones y quien lleva la tienda las revisa; los botones, avisos y correos vienen ya en inglés. La IA es opcional y solo se ha probado contra un simulador.
 - **Instalación en un servidor**: una orden lo deja con https, arranque automático y copia de cada noche.
 - **Exportar e importar**: productos, clientes y pedidos a un CSV que se abre bien en Excel; y traer productos y clientes desde un CSV de ZOCO o de Shopify.
 
 ## Qué no hay todavía
 
-- Las traducciones de la tienda, VeriFactu, el centro de mando con analítica, traer una tienda entera desde otra plataforma, los agentes de IA, las pruebas A/B, el marketing y las reseñas. El orden previsto está en `docs/HOJA_DE_RUTA.md`.
+- VeriFactu, el centro de mando con analítica, traer una tienda entera desde otra plataforma, los agentes de IA, las pruebas A/B, el marketing y las reseñas. El orden previsto está en `docs/HOJA_DE_RUTA.md`.
 
 ## Instalarlo en un servidor
 

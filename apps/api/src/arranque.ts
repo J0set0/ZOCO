@@ -6,7 +6,10 @@ import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { NextFunction, Request, Response } from "express";
 import { AppModulo } from "./app.modulo.js";
-import { CABECERA_DE_VISTA, peticionPublica } from "./nucleo/vista-previa.js";
+import { CABECERA_DE_IDIOMA, CABECERA_DE_VISTA, peticionPublica } from "./nucleo/vista-previa.js";
+import { TraduccionesServicio, type Traductor } from "./traducciones/traducciones.servicio.js";
+
+const DE_UNA_TIENDA = /^\/api\/v1\/storefront\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(\/|$)/i;
 
 export async function crearApi(): Promise<NestExpressApplication> {
   const api = await NestFactory.create<NestExpressApplication>(AppModulo, { logger: ["error", "warn"], rawBody: true });
@@ -15,6 +18,7 @@ export async function crearApi(): Promise<NestExpressApplication> {
   // El panel llama a la API desde el mismo servidor: su dirección de internet real viene en una cabecera de confianza.
   api.set("trust proxy", "loopback");
   api.disable("x-powered-by");
+  const traducciones = api.get(TraduccionesServicio);
   api.use((peticion: Request & { idDePeticion?: string }, respuesta: Response, siguiente: NextFunction) => {
     peticion.idDePeticion = randomUUID();
     respuesta.setHeader("X-Request-Id", peticion.idDePeticion);
@@ -23,7 +27,12 @@ export async function crearApi(): Promise<NestExpressApplication> {
     if (!peticion.path.startsWith("/api/docs")) respuesta.setHeader("Cache-Control", "no-store");
     // La clave de vista previa solo cuenta en lo público de la tienda; el resto de la API la ignora.
     const vista = peticion.path.startsWith("/api/v1/storefront/") ? peticion.get(CABECERA_DE_VISTA) ?? null : null;
-    peticionPublica.run({ vista, respuesta, usada: false }, siguiente);
+    const seguir = (traductor?: Traductor) => peticionPublica.run({ vista, respuesta, usada: false, traductor }, siguiente);
+    // En lo público de una tienda, todo sale en el idioma en el que se está viendo (si la tienda lo tiene): también los avisos de error.
+    const tienda = DE_UNA_TIENDA.exec(peticion.path)?.[1];
+    if (!tienda) { seguir(); return; }
+    respuesta.setHeader("Vary", CABECERA_DE_IDIOMA);
+    traducciones.publico(tienda.toLowerCase(), peticion.get(CABECERA_DE_IDIOMA)).then(seguir, () => seguir());
   });
   const documento = SwaggerModule.createDocument(
     api,

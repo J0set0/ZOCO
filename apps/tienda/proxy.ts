@@ -11,6 +11,14 @@ const propios = (): Set<string> => {
   return s;
 };
 const ES_UUID = /^\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/|$)/i;
+/**
+ * El idioma en la dirección: el principal de la tienda va sin nada y los demás, con su código detrás de la tienda (/<tienda>/en/producto/…
+ * o, con dominio propio, /en/producto/…). Aquí se quita de la dirección y se pasa a las páginas en una cabecera; que la tienda tenga
+ * ese idioma lo comprueba la página con los datos de la tienda.
+ */
+const IDIOMAS = "es|ca|gl|eu|en|fr|pt-PT|de|it";
+const CON_TIENDA_E_IDIOMA = new RegExp(`^(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(${IDIOMAS})(/.*)?$`);
+const CON_IDIOMA = new RegExp(`^/(${IDIOMAS})(/.*)?$`);
 /** La dirección con la que el constructor visual del panel enseña una tienda dentro de su pantalla: lleva la clave de vista previa. */
 const DE_CONSTRUCTOR = /^\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/constructor\/([0-9a-f]{32}\.[0-9a-z]{1,10}\.[0-9a-z]{1,10}\.[A-Za-z0-9_-]{43})\/?$/i;
 /** El origen del panel (https://panel.ejemplo.es), si está configurado y bien escrito. */
@@ -48,14 +56,28 @@ export async function proxy(peticion: NextRequest) {
   const cabeceras = new Headers(peticion.headers);
   cabeceras.delete("x-zoco-tienda"); // solo la pone este paso: nadie de fuera puede fingirla
   cabeceras.delete("x-zoco-constructor");
+  cabeceras.delete("x-zoco-idioma");
+  cabeceras.delete("x-zoco-ruta");
   const host = (peticion.headers.get("x-forwarded-host") ?? peticion.headers.get("host") ?? "").split(",")[0]!.trim().toLowerCase().replace(/:\d+$/, "");
-  const ruta = peticion.nextUrl.pathname;
+  let ruta = peticion.nextUrl.pathname, conIdioma = false;
+  const deTienda = CON_TIENDA_E_IDIOMA.exec(ruta);
+  if (deTienda) { cabeceras.set("x-zoco-idioma", deTienda[2]!); ruta = deTienda[1]! + (deTienda[3] ?? ""); conIdioma = true; }
+  /** Sigue con la página de siempre o, si la dirección traía el idioma, con la misma página sin él. */
+  const seguir = () => {
+    if (!conIdioma) return NextResponse.next({ request: { headers: cabeceras } });
+    const dentro = peticion.nextUrl.clone();
+    dentro.pathname = ruta;
+    return NextResponse.rewrite(dentro, { request: { headers: cabeceras } });
+  };
+  // La página dentro de la tienda (/producto/…), para decir a los buscadores dónde está en cada idioma.
+  const dentroDeLaTienda = (r: string) => cabeceras.set("x-zoco-ruta", r.replace(ES_UUID, "/").replace(/\/$/, ""));
   if (!host || propios().has(host)) {
     // El constructor visual solo entra por la dirección de ZOCO. Su clave se pasa a la página en una cabecera, porque dentro del
     // marco del panel no se puede contar con las cookies. Que la clave valga lo decide la API, como con cualquier vista previa.
     const c = DE_CONSTRUCTOR.exec(ruta);
     if (c) cabeceras.set("x-zoco-constructor", `${c[1]!.toLowerCase()} ${c[2]!}`);
-    return conMarco(NextResponse.next({ request: { headers: cabeceras } }), Boolean(c));
+    dentroDeLaTienda(ruta);
+    return conMarco(seguir(), Boolean(c));
   }
   const t = await tiendaDe(host);
   if (t === undefined) return conMarco(new NextResponse("La tienda no responde. Inténtalo dentro de un momento.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8", "retry-after": "30" } }), false);
@@ -67,7 +89,10 @@ export async function proxy(peticion: NextRequest) {
   }
   cabeceras.set("x-zoco-tienda", t.storeId);
   // Lo que ya va con el número de una tienda o es de la propia aplicación (fotos, estáticos) no se toca.
-  if (ES_UUID.test(ruta) || ruta.startsWith("/api/") || ruta.startsWith("/_next/")) return conMarco(NextResponse.next({ request: { headers: cabeceras } }), false);
+  if (ES_UUID.test(ruta) || ruta.startsWith("/api/") || ruta.startsWith("/_next/")) { dentroDeLaTienda(ruta); return conMarco(seguir(), false); }
+  const propia = CON_IDIOMA.exec(ruta);
+  if (propia) { cabeceras.set("x-zoco-idioma", propia[1]!); ruta = propia[2] ?? "/"; }
+  dentroDeLaTienda(ruta);
   const dentro = peticion.nextUrl.clone();
   dentro.pathname = `/${t.storeId}${ruta === "/" ? "" : ruta}`;
   return conMarco(NextResponse.rewrite(dentro, { request: { headers: cabeceras } }), false);

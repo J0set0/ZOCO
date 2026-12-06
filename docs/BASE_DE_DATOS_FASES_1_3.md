@@ -4,7 +4,7 @@ Documento generado a partir de `packages/database/diseno/definicion.py`. Para ca
 
 **87 tablas nuevas** (61 en la fase 1, 19 en la fase 2, 7 en la fase 3), **27 listas cerradas** y **23 permisos nuevos**. Las 10 tablas que ya existen se mantienen; a tres se les añaden columnas.
 
-**Construidas:** 74 de 87 (las de la fase 1 están en la base de datos real desde la migración 3). El resto sigue como diseño.
+**Construidas:** 75 de 87 (las de la fase 1 están en la base de datos real desde la migración 3). El resto sigue como diseño.
 
 Las normas comunes (identificadores, fechas, dinero, separación) y cómo se ha comprobado están en `BASE_DE_DATOS.md`.
 
@@ -85,7 +85,7 @@ Las normas comunes (identificadores, fechas, dinero, separación) y cómo se ha 
 | `discount_redemptions` | Cada vez que un pedido usa un descuento, con lo que ahorró | De una tienda | No se borra | Solo se añade | En la base de datos |
 | `gift_cards` | Tarjetas regalo. Se guarda la huella del código y sus cuatro últimos caracteres, nunca el código | De una tienda | No se borra | Sí, pero no se borra | En la base de datos |
 | `gift_card_transactions` | Cada carga y cada gasto de una tarjeta regalo | De una tienda | No se borra | Solo se añade | En la base de datos |
-| `translations` | Traducciones de los textos de la tienda (productos, categorías, páginas), hechas por IA o a mano | De una tienda | Se borra | Sí | Diseñada |
+| `translations` | Traducciones de los textos de la tienda (productos, categorías, páginas, menús y textos fijos), propuestas por la IA o escritas a mano. Solo se enseñan en la tienda las revisadas, y mientras el original no cambie | De una tienda | Se borra | Sí | En la base de datos |
 | `themes` | Temas de cada tienda: colores, tipografías y medidas. Solo uno está activo | De una tienda | Se borra | Sí | En la base de datos |
 | `components` | Catálogo de piezas con las que se montan las páginas. Las de sistema las ven todas las organizaciones | De sistema y de cada organización | Se borra | Sí | Diseñada |
 | `sections` | Secciones guardadas para reutilizar, como la cabecera y el pie | De una tienda | Se borra | Sí | Diseñada |
@@ -691,9 +691,9 @@ Cada carga y cada gasto de una tarjeta regalo.
 
 ### `translations`
 
-Traducciones de los textos de la tienda (productos, categorías, páginas), hechas por IA o a mano.
+Traducciones de los textos de la tienda (productos, categorías, páginas, menús y textos fijos), propuestas por la IA o escritas a mano. Solo se enseñan en la tienda las revisadas, y mientras el original no cambie.
 
-- **Datos:** `entity_type`* (texto), `entity_id`* (identificador), `field`* (texto), `language`* (texto), `value`* (texto), `is_machine`* (sí o no), `reviewed_at` (fecha y hora)
+- **Datos:** `entity_type`* (texto), `entity_id`* (identificador), `field`* (texto), `language`* (texto), `value`* (texto), `is_machine`* (sí o no), `reviewed_at` (fecha y hora), `source_hash`* (texto)
 - **No se puede repetir:** `store_id` + `entity_type` + `entity_id` + `field` + `language`
 
 ### `themes`

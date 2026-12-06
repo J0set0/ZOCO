@@ -1,9 +1,9 @@
 // Lo que enseña la cesta que se abre desde un lado: cada cosa con su foto, sus opciones, cuántas y lo que suman; el total de los
 // productos y los botones para pagar o ver la cesta entera (donde se cambian las cantidades y se pone el cupón).
 import type { Cesta } from "../lib/api";
-import { euros } from "../lib/formato";
 import { CestaDeslizante } from "./cliente/CestaDeslizante";
 import { Foto } from "./Foto";
+import { euros, u } from "../lib/textos";
 
 export function CestaAlLado({ cesta, base, alAnadir, deMuestra }: { cesta: Cesta | null; base: string; alAnadir: boolean; deMuestra: boolean }) {
   const lineas = cesta?.items ?? [];
@@ -26,14 +26,14 @@ export function CestaAlLado({ cesta, base, alAnadir, deMuestra }: { cesta: Cesta
           </ul>
           <div className="cesta-lado-pie">
             <p className="suma"><span>{cesta.itemCount === 1 ? "1 pieza" : `${cesta.itemCount} piezas`}</span><b className="num">{euros(cesta.total ?? cesta.subtotal, cesta.currency)}</b></p>
-            <p className="det">Impuestos incluidos.{cesta.requiresShipping ? " El envío se calcula al pagar." : ""}</p>
-            <a className="boton ancho" href={`${base}/pago`}>Pagar</a>
-            <a className="boton claro ancho" href={`${base}/cesta`}>Ver la cesta</a>
+            <p className="det">{u("Impuestos incluidos.")}{cesta.requiresShipping ? " " + u("El envío se calcula al pagar.") : ""}</p>
+            <a className="boton ancho" href={`${base}/pago`}>{u("Pagar")}</a>
+            <a className="boton claro ancho" href={`${base}/cesta`}>{u("Ver la cesta")}</a>
           </div>
         </>
       ) : (
         <div className="cesta-lado-vacia">
-          <p>{deMuestra ? "Aquí sale lo que va añadiendo quien compra, con el botón de pagar." : "Todavía no has añadido nada."}</p>
+          <p>{deMuestra ? u("Aquí sale lo que va añadiendo quien compra, con el botón de pagar.") : u("Todavía no has añadido nada.")}</p>
         </div>
       )}
     </CestaDeslizante>

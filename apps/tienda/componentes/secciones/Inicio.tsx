@@ -1,15 +1,19 @@
 // Las secciones de la portada: la foto grande, la presentación, las categorías, los productos destacados y lo que promete la tienda.
 import type { Categoria, Lista, Tienda } from "../../lib/api";
 import { leer, leerCategorias } from "../../lib/api";
-import { euros, plazo } from "../../lib/formato";
 import { enlace, numero, pagina, texto, type Plantilla, type Seccion } from "../../lib/plantilla";
 import { Foto } from "../Foto";
 import { Icono } from "../Iconos";
 import { Tarjeta } from "../Tarjeta";
+import { euros, plazo, u } from "../../lib/textos";
 
 export interface Contexto { t: Tienda; base: string; p: Plantilla }
 /** «Transferencia bancaria o contra reembolso»: una lista de nombres dentro de una frase, en minúscula salvo el primero. */
-export const enFrase = (nombres: string[]): string => nombres.map((n, i) => (i ? n.charAt(0).toLowerCase() + n.slice(1) : n)).join(", ").replace(/, ([^,]*)$/, " o $1");
+export function enFrase(nombres: string[]): string {
+  const todos = nombres.map((n, i) => (i ? n.charAt(0).toLowerCase() + n.slice(1) : n));
+  // «A, B o C»: la «o» del final va en el idioma en el que se ve la tienda.
+  return todos.length < 2 ? todos.join("") : u("{varios} o {ultimo}", { varios: todos.slice(0, -1).join(", "), ultimo: todos.at(-1)! });
+}
 const destacados = (t: Tienda, cantidad: number) => leer<Lista>(`/storefront/${t.id}/products?limit=${cantidad}&sort=destacados`);
 const raices = (cs: Categoria[]) => cs.filter((c) => c.parentId === null && c.productCount > 0);
 
@@ -31,7 +35,7 @@ export async function Heroe({ s, c }: { s: Seccion; c: Contexto }) {
       <div className="texto">
         {etiqueta ? <div className="versalitas">{etiqueta}</div> : null}
         <h1 className="serif">{titular}</h1>
-        <a className="boton" href={enlace(c.base, texto(s.props, "to", "/coleccion"))}>{c.t.theme?.tokens?.inicio ? texto(s.props, "boton") || ajustes?.boton || "Ver la colección" : ajustes?.boton ?? texto(s.props, "boton", "Ver la colección")}</a>
+        <a className="boton" href={enlace(c.base, texto(s.props, "to", "/coleccion"))}>{c.t.theme?.tokens?.inicio ? texto(s.props, "boton") || ajustes?.boton || u("Ver la colección") : ajustes?.boton ?? texto(s.props, "boton", u("Ver la colección"))}</a>
       </div>
     </section>
   );
@@ -71,11 +75,11 @@ export async function Rejilla({ s, c }: { s: Seccion; c: Contexto }) {
   const lista = categoria ? await leer<Lista>(`/storefront/${c.t.id}/products?limit=${Math.min(cantidad * 3, 48)}&category=${encodeURIComponent(categoria)}`) : await destacados(c.t, cantidad * 3);
   const quedan = lista?.data.filter((p) => p.available).slice(0, cantidad) ?? [];
   if (!quedan.length) return null;
-  const titulo = texto(s.props, "titulo") || "Lo más querido";
+  const titulo = texto(s.props, "titulo") || u("Lo más querido");
   const columnas = numero(s.props, "columnas", cantidad % 3 === 0 && cantidad < 8 ? 3 : 4);
   return (
     <section className="contenedor seccion" aria-labelledby={`t-${s.id}`}>
-      <div className="titulo-sec"><h2 className="serif" id={`t-${s.id}`}>{titulo}</h2><a className="subrayado" href={`${c.base}/coleccion${categoria ? `/${categoria}` : ""}`}>{texto(s.props, "enlace") || deLaPlantilla(c, "rejilla-productos", "enlace") || "Ver todo"}</a></div>
+      <div className="titulo-sec"><h2 className="serif" id={`t-${s.id}`}>{titulo}</h2><a className="subrayado" href={`${c.base}/coleccion${categoria ? `/${categoria}` : ""}`}>{texto(s.props, "enlace") || deLaPlantilla(c, "rejilla-productos", "enlace") || u("Ver todo")}</a></div>
       <div className={`rejilla c${columnas}`}>{quedan.map((p) => <Tarjeta key={p.id} p={p} base={c.base} />)}</div>
     </section>
   );
@@ -85,13 +89,13 @@ export async function Rejilla({ s, c }: { s: Seccion; c: Contexto }) {
 export function Promesa({ s, c }: { s: Seccion; c: Contexto }) {
   const { t } = c, envio = t.shipping, cuando = envio ? plazo(envio.minDays, envio.maxDays) : null;
   const piezas = [
-    envio ? { icono: "camion", titulo: cuando ? `Lo recibes ${cuando}` : "Enviamos a casa", detalle: envio.freeOver ? (Number(envio.freeOver) === 0 ? "El envío es gratis." : `El envío es gratis desde ${euros(envio.freeOver, t.currency)}.`) : `Enviamos a ${t.shipsTo.length === 1 && t.shipsTo[0] === "ES" ? "toda España" : `${t.shipsTo.length} países`}.` } : null,
-    t.paymentMethods.length ? { icono: "pago", titulo: "Cómo pagar", detalle: `${enFrase(t.paymentMethods.map((f) => f.name))}.` } : null,
-    t.contact.email ? { icono: "correo", titulo: "Estamos para ayudarte", detalle: t.contact.email } : null,
+    envio ? { icono: "camion", titulo: cuando ? u("Lo recibes {cuando}", { cuando }) : u("Enviamos a casa"), detalle: envio.freeOver ? (Number(envio.freeOver) === 0 ? u("El envío es gratis.") : u("El envío es gratis desde {importe}.", { importe: euros(envio.freeOver, t.currency) })) : (t.shipsTo.length === 1 && t.shipsTo[0] === "ES" ? u("Enviamos a toda España.") : u("Enviamos a {n} países.", { n: t.shipsTo.length })) } : null,
+    t.paymentMethods.length ? { icono: "pago", titulo: u("Cómo pagar"), detalle: `${enFrase(t.paymentMethods.map((f) => f.name))}.` } : null,
+    t.contact.email ? { icono: "correo", titulo: u("Estamos para ayudarte"), detalle: t.contact.email } : null,
   ].filter((x) => x !== null);
   if (!piezas.length) return null;
   return (
-    <section className="contenedor seccion" aria-label={texto(s.props, "titulo", "Comprar aquí")}>
+    <section className="contenedor seccion" aria-label={texto(s.props, "titulo", u("Comprar aquí"))}>
       <ul className="promesa">{piezas.map((p) => <li key={p.titulo}><Icono n={p.icono} tam={26} /><b>{p.titulo}</b><span>{p.detalle}</span></li>)}</ul>
     </section>
   );
@@ -140,7 +144,7 @@ export function Preguntas({ s }: { s: Seccion; c: Contexto }) {
   if (!lista.length) return null;
   return (
     <section className="contenedor seccion preguntas" aria-labelledby={`t-${s.id}`}>
-      <h2 className="serif" id={`t-${s.id}`}>{texto(s.props, "titulo") || "Preguntas frecuentes"}</h2>
+      <h2 className="serif" id={`t-${s.id}`}>{texto(s.props, "titulo") || u("Preguntas frecuentes")}</h2>
       {lista.map((x, i) => <details key={i}><summary>{x.pregunta}<Icono n="mas" tam={18} /></summary><Parrafos texto={x.respuesta} /></details>)}
     </section>
   );

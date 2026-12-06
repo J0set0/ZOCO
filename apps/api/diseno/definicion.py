@@ -123,8 +123,12 @@ ruta("PUT", f"{V}/digital-file", "Fijar el archivo que se descarga al comprar un
 ruta("PUT", f"{V}/bundle-items", "Fijar de qué se compone un pack", "productos.gestionar", 2, G)
 fichero(f"{T}/categories", "una categoría", "categorías", "productos.ver", "productos.gestionar", 1, G)
 fichero(f"{T}/attributes", "una característica", "características (talla, color, formato)", "productos.ver", "productos.gestionar", 1, G, sin=("ver",))
-ruta("PUT", f"{T}/translations", "Guardar traducciones de productos, categorías y páginas", "productos.gestionar", 2, G)
-ruta("GET", f"{T}/translations", "Traducciones guardadas de una ficha", "productos.ver", 2, G)
+ruta("GET", f"{T}/translations", "Cuánto hay traducido, por revisar y sin traducir en cada idioma de la tienda, y si la IA está conectada", "tiendas.ver", 2, G)
+ruta("GET", f"{T}/translations/{{language}}", "Los textos de un grupo en un idioma: el original, su traducción y su estado", "tiendas.ver", 2, G)
+ruta("PUT", f"{T}/translations/{{language}}", "Escribir o corregir una traducción a mano. Queda revisada y se ve en la tienda", "tiendas.gestionar", 2, G)
+ruta("POST", f"{T}/translations/{{language}}/propose", "Pedir a la IA que proponga traducciones. Quedan por revisar: no se ven en la tienda", "tiendas.gestionar", 2, G)
+ruta("POST", f"{T}/translations/{{language}}/review", "Dar por buenas las propuestas de la IA", "tiendas.gestionar", 2, G)
+ruta("POST", f"{T}/translations/{{language}}/remove", "Quitar unas traducciones", "tiendas.gestionar", 2, G)
 
 G = "Archivos"
 ruta("POST", f"{T}/assets", "Apuntar un archivo para subirlo (devuelve dónde subirlo)", "productos.gestionar", 1, G)

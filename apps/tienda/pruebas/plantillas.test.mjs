@@ -111,3 +111,32 @@ test("solo el panel puede meter la tienda en un marco, y solo por la dirección 
   assert.match(proxy, /frame-ancestors 'self'"\); r\.headers\.set\("X-Frame-Options", "SAMEORIGIN"\)/);
   assert.match(proxy, /cabeceras\.delete\("x-zoco-constructor"\)/, "la cabecera del constructor no se acepta de fuera");
 });
+
+// ───────────── Los textos fijos y los idiomas ─────────────
+test("la lista de textos fijos de la tienda está al día (se rehace con «node scripts/textos-fijos.mjs»)", async () => {
+  const { execFileSync } = await import("node:child_process");
+  assert.match(execFileSync("node", [new URL("../../../scripts/textos-fijos.mjs", import.meta.url).pathname, "--comprobar"], { encoding: "utf8" }), /está al día/);
+});
+
+test("ninguna pieza del navegador usa los textos del servidor, y todas las que traducen piden su traductor", () => {
+  const { readdirSync: dir } = { readdirSync };
+  const piezas = dir(new URL("../componentes/cliente/", import.meta.url)).filter((f) => f.endsWith(".tsx") && f !== "textos.tsx");
+  for (const f of piezas) {
+    const fuente = leer("../componentes/cliente/" + f);
+    assert.doesNotMatch(fuente, /lib\/textos"/, `${f} se pinta en el navegador: tiene que usar useU() y useFormato(), no lib/textos`);
+    if (/(?<![\w.])u\("/.test(fuente)) assert.match(fuente, /const u = useU\(\)/, `${f} traduce textos pero no pide su traductor con useU()`);
+    assert.doesNotMatch(fuente, /lib\/formato"/, `${f} tiene que dar formato con useFormato(), que sabe en qué idioma se ve la tienda`);
+  }
+});
+
+test("los idiomas de la dirección, los del cambio de idioma y los de los formatos son los mismos que conoce la API", () => {
+  const deLaApi = [...leer("../../api/src/traducciones/textos.ts").matchAll(/^\s+"?([a-z]{2}(?:-[A-Z]{2})?)"?: \{ nombre:/gm)].map((m) => m[1]).sort();
+  const deLaDireccion = /const IDIOMAS = "([^"]+)"/.exec(leer("../proxy.ts"))[1].split("|").sort();
+  const delCambio = [.../export const IDIOMAS: Record<string, string> = \{([^}]+)\}/.exec(leer("../lib/marcar.ts"))[1].matchAll(/"?([a-z]{2}(?:-[A-Z]{2})?)"?: "/g)].map((m) => m[1]).sort();
+  const deLosFormatos = [.../const REGION: Record<string, string> = \{([^}]+)\}/.exec(leer("../lib/formato.ts"))[1].matchAll(/"?([a-z]{2}(?:-[A-Z]{2})?)"?: "/g)].map((m) => m[1]).sort();
+  assert.equal(deLaApi.length, 9);
+  assert.deepEqual(deLaDireccion, deLaApi); assert.deepEqual(delCambio, deLaApi); assert.deepEqual(deLosFormatos, deLaApi);
+  // Ningún código de idioma se confunde con una página de la tienda.
+  const paginas = readdirSync(new URL("../app/[tienda]/", import.meta.url));
+  for (const idioma of deLaApi) assert.ok(!paginas.includes(idioma), `«${idioma}» es también una página`);
+});

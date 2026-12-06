@@ -13,7 +13,7 @@ import { envia, pais as nombreDePais, PROVEEDORES } from "../tiendas/tiendas.ser
 import { direccionPublica, EscaparateServicio, type Tienda } from "./escaparate.servicio.js";
 import { type ParteVendida } from "../catalogo/packs.js";
 import { DescuentosServicio } from "../descuentos/descuentos.servicio.js";
-import { horas } from "../pagos/pagos.servicio.js";
+import { cifraEn, dineroEn } from "../traducciones/textos.js";
 import { TarjetasServicio } from "../tarjetas/tarjetas.servicio.js";
 
 /** Un carrito sin tocar durante este tiempo deja de valer. */
@@ -33,6 +33,8 @@ export interface DatosDeCompra {
 type Carrito = { id: string; storeId: string; currency: string; status: string; email: string | null; couponId: string | null; giftCardId: string | null; updatedAt: Date };
 type Linea = { id: string; variantId: string; quantity: number; createdAt: Date };
 
+/** Lo que va detrás de la dirección de la tienda para que el enlace se abra en el idioma de quien compró: nada si es el principal. */
+const enIdioma = (t: Tienda): string => (t.tr.idioma ? `/${t.tr.idioma}` : "");
 /** Quien hace algo desde la tienda pública: no es nadie del panel. Solo sirve para apuntar en qué organización pasa. */
 const visitante = (organizacionId: string, tiendaId: string): Quien => ({ sesionId: null, usuarioId: null, claveDeApiId: null, organizacionId, segundoPasoPendiente: false,
   caduca: new Date(Date.now() + 60_000), rol: null, permisos: new Set(), tiendaUnica: tiendaId });
@@ -68,11 +70,12 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
       const mensaje = await this.bd.con({ organizationId: f.organization_id }, async (tx) => {
         const apuntado = await tx.$queryRaw<{ id: string }[]>`UPDATE orders SET paid_notice_sent_at = now() WHERE id = ${f.order_id}::uuid AND paid_notice_sent_at IS NULL AND payment_status = 'paid' RETURNING id`;
         if (!apuntado.length) return null;
-        const t = await tx.store.findFirst({ where: { id: f.store_id }, select: { id: true, organizationId: true, name: true, slug: true, kind: true, country: true, defaultLanguage: true, defaultCurrency: true, pricesIncludeTax: true, timezone: true } });
+        // El correo va en el idioma en el que se hizo el pedido.
+        const t = await this.escaparate.paraAvisar(tx, f.store_id, (await tx.order.findFirst({ where: { id: f.order_id }, select: { language: true } }))?.language);
         if (!t) return null;
-        const pedido = await this.verPedido(tx, t as Tienda, f.order_id);
+        const pedido = await this.verPedido(tx, t, f.order_id);
         // Si una tarjeta regalo lo pagó todo, no ha llegado ningún pago del que avisar: el correo del pedido ya lo decía.
-        return Number(pedido.amountDue) === 0 && pedido.giftCard ? null : this.correoDelCobro(tx, t as Tienda, pedido);
+        return Number(pedido.amountDue) === 0 && pedido.giftCard ? null : this.correoDelCobro(tx, t, pedido);
       });
       if (!mensaje) continue;
       try {
@@ -94,9 +97,9 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
       const mensaje = await this.bd.con({ organizationId: f.organization_id }, async (tx) => {
         const apuntado = await tx.$queryRaw<{ id: string }[]>`UPDATE shipments SET notified_at = now() WHERE id = ${f.shipment_id}::uuid AND notified_at IS NULL RETURNING id`;
         if (!apuntado.length) return null;
-        const t = await tx.store.findFirst({ where: { id: f.store_id }, select: { id: true, organizationId: true, name: true, slug: true, kind: true, country: true, defaultLanguage: true, defaultCurrency: true, pricesIncludeTax: true, timezone: true } });
+        const t = await this.escaparate.paraAvisar(tx, f.store_id, (await tx.shipment.findFirst({ where: { id: f.shipment_id }, select: { order: { select: { language: true } } } }))?.order.language);
         if (!t) return null;
-        return this.correoDelEnvio(tx, t as Tienda, f.shipment_id);
+        return this.correoDelEnvio(tx, t, f.shipment_id);
       });
       if (!mensaje) continue;
       try {
@@ -124,19 +127,21 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
     // Lo que había salido hasta este paquete (incluido): si no es todo, falta otro.
     const hastaAqui = await tx.shipmentItem.aggregate({ where: { shipment: { orderId: e.orderId, createdAt: { lte: e.createdAt } } }, _sum: { quantity: true } });
     const falta = enviables - (hastaAqui._sum.quantity ?? 0) > 0;
-    const parte = falta || enEste < enviables, con = e.carrier ? ` con ${e.carrier}` : "";
+    const parte = falta || enEste < enviables, u = t.tr.u, de = { pedido: p.name, tienda: nombre, transportista: e.carrier ?? "" };
+    const hecho = parte ? (e.carrier ? u("Ha salido una parte de tu pedido {pedido} en {tienda} con {transportista}.", de) : u("Ha salido una parte de tu pedido {pedido} en {tienda}.", de))
+      : e.carrier ? u("Tu pedido {pedido} en {tienda} ha salido con {transportista}.", de) : u("Tu pedido {pedido} en {tienda} ha salido.", de);
     const texto = [
-      quien ? `Hola, ${quien}:` : "Hola:", "",
-      parte ? `Ha salido una parte de tu pedido ${p.name} en ${nombre}${con}. En este paquete va:` : `Tu pedido ${p.name} en ${nombre} ha salido${con}. Va:`, "",
+      quien ? u("Hola, {nombre}:", { nombre: quien }) : u("Hola:"), "",
+      `${hecho} ${parte ? u("En este paquete va:") : u("Va:")}`, "",
       ...e.shipmentItems.map((x) => `${x.quantity} × ${x.orderItem.productTitle}${x.orderItem.variantTitle ? ` (${x.orderItem.variantTitle})` : ""}`), "",
-      ...(e.trackingNumber ? [`Número de seguimiento: ${e.trackingNumber}.`] : []),
-      ...(e.trackingUrl ? ["Puedes seguir el paquete aquí:", e.trackingUrl] : []),
+      ...(e.trackingNumber ? [u("Número de seguimiento: {numero}.", { numero: e.trackingNumber })] : []),
+      ...(e.trackingUrl ? [u("Puedes seguir el paquete aquí:"), e.trackingUrl] : []),
       ...(e.trackingNumber || e.trackingUrl ? [""] : []),
-      ...(falta ? ["Lo demás irá en otro paquete, y te avisaremos cuando salga.", ""] : []),
-      ...(marca.supportEmail ? [`Si tienes cualquier duda, responde a este correo o escríbenos a ${marca.supportEmail}.`, ""] : []),
+      ...(falta ? [u("Lo demás irá en otro paquete, y te avisaremos cuando salga."), ""] : []),
+      ...(marca.supportEmail ? [u("Si tienes cualquier duda, responde a este correo o escríbenos a {correo}.", { correo: marca.supportEmail }), ""] : []),
       nombre,
     ].join("\n");
-    return { para: p.email, asunto: parte ? `Ha salido una parte de tu pedido ${p.name} en ${nombre}` : `Tu pedido ${p.name} en ${nombre} ha salido`, texto,
+    return { para: p.email, asunto: parte ? u("Ha salido una parte de tu pedido {pedido} en {tienda}", de) : u("Tu pedido {pedido} en {tienda} ha salido", de), texto,
       ...(marca.supportEmail ? { responderA: marca.supportEmail } : {}) };
   }
 
@@ -147,17 +152,18 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
     const nombre = marca.displayName || t.name, base = await direccionPublica(tx, t.id, this.cfg.urlTienda);
     const quien = (p.billingAddress ?? p.shippingAddress)?.name.split(/\s+/)[0];
     const seEnvia = p.items.some((l) => l.delivery === "shipped"), seDescarga = p.items.some((l) => l.delivery === "download" && !l.giftCard);
+    const u = t.tr.u, dinero = dineroEn(t.tr.lengua, p.currency);
     const texto = [
-      quien ? `Hola, ${quien}:` : "Hola:", "",
-      `Hemos recibido el pago de tu pedido ${p.name} en ${nombre}: ${(p.giftCard ? p.amountDue : p.total).replace(".", ",")} €. Gracias.`, "",
-      ...(p.giftCards.length ? ["Aquí tienes tus tarjetas regalo:", ...p.giftCards.map((g) => `${g.code ?? "····" + g.last4}  (${g.amount.replace(".", ",")} €)`), "Se usan al pagar en la tienda, escribiendo el código en «Tarjeta regalo». También las tienes en la página de tu pedido.", ""] : []),
-      ...(seEnvia && p.fulfillmentStatus === "unfulfilled" ? ["Ahora lo preparamos para enviártelo."] : []),
-      ...(seDescarga ? ["Ya puedes descargar lo que has comprado desde la página de tu pedido: el enlace está en el correo que te mandamos al hacerlo. También desde «Mi cuenta» en la tienda:", `${base}/cuenta`] : []),
+      quien ? u("Hola, {nombre}:", { nombre: quien }) : u("Hola:"), "",
+      u("Hemos recibido el pago de tu pedido {pedido} en {tienda}: {importe}. Gracias.", { pedido: p.name, tienda: nombre, importe: dinero(p.giftCard ? p.amountDue : p.total) }), "",
+      ...(p.giftCards.length ? [u("Aquí tienes tus tarjetas regalo:"), ...p.giftCards.map((g) => `${g.code ?? "····" + g.last4}  (${dinero(g.amount)})`), u("Se usan al pagar en la tienda, escribiendo el código en «Tarjeta regalo». También las tienes en la página de tu pedido."), ""] : []),
+      ...(seEnvia && p.fulfillmentStatus === "unfulfilled" ? [u("Ahora lo preparamos para enviártelo.")] : []),
+      ...(seDescarga ? [u("Ya puedes descargar lo que has comprado desde la página de tu pedido: el enlace está en el correo que te mandamos al hacerlo. También desde «Mi cuenta» en la tienda:"), `${base}${enIdioma(t)}/cuenta`] : []),
       "",
-      ...(marca.supportEmail ? [`Si tienes cualquier duda, responde a este correo o escríbenos a ${marca.supportEmail}.`, ""] : []),
+      ...(marca.supportEmail ? [u("Si tienes cualquier duda, responde a este correo o escríbenos a {correo}.", { correo: marca.supportEmail }), ""] : []),
       nombre,
     ].join("\n");
-    return { para: p.email, asunto: `Pago recibido: tu pedido ${p.name} en ${nombre}`, texto, ...(marca.supportEmail ? { responderA: marca.supportEmail } : {}) };
+    return { para: p.email, asunto: u("Pago recibido: tu pedido {pedido} en {tienda}", { pedido: p.name, tienda: nombre }), texto, ...(marca.supportEmail ? { responderA: marca.supportEmail } : {}) };
   }
 
   // ───────────── El carrito ─────────────
@@ -269,7 +275,7 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
         if ("motivo" in r) return [];
         // Con un descuento de envío gratis, todas las formas salen gratis (el pedido lo vuelve a comprobar al crearse).
         const bruto = envioGratis ? 0 : t.pricesIncludeTax ? r.importe : r.importe + r.impuesto;
-        return [{ id: f.id, name: f.name, carrier: f.carrier, price: euros(bruto), minDays: f.minDays, maxDays: f.maxDays, free: envioGratis || r.importe === 0 }];
+        return [{ id: f.id, name: t.tr.de("shipping_method", f.id, "name", f.name), carrier: f.carrier, price: euros(bruto), minDays: f.minDays, maxDays: f.maxDays, free: envioGratis || r.importe === 0 }];
       }) };
     });
   }
@@ -347,6 +353,8 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
         }));
         throw e;
       }
+      // El idioma en el que se ha comprado: en él irán los correos de este pedido (también los que salen solos, días después).
+      await tx.order.update({ where: { id: p.id }, data: { language: t.tr.lengua } });
       if (datos.expectedTotal !== undefined && datos.expectedTotal !== p.total)
         throw new Problema(409, "compra.total_cambiado", "El total ha cambiado", `Ahora son ${p.total.replace(".", ",")} ${t.defaultCurrency}. Revisa el pedido y vuelve a confirmarlo.`, [{ field: "expectedTotal", message: p.total }]);
 
@@ -373,27 +381,28 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
   private async correoDelPedido(tx: Tx, t: Tienda, p: Awaited<ReturnType<CarritoServicio["verPedido"]>>, clave: string): Promise<Mensaje> {
     const ajustes = await tx.storeSettings.findUnique({ where: { storeId: t.id }, select: { branding: true } });
     const marca = (ajustes?.branding ?? {}) as { displayName?: string; supportEmail?: string };
-    const nombre = marca.displayName || t.name, dinero = (x: string) => `${x.replace(".", ",")} €`;
+    const nombre = marca.displayName || t.name, u = t.tr.u, dinero = dineroEn(t.tr.lengua, p.currency);
+    const minutos = this.cfg.minutosParaPagar, plazo = minutos < 60 ? u("{n} minutos", { n: minutos }) : minutos === 60 ? u("1 hora") : u("{n} horas", { n: cifraEn(t.tr.lengua, minutos / 60) });
     // El enlace va por el dominio principal de la tienda, si tiene uno comprobado; si no, por la dirección de ZOCO.
     const base = await direccionPublica(tx, t.id, this.cfg.urlTienda);
     const quien = (p.billingAddress ?? p.shippingAddress)?.name.split(/\s+/)[0];
     const lineas = p.items.map((l) => `${l.quantity} × ${l.title}${l.variantTitle ? ` (${l.variantTitle})` : ""}: ${dinero(l.total)}`);
     const texto = [
-      quien ? `Hola, ${quien}:` : "Hola:", "",
-      `Hemos recibido tu pedido ${p.name} en ${nombre}. Gracias por tu compra.`, "",
+      quien ? u("Hola, {nombre}:", { nombre: quien }) : u("Hola:"), "",
+      u("Hemos recibido tu pedido {pedido} en {tienda}. Gracias por tu compra.", { pedido: p.name, tienda: nombre }), "",
       ...lineas,
-      ...(Number(p.discountTotal) ? [`Descuento${p.discount?.code ? ` (${p.discount.code})` : p.discount ? ` (${p.discount.name})` : ""}: −${dinero(p.discountTotal)}`] : []),
-      ...(p.shippingMethodName ? [`Envío (${p.shippingMethodName}): ${Number(p.shippingTotal) ? dinero(p.shippingTotal) : "gratis"}`] : []),
-      `Total: ${dinero(p.total)}, impuestos incluidos.`,
-      ...(p.giftCard ? [`Pagado con tu tarjeta regalo (termina en ${p.giftCard.last4}): −${dinero(p.giftCard.amount)}`, Number(p.amountDue) ? `Queda por pagar: ${dinero(p.amountDue)}` : "No queda nada por pagar."] : []), "",
-      ...(p.giftCards.length ? ["Tus tarjetas regalo:", ...p.giftCards.map((g) => `${g.code ?? "····" + g.last4}  (${dinero(g.amount)})`), "Se usan al pagar en la tienda, escribiendo el código en «Tarjeta regalo».", ""] : []),
-      ...(p.payment ? [`Cómo pagar: ${p.payment.name}.`, ...(p.payment.instructions ? [p.payment.instructions] : []),
-        ...(p.payment.canPay ? [`Si no terminaste de pagar, puedes hacerlo desde el enlace de tu pedido. Si no se paga en ${horas(this.cfg.minutosParaPagar)}, el pedido se cancela solo.`] : []), ""] : []),
-      "Puedes ver cómo va tu pedido en este enlace:", `${base}/pedido/${clave}`, "",
-      ...(marca.supportEmail ? [`Si tienes cualquier duda, responde a este correo o escríbenos a ${marca.supportEmail}.`, ""] : []),
+      ...(Number(p.discountTotal) ? [`${u("Descuento")}${p.discount?.code ? ` (${p.discount.code})` : p.discount ? ` (${p.discount.name})` : ""}: −${dinero(p.discountTotal)}`] : []),
+      ...(p.shippingMethodName ? [`${u("Envío")} (${p.shippingMethodName}): ${Number(p.shippingTotal) ? dinero(p.shippingTotal) : u("gratis")}`] : []),
+      u("Total: {importe}, impuestos incluidos.", { importe: dinero(p.total) }),
+      ...(p.giftCard ? [u("Pagado con tu tarjeta regalo (termina en {cifras}): −{importe}", { cifras: p.giftCard.last4, importe: dinero(p.giftCard.amount) }), Number(p.amountDue) ? u("Queda por pagar: {importe}", { importe: dinero(p.amountDue) }) : u("No queda nada por pagar.")] : []), "",
+      ...(p.giftCards.length ? [u("Tus tarjetas regalo:"), ...p.giftCards.map((g) => `${g.code ?? "····" + g.last4}  (${dinero(g.amount)})`), u("Se usan al pagar en la tienda, escribiendo el código en «Tarjeta regalo»."), ""] : []),
+      ...(p.payment ? [u("Cómo pagar: {forma}.", { forma: p.payment.name }), ...(p.payment.instructions ? [p.payment.instructions] : []),
+        ...(p.payment.canPay ? [u("Si no terminaste de pagar, puedes hacerlo desde el enlace de tu pedido. Si no se paga en {plazo}, el pedido se cancela solo.", { plazo })] : []), ""] : []),
+      u("Puedes ver cómo va tu pedido en este enlace:"), `${base}${enIdioma(t)}/pedido/${clave}`, "",
+      ...(marca.supportEmail ? [u("Si tienes cualquier duda, responde a este correo o escríbenos a {correo}.", { correo: marca.supportEmail }), ""] : []),
       nombre,
     ].join("\n");
-    return { para: p.email, asunto: `Tu pedido ${p.name} en ${nombre}`, texto, ...(marca.supportEmail ? { responderA: marca.supportEmail } : {}) };
+    return { para: p.email, asunto: u("Tu pedido {pedido} en {tienda}", { pedido: p.name, tienda: nombre }), texto, ...(marca.supportEmail ? { responderA: marca.supportEmail } : {}) };
   }
 
   /** Quien compra queda como cliente de la tienda: si ya lo era (por su correo), se le junta el pedido sin cambiar sus datos. */
@@ -403,7 +412,7 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
     const nombre = (datos.billingAddress ?? datos.shippingAddress)?.name.trim().split(/\s+/) ?? [];
     const [creado] = await tx.$queryRaw<{ id: string }[]>`
       INSERT INTO customers (organization_id, store_id, email, first_name, last_name, phone, locale)
-      VALUES (${t.organizationId}::uuid, ${t.id}::uuid, ${datos.email}, ${nombre[0] ?? null}, ${nombre.slice(1).join(" ") || null}, ${datos.phone ?? datos.shippingAddress?.phone ?? null}, ${t.defaultLanguage})
+      VALUES (${t.organizationId}::uuid, ${t.id}::uuid, ${datos.email}, ${nombre[0] ?? null}, ${nombre.slice(1).join(" ") || null}, ${datos.phone ?? datos.shippingAddress?.phone ?? null}, ${t.tr.lengua})
       ON CONFLICT (store_id, email) DO NOTHING RETURNING id`;
     const nuevo = Boolean(creado);
     const c = creado ?? (await tx.customer.findFirstOrThrow({ where: { storeId: t.id, email: datos.email }, select: { id: true } }));
@@ -426,9 +435,9 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
       tx.order.findFirstOrThrow({ where: { id }, select: { number: true, email: true, status: true, paymentStatus: true, fulfillmentStatus: true, currency: true, taxTotal: true, total: true, pricesIncludeTax: true,
         giftCardAmount: true, giftCard: { select: { codeLast4: true } },
         discountRedemptions: { take: 1, select: { discount: { select: { name: true } }, coupon: { select: { code: true } } } }, shippingMethodName: true, customerNote: true, placedAt: true, cancelledAt: true } }),
-      tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { productTitle: true, variantTitle: true, delivery: true, quantity: true, bundleItems: true, isGiftCard: true, total: true, discountAmount: true, taxRate: true, variant: { select: { product: { select: { slug: true } } } } } }),
+      tx.orderItem.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { productTitle: true, variantTitle: true, delivery: true, quantity: true, bundleItems: true, isGiftCard: true, total: true, discountAmount: true, taxRate: true, variant: { select: { id: true, product: { select: { id: true, slug: true } } } } } }),
       tx.orderAddress.findMany({ where: { orderId: id }, select: { kind: true, name: true, company: true, line1: true, line2: true, city: true, region: true, postalCode: true, country: true, phone: true } }),
-      tx.payment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1, select: { provider: true, status: true, paymentMethod: { select: { displayName: true, config: true, isEnabled: true } } } }),
+      tx.payment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 1, select: { provider: true, status: true, paymentMethod: { select: { id: true, displayName: true, config: true, isEnabled: true } } } }),
       tx.shipment.findMany({ where: { orderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { carrier: true, trackingNumber: true, trackingUrl: true, status: true, shippedAt: true, deliveredAt: true } }),
     ]);
     // Todo con los impuestos dentro, como lo ve quien compra: el envío es lo que queda del total tras los productos.
@@ -440,20 +449,27 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
     const pago = pagos[0], conTarjeta = centimos(p.giftCardAmount);
     // Las tarjetas regalo compradas en este pedido, con su código, en cuanto está cobrado.
     const compradas = lineas.some((l) => l.isGiftCard) && (p.paymentStatus === "paid" || p.paymentStatus === "partially_refunded") ? await this.tarjetas.dePedido(tx, id) : [];
-    const instrucciones = pago?.status === "pending" ? (pago.provider === "transferencia" ? ((pago.paymentMethod?.config ?? {}) as { instructions?: string }).instructions ?? null
-      : pago.provider === "contra_reembolso" ? "Pagas al recibir el paquete." : null) : null;
+    // Las instrucciones para pagar y los nombres, en el idioma en el que se ve la tienda. Lo que se guardó con el pedido (el nombre de
+    // cada producto al comprarlo) se traduce si sigue diciendo lo mismo que hoy; si ha cambiado, se queda como se compró.
+    const forma = pago?.paymentMethod ?? null;
+    // La forma de envío se guardó con el pedido solo por su nombre: si la tienda sigue teniendo una que se llama igual, se usa su traducción.
+    const deEnvio = t.tr.idioma && p.shippingMethodName ? await tx.shippingMethod.findFirst({ where: { storeId: t.id, name: p.shippingMethodName }, select: { id: true } }) : null;
+    const envioDicho = deEnvio ? t.tr.de("shipping_method", deEnvio.id, "name", p.shippingMethodName) : p.shippingMethodName;
+    const instrucciones = pago?.status === "pending" ? (pago.provider === "transferencia" ? (forma ? t.tr.de("payment_method", forma.id, "instructions", ((forma.config ?? {}) as { instructions?: string }).instructions ?? null) : null)
+      : pago.provider === "contra_reembolso" ? t.tr.u("Pagas al recibir el paquete.") : null) : null;
     return {
       number: Number(p.number), name: `#${p.number}`, email: p.email, placedAt: p.placedAt, cancelledAt: p.cancelledAt, status: p.status, paymentStatus: p.paymentStatus, fulfillmentStatus: p.fulfillmentStatus,
-      currency: p.currency, items: lineas.map((l) => ({ title: l.productTitle, variantTitle: l.variantTitle, productSlug: l.variant?.product.slug ?? null, delivery: l.delivery, giftCard: l.isGiftCard, quantity: l.quantity,
+      currency: p.currency, items: lineas.map((l) => ({ title: l.variant ? t.tr.de("product", l.variant.product.id, "title", l.productTitle) : l.productTitle,
+        variantTitle: l.variant ? t.tr.de("variant", l.variant.id, "title", l.variantTitle) : l.variantTitle, productSlug: l.variant?.product.slug ?? null, delivery: l.delivery, giftCard: l.isGiftCard, quantity: l.quantity,
         unitPrice: euros(Math.round((centimos(l.total) + rebaja(l)) / l.quantity)), total: euros(centimos(l.total) + rebaja(l)),
         // Si es un pack, lo que llevaba al comprarlo.
         bundle: l.bundleItems ? (l.bundleItems as unknown as ParteVendida[]).map((x) => ({ title: x.title, quantity: x.quantity })) : null })),
-      subtotal: euros(productos + descuento), discountTotal: euros(descuento), discount: canje ? { name: canje.discount.name, code: canje.coupon?.code ?? null } : null, shippingTotal: euros(total - productos), taxTotal: p.taxTotal.toFixed(2), total: euros(total), shippingMethodName: p.shippingMethodName, customerNote: p.customerNote,
+      subtotal: euros(productos + descuento), discountTotal: euros(descuento), discount: canje ? { name: canje.discount.name, code: canje.coupon?.code ?? null } : null, shippingTotal: euros(total - productos), taxTotal: p.taxTotal.toFixed(2), total: euros(total), shippingMethodName: envioDicho, customerNote: p.customerNote,
       // Lo que pagó una tarjeta regalo y lo que queda (o quedaba) por pagar con otra forma de pago.
       giftCard: conTarjeta ? { last4: p.giftCard?.codeLast4 ?? "", amount: euros(conTarjeta) } : null, amountDue: euros(total - conTarjeta), giftCards: compradas,
       shippingAddress: direccion("shipping"), billingAddress: direccion("billing"),
       // Con tarjeta o desde el banco, quien compra puede (volver a) pagar mientras el pedido siga pendiente de pago.
-      payment: pago ? { provider: pago.provider, name: pago.paymentMethod?.displayName ?? PROVEEDORES[pago.provider]?.nombre ?? pago.provider, status: pago.status, instructions: instrucciones,
+      payment: pago ? { provider: pago.provider, name: (forma ? t.tr.de("payment_method", forma.id, "displayName", forma.displayName) : null) ?? PROVEEDORES[pago.provider]?.nombre ?? pago.provider, status: pago.status, instructions: instrucciones,
         online: Boolean(PROVEEDORES[pago.provider]?.enLinea),
         canPay: Boolean(PROVEEDORES[pago.provider]?.enLinea) && !p.cancelledAt && (p.paymentStatus === "unpaid" || p.paymentStatus === "failed") && pago.status !== "captured" && Boolean(pago.paymentMethod?.isEnabled) } : null,
       shipments: envios,
@@ -502,7 +518,7 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
     const lineas: Linea[] = await tx.cartItem.findMany({ where: { cartId: c.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, variantId: true, quantity: true, createdAt: true } });
     const ids = lineas.map((l) => l.variantId);
     const variantes = ids.length ? await tx.productVariant.findMany({ where: { id: { in: ids } }, select: { id: true, title: true, trackInventory: true, weightGrams: true, deletedAt: true,
-      variantAttributeValues: { select: { attributeValue: { select: { value: true, attribute: { select: { name: true } } } } } },
+      variantAttributeValues: { select: { attributeValue: { select: { id: true, value: true, attribute: { select: { id: true, name: true } } } } } },
       product: { select: { id: true, slug: true, title: true, status: true, delivery: true, taxClassId: true, deletedAt: true, isGiftCard: true } } } }) : [];
     const [precios, existencias, tipos, fotos] = await Promise.all([this.escaparate.precios(tx, t, ids), this.escaparate.existencias(tx, ids), this.escaparate.tipos(tx, t),
       this.escaparate.fotos(tx, t.id, [...new Set(variantes.map((v) => v.product.id))], true)]);
@@ -515,11 +531,12 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
       const sinLimite = v.product.delivery === "download" || !v.trackInventory, libre = existencias.get(v.id) ?? 0;
       const problema = !aLaVenta ? "Ya no está a la venta" : !sinLimite && libre < l.quantity ? (libre === 0 ? "Ya no queda ninguna" : `Solo ${libre === 1 ? "queda 1" : `quedan ${libre}`}`) : null;
       const unidad = precio ? this.escaparate.bruto(t, precio.amount, tipo) : 0, lista = fotos.get(v.product.id) ?? [];
-      const publica = { id: l.id, variantId: v.id, productSlug: v.product.slug, title: v.product.title, variantTitle: v.title === "Única" ? null : v.title, delivery: v.product.delivery,
-        options: Object.fromEntries(v.variantAttributeValues.map((o) => [o.attributeValue.attribute.name, o.attributeValue.value])),
+      // Los nombres, en el idioma en el que se ve la tienda.
+      const publica = { id: l.id, variantId: v.id, productSlug: v.product.slug, title: t.tr.de("product", v.product.id, "title", v.product.title), variantTitle: v.title === "Única" ? null : t.tr.de("variant", v.id, "title", v.title), delivery: v.product.delivery,
+        options: Object.fromEntries(v.variantAttributeValues.map((o) => [t.tr.de("attribute", o.attributeValue.attribute.id, "name", o.attributeValue.attribute.name), t.tr.de("attribute_value", o.attributeValue.id, "value", o.attributeValue.value)])),
         image: lista.find((f) => f.variantId === v.id) ?? lista[0] ?? null, quantity: l.quantity, unitPrice: euros(unidad),
         compareAtPrice: precio?.compareAt != null ? euros(this.escaparate.bruto(t, precio.compareAt, tipo)) : null, total: euros(unidad * l.quantity),
-        maxQuantity: sinLimite ? MAX_UNIDADES : Math.min(MAX_UNIDADES, libre), problem: problema };
+        maxQuantity: sinLimite ? MAX_UNIDADES : Math.min(MAX_UNIDADES, libre), problem: t.tr.aviso(problema) };
       return { publica: { ...publica, giftCard: v.product.isGiftCard }, centimos: unidad * l.quantity, tipo, producto: v.product.id, esTarjeta: v.product.isGiftCard,
         // Lo que pesa la línea en el pedido (con el precio tal como lo guarda la tienda) y su impuesto en el destino.
         envio: { bruto: (precio?.amount ?? 0) * l.quantity, tipo: destino.get(v.product.taxClassId) ?? 0, cantidad: l.quantity, v: { weightGrams: v.weightGrams, product: { delivery: v.product.delivery } } } };
@@ -544,9 +561,9 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
       vista: { currency: c.currency, items: filas.map((f) => ({ ...f.publica, discount: rebaja(f) ? euros(rebaja(f)) : null })), itemCount: validas.reduce((n, f) => n + f.publica.quantity, 0),
         subtotal: euros(total), discountTotal: euros(ahorro), total: euros(total - ahorro), taxIncluded: euros(impuesto),
         discount: elegido ? { name: elegido.nombre, code: elegido.codigo, amount: euros(ahorro), freeShipping: elegido.envioGratis } : null,
-        coupon: codigo ? { code: codigo, problem: motivo } : null,
+        coupon: codigo ? { code: codigo, problem: t.tr.aviso(motivo) } : null,
         // «notCovered» es lo que la tarjeta no puede pagar (otras tarjetas regalo que haya en el carrito).
-        giftCard: tarjeta ? { last4: tarjeta.codeLast4, balance: euros(saldo), applied: euros(cubre), notCovered: euros(enTarjetas), problem: motivoDeLaTarjeta } : null, amountDue: euros(total - ahorro - cubre),
+        giftCard: tarjeta ? { last4: tarjeta.codeLast4, balance: euros(saldo), applied: euros(cubre), notCovered: euros(enTarjetas), problem: t.tr.aviso(motivoDeLaTarjeta) } : null, amountDue: euros(total - ahorro - cubre),
         requiresShipping: envia(t.kind) && validas.some((f) => f.publica.delivery === "shipped"), updatedAt: c.updatedAt },
       paraEnvio: validas.map((f) => f.envio), envioGratis: elegido?.envioGratis ?? false,
       elegido: elegido ? { discountId: elegido.discountId, couponId: elegido.couponId } : null, motivoDelCupon: motivo,

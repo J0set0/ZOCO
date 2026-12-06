@@ -430,9 +430,9 @@ t("GiftCardTransaction", "gift_card_transactions", 2, "tienda", "Cada carga y ca
   sql=['ALTER TABLE "gift_card_transactions" ADD CONSTRAINT "gift_card_transactions_amount_no_cero" CHECK ("amount" <> 0);'])
 
 # ═════════════════════════ FASE 2 · Tienda pública ═════════════════════════
-t("Translation", "translations", 2, "tienda", "Traducciones de los textos de la tienda (productos, categorías, páginas), hechas por IA o a mano",
+t("Translation", "translations", 2, "tienda", "Traducciones de los textos de la tienda (productos, categorías, páginas, menús y textos fijos), propuestas por la IA o escritas a mano. Solo se enseñan en la tienda las revisadas, y mientras el original no cambie",
   [c("entity_type", "texto"), c("entity_id", "uuid"), c("field", "texto"), c("language", "texto"), c("value", "texto"),
-   c("is_machine", "si_no", False), c("reviewed_at", "fecha_hora", nulo=True)],
+   c("is_machine", "si_no", False), c("reviewed_at", "fecha_hora", nulo=True), c("source_hash", "texto")],
   unicos=[["store_id", "entity_type", "entity_id", "field", "language"]])
 t("Theme", "themes", 2, "tienda", "Temas de cada tienda: colores, tipografías y medidas. Solo uno está activo",
   [c("name", "texto"), c("design_tokens", "json", "{}"), c("is_active", "si_no", False)],

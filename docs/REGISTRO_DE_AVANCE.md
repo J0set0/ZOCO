@@ -14,6 +14,30 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 2.11 · 6 de diciembre de 2026 · Traducciones: la tienda en varios idiomas
+
+Era lo último que quedaba de la fase 2. Decidiste que la IA propone y tú revisas, y así está hecho.
+
+**Qué funciona**
+
+- **En el panel, cada tienda tiene «Traducciones».** Para cada idioma que no sea el principal: cuánto hay traducido, por revisar, sin traducir y por actualizar, por grupos (productos, categorías, opciones, menús, páginas, portada, envíos y pagos, botones y avisos de la tienda, correos). En cada texto: el original, la traducción y sus botones («Dar por buena», «Corregir», «Traducir con IA», «Quitar»). Un botón traduce con la IA todo lo que falta de un grupo, por tandas, y otro da por buenas todas las propuestas.
+- **En la tienda solo se ve lo revisado.** Lo que propone la IA no sale hasta que lo das por bueno. Si cambias el original, su traducción queda «por actualizar» y se ve el original hasta que se revise.
+- **La tienda pública en cada idioma tiene su dirección** (…/en/…, …/fr/…; el principal va sin nada), dice a los buscadores dónde está cada página en cada idioma y tiene un cambio de idioma en el pie que lleva a la misma página.
+- **Todo lo que lee quien compra sale en su idioma:** los productos y lo demás que escribes tú (si está traducido), los 354 botones, rótulos y textos legales de la tienda, los precios y las fechas con su formato, los avisos de error («Only 2 of “Bolso Alba” are left») y los correos.
+- **Los correos van en el idioma en el que se compró:** el del pedido, el del pago recibido, el del paquete enviado y el del código para entrar en la cuenta. El pedido guarda su idioma, porque dos de esos correos salen solos días después.
+- **El inglés de los botones, avisos y correos viene de serie** (488 textos traducidos y revisados uno a uno). Los demás idiomas los traduce cada tienda con la IA o a mano; y si a una tienda no le gusta una traducción de serie, la cambia y manda la suya.
+- **La IA es opcional.** Se conecta poniendo una clave de Anthropic en el servidor con una orden. Sin ella, la pantalla lo dice y las traducciones se escriben a mano.
+
+**Probado.** 27 pruebas nuevas (401 en total, todas superadas): 12 de las traducciones en el panel con una IA de mentira (también cuando falla, se corta o devuelve algo mal), 11 de la tienda en varios idiomas, 1 del panel y 3 de la tienda. El recorrido de la tienda con navegador compra ahora también en inglés, lee su correo, cambia de idioma y mira el francés (387 vistas medidas y 410 comprobaciones, sin fallos); el del panel abre la pantalla de traducciones, escribe una a mano y la quita (1.430 vistas y 1.702 comprobaciones, sin fallos). Vi las pantallas en móvil y ordenador con una tienda de ejemplo: la IA (de mentira) propuso los 447 textos fijos en francés en ocho tandas y, dados por buenos, la tienda salió con ellos.
+
+**Lo que encontré al mirarlo y corregí:** con textos en inglés, dos enlaces («Bags», «Privacy») quedaban más estrechos de lo que se puede tocar con el dedo; el nombre del envío salía en español en el correo en inglés; y las frases «transferencia o contra reembolso» se montaban a trozos en español.
+
+**Lo que no se ha podido probar:** la IA de verdad. El adaptador está hecho contra la documentación de la API de Anthropic y probado contra un simulador que contesta como ella; hasta que no haya una clave no se sabe cómo de bien traduce ni cuánto tarda.
+
+**Lo que no hace:** traducir las direcciones (…/producto/bolso-alba es igual en todos los idiomas), buscar en el idioma traducido (el buscador busca en el original), ni traducir el nombre de un descuento. Un aviso de error poco frecuente que no esté en la lista sale en español. El panel sigue solo en español.
+
+**Decisiones:** 250 a 260. Dos quedan para ti: conectar la IA y si quieres más idiomas de serie.
+
 ## Entrega 3.1 · 3 de diciembre de 2026 · Inicio con cifras de verdad
 
 Al ensayar la instalación vi lo primero que ve quien entra: una pantalla de inicio con tres rayas y «Llegará con la analítica». Los datos para llenarla ya estaban en los pedidos, así que la he hecho de verdad. Es la primera pieza de la fase 3.

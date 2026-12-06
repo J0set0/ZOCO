@@ -138,6 +138,12 @@ comprobar "$(grep -c '^CORREO_REMITENTE="Bici Sur <pedidos@bicisur.es>"$' "$D/et
 comprobar "$(bash "$S/ajustar.sh" ZOCO_SECRETO otro 2>&1 | grep -c 'no es un ajuste que se cambie así')" 1 "El secreto no se deja cambiar con esta orden"
 comprobar "$(bash "$S/ajustar.sh" SMTP_URL 'esto no vale' 2>&1 | grep -c 'tiene esta forma')" 1 "Una dirección de correo saliente mal escrita se rechaza"
 comprobar "$(bash "$S/ajustar.sh" CORREO_REMITENTE 'Malo $(id)' 2>&1 | grep -c 'no puede llevar')" 1 "Un valor con órdenes escondidas se rechaza"
+comprobar "$(grep -c '^ZOCO_IA_CLAVE=$' "$D/etc/zoco.env") $(grep -c '^ZOCO_IA_MODELO=claude-haiku-5-5$' "$D/etc/zoco.env")" "1 1" "La instalación deja la IA sin conectar, con su hueco para la clave"
+comprobar "$(bash "$S/ajustar.sh" ZOCO_IA_CLAVE 'esto no es una clave' 2>&1 | grep -c 'empieza por sk-ant-')" 1 "Una clave de la IA mal escrita se rechaza"
+bash "$S/ajustar.sh" ZOCO_IA_CLAVE 'sk-ant-clave-de-ensayo-0000000000000000' >/dev/null
+comprobar "$(grep -c '^ZOCO_IA_CLAVE=sk-ant-clave-de-ensayo-0000000000000000$' "$D/etc/zoco.env")" 1 "La clave de la IA se guarda en los ajustes del servidor"
+bash "$S/ajustar.sh" ZOCO_IA_CLAVE '' >/dev/null
+comprobar "$(grep -c '^ZOCO_IA_CLAVE=$' "$D/etc/zoco.env")" 1 "Con la clave vacía, la IA queda desconectada"
 bash "$S/estado.sh" > "$D/estado.txt"
 comprobar "$(grep -c 'La API contesta\|SIN PONER\|Última copia: zoco-' "$D/estado.txt")" 3 "El estado dice si contesta, que falta el correo saliente y cuál es la última copia"
 

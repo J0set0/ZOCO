@@ -14,6 +14,7 @@ import { PLANTILLA_DE_PARTIDA } from "../diseno/temas.servicio.js";
 import { fotosDe, type AjustesDeTema } from "../diseno/ajustes.js";
 import { MenusServicio, type ClaveDeMenu } from "../diseno/menus.servicio.js";
 import { envia, PROVEEDORES, type TipoDeTienda } from "../tiendas/tiendas.servicio.js";
+import { TraduccionesServicio, type Traductor } from "../traducciones/traducciones.servicio.js";
 
 /** Pocas unidades: a partir de aquí la tienda puede decir «quedan pocas». */
 const POCAS = 3;
@@ -27,11 +28,13 @@ export async function direccionPublica(tx: Tx, tiendaId: string, urlTienda: stri
   const dominio = await tx.storeDomain.findFirst({ where: { storeId: tiendaId, isPrimary: true, verifiedAt: { not: null } }, select: { hostname: true } });
   return dominio ? `https://${dominio.hostname}` : `${urlTienda}/${tiendaId}`;
 }
-export type Tienda = { id: string; organizationId: string; name: string; slug: string; kind: TipoDeTienda; country: string; defaultLanguage: string; defaultCurrency: string; pricesIncludeTax: boolean; timezone: string; enVista?: boolean; publicada?: boolean };
+export type Tienda = { id: string; organizationId: string; name: string; slug: string; kind: TipoDeTienda; country: string; defaultLanguage: string; defaultCurrency: string; pricesIncludeTax: boolean; timezone: string; enVista?: boolean; publicada?: boolean;
+  /** Con lo que se traducen los textos al idioma en el que se está viendo la tienda (si es el principal, no cambia nada). */
+  tr: Traductor };
 
 @Injectable()
 export class EscaparateServicio {
-  constructor(private readonly bd: Bd, @Inject(ALMACEN) private readonly almacen: Almacen, @Inject(CONFIGURACION) private readonly cfg: Configuracion) {}
+  constructor(private readonly bd: Bd, @Inject(ALMACEN) private readonly almacen: Almacen, @Inject(CONFIGURACION) private readonly cfg: Configuracion, private readonly traducciones: TraduccionesServicio) {}
 
   // ───────────── Abrir la tienda ─────────────
   /**
@@ -54,8 +57,18 @@ export class EscaparateServicio {
         const p = peticionPublica.getStore();
         if (p) { p.usada = true; p.respuesta.setHeader("Cache-Control", "private, no-store"); }
       }
-      return tarea(tx, { ...(t as Tienda), enVista: vista, publicada: fila.publicada });
+      const tr = peticionPublica.getStore()?.traductor ?? (await this.traducciones.para(tx, t, null));
+      return tarea(tx, { ...(t as Omit<Tienda, "tr">), enVista: vista, publicada: fila.publicada, tr });
     });
+  }
+
+  /**
+   * Una tienda con lo que hace falta para escribir a quien compró en su idioma (el que usó al comprar), fuera de una visita: los
+   * avisos de pago recibido y de paquete enviado salen solos, sin que nadie esté mirando la tienda.
+   */
+  async paraAvisar(tx: Tx, tiendaId: string, idioma: string | null | undefined): Promise<Tienda | null> {
+    const t = await tx.store.findFirst({ where: { id: tiendaId }, select: { id: true, organizationId: true, name: true, slug: true, kind: true, country: true, defaultLanguage: true, defaultCurrency: true, pricesIncludeTax: true, timezone: true } });
+    return t ? { ...(t as Omit<Tienda, "tr">), tr: await this.traducciones.para(tx, t, idioma) } : null;
   }
 
   private async vistaValida(tx: Tx, tiendaId: string): Promise<boolean> {
@@ -84,11 +97,13 @@ export class EscaparateServicio {
         tx.paymentMethod.findMany({ where: { storeId: t.id, isEnabled: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, provider: true, displayName: true, config: true, credentialsRef: true } }),
         envia(t.kind) ? tx.shippingZone.findMany({ where: { storeId: t.id }, select: { countries: true, shippingMethods: { where: { isEnabled: true }, select: { freeOver: true, minDays: true, maxDays: true } } } }) : Promise.resolve([]),
         tx.productCategory.count({ where: { storeId: t.id } }),
-        tx.theme.findFirst({ where: { storeId: t.id, isActive: true }, select: { templateKey: true, designTokens: true, draftTokens: true } }),
-        tx.page.findMany({ where: { storeId: t.id, kind: "custom", status: "published", deletedAt: null }, orderBy: [{ title: "asc" }, { id: "asc" }], take: 30, select: { title: true, slug: true } }),
+        tx.theme.findFirst({ where: { storeId: t.id, isActive: true }, select: { id: true, templateKey: true, designTokens: true, draftTokens: true } }),
+        tx.page.findMany({ where: { storeId: t.id, kind: "custom", status: "published", deletedAt: null }, orderBy: [{ title: "asc" }, { id: "asc" }], take: 30, select: { id: true, title: true, slug: true } }),
       ]);
-      const [arriba, abajo] = [await MenusServicio.publico(tx, t.id, "principal"), await MenusServicio.publico(tx, t.id, "pie")];
-      const tokens = (t.enVista && tema?.draftTokens ? tema.draftTokens : tema?.designTokens) ?? {};
+      const rotulo = (id: string, label: string) => t.tr.de("menu_item", id, "label", label);
+      const [arriba, abajo] = [await MenusServicio.publico(tx, t.id, "principal", rotulo), await MenusServicio.publico(tx, t.id, "pie", rotulo)];
+      // Lo que la tienda ha escrito en su tema (el titular de la portada, sus secciones), en el idioma en el que se ve.
+      const tokens = tema ? t.tr.json("theme", tema.id, (t.enVista && tema.draftTokens ? tema.draftTokens : tema.designTokens) ?? {}) : {};
       const marca = (ajustes?.branding ?? {}) as { displayName?: string; primaryColor?: string; accentColor?: string; supportEmail?: string; supportPhone?: string };
       const seo = (ajustes?.seo ?? {}) as { title?: string; description?: string };
       // El aviso legal sale de los datos fiscales con los que factura la tienda: los suyos propios o los de la organización.
@@ -98,11 +113,14 @@ export class EscaparateServicio {
         id: t.id, name: marca.displayName || t.name, slug: t.slug,
         // Vista previa de una tienda sin publicar: se ve con un enlace privado, pero aún no se puede comprar.
         preview: t.enVista === true, published: t.publicada === true, kind: t.kind, country: t.country, timezone: t.timezone,
-        language: t.defaultLanguage, languages: idiomas.map((i) => i.language), currency: t.defaultCurrency, currencies: monedas.map((m) => m.currency),
+        // El idioma en el que va esta respuesta (el pedido, si la tienda lo tiene), el principal y todos los que tiene.
+        language: t.tr.lengua, defaultLanguage: t.defaultLanguage, languages: idiomas.map((i) => i.language),
+        // Los textos fijos de la tienda (botones, avisos) que tienen traducción a ese idioma.
+        ...(Object.keys(t.tr.fijos).length ? { ui: t.tr.fijos } : {}), currency: t.defaultCurrency, currencies: monedas.map((m) => m.currency),
         pricesIncludeTax: true, // los precios que da esta API llevan siempre los impuestos dentro
         branding: { primaryColor: marca.primaryColor ?? null, accentColor: marca.accentColor ?? null },
         contact: { email: marca.supportEmail ?? null, phone: marca.supportPhone ?? null },
-        seo: { title: seo.title ?? null, description: seo.description ?? null },
+        seo: { title: t.tr.de("store", t.id, "seoTitle", seo.title ?? null), description: t.tr.de("store", t.id, "seoDescription", seo.description ?? null) },
         legal: { name: fiscales.legalName ?? null, taxId: fiscales.taxId ?? null,
           address: [fiscales.line1, fiscales.line2, [fiscales.postalCode, fiscales.city].filter(Boolean).join(" "), fiscales.region].filter(Boolean).join(", ") || null },
         // Las formas de pago de prueba no se ofrecen al público: con ellas se daría por cobrado un pedido sin cobrar nada.
@@ -112,13 +130,13 @@ export class EscaparateServicio {
           const recargo = PROVEEDORES[f.provider]?.conEnvio ? (f.config as { surcharge?: string } | null)?.surcharge : undefined;
           // El pago desde el banco solo vale con bancos de algunos países: quien compra los ve antes de elegir.
           const paises = f.provider === "gocardless" ? ((f.config ?? {}) as { countries?: string[] }).countries ?? [] : null;
-          return { id: f.id, provider: f.provider, name: f.displayName, surcharge: recargo && Number(recargo) > 0 ? Number(recargo).toFixed(2) : null, online: Boolean(PROVEEDORES[f.provider]?.enLinea), countries: paises };
+          return { id: f.id, provider: f.provider, name: t.tr.de("payment_method", f.id, "displayName", f.displayName), surcharge: recargo && Number(recargo) > 0 ? Number(recargo).toFixed(2) : null, online: Boolean(PROVEEDORES[f.provider]?.enLinea), countries: paises };
         }),
         shipsTo: [...new Set(envios.filter((z) => z.shippingMethods.length > 0).flatMap((z) => z.countries))].sort(),
         shipping: promesaDeEnvio(envios.filter((z) => z.countries.includes(t.country)).flatMap((z) => z.shippingMethods), t.pricesIncludeTax),
         hasCategories: categorias > 0,
         // Las páginas propias publicadas, para el pie de la tienda.
-        pages: paginas,
+        pages: paginas.map((p) => ({ title: t.tr.de("page", p.id, "title", p.title), slug: p.slug })),
         // Los menús propios de la tienda; null en el que no tiene, para que la tienda pinte el de siempre.
         menus: { principal: arriba, pie: abajo },
         // La plantilla con la que se pinta: la del tema activo o, si no hay ninguno, la de partida.
@@ -139,15 +157,17 @@ export class EscaparateServicio {
 
   /** Un menú de la tienda («principal» o «pie»): sus enlaces, o null si no tiene uno propio. */
   async menu(tiendaId: string, clave: ClaveDeMenu) {
-    return this.con(tiendaId, async (tx, t) => ({ key: clave, items: await MenusServicio.publico(tx, t.id, clave) }));
+    return this.con(tiendaId, async (tx, t) => ({ key: clave, items: await MenusServicio.publico(tx, t.id, clave, (id, label) => t.tr.de("menu_item", id, "label", label)) }));
   }
 
   /** Una página propia publicada: su título y su contenido publicado. */
   async pagina(tiendaId: string, slug: string) {
     return this.con(tiendaId, async (tx, t) => {
-      const p = await tx.page.findFirst({ where: { storeId: t.id, slug, kind: "custom", status: "published", deletedAt: null }, select: { title: true, slug: true, seoTitle: true, seoDescription: true, publishedVersion: { select: { content: true, createdAt: true } } } });
+      const p = await tx.page.findFirst({ where: { storeId: t.id, slug, kind: "custom", status: "published", deletedAt: null }, select: { id: true, title: true, slug: true, seoTitle: true, seoDescription: true, publishedVersion: { select: { content: true, createdAt: true } } } });
       if (!p?.publishedVersion) throw noEncontrado("Esa página");
-      return { title: p.title, slug: p.slug, seo: { title: p.seoTitle ?? p.title, description: p.seoDescription }, updatedAt: p.publishedVersion.createdAt, content: p.publishedVersion.content };
+      const titulo = t.tr.de("page", p.id, "title", p.title);
+      return { title: titulo, slug: p.slug, seo: { title: p.seoTitle ? t.tr.de("page", p.id, "seoTitle", p.seoTitle) : titulo, description: t.tr.de("page", p.id, "seoDescription", p.seoDescription) },
+        updatedAt: p.publishedVersion.createdAt, content: t.tr.json("page", p.id, p.publishedVersion.content) };
     });
   }
 
@@ -161,7 +181,7 @@ export class EscaparateServicio {
       const enArbol: typeof filas = [];
       const poner = (padre: string | null) => { for (const c of filas.filter((x) => x.parentId === padre)) { enArbol.push(c); poner(c.id); } };
       poner(null);
-      return { data: enArbol.map(({ id, ...c }) => ({ id, ...c, productCount: cuantos.get(id) ?? 0 })) };
+      return { data: enArbol.map(({ id, ...c }) => ({ id, ...c, name: t.tr.de("category", id, "name", c.name), description: t.tr.de("category", id, "description", c.description), productCount: cuantos.get(id) ?? 0 })) };
     });
   }
   private async cuantosPorCategoria(tx: Tx, tiendaId: string): Promise<Map<string, number>> {
@@ -175,8 +195,10 @@ export class EscaparateServicio {
     return this.con(tiendaId, async (tx, t) => {
       const c = await tx.productCategory.findFirst({ where: { storeId: t.id, slug }, select: { id: true, parentId: true, name: true, slug: true, description: true, seoTitle: true, seoDescription: true } });
       if (!c) throw noEncontrado("Esa categoría");
-      const hijas = await tx.productCategory.findMany({ where: { storeId: t.id, parentId: c.id }, orderBy: [{ position: "asc" }, { name: "asc" }], select: { name: true, slug: true } });
-      return { category: { ...c, children: hijas }, ...(await this.lista(tx, t, { ...busqueda, category: c.id })) };
+      const hijas = await tx.productCategory.findMany({ where: { storeId: t.id, parentId: c.id }, orderBy: [{ position: "asc" }, { name: "asc" }], select: { id: true, name: true, slug: true } });
+      const de = (campo: string, original: string | null) => t.tr.de("category", c.id, campo, original);
+      return { category: { ...c, name: de("name", c.name)!, description: de("description", c.description), seoTitle: de("seoTitle", c.seoTitle), seoDescription: de("seoDescription", c.seoDescription),
+        children: hijas.map((h) => ({ name: t.tr.de("category", h.id, "name", h.name), slug: h.slug })) }, ...(await this.lista(tx, t, { ...busqueda, category: c.id })) };
     });
   }
 
@@ -249,7 +271,7 @@ export class EscaparateServicio {
     const anteriores = conPrecio.map((v) => precios.get(v.id)!.compareAt).filter((c): c is number => c !== null).map((c) => this.bruto(t, c, tipo));
     const quedan = (v: { id: string; trackInventory: boolean }) => p.delivery === "download" || !v.trackInventory || (existencias.get(v.id) ?? 0) > 0;
     const min = Math.min(...importes), max = Math.max(...importes);
-    return { id: p.id, slug: p.slug, title: p.title, vendor: p.vendor, delivery: p.delivery, giftCard: p.isGiftCard,
+    return { id: p.id, slug: p.slug, title: t.tr.de("product", p.id, "title", p.title), vendor: p.vendor, delivery: p.delivery, giftCard: p.isGiftCard,
       price: euros(min), priceMax: max > min ? euros(max) : null, compareAtPrice: anteriores.length ? euros(Math.max(...anteriores)) : null, currency: t.defaultCurrency,
       available: conPrecio.some(quedan), image: fotos[0] ?? null, secondImage: fotos[1] ?? null, variantCount: conPrecio.length };
   }
@@ -262,11 +284,11 @@ export class EscaparateServicio {
       if (!p) throw noEncontrado("Ese producto");
       const variantes = await tx.productVariant.findMany({ where: { productId: p.id, deletedAt: null }, orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
         select: { id: true, title: true, sku: true, isDefault: true, trackInventory: true,
-          variantAttributeValues: { orderBy: ordenDeOpciones(), select: { attributeValue: { select: { value: true, attribute: { select: { name: true } } } } } } } });
+          variantAttributeValues: { orderBy: ordenDeOpciones(), select: { attributeValue: { select: { id: true, value: true, attribute: { select: { id: true, name: true } } } } } } } });
       const ids = variantes.map((v) => v.id);
       const [precios, existencias, tipos, fotos, categorias, relacionados] = await Promise.all([
         this.precios(tx, t, ids), this.existencias(tx, ids), this.tipos(tx, t), this.fotos(tx, t.id, [p.id], true),
-        tx.productCategoryLink.findMany({ where: { productId: p.id }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { category: { select: { name: true, slug: true } } } }),
+        tx.productCategoryLink.findMany({ where: { productId: p.id }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { category: { select: { id: true, name: true, slug: true } } } }),
         tx.productRelation.findMany({ where: { productId: p.id, relatedProduct: { status: "active", deletedAt: null } }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 12, select: { relatedProductId: true } }),
       ]);
       const tipo = tipos.get(p.taxClassId) ?? 0;
@@ -274,26 +296,30 @@ export class EscaparateServicio {
       if (!aLaVenta.length) throw noEncontrado("Ese producto");
       // Las opciones que se pueden elegir (Talla: S, M, L…), en el orden de sus características y de las variantes.
       const opciones: { name: string; values: string[] }[] = [];
+      // El nombre de cada opción y de cada valor, en el idioma en el que se ve la tienda (igual en la lista de opciones y en cada variante).
+      const opcion = (o: (typeof variantes)[number]["variantAttributeValues"][number]) => ({ nombre: t.tr.de("attribute", o.attributeValue.attribute.id, "name", o.attributeValue.attribute.name), valor: t.tr.de("attribute_value", o.attributeValue.id, "value", o.attributeValue.value) });
       for (const v of aLaVenta) for (const o of v.variantAttributeValues) {
-        const nombre = o.attributeValue.attribute.name;
-        let opcion = opciones.find((x) => x.name === nombre);
-        if (!opcion) opciones.push((opcion = { name: nombre, values: [] }));
-        if (!opcion.values.includes(o.attributeValue.value)) opcion.values.push(o.attributeValue.value);
+        const nombre = opcion(o).nombre;
+        let lista = opciones.find((x) => x.name === nombre);
+        if (!lista) opciones.push((lista = { name: nombre, values: [] }));
+        if (!lista.values.includes(opcion(o).valor)) lista.values.push(opcion(o).valor);
       }
       const verVariante = (v: (typeof aLaVenta)[number]) => {
         const precio = precios.get(v.id)!, quedan = existencias.get(v.id) ?? 0;
         const sinLimite = p.delivery === "download" || !v.trackInventory;
-        return { id: v.id, title: v.title === "Única" ? null : v.title, sku: v.sku, isDefault: v.isDefault,
-          options: Object.fromEntries(v.variantAttributeValues.map((o) => [o.attributeValue.attribute.name, o.attributeValue.value])),
+        return { id: v.id, title: v.title === "Única" ? null : t.tr.de("variant", v.id, "title", v.title), sku: v.sku, isDefault: v.isDefault,
+          options: Object.fromEntries(v.variantAttributeValues.map((o) => [opcion(o).nombre, opcion(o).valor])),
           price: euros(this.bruto(t, precio.amount, tipo)), compareAtPrice: precio.compareAt !== null ? euros(this.bruto(t, precio.compareAt, tipo)) : null,
           available: sinLimite || quedan > 0, lowStock: !sinLimite && quedan > 0 && quedan <= POCAS, imageId: fotos.get(p.id)?.find((f) => f.variantId === v.id)?.id ?? null };
       };
       const otros = relacionados.length ? await this.resumenes(tx, t, relacionados.map((r) => r.relatedProductId)) : new Map();
       const lleva = (await partesDe(tx, aLaVenta.map((v) => v.id))).get(aLaVenta[0]!.id) ?? null;
-      return { id: p.id, slug: p.slug, title: p.title, description: p.description, vendor: p.vendor, delivery: p.delivery, giftCard: p.isGiftCard, currency: t.defaultCurrency,
-        seo: { title: p.seoTitle ?? p.title, description: p.seoDescription ?? (p.description ? p.description.slice(0, 160) : null) },
+      const de = (campo: string, original: string | null) => t.tr.de("product", p.id, campo, original);
+      const titulo = de("title", p.title)!, descripcion = de("description", p.description);
+      return { id: p.id, slug: p.slug, title: titulo, description: descripcion, vendor: p.vendor, delivery: p.delivery, giftCard: p.isGiftCard, currency: t.defaultCurrency,
+        seo: { title: p.seoTitle ? de("seoTitle", p.seoTitle)! : titulo, description: p.seoDescription ? de("seoDescription", p.seoDescription) : descripcion ? descripcion.slice(0, 160) : null },
         taxRate: tipo.toFixed(4), images: fotos.get(p.id) ?? [], options: opciones, variants: aLaVenta.map(verVariante),
-        categories: categorias.map((c) => c.category), related: relacionados.map((r) => otros.get(r.relatedProductId)).filter(Boolean),
+        categories: categorias.map((c) => ({ name: t.tr.de("category", c.category.id, "name", c.category.name), slug: c.category.slug })), related: relacionados.map((r) => otros.get(r.relatedProductId)).filter(Boolean),
         // Si es un pack, lo que lleva (con cuántas de cada cosa).
         bundle: lleva ? lleva.map((p) => ({ title: p.title, quantity: p.quantity })) : null };
     });

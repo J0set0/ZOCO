@@ -30,6 +30,11 @@ export interface Configuracion {
    * Cada tienda pone sus propias claves en el panel: aquí no hay ninguna.
    */
   pasarelas: { stripe: string; redsysPruebas: string; redsysReal: string; gocardlessPruebas: string; gocardlessReal: string };
+  /**
+   * La IA que propone las traducciones (la API de Anthropic). Sin clave (ZOCO_IA_CLAVE) no hay IA: las traducciones se escriben a mano
+   * y el panel lo dice. La dirección solo se cambia en las pruebas, para hablar con un simulador.
+   */
+  ia: { clave: string | null; modelo: string; api: string };
   /** Minutos que espera un pedido a que se pague con tarjeta o desde el banco antes de cancelarse solo y soltar el género. */
   minutosParaPagar: number;
 }
@@ -62,6 +67,7 @@ export function leerConfiguracion(entorno: NodeJS.ProcessEnv = process.env): Con
     remitente: entorno.CORREO_REMITENTE ?? "ZOCO <no-responder@localhost>",
     bandejaDePruebas: entorno.ZOCO_BANDEJA_DE_PRUEBAS?.trim() || null,
     almacen: leerAlmacen(entorno),
+    ia: { clave: entorno.ZOCO_IA_CLAVE?.trim() || null, modelo: entorno.ZOCO_IA_MODELO?.trim() || "claude-haiku-5-5", api: direccion(entorno.ZOCO_IA_API, "https://api.anthropic.com") },
     pasarelas: {
       stripe: direccion(entorno.ZOCO_STRIPE_API, "https://api.stripe.com"),
       redsysPruebas: direccion(entorno.ZOCO_REDSYS_PRUEBAS, "https://sis-t.redsys.es:25443"),

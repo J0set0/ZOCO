@@ -73,6 +73,13 @@ sudo bash /opt/zoco/infrastructure/servidor/ajustar.sh CORREO_REMITENTE 'Mi Tien
 ```
 
 4. Crea tu tienda en el panel y, en la tienda › Pagos, conecta tus formas de cobro (más abajo).
+5. Opcional, si vas a tener tiendas en varios idiomas: conecta la IA para que proponga las traducciones (tú las revisas antes de que se vean). Hace falta una clave de la API de Anthropic, que se crea en console.anthropic.com («API keys») y se paga por uso:
+
+```bash
+sudo bash /opt/zoco/infrastructure/servidor/ajustar.sh ZOCO_IA_CLAVE 'sk-ant-…'
+```
+
+   Sin clave todo funciona igual: las traducciones se escriben a mano y los botones, avisos y correos de la tienda vienen ya en inglés. Para desconectarla, la misma orden con el valor vacío (`''`). A la IA solo se le mandan los textos que se traducen y el nombre de la tienda; nunca datos de clientes ni de pedidos. El adaptador se ha probado contra un simulador, no contra la API de verdad.
 
 ### Las órdenes del día a día
 

@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { baseDe } from "../../lib/base";
 import { redirect } from "next/navigation";
-import { claveDeCesta, ES_UUID, guardarCesta, pedir, type Cesta, type FormaDeEnvio, type Pedido, type Problema } from "../../lib/api";
+import { claveDeCesta, ES_UUID, guardarCesta, pedir, uDe, type Cesta, type FormaDeEnvio, type Pedido, type Problema } from "../../lib/api";
 
 const ruta = (tiendaId: string, resto = "") => `/storefront/${tiendaId}${resto}`;
 const unidades = (valor: FormDataEntryValue | null) => { const n = Number(valor); return Number.isInteger(n) && n >= 1 && n <= 99 ? n : null; };
@@ -22,10 +22,10 @@ async function cestaAbierta(tiendaId: string, nueva = false): Promise<string | n
 export interface EstadoDeAnadir { ok: boolean; mensaje: string; vez: number }
 export async function anadirALaCesta(tiendaId: string, antes: EstadoDeAnadir, datos: FormData): Promise<EstadoDeAnadir> {
   const variante = String(datos.get("variante") ?? ""), cantidad = unidades(datos.get("cantidad") ?? "1");
-  const vez = antes.vez + 1;
-  if (!ES_UUID.test(tiendaId) || !ES_UUID.test(variante) || !cantidad) return { ok: false, mensaje: "Elige una opción antes de añadirlo.", vez };
+  const vez = antes.vez + 1, u = await uDe(tiendaId);
+  if (!ES_UUID.test(tiendaId) || !ES_UUID.test(variante) || !cantidad) return { ok: false, mensaje: u("Elige una opción antes de añadirlo."), vez };
   let clave = await cestaAbierta(tiendaId);
-  if (!clave) return { ok: false, mensaje: "Ahora mismo no se puede añadir nada. Inténtalo dentro de un momento.", vez };
+  if (!clave) return { ok: false, mensaje: u("Ahora mismo no se puede añadir nada. Inténtalo dentro de un momento."), vez };
   let r = await pedir<Cesta>("POST", ruta(tiendaId, `/carts/${clave}/items`), { variantId: variante, quantity: cantidad });
   if (!r.ok && (r.problema.status === 404 || r.problema.status === 409)) {
     clave = await cestaAbierta(tiendaId, true); // la que tenía ya no vale: se empieza otra
@@ -33,7 +33,7 @@ export async function anadirALaCesta(tiendaId: string, antes: EstadoDeAnadir, da
   }
   if (!r.ok) return { ok: false, mensaje: r.problema.errors?.[0]?.message ?? r.problema.title, vez };
   revalidatePath(`/${tiendaId}`, "layout");
-  return { ok: true, mensaje: cantidad === 1 ? "Añadido a tu cesta." : `Añadidas ${cantidad} a tu cesta.`, vez };
+  return { ok: true, mensaje: cantidad === 1 ? u("Añadido a tu cesta.") : u("Añadidas {n} a tu cesta.", { n: cantidad }), vez };
 }
 
 export async function cambiarCantidad(tiendaId: string, datos: FormData): Promise<void> {
@@ -54,24 +54,24 @@ export async function quitarDeLaCesta(tiendaId: string, datos: FormData): Promis
 export interface EstadoDeCupon { mensaje: string | null; vez: number }
 /** Poner un cupón en la cesta. Si no vale, se dice por qué; si vale, la cesta se vuelve a pintar con el descuento. */
 export async function ponerCupon(tiendaId: string, antes: EstadoDeCupon, datos: FormData): Promise<EstadoDeCupon> {
-  const vez = antes.vez + 1, codigo = String(datos.get("codigo") ?? "").trim();
-  if (!codigo) return { mensaje: "Escribe el código.", vez };
+  const vez = antes.vez + 1, codigo = String(datos.get("codigo") ?? "").trim(), u = await uDe(tiendaId);
+  if (!codigo) return { mensaje: u("Escribe el código."), vez };
   const clave = await claveDeCesta(tiendaId);
-  if (!clave) return { mensaje: "Tu cesta está vacía.", vez };
+  if (!clave) return { mensaje: u("Tu cesta está vacía."), vez };
   const r = await pedir<Cesta>("POST", ruta(tiendaId, `/carts/${clave}/coupon`), { code: codigo.slice(0, 40) });
-  if (!r.ok) return { mensaje: r.problema.status === 429 ? "Demasiados intentos. Espera unos minutos y vuelve a probar." : r.problema.errors?.[0]?.message ?? r.problema.title, vez };
+  if (!r.ok) return { mensaje: r.problema.status === 429 ? u("Demasiados intentos. Espera unos minutos y vuelve a probar.") : r.problema.errors?.[0]?.message ?? r.problema.title, vez };
   revalidatePath(`/${tiendaId}`, "layout");
   return { mensaje: null, vez };
 }
 
 /** Usar una tarjeta regalo en la cesta. Si no vale, se dice por qué; si vale, la cesta se vuelve a pintar con lo que paga. */
 export async function ponerTarjeta(tiendaId: string, antes: EstadoDeCupon, datos: FormData): Promise<EstadoDeCupon> {
-  const vez = antes.vez + 1, codigo = String(datos.get("codigo") ?? "").trim();
-  if (!codigo) return { mensaje: "Escribe el código de la tarjeta.", vez };
+  const vez = antes.vez + 1, codigo = String(datos.get("codigo") ?? "").trim(), u = await uDe(tiendaId);
+  if (!codigo) return { mensaje: u("Escribe el código de la tarjeta."), vez };
   const clave = await claveDeCesta(tiendaId);
-  if (!clave) return { mensaje: "Tu cesta está vacía.", vez };
+  if (!clave) return { mensaje: u("Tu cesta está vacía."), vez };
   const r = await pedir<Cesta>("POST", ruta(tiendaId, `/carts/${clave}/gift-card`), { code: codigo.slice(0, 40) });
-  if (!r.ok) return { mensaje: r.problema.status === 429 ? "Demasiados intentos. Espera unos minutos y vuelve a probar." : r.problema.errors?.[0]?.message ?? r.problema.title, vez };
+  if (!r.ok) return { mensaje: r.problema.status === 429 ? u("Demasiados intentos. Espera unos minutos y vuelve a probar.") : r.problema.errors?.[0]?.message ?? r.problema.title, vez };
   revalidatePath(`/${tiendaId}`, "layout");
   return { mensaje: null, vez };
 }
@@ -105,9 +105,9 @@ const campo = (d: FormData, n: string) => String(d.get(n) ?? "").trim();
 const oNulo = (d: FormData, n: string) => campo(d, n) || null;
 
 export async function hacerPedido(tiendaId: string, antes: EstadoDePago, d: FormData): Promise<EstadoDePago> {
-  const vez = antes.vez + 1;
+  const vez = antes.vez + 1, u = await uDe(tiendaId);
   const clave = await claveDeCesta(tiendaId);
-  if (!clave) return { problema: { status: 409, title: "Tu cesta está vacía", detail: "Añade algún producto antes de hacer el pedido." }, totalNuevo: null, vez };
+  if (!clave) return { problema: { status: 409, title: u("Tu cesta está vacía"), detail: u("Añade algún producto antes de hacer el pedido.") }, totalNuevo: null, vez };
   const seEnvia = d.get("seEnvia") === "si", empresa = d.get("empresa") === "si";
   const direccion = {
     name: campo(d, "nombre"), company: empresa ? oNulo(d, "razon") : null, taxId: empresa ? oNulo(d, "nif") : null,
@@ -147,13 +147,13 @@ async function irAPagar(tiendaId: string, de: PedidoAPagar): Promise<IrAPagar | 
 export interface EstadoDeIrAPagar { mensaje: string | null; formulario: FormularioDePago | null; vez: number }
 /** «Pagar ahora» desde el pedido: abre otro intento de pago (el anterior se cierra) y manda a quien compra a la página del proveedor. */
 export async function pagarPedido(tiendaId: string, de: PedidoAPagar, antes: EstadoDeIrAPagar): Promise<EstadoDeIrAPagar> {
-  const vez = antes.vez + 1;
-  if ("clave" in de ? !/^[A-Za-z0-9_-]{43}$/.test(de.clave) : !/^\d{1,12}$/.test(de.numero)) return { mensaje: "Ese pedido no existe.", formulario: null, vez };
+  const vez = antes.vez + 1, u = await uDe(tiendaId);
+  if ("clave" in de ? !/^[A-Za-z0-9_-]{43}$/.test(de.clave) : !/^\d{1,12}$/.test(de.numero)) return { mensaje: u("Ese pedido no existe."), formulario: null, vez };
   const ir = await irAPagar(tiendaId, de);
   if (ir.type === "redirect") redirect(ir.url);
   if (ir.type === "form") return { mensaje: null, formulario: { action: ir.action, fields: ir.fields }, vez };
   if (ir.type === "paid") { revalidatePath(`/${tiendaId}`, "layout"); return { mensaje: null, formulario: null, vez }; }
   const p = ir.problema;
-  if (p.status === 401) return { mensaje: "Se ha cerrado tu sesión. Vuelve a entrar en tu cuenta para pagar.", formulario: null, vez };
-  return { mensaje: p.status === 429 ? "Demasiados intentos. Espera unos minutos y vuelve a probar." : [p.title, p.detail].filter(Boolean).join(". "), formulario: null, vez };
+  if (p.status === 401) return { mensaje: u("Se ha cerrado tu sesión. Vuelve a entrar en tu cuenta para pagar."), formulario: null, vez };
+  return { mensaje: p.status === 429 ? u("Demasiados intentos. Espera unos minutos y vuelve a probar.") : [p.title, p.detail].filter(Boolean).join(". "), formulario: null, vez };
 }
