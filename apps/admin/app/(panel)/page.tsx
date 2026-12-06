@@ -71,7 +71,7 @@ export default async function Inicio() {
   const mayor = Math.max(...(r?.stores ?? []).map((t) => Number(t.monthSales)), 0);
   return (
     <>
-      <Cabecera titulo={nombre ? `👋 Hola, ${nombre}` : "👋 Hola"} sub={r ? `Así van tus tiendas hoy, ${diaLargo.format(deDia(r.today))}.` : "Aquí tienes tus tiendas."} />
+      <Cabecera titulo={nombre ? `Hola, ${nombre}` : "Hola"} sub={r ? `Así van tus tiendas hoy, ${diaLargo.format(deDia(r.today))}.` : "Aquí tienes tus tiendas."} />
 
       {r && v ? (
         <div className="rejilla cifras">

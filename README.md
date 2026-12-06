@@ -1,3 +1,5 @@
+<p><img src="apps/admin/public/marca/zoco.png" alt="ZOCO" height="66"></p>
+
 # ZOCO
 
 Plataforma privada para crear, alojar y llevar varias tiendas online desde un solo panel, con agentes de IA.

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { Avisos } from "../../componentes/Interactivas";
+import { Marca } from "../../componentes/Marca";
 import { Tarjeta } from "../../componentes/piezas";
 import { leerInstalacion, leerSesion } from "../servidor";
 
@@ -13,7 +14,7 @@ export default async function PantallaCompleta({ children }: { children: ReactNo
     return (
       <main className="acceso">
         <div className="acceso-caja">
-          <div className="marca"><i>Z</i>ZOCO</div>
+          <Marca alto={40} />
           <Tarjeta titulo="ZOCO no puede comprobar tu sesión"><p className="apagado">La API no responde. En cuanto vuelva, recarga esta página.</p></Tarjeta>
         </div>
       </main>

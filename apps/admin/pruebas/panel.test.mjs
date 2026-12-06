@@ -727,6 +727,25 @@ try {
     for (const mala of [`/productos/tarjetas/00000000-0000-4000-8000-000000000000?tienda=${d.tienda}`, `/productos/tarjetas/no-es-una-tarjeta?tienda=${d.tienda}`]) assert.equal((await jose.get(mala)).status, 404, mala);
   });
 
+  await prueba("el logotipo: sale en la entrada y en el menú, y el panel sirve su icono y lo necesario para instalarlo como aplicación", async () => {
+    const nadie = new Navegador();
+    const entrada = (await nadie.get("/entrar")).html;
+    assert.match(entrada, /<img[^>]+src="\/marca\/zoco\.png"[^>]+alt="ZOCO"/, "en la entrada, el logotipo para fondo claro");
+    for (const t of ['rel="manifest" href="/manifest.webmanifest"', 'rel="apple-touch-icon"', 'href="/favicon.ico']) assert.ok(entrada.includes(t), "falta " + t);
+    const inicio = (await jose.get("/")).html;
+    assert.match(inicio, /<aside class="lateral"[^>]*>\s*<div class="marca"><img[^>]+src="\/marca\/zoco-sobre-oscuro\.png"/, "en el menú lateral, el de letras blancas");
+    assert.doesNotMatch(inicio, /<i>Z<\/i>ZOCO/, "ya no queda la marca antigua");
+    assert.match(inicio, /<h1>Hola, [^<]+<\/h1>/, "el saludo, sin emoticono");
+    // Sin haber entrado se sirven el logotipo y los iconos, cada uno como lo que es.
+    for (const [ruta, tipo] of [["/marca/zoco.png", "image/png"], ["/marca/zoco-sobre-oscuro.png", "image/png"], ["/favicon.ico", "image/x-icon"], ["/icon.png", "image/png"], ["/apple-icon.png", "image/png"]]) {
+      const r = await nadie.get(ruta);
+      assert.deepEqual([r.status, r.tipo.split(";")[0]], [200, tipo], ruta);
+    }
+    const m = await nadie.get("/manifest.webmanifest"), manifiesto = JSON.parse(m.html);
+    assert.deepEqual([m.status, manifiesto.short_name, manifiesto.display, manifiesto.icons.map((i) => i.purpose)], [200, "ZOCO", "standalone", ["any", "any", "maskable"]]);
+    for (const i of manifiesto.icons) assert.equal((await nadie.get(i.src)).status, 200, i.src);
+  });
+
   await prueba("traducciones: con un solo idioma se explica; con más, cada idioma con sus grupos, sus textos, lo que falta y el inglés de serie", async () => {
     const api = async (metodo, ruta, cuerpo) => { const r = await jose.pedir(metodo, "/api/v1" + ruta, cuerpo); assert.ok(r.status < 300, `${metodo} ${ruta}: ${r.html}`); return JSON.parse(r.html || "null"); };
     const T = `/stores/${d.tienda}`, P = `/tiendas/${d.tienda}/traducciones`;

@@ -1,6 +1,7 @@
 // ZOCO · Piezas comunes del panel. Las pantallas se montan solo con estas piezas.
 import type { ReactNode } from "react";
 import { Icono } from "./Icono";
+import { Marca } from "./Marca";
 
 // Los campos de formulario llevan estado propio (el error se quita al corregir) y viven en su archivo.
 export { Area, Campo, Seleccion } from "./campos";
@@ -12,9 +13,7 @@ export function Cabecera({ titulo, sub, children }: { titulo: ReactNode; sub?: s
   return (
     <div className="cabecera">
       <div className="tit">
-        <div className="marca solo-movil" style={{ marginBottom: 10 }}>
-          <i>Z</i>ZOCO
-        </div>
+        <Marca className="solo-movil" alto={28} />
         <h1>{titulo}</h1>
         {sub ? <p>{sub}</p> : null}
       </div>

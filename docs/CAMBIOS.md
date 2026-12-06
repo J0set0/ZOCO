@@ -82,6 +82,7 @@
 - Los correos del pedido, del pago, del paquete y del código de entrada van en el idioma en el que se compró.
 - La IA se conecta con una clave de Anthropic en el servidor (`ajustar.sh ZOCO_IA_CLAVE`); sin ella, las traducciones se escriben a mano.
 - Migración 23: las traducciones y el idioma de cada pedido.
+- El logotipo de ZOCO: en la entrada, en el menú y en la cabecera del móvil; icono en la pestaña del navegador y en la pantalla de inicio del móvil. El saludo del inicio va sin emoticono.
 
 ## 0.4.0 · en curso (fase 1)
 

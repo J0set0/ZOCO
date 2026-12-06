@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Icono } from "./Icono";
 import { Avisos, Hoja } from "./Interactivas";
+import { Marca } from "./Marca";
 import { pedir } from "./pedir";
 import { SECCIONES } from "./secciones";
 
@@ -30,9 +31,7 @@ export function Armazon({ children, persona, organizacion }: { children: ReactNo
     <>
       <div className="armazon">
         <aside className="lateral" aria-label="Menú principal">
-          <div className="marca">
-            <i>Z</i>ZOCO
-          </div>
+          <Marca sobre="oscuro" alto={36} />
           <div className="negocio" style={{ cursor: "default" }}>
             <i>{inicial}</i>
             <span className="tx">

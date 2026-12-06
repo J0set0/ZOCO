@@ -43,8 +43,11 @@ svg.ico{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;strok
 .cabecera .tit{flex:1 1 150px;min-width:min(100%,150px)}
 .cabecera .tit p{color:var(--apagado);margin-top:2px}
 .cabecera .acc{display:flex;flex-wrap:wrap;gap:var(--e2);flex:0 1 auto;align-items:center;max-width:100%}
-.marca{font:800 17px/1 var(--titulos);display:flex;align-items:center;gap:10px}
-.marca i,.negocio i{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#8C6CFF,#5A48EA);display:grid;place-items:center;color:#fff;font:800 13px/1 var(--titulos);font-style:normal;flex:0 0 auto}
+/* El logotipo: una imagen con su alto fijado en la propia etiqueta (la hoja de estilos deja las imágenes a su alto natural); el ancho sale solo. */
+.marca{display:flex;align-items:center}
+.marca img{display:block;width:auto;max-width:100%;flex:0 0 auto}
+.marca.solo-movil{margin-bottom:10px}
+.negocio i{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#8C6CFF,#5A48EA);display:grid;place-items:center;color:#fff;font:800 13px/1 var(--titulos);font-style:normal;flex:0 0 auto}
 .avatar{width:var(--toque);height:var(--toque);border-radius:50%;background:linear-gradient(135deg,#DCD4FF,#C9BEFA);color:#2A1F7A;display:grid;place-items:center;font:700 14px/1 var(--titulos);flex:0 0 auto;text-decoration:none;border:2px solid #fff;box-shadow:var(--sombra)}
 .redondo{width:var(--toque);height:var(--toque);border-radius:50%;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;color:var(--texto)}
 .redondo:hover{background:var(--superficie-2)}
