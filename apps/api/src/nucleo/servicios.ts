@@ -50,6 +50,8 @@ export const TOPES = {
   // Por persona. Una pantalla del panel hace varias lecturas, y el navegador adelanta las de los enlaces a la vista: 300 se quedaba corto.
   panel: { nombre: "panel", maximo: 600, segundos: 60, siFalla: "abrir" },
   claves: { nombre: "claves", maximo: 600, segundos: 60, siFalla: "abrir" },
+  // Buscar y pedir actualizaciones del programa: pocas veces, y si no se puede contar, no se deja.
+  sistema: { nombre: "sistema", maximo: 12, segundos: 600, siFalla: "cerrar" },
 } as const satisfies Record<string, Tope>;
 
 @Injectable()

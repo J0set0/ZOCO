@@ -168,6 +168,8 @@ export class AccesoServicio {
       user: { id: persona.id, name: persona.name, email: persona.email, mfaEnabled: persona.mfa_enabled_at !== null },
       organization: organizacion, role: quien.rol, permissions: [...quien.permisos].sort(), storeId: quien.tiendaUnica,
       secondStepPending: quien.segundoPasoPendiente, expiresAt: quien.caduca,
+      // Quien administra la instalación ve además «Actualizaciones» en la configuración.
+      installationAdmin: quien.segundoPasoPendiente ? false : await this.administraLaInstalacion(quien.usuarioId),
     };
   }
 
@@ -231,6 +233,17 @@ export class AccesoServicio {
     if (!(await comprobarClave(clave, persona.password_hash))) throw noValido([{ field: campo, message: "La contraseña no es correcta" }]);
     await this.limites.olvidar(TOPES.entrada, "clave:" + quien.usuarioId);
     return persona;
+  }
+
+  /** Vuelve a pedir la contraseña antes de algo delicado, aunque la persona ya haya entrado. */
+  async confirmarClave(quien: Quien, clave: string, campo = "password"): Promise<void> {
+    await this.exigirClave(quien, clave, campo);
+  }
+
+  /** Si esta persona administra la instalación: es propietaria de la primera organización, la que se creó al instalar ZOCO. */
+  async administraLaInstalacion(usuarioId: string | null): Promise<boolean> {
+    if (!usuarioId) return false;
+    return (await this.bd.cliente.$queryRaw<{ si: boolean }[]>`SELECT acceso_administra_la_instalacion(${usuarioId}::uuid) AS si`)[0]!.si;
   }
 
   async cambiarClave(quien: Quien, datos: { currentPassword: string; newPassword: string }, origen: Origen): Promise<void> {

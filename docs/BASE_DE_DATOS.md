@@ -147,6 +147,11 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 - `translations` (estaba en el diseño): una fila por texto, idioma y tienda. Dice de qué es el texto (un producto, una página, un texto fijo de la tienda…), qué parte (el título, la descripción), lo que dice traducido, si lo propuso la IA, cuándo se revisó (vacío mientras está por revisar) y la huella del original del que salió (`source_hash`), con la que se sabe si el original ha cambiado. No puede haber dos traducciones del mismo texto al mismo idioma. Cada organización ve solo las suyas.
 - `orders.language`: el idioma en el que se hizo el pedido, para escribir en él los correos que salen después.
 
+## Migración 24 · Quién administra la instalación
+
+- `acceso_administra_la_instalacion(usuario)`: dice si una persona es propietaria (con el rol de sistema, y sin estar limitada a una tienda) de la primera organización que se creó y no está borrada. Es quien puede actualizar ZOCO desde el panel. Como las demás funciones de acceso, es del usuario `zoco_acceso` y solo la puede llamar la aplicación.
+- Para poder contestar, `zoco_acceso` puede leer las pertenencias (`memberships`); no puede cambiarlas.
+
 ## Diseño de las fases 1 a 3
 
 El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 11 de fuera del diseño (las 10 del principio y los códigos de entrada de los clientes) suman 98. Las 61 de la fase 1 ya están en la base de datos real (migración 3). De las 26 de las fases 2 y 3, 13 están ya construidas; las otras 13 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.

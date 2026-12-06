@@ -12,6 +12,8 @@ export interface Sesion {
   storeId: string | null;
   secondStepPending: boolean;
   expiresAt: string;
+  /** Si administra la instalación: es quien puede actualizar ZOCO desde el panel. */
+  installationAdmin?: boolean;
 }
 export type EstadoDeSesion = { estado: "dentro"; sesion: Sesion } | { estado: "segundo-paso" } | { estado: "fuera" } | { estado: "sin-api" };
 

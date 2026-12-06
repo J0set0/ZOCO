@@ -640,3 +640,8 @@ fieldset.sin-marco{border:0;padding:0;margin:0;min-width:0}
 .acc-trad .discreto{margin-left:auto}
 .etq-trad{display:block;font-weight:600;font-size:14px;margin-bottom:var(--e1)}
 .original.caja{background:var(--superficie-2);border:1px solid var(--linea);border-radius:var(--radio-ctrl);padding:var(--e3);max-height:220px;overflow:auto}
+
+/* El detalle técnico de una actualización que falló: plegado, y con el texto dentro de su caja (se desplaza ahí, no la página). */
+.detalle-tecnico{margin-top:var(--e3)}
+.detalle-tecnico summary{cursor:pointer;font-weight:600;font-size:14.5px;min-height:var(--toque);display:flex;align-items:center;color:var(--acento)}
+.detalle-tecnico pre{margin:var(--e2) 0 var(--e3);padding:var(--e3);border-radius:var(--radio-ctrl);background:#F4F2FB;border:1px solid var(--linea);font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}

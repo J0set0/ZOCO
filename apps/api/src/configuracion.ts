@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 // Lee la configuración de las variables de entorno (ver .env.example en la raíz).
 export interface Configuracion {
   puerto: number;
@@ -37,6 +38,12 @@ export interface Configuracion {
   ia: { clave: string | null; modelo: string; api: string };
   /** Minutos que espera un pedido a que se pague con tarjeta o desde el banco antes de cancelarse solo y soltar el género. */
   minutosParaPagar: number;
+  /**
+   * El botón «Actualizar» del panel. El programa no se actualiza a sí mismo: deja un aviso en «solicitud» y lee en «estado» cómo va.
+   * Las dos direcciones las pone el instalador del servidor; sin ellas (en un ordenador de desarrollo) el botón no está.
+   * «raiz» es la carpeta del programa, que es una copia de su repositorio de GitHub.
+   */
+  actualizaciones: { solicitud: string | null; estado: string | null; raiz: string };
 }
 export interface AlmacenLocal { tipo: "local"; carpeta: string }
 export interface AlmacenS3 { tipo: "s3"; direccion: string; region: string; cubo: string; clave: string; secreto: string }
@@ -76,6 +83,12 @@ export function leerConfiguracion(entorno: NodeJS.ProcessEnv = process.env): Con
       gocardlessReal: direccion(entorno.ZOCO_GOCARDLESS_REAL, "https://api.gocardless.com"),
     },
     minutosParaPagar: Math.max(30, Number(entorno.ZOCO_MINUTOS_PARA_PAGAR ?? 120) || 120),
+    actualizaciones: {
+      solicitud: entorno.ZOCO_ACTUALIZAR_SOLICITUD?.trim() || null,
+      estado: entorno.ZOCO_ACTUALIZAR_ESTADO?.trim() || null,
+      // La API está en apps/api dentro de la carpeta del programa. Solo las pruebas la cambian, para mirar un repositorio de mentira.
+      raiz: resolve(entorno.ZOCO_ACTUALIZAR_RAIZ?.trim() || fileURLToPath(new URL("../../../", import.meta.url))),
+    },
   };
 }
 

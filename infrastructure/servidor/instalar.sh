@@ -223,6 +223,8 @@ Unit=zoco-caddy.service
 [Install]
 WantedBy=multi-user.target
 UNIDAD
+# El botón «Actualizar» del panel: un vigilante lanza la actualización cuando el panel la pide.
+preparar_actualizaciones
 CADDY_A_MANO=""
 if salida="$(bash "$RAIZ/infrastructure/servidor/caddy.sh" 2>&1)"; then di "$salida"; else CADDY_A_MANO="$salida"; fi
 if [ "$PRUEBA" != 1 ]; then
@@ -232,7 +234,7 @@ if [ "$PRUEBA" != 1 ]; then
   systemctl start zoco-copia.timer zoco-caddy.path
   systemctl enable caddy >/dev/null 2>&1 || true
 fi
-di "Servicios: ${SERVICIOS[*]}. Copia de seguridad: cada noche a las 3:30."
+di "Servicios: ${SERVICIOS[*]}. Copia de seguridad: cada noche a las 3:30. Actualizaciones: desde el panel."
 
 # ── 7 · Comprobación ──────────────────────────────────────────────────────────
 paso "7 de 7 · Comprobando que funciona"
@@ -267,7 +269,8 @@ cat <<FIN
        sudo bash $RAIZ/infrastructure/servidor/ajustar.sh ZOCO_IA_CLAVE 'sk-ant-…'
 
  Ver cómo está todo ... sudo bash $RAIZ/infrastructure/servidor/estado.sh
- Actualizar ........... sudo bash $RAIZ/infrastructure/servidor/actualizar.sh
+ Actualizar ........... desde el panel, en Configuración › Actualizaciones
+                        (o con: sudo bash $RAIZ/infrastructure/servidor/actualizar.sh)
 ════════════════════════════════════════════════════════════════
 FIN
 if [ -n "$CADDY_A_MANO" ]; then

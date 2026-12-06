@@ -12,6 +12,7 @@ Necesita el panel y la API arrancados sobre una base de datos recién creada, y 
   ZOCO_CODIGO_INSTALACION   el código de instalación con el que se arrancó la API
   ZOCO_BANDEJA_DE_PRUEBAS   el archivo donde la API apunta los correos que no envía
   ZOCO_PRUEBAS_REDIS_URL    el Redis de la API (para olvidar los intentos contados entre pasos)
+  ZOCO_RECORRIDO_ACTUALIZAR la carpeta con el «GitHub» de mentira de la pantalla de actualizaciones (la prepara recorrido-panel.sh)
 """
 import asyncio, base64, hashlib, hmac, json, os, pathlib, re, struct, subprocess, sys, time
 from playwright.async_api import async_playwright
@@ -310,6 +311,9 @@ async def recorrido(nav, ancho, alto, primera):
     await p4.wait_for_url(BASE + "/")
     await p4.goto(BASE + "/configuracion", wait_until="networkidle")
     comprobar(await p4.locator(".pestanas >> text=Personas").count() == 0, "Quien solo puede leer no ve el apartado de personas", ancho)
+    comprobar(await p4.locator(".pestanas >> text=Actualizaciones").count() == 0, "Quien no administra la instalación no ve el apartado de actualizaciones", ancho)
+    await p4.goto(BASE + "/configuracion/actualizaciones", wait_until="networkidle")
+    comprobar("No tienes permiso" in await p4.inner_text("main") and "Actualizar ahora" not in await p4.inner_text("main"), "Abrir actualizaciones por su dirección sin administrar la instalación debe decirlo", ancho)
     await p4.goto(BASE + "/configuracion/personas", wait_until="networkidle")
     comprobar("No tienes permiso" in await p4.inner_text("main"), "Abrir personas por su dirección sin permiso debe decirlo", ancho)
     await medir(p4, ancho, "personas-sin-permiso")
@@ -388,6 +392,72 @@ async def recorrido(nav, ancho, alto, primera):
     textos = await pag.locator(".fila .txt b").all_inner_texts()
     comprobar(len(textos) >= 2 and all("rol" in t.lower() for t in textos), "El filtro de roles solo debe enseñar roles", ancho)
     await medir(pag, ancho, "actividad-filtrada")
+
+    # ───── Actualizaciones: la versión nueva, pedirla con la contraseña, cómo va, cuando falla y cuando termina ─────
+    # Aquí no hay servidor que actualice: se escribe lo que él apuntaría y se mira cómo lo cuenta el panel.
+    carpeta = pathlib.Path(os.environ["ZOCO_RECORRIDO_ACTUALIZAR"])
+    solicitud, apunte = carpeta / "solicitudes" / "actualizar", carpeta / "sistema" / "actualizacion.json"
+    for f in (solicitud, apunte):
+        f.unlink(missing_ok=True)
+    ahora = lambda: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    empezada = ahora()
+    def apuntar(**dato):
+        apunte.write_text(json.dumps({"state": "running", "step": 1, "steps": 5, "message": None, "origin": "panel", "from": None, "to": None,
+            "versionBefore": "1.0.0 (2cf7a26 del 06/12/2026 20:27)", "versionAfter": "1.1.0", "startedAt": empezada, "updatedAt": ahora(), "finishedAt": None, **dato}), encoding="utf-8")
+    olvidar_topes()
+    await pag.goto(BASE + "/configuracion", wait_until="networkidle")
+    await pag.click(".pestanas >> text=Actualizaciones")
+    await pag.wait_for_url("**/configuracion/actualizaciones")
+    # Al abrir la pantalla mira sola en GitHub: sin tocar nada aparece la versión nueva con lo que trae.
+    await pag.wait_for_selector("text=Actualizar ahora")
+    texto = await pag.inner_text("main")
+    comprobar("ZOCO 1.0.0" in texto and "Hay versión nueva" in texto and "Versión nueva: ZOCO 1.1.0" in texto and "Trae 2 cambios" in texto, "Actualizaciones dice la versión instalada y la nueva", ancho)
+    titulos = await pag.locator(".tarjeta", has_text="Trae 2 cambios").locator(".fila .txt b").all_inner_texts()
+    comprobar(len(titulos) == 2 and titulos[0].startswith("Actualizar ZOCO desde el panel") and titulos[1].startswith("Los pedidos se pueden buscar"), "Lo nuevo sale entero, de lo más reciente a lo más antiguo", ancho)
+    await medir(pag, ancho, "actualizaciones-version-nueva")
+    await pag.click("text=Buscar actualizaciones")
+    await pag.wait_for_selector(".breve.ver >> text=Hay una versión nueva", timeout=8000)
+    await pag.click(".tarjeta >> text=Actualizar ahora")
+    await pag.wait_for_selector(".hoja")
+    await medir(pag, ancho, "hoja-actualizar", completa=False)
+    await pag.fill(".hoja #password", "no es mi contraseña"); await pag.click(".hoja button[type=submit]")
+    await pag.wait_for_selector(".hoja #password-error")
+    comprobar("La contraseña no es correcta" in await pag.inner_text(".hoja") and not solicitud.exists(), "Sin la contraseña buena no se pide la actualización", ancho)
+    await medir(pag, ancho, "hoja-actualizar-clave-mala", completa=False)
+    await pag.fill(".hoja #password", CLAVE); await pag.click(".hoja button[type=submit]")
+    await pag.wait_for_selector("text=Actualizando ZOCO")
+    comprobar(solicitud.exists() and solicitud.read_text() == "", "Al pedir la actualización queda el aviso para el servidor, vacío", ancho)
+    comprobar(await pag.locator(".marcas li").count() == 5 and await pag.locator(".marcas li.hoy").count() == 0, "Mientras el servidor no empieza, ningún paso está en marcha", ancho)
+    await medir(pag, ancho, "actualizando-avisando")
+    # El servidor recoge el aviso y va apuntando los pasos.
+    solicitud.unlink(); apuntar(step=2, message="Parando ZOCO y haciendo una copia de seguridad")
+    await pag.wait_for_selector(".marcas li.hoy >> text=Parar ZOCO", timeout=15000)
+    apuntar(step=4, message="Compilando la versión nueva (entre 5 y 15 minutos)")
+    await pag.wait_for_selector(".marcas li.hoy >> text=Compilar la versión nueva", timeout=15000)
+    comprobar(await pag.locator(".marcas li.ya").count() == 3 and "Paso 4 de 5" in await pag.inner_text("main"), "Los pasos hechos quedan marcados y se dice por cuál va", ancho)
+    await medir(pag, ancho, "actualizando-compilando")
+    # La versión nueva no compila: el servidor vuelve a la anterior y lo apunta. El panel lo cuenta y enseña el detalle.
+    (carpeta / "sistema" / "actualizacion.log").write_text("\n".join(f"apps/api build: compilando el módulo {i} de 80" for i in range(1, 81)) +
+        "\napps/api build: src/main.ts(41,1): error TS1005: ';' expected.\napps/api build: Failed\n ELIFECYCLE  Command failed with exit code 2.\n", encoding="utf-8")
+    apuntar(state="failed", step=4, finishedAt=ahora(), message="La versión nueva no compila. ZOCO sigue con la versión anterior, funcionando y con sus datos como estaban.")
+    await pag.wait_for_selector("text=No se pudo", timeout=15000)
+    await pag.click("text=Ver el detalle técnico")
+    texto = await pag.inner_text("main")
+    comprobar("La versión nueva no compila" in texto and "error TS1005" in texto and "módulo 30 de 80" not in texto and "Actualizar ahora" in texto, "Si falla, dice por qué, enseña las últimas líneas y deja volver a intentarlo", ancho)
+    await medir(pag, ancho, "actualizacion-fallida")
+    # Otra vez, y ahora sale bien: al terminar, la pantalla se recarga sola y lo dice.
+    await pag.click(".tarjeta >> text=Actualizar ahora")
+    await pag.wait_for_selector(".hoja")
+    await pag.fill(".hoja #password", CLAVE); await pag.click(".hoja button[type=submit]")
+    await pag.wait_for_selector("text=Actualizando ZOCO")
+    empezada = ahora()
+    solicitud.unlink(); apuntar(state="done", step=5, finishedAt=ahora(), message="Actualizado. Versión 1.1.0 (9f3c2ab del 07/12/2026 00:41).")
+    await pag.wait_for_selector(".pildora >> text=Hecha", timeout=15000)
+    comprobar("ZOCO se actualizó a la versión 1.1.0" in await pag.inner_text("main") and "06/12/2026" not in await pag.inner_text("main") and await pag.locator("text=Actualizando ZOCO").count() == 0, "Al terminar, la pantalla se pone al día sola y dice cómo fue", ancho)
+    await medir(pag, ancho, "actualizacion-hecha")
+    await pag.goto(BASE + "/configuracion/actividad", wait_until="networkidle")
+    comprobar("Pidió actualizar ZOCO a la última versión" in await pag.inner_text("main"), "En la actividad queda quién pidió actualizar", ancho)
+    apunte.unlink(missing_ok=True)
 
     # ───── La propia organización: cambiar el nombre, crear otra y pasar de una a otra ─────
     await pag.goto(BASE + "/configuracion/organizacion", wait_until="networkidle")

@@ -35,6 +35,11 @@ E = "/storefront/{storeId}"      # lo que usa la tienda pública
 
 # ───────────────────────── Sistema ─────────────────────────
 ruta("GET", "/salud", "Estado de la API, la base de datos y las colas", "publico", 0, "Sistema")
+# Actualizar el programa desde el panel. Solo quien administra la instalación (la persona propietaria de la primera organización),
+# con su sesión: nunca con una clave de la API. La API no actualiza nada: pide al servidor que lo haga y cuenta cómo va.
+ruta("GET", "/system/update", "Qué versión hay instalada, si hay una nueva en GitHub y cómo va la actualización", "sesion", 2, "Sistema")
+ruta("POST", "/system/update/check", "Mirar en GitHub si hay versión nueva. No cambia lo instalado", "sesion", 2, "Sistema")
+ruta("POST", "/system/update/apply", "Pedir al servidor que actualice ZOCO. Vuelve a pedir la contraseña", "sesion", 2, "Sistema")
 
 # ───────────────────────── Acceso ─────────────────────────
 G = "Acceso"
@@ -342,6 +347,7 @@ LIMITES = [
     ("Entrar, segundo paso y cambio de contraseña", "5 por dirección de internet y 5 por correo"),
     ("Resto del panel, con sesión", "300 por persona"),
     ("Claves de la API", "600 por clave"),
+    ("Buscar y pedir actualizaciones del programa", "12 cada diez minutos por persona"),
     ("Tienda pública: lectura", "600 por dirección de internet"),
     ("Tienda pública: carrito y pago", "60 por dirección de internet"),
     ("Apuntar sucesos de analítica", "120 por visitante"),

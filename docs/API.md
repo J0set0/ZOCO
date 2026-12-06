@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**320 direcciones**: 1 ya construida, 181 de la fase 1, 111 de la fase 2 y 27 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**323 direcciones**: 1 ya construida, 181 de la fase 1, 114 de la fase 2 y 27 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -23,6 +23,9 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | Método | Dirección | Qué hace | Quién puede | Fase | Notas |
 | --- | --- | --- | --- | --- | --- |
 | GET | `/salud` | Estado de la API, la base de datos y las colas | Cualquiera | Hecha |  |
+| GET | `/system/update` | Qué versión hay instalada, si hay una nueva en GitHub y cómo va la actualización | Quien haya entrado | 2 |  |
+| POST | `/system/update/check` | Mirar en GitHub si hay versión nueva. No cambia lo instalado | Quien haya entrado | 2 |  |
+| POST | `/system/update/apply` | Pedir al servidor que actualice ZOCO. Vuelve a pedir la contraseña | Quien haya entrado | 2 |  |
 
 ## Acceso
 
@@ -458,6 +461,7 @@ Por minuto. Son valores de partida, que se ajustarán con el uso real. Al supera
 | Entrar, segundo paso y cambio de contraseña | 5 por dirección de internet y 5 por correo |
 | Resto del panel, con sesión | 300 por persona |
 | Claves de la API | 600 por clave |
+| Buscar y pedir actualizaciones del programa | 12 cada diez minutos por persona |
 | Tienda pública: lectura | 600 por dirección de internet |
 | Tienda pública: carrito y pago | 60 por dirección de internet |
 | Apuntar sucesos de analítica | 120 por visitante |

@@ -7,7 +7,9 @@
 # Qué hace: baja una copia limpia del repositorio, la instala en una carpeta temporal y en una base de datos aparte (zoco_ensayo),
 # arranca los cuatro servicios leyendo sus archivos de systemd (misma carpeta, mismos ajustes y misma orden), pone Caddy delante
 # con https (con certificados propios, no de verdad) y recorre el resultado con un navegador. Después hace una copia, cambia datos,
-# restaura, cambia un ajuste, y actualiza a una versión nueva y a una que no compila.
+# restaura, cambia un ajuste, y actualiza: desde el servidor, desde el panel (entrando, mirando si hay versión nueva y pidiéndola con la
+# contraseña), a una versión que no compila y a una que compila pero no arranca y además cambia la base de datos.
+# El vigilante de systemd que recoge el aviso del panel se hace a mano: se lee su archivo y se lanza la orden que él lanzaría.
 #
 # Qué NO puede comprobar: systemd arrancando los servicios, los certificados de verdad y la instalación de los paquetes del sistema.
 #
@@ -19,7 +21,7 @@ ORIGEN="$PWD"
 CAPTURAS="${1:-/tmp/zoco-ensayo-servidor}"
 export ZOCO_PG_SOCKET="${ZOCO_PG_SOCKET:-/var/run/postgresql}" ZOCO_PG_PUERTO="${ZOCO_PG_PUERTO:-5432}" ZOCO_REDIS_URL="${ZOCO_REDIS_URL:-redis://127.0.0.1:6379/9}"
 D="$(mktemp -d /tmp/zoco-ensayo.XXXXXX)"
-export ZOCO_PRUEBA=1 ZOCO_BD=zoco_ensayo ZOCO_ETC="$D/etc" ZOCO_DATOS="$D/datos" ZOCO_COPIAS="$D/copias" ZOCO_UNIDADES="$D/unidades" ZOCO_CADDYFILE="$D/caddy/Caddyfile"
+export ZOCO_PRUEBA=1 ZOCO_BD=zoco_ensayo ZOCO_ETC="$D/etc" ZOCO_DATOS="$D/datos" ZOCO_SISTEMA="$D/sistema" ZOCO_COPIAS="$D/copias" ZOCO_UNIDADES="$D/unidades" ZOCO_CADDYFILE="$D/caddy/Caddyfile"
 S="$D/zoco/infrastructure/servidor"
 sql() { psql -h "$ZOCO_PG_SOCKET" -p "$ZOCO_PG_PUERTO" -U postgres -d "${2:-zoco_ensayo}" -tAc "$1"; }
 hechas=0; fallos=0
@@ -73,7 +75,7 @@ git clone -q "$D/origen.git" "$D/zoco"
 bash "$S/instalar.sh" panel.zoco.test tiendas.zoco.test jose@ejemplo.es > "$D/instalar.txt" 2>&1 || { tail -n 40 "$D/instalar.txt"; exit 1; }
 comprobar "$(grep -c 'ZOCO está instalado' "$D/instalar.txt")" 1 "El instalador termina y lo dice"
 comprobar "$(stat -c %a "$D/etc/zoco.env")" 600 "Los ajustes, con las claves, solo los puede leer su dueño"
-comprobar "$(systemd-analyze verify "$D"/unidades/*.service "$D"/unidades/*.timer 2>&1 | wc -l)" 0 "systemd da por buenos los ocho archivos de servicio"
+comprobar "$(systemd-analyze verify "$D"/unidades/*.service "$D"/unidades/*.timer "$D"/unidades/*.path 2>&1 | wc -l)" 0 "systemd da por buenos los diez archivos de servicio, temporizador y vigilantes"
 comprobar "$(caddy validate --adapter caddyfile --config "$D/caddy/Caddyfile" 2>&1 | grep -c 'Valid configuration')" 1 "Caddy da por buena su configuración"
 comprobar "$(grep -c 'otra.zoco.test {' "$D/caddy/Caddyfile") $(grep -c 'tls-allowed' "$D/caddy/Caddyfile") $(grep -c "^import $D/caddy/zoco.caddy$" "$D/caddy/Caddyfile") $(grep -c 'se les ha añadido ZOCO' "$D/instalar.txt")" "1 1 1 1" "La otra web del servidor se conserva, y se le añade ZOCO"
 comprobar "$(ls "$D/caddy" | grep -c '^Caddyfile.antes-de-zoco-')" 1 "Antes de tocar el Caddyfile se guarda una copia"
@@ -147,24 +149,105 @@ comprobar "$(grep -c '^ZOCO_IA_CLAVE=$' "$D/etc/zoco.env")" 1 "Con la clave vac�
 bash "$S/estado.sh" > "$D/estado.txt"
 comprobar "$(grep -c 'La API contesta\|SIN PONER\|Última copia: zoco-' "$D/estado.txt")" 3 "El estado dice si contesta, que falta el correo saliente y cuál es la última copia"
 
-echo "── Actualizar: sin nada nuevo, con una versión nueva y con una que no compila"
+echo "── Actualizar desde el servidor: sin nada nuevo lo dice y lo deja apuntado"
+# Desde aquí, quien arranca y para los cuatro servicios es la propia orden de actualizar, como en un servidor (Caddy sigue en marcha).
+cat > "$D/servicios.sh" <<SERVICIOS
+#!/usr/bin/env bash
+case "\$1" in
+  stop) for s in api trabajador panel tienda; do [ -f "$D/\$s.pid" ] && kill -- -"\$(cat "$D/\$s.pid")" 2>/dev/null; rm -f "$D/\$s.pid"; done; sleep 2 ;;
+  start) for s in api trabajador panel tienda; do setsid python3 "$D/lanzar.py" "$D/unidades/zoco-\$s.service" > "$D/\$s.log" 2>&1 & echo \$! > "$D/\$s.pid"; done ;;
+esac
+SERVICIOS
+export ZOCO_PRUEBA_SERVICIOS="$D/servicios.sh"
+apunte() { node -e 'const v = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); console.log(process.argv.slice(2).map((k) => v[k]).join(" "))' "$D/sistema/actualizacion.json" "$@"; }
 comprobar "$(bash "$S/actualizar.sh" 2>&1 | grep -c 'Ya tienes la última versión')" 1 "Sin nada nuevo, lo dice y no toca nada"
+comprobar "$(apunte state origin)" "unchanged terminal" "…y queda apuntado para el panel"
+comprobar "$(pedir "http://127.0.0.1:$PUERTO_API/api/v1/salud" | grep -c '"estado":"bien"')" 1 "…sin haber parado ZOCO"
+
+echo "── Actualizar desde el panel: entrar, ver la versión nueva, pedirla con la contraseña y que el servidor la ponga"
+comprobar "$(grep -c "^PathExists=$D/datos/solicitudes/actualizar$" "$D/unidades/zoco-actualizar.path") $(grep -c "actualizar.sh --desde-el-panel$" "$D/unidades/zoco-actualizar.service")" "1 1" "Queda un vigilante que lanza la actualización cuando el panel deja su aviso"
+comprobar "$(grep -c "^ZOCO_ACTUALIZAR_SOLICITUD=$D/datos/solicitudes/actualizar$" "$D/etc/zoco.env") $(grep -c "^ZOCO_ACTUALIZAR_ESTADO=$D/sistema/actualizacion.json$" "$D/etc/zoco.env")" "1 1" "El programa sabe dónde dejar el aviso y dónde leer cómo va"
+# Lo que haría systemd: si está el aviso que vigila «zoco-actualizar.path», lanza la orden de «zoco-actualizar.service».
+vigilante() {
+  [ -e "$(sed -n 's/^PathExists=//p' "$D/unidades/zoco-actualizar.path")" ] || return 1
+  $(sed -n 's/^ExecStart=//p' "$D/unidades/zoco-actualizar.service") > "$1" 2>&1
+}
+# El panel, como lo usa un navegador: por https, con sus cookies y con el sello en lo que cambia algo.
+GALLETAS="$D/galletas.txt"; : > "$GALLETAS"
+panel() {
+  local sello extra=()
+  sello="$(awk '$6 == "zoco_csrf" { print $7 }' "$GALLETAS" 2>/dev/null | tail -n 1 || true)"
+  if [ -n "${3:-}" ]; then extra=(-H 'content-type: application/json' -d "$3"); fi
+  pedir -b "$GALLETAS" -c "$GALLETAS" --resolve panel.zoco.test:443:127.0.0.1 -X "$1" -H "x-zoco-csrf: $(node -e 'process.stdout.write(decodeURIComponent(process.argv[1] || ""))' "$sello")" "${extra[@]}" "https://panel.zoco.test/api/v1$2"
+}
+campo() { node -e 'let t = ""; process.stdin.on("data", (d) => (t += d)).on("end", () => { let v; try { v = JSON.parse(t); } catch { v = {}; } for (const k of process.argv[1].split(".")) v = v?.[k]; console.log(v === undefined || v === null ? "" : v); })' "$1"; }
+CLAVE_DE_JOSE="una-clave-larga-de-ensayo-2026"
+# Después de una actualización el panel tarda unos segundos más que la API en volver a contestar.
+esperar_al_panel() { local i; for i in $(seq 1 60); do [ "$(panel GET /auth/session | campo user.email)" = jose@ejemplo.es ] && return 0; sleep 1; done; return 0; }
 git clone -q "$D/origen.git" "$D/otra"
-novedad() { (cd "$D/otra" && git -c user.name=Ensayo -c user.email=ensayo@ejemplo.es commit -qam "$1" && git push -q origin HEAD); }
+novedad() { (cd "$D/otra" && git add -A && git -c user.name=Ensayo -c user.email=ensayo@ejemplo.es commit -qm "$1" && git push -q origin HEAD 2>/dev/null); }
+version_de_antes="$(node -p 'require(process.argv[1]).version' "$D/zoco/package.json")"
 (cd "$D/otra" && node -e 'const fs = require("node:fs"), p = JSON.parse(fs.readFileSync("package.json", "utf8")); p.version = "9.9.9"; fs.writeFileSync("package.json", JSON.stringify(p, null, 2) + "\n")')
 novedad "Versión de ensayo"
-parar
-bash "$S/actualizar.sh" > "$D/actualizar.txt" 2>&1 || { tail -n 30 "$D/actualizar.txt"; exit 1; }
-comprobar "$(grep -c 'Actualizado. Versión 9.9.9' "$D/actualizar.txt")" 1 "Con una versión nueva, la baja, la compila y lo dice"
+panel POST /auth/login "{\"email\":\"jose@ejemplo.es\",\"password\":\"$CLAVE_DE_JOSE\"}" >/dev/null
+comprobar "$(panel GET /auth/session | campo installationAdmin)" true "Quien hizo la instalación es quien administra la instalación"
+comprobar "$(panel GET /system/update | campo available) $(panel GET /system/update | campo installed.version) $(panel GET /system/update | campo pending.count)" "true $version_de_antes 0" "El panel dice la versión instalada y, sin mirar en GitHub, no sabe de la nueva"
+visto="$(panel POST /system/update/check || true)"
+comprobar "$(echo "$visto" | campo pending.count) $(echo "$visto" | campo pending.version) $(echo "$visto" | campo pending.changes.0.title)" "1 9.9.9 Versión de ensayo" "Al buscar actualizaciones ve la versión nueva y lo que trae"
+comprobar "$(panel POST /system/update/apply '{"password":"no es la contraseña"}' | campo errors.0.message)" "La contraseña no es correcta" "Sin la contraseña no se puede pedir la actualización"
+if vigilante "$D/sin-aviso.txt"; then sin_aviso=1; else sin_aviso=0; fi
+comprobar "$sin_aviso" 0 "…y sin aviso, el servidor no hace nada"
+comprobar "$(panel POST /system/update/apply "{\"password\":\"$CLAVE_DE_JOSE\"}" | campo requestedAt | grep -c 'T')" 1 "Con la contraseña, el panel deja el aviso para el servidor"
+comprobar "$(wc -c < "$D/datos/solicitudes/actualizar" | tr -d ' ')" 0 "El aviso no lleva nada dentro: ni versión, ni dirección, ni órdenes"
+vigilante "$D/actualizar.txt" || { tail -n 30 "$D/actualizar.txt"; exit 1; }
+comprobar "$(grep -c 'Actualizado. Versión 9.9.9' "$D/actualizar.txt")" 1 "El servidor recoge el aviso, baja la versión nueva, la compila y arranca"
 comprobar "$(ls "$D/copias" | grep -c '\.dump$')" 3 "Antes de actualizar hizo una copia de seguridad"
+comprobar "$([ -e "$D/datos/solicitudes/actualizar" ] && echo sigue || echo quitado)" quitado "El aviso se quita al recogerlo: no se actualiza dos veces"
+esperar_al_panel
+despues="$(panel GET /system/update || true)"
+comprobar "$(echo "$despues" | campo installed.version) $(echo "$despues" | campo pending.count) $(echo "$despues" | campo run.state) $(echo "$despues" | campo run.origin)" "9.9.9 0 done panel" "Con la sesión de antes, el panel ya es el nuevo y cuenta que la actualización se hizo"
+comprobar "$(pedir "http://127.0.0.1:$PUERTO_API/api/v1/salud" | grep -c '"estado":"bien"')" 1 "ZOCO queda arrancado y funcionando con la versión nueva"
+comprobar "$(sql "SELECT count(*) FROM audit_logs WHERE action = 'sistema.actualizar'")" 1 "En la actividad queda quién pidió actualizar"
+# Dos a la vez no: mientras una tiene el cerrojo, la otra lo dice y no toca nada (ni lo apuntado).
+( flock 9; sleep 4 ) 9>"$D/sistema/actualizar.cerrojo" &
+sleep 1
+comprobar "$(bash "$S/actualizar.sh" 2>&1 | grep -c 'ya hay una actualización en marcha')" 1 "Si ya hay una actualización en marcha, otra no empieza"
+wait $!
+comprobar "$(apunte state origin)" "done panel" "…y no pisa lo que la primera tiene apuntado"
+
+echo "── Una versión que no compila: vuelve sola a la que había"
 buena="$(git -C "$D/zoco" rev-parse HEAD)"
+cp "$D/otra/apps/api/src/main.ts" "$D/main.ts.bueno"
 echo "esto no es un programa {" >> "$D/otra/apps/api/src/main.ts"
 novedad "Versión que no compila"
 if bash "$S/actualizar.sh" > "$D/actualizar-mala.txt" 2>&1; then mala=0; else mala=1; fi
-comprobar "$mala" 1 "Con una versión que no compila, la actualización dice que ha fallado"
+comprobar "$mala $(grep -c 'La versión nueva no compila' "$D/actualizar-mala.txt")" "1 1" "Con una versión que no compila, la actualización dice que ha fallado"
 comprobar "$(git -C "$D/zoco" rev-parse HEAD)" "$buena" "…y vuelve sola a la versión que había"
-arrancar
-comprobar "$(pedir "http://127.0.0.1:$PUERTO_API/api/v1/salud" | grep -c '"estado":"bien"')" 1 "…que sigue funcionando"
+comprobar "$(pedir "http://127.0.0.1:$PUERTO_API/api/v1/salud" | grep -c '"estado":"bien"')" 1 "…que queda arrancada y funcionando, sin que nadie la arranque a mano"
+esperar_al_panel
+fallida="$(panel GET /system/update || true)"
+comprobar "$(echo "$fallida" | campo run.state) $(echo "$fallida" | campo run.message | grep -c 'La versión nueva no compila. ZOCO sigue con la versión anterior') $(echo "$fallida" | campo run.detail | grep -q 'main.ts' && echo sale)" "failed 1 sale" "El panel cuenta que falló, por qué, y enseña las últimas líneas de la compilación"
+comprobar "$(echo "$fallida" | campo run.message | grep -c "$D")" 0 "…sin rutas del servidor en el mensaje"
+
+echo "── Una versión que compila pero no arranca, y que además cambia la base de datos: vuelve atrás también con los datos"
+cp "$D/main.ts.bueno" "$D/otra/apps/api/src/main.ts"
+echo 'process.exit(3);' >> "$D/otra/apps/api/src/main.ts"
+mkdir -p "$D/otra/packages/database/prisma/migrations/20990101000000_ensayo_de_vuelta_atras"
+echo 'CREATE TABLE "ensayo_de_vuelta_atras" ("id" integer); ALTER TABLE "products" ADD COLUMN "ensayo" text;' > "$D/otra/packages/database/prisma/migrations/20990101000000_ensayo_de_vuelta_atras/migration.sql"
+novedad "Versión que no arranca y cambia la base de datos"
+pedidos_de_antes="$(sql "SELECT count(*) FROM orders")"; copias_de_antes="$(ls "$D/copias" | grep -c '\.dump$')"
+if bash "$S/actualizar.sh" > "$D/actualizar-no-arranca.txt" 2>&1; then mala=0; else mala=1; fi
+comprobar "$mala $(grep -c 'La versión nueva no arranca' "$D/actualizar-no-arranca.txt")" "1 1" "Con una versión que no arranca, la actualización lo nota y dice que ha fallado"
+comprobar "$(git -C "$D/zoco" rev-parse HEAD)" "$buena" "…vuelve sola a la versión que había"
+comprobar "$(sql "SELECT count(*) FROM information_schema.tables WHERE table_name = 'ensayo_de_vuelta_atras'") $(sql "SELECT count(*) FROM information_schema.columns WHERE table_name = 'products' AND column_name = 'ensayo'") $(sql "SELECT count(*) FROM _prisma_migrations WHERE migration_name LIKE '%ensayo_de_vuelta_atras'")" "0 0 0" "…y deja la base de datos como estaba antes de actualizar, sin los cambios de la versión que falló"
+comprobar "$(sql "SELECT count(*) FROM orders") $(sql "SELECT title FROM products LIMIT 1")" "$pedidos_de_antes Timbre clásico" "…con los pedidos y los productos de antes"
+comprobar "$(( $(ls "$D/copias" | grep -c '\.dump$') - copias_de_antes ))" 2 "Quedan la copia de antes de actualizar y otra de justo antes de volver atrás"
+comprobar "$(sql "SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE proname = 'acceso_administra_la_instalacion'")" zoco_acceso "Las operaciones internas conservan su dueño después de volver atrás"
+comprobar "$(pedir "http://127.0.0.1:$PUERTO_API/api/v1/salud" | grep -c '"estado":"bien"')" 1 "…y ZOCO queda arrancado y funcionando con la versión anterior"
+esperar_al_panel
+no_arranca="$(panel GET /system/update || true)"
+comprobar "$(echo "$no_arranca" | campo run.message | grep -c 'La versión nueva no arranca. ZOCO sigue con la versión anterior') $(echo "$no_arranca" | campo run.detail | grep -c 'no ha contestado en un minuto')" "1 1" "El panel, con la sesión de antes, cuenta lo que ha pasado"
+comprobar "$(pedir -o /dev/null -w '%{http_code}' --resolve tiendas.zoco.test:443:127.0.0.1 "https://tiendas.zoco.test/$(sed -n 's/.*"tienda": "\(.*\)".*/\1/p' "$D/navegador.txt")")" 200 "La tienda se sigue viendo"
 
 echo
 echo "Comprobaciones del ensayo: $hechas · con fallos: $fallos (más las del navegador, arriba)"

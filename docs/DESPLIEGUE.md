@@ -86,15 +86,31 @@ sudo bash /opt/zoco/infrastructure/servidor/ajustar.sh ZOCO_IA_CLAVE 'sk-ant-…
 | Para qué | Orden |
 | --- | --- |
 | Ver cómo está todo (versión, servicios, última copia, disco) | `sudo bash /opt/zoco/infrastructure/servidor/estado.sh` |
-| Actualizar a la última versión | `sudo bash /opt/zoco/infrastructure/servidor/actualizar.sh` |
+| Actualizar a la última versión | Desde el panel: Configuración › Actualizaciones. O con `sudo bash /opt/zoco/infrastructure/servidor/actualizar.sh` |
 | Hacer una copia de seguridad ahora | `sudo bash /opt/zoco/infrastructure/servidor/copia.sh` |
 | Ver las copias que hay | `sudo bash /opt/zoco/infrastructure/servidor/restaurar.sh` |
 | Volver a una copia | `sudo bash /opt/zoco/infrastructure/servidor/restaurar.sh 20261202-033000` |
 | Cambiar un ajuste (correo saliente, remitente…) | `sudo bash /opt/zoco/infrastructure/servidor/ajustar.sh NOMBRE 'valor'` |
 | Volver a unir ZOCO a Caddy (si deja de verse desde fuera) | `sudo bash /opt/zoco/infrastructure/servidor/caddy.sh` |
 
-- **Actualizar** hace antes una copia de seguridad, para ZOCO unos minutos mientras compila y lo vuelve a arrancar. Si la versión nueva no compila, vuelve sola a la que había.
+- **Actualizar** para ZOCO, hace una copia de seguridad, baja lo nuevo, lo compila y lo vuelve a arrancar (entre 5 y 15 minutos parado). Si la versión nueva no compila o no arranca, vuelve sola a la que había; y si la nueva cambiaba la base de datos, la deja como estaba en la copia de antes de actualizar.
 - **Volver a una copia** pide confirmación, guarda antes una copia de cómo está en ese momento y deja la base de datos y los archivos como estaban. Lo hecho después de esa copia se pierde.
+
+### Actualizar desde el panel
+
+No hace falta entrar al servidor para actualizar. En el panel, **Configuración › Actualizaciones**:
+
+1. Al abrir la pantalla, ZOCO mira en tu repositorio de GitHub (el mismo del que se instaló) si hay versión nueva. También con el botón «Buscar actualizaciones».
+2. Si la hay, enseña el número de la versión y la lista de lo que trae.
+3. «Actualizar ahora» explica lo que va a pasar y te pide la contraseña otra vez. Al confirmarla, el servidor empieza.
+4. La pantalla enseña los cinco pasos. El panel y las tiendas están parados entre 5 y 15 minutos: mejor a una hora con pocas ventas. Puedes cerrar la pantalla; la actualización sigue.
+5. Al terminar, la pantalla se pone al día sola. Si algo falló, dice qué, ZOCO sigue con la versión anterior, y «Ver el detalle técnico» enseña las últimas líneas para enviárselas a quien te ayude.
+
+Solo ve este apartado **quien administra la instalación**: la persona propietaria de la primera organización, que es quien creó la cuenta al instalar. Si haces propietaria a otra persona en «Personas», pasa a ser ella.
+
+Por dentro: el programa no puede actualizarse a sí mismo (no es administrador del servidor). Deja un aviso vacío en `/var/lib/zoco/solicitudes/actualizar`; el vigilante `zoco-actualizar.path` lo ve y lanza `actualizar.sh`, que apunta cómo va en `/var/lib/zoco-sistema/actualizacion.json` (y lo que sale al compilar, en `actualizacion.log`, en la misma carpeta; si falla, las líneas del fallo quedan aparte en `actualizacion.motivo`). Si el vigilante no respondiera, la pantalla lo dice a los dos minutos y se actualiza con la orden de siempre; un aviso sin recoger se retira solo al cuarto de hora.
+
+En un servidor instalado antes de que existiera este botón, basta con lanzar una vez `actualizar.sh` a mano: deja puesto el vigilante.
 
 ### Copias de seguridad
 
@@ -112,6 +128,8 @@ Para pasar ZOCO a otro servidor: se instala allí con la misma orden, se copian 
 | Los ajustes y las claves (solo los lee el administrador y el propio ZOCO) | `/etc/zoco/zoco.env` |
 | Las fotos y los archivos de descarga | `/var/lib/zoco/archivos` |
 | Las copias de seguridad | `/var/backups/zoco` |
+| Cómo va la última actualización y lo que salió al compilar (lo escribe el administrador; ZOCO solo lo lee) | `/var/lib/zoco-sistema` |
+| El aviso con el que el panel pide una actualización | `/var/lib/zoco/solicitudes/actualizar` |
 | Los cuatro servicios | `zoco-api`, `zoco-trabajador`, `zoco-panel` y `zoco-tienda` |
 | Lo que ha ido diciendo un servicio | `sudo journalctl -u zoco-api -n 50` |
 
@@ -139,9 +157,9 @@ Hoy el repositorio de GitHub es público y por eso se baja sin más. Si lo pasas
 
 ### Qué se ha probado y qué no
 
-**Probado**, con `scripts/ensayo-servidor.sh` (ver PRUEBAS.md): sobre una copia limpia bajada del repositorio, el instalador crea los ajustes, la base de datos y los servicios; los cuatro servicios arrancan leyendo sus archivos de systemd; se instala en un servidor que ya tiene otra web en Caddy, que se conserva y se sigue viendo; con Caddy delante y https (con certificados hechos por el propio Caddy), un navegador crea la primera cuenta con el código de instalación, crea y publica una tienda, abre el constructor visual (el panel en un dominio y la tienda en otro) y compra; un dominio que no es de nadie no recibe certificado; la copia, la restauración, cambiar un ajuste y actualizar (a una versión nueva y a una que no compila) hacen lo que dicen.
+**Probado**, con `scripts/ensayo-servidor.sh` (ver PRUEBAS.md): sobre una copia limpia bajada del repositorio, el instalador crea los ajustes, la base de datos y los servicios; los cuatro servicios arrancan leyendo sus archivos de systemd; se instala en un servidor que ya tiene otra web en Caddy, que se conserva y se sigue viendo; con Caddy delante y https (con certificados hechos por el propio Caddy), un navegador crea la primera cuenta con el código de instalación, crea y publica una tienda, abre el constructor visual (el panel en un dominio y la tienda en otro) y compra; un dominio que no es de nadie no recibe certificado; la copia, la restauración, cambiar un ajuste y actualizar hacen lo que dicen: desde el servidor, desde el panel (entrando, viendo la versión nueva y pidiéndola con la contraseña), con una versión que no compila y con una que no arranca y cambia la base de datos (en las dos vuelve sola a la anterior, con sus datos).
 
-**Sin probar en real:** la instalación de los paquetes del sistema en un servidor recién creado (PostgreSQL, Redis, Caddy y Node.js desde sus repositorios), systemd arrancando los servicios y la copia de cada noche, y los certificados de verdad de Let's Encrypt. Es lo que se verá la primera vez que lo instales: si algo falla ahí, el instalador lo dice y se corrige.
+**Sin probar en real:** la instalación de los paquetes del sistema en un servidor recién creado (PostgreSQL, Redis, Caddy y Node.js desde sus repositorios), systemd arrancando los servicios, la copia de cada noche y la actualización cuando el panel deja su aviso, y los certificados de verdad de Let's Encrypt. Es lo que se verá la primera vez que lo instales: si algo falla ahí, el instalador lo dice y se corrige.
 
 ## Dominios propios de las tiendas
 

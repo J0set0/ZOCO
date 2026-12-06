@@ -746,6 +746,23 @@ try {
     for (const i of manifiesto.icons) assert.equal((await nadie.get(i.src)).status, 200, i.src);
   });
 
+  await prueba("actualizaciones: solo las ve quien administra la instalación; fuera de un servidor dice la versión y que ahí no se puede actualizar", async () => {
+    // Jose hizo la instalación: es el propietario de la primera organización.
+    assert.equal(JSON.parse((await jose.get("/api/v1/auth/session")).html).installationAdmin, true);
+    const menu = (await jose.get("/configuracion")).html;
+    assert.equal(veces(menu, 'href="/configuracion/actualizaciones"'), 1, "el apartado sale una vez en la configuración");
+    const html = pantalla((await jose.get("/configuracion/actualizaciones")).html);
+    const version = JSON.parse((await import("node:fs")).readFileSync(new URL("../../../package.json", import.meta.url), "utf8")).version;
+    for (const t of ["Versión instalada", "ZOCO " + version, "Aquí no se puede actualizar desde el panel", "instalador de servidor"]) assert.ok(html.includes(t), "falta «" + t + "»");
+    for (const t of ["Actualizar ahora", "Buscar actualizaciones", "Al día", "Hay versión nueva"]) assert.ok(!html.includes(t), "sobra «" + t + "»: aquí no se puede actualizar");
+    // Marta es de la organización, pero no administra la instalación: ni lo ve en el menú ni lo abre por su dirección.
+    assert.doesNotMatch((await marta.get("/configuracion")).html, /configuracion\/actualizaciones/);
+    const ajena = pantalla((await marta.get("/configuracion/actualizaciones")).html);
+    assert.match(ajena, /No tienes permiso para ver esto/);
+    assert.doesNotMatch(ajena, /Versión instalada/);
+    assert.equal((await marta.get("/api/v1/system/update")).status, 403);
+  });
+
   await prueba("traducciones: con un solo idioma se explica; con más, cada idioma con sus grupos, sus textos, lo que falta y el inglés de serie", async () => {
     const api = async (metodo, ruta, cuerpo) => { const r = await jose.pedir(metodo, "/api/v1" + ruta, cuerpo); assert.ok(r.status < 300, `${metodo} ${ruta}: ${r.html}`); return JSON.parse(r.html || "null"); };
     const T = `/stores/${d.tienda}`, P = `/tiendas/${d.tienda}/traducciones`;

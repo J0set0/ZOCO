@@ -134,6 +134,19 @@ Probado sobre PostgreSQL. Falta la parte de la API, que llega con las entregas d
 - El idioma en el que se ve la tienda lo pone la propia aplicación de la tienda a partir de la dirección: una cabecera con ese nombre que llegue de fuera se descarta. Solo vale un idioma que la tienda tenga.
 - Los avisos de error traducidos salen de una lista cerrada; lo que va en sus huecos (el nombre de un producto, una cifra) se pone tal cual, como texto.
 
+## Actualizar desde el panel (construido y probado en el ensayo de la instalación)
+
+- **El programa no se actualiza a sí mismo.** No es administrador del servidor. Lo único que hace es dejar un aviso: un archivo vacío, siempre con el mismo nombre, en una carpeta suya. No lleva versión, ni dirección, ni nada escrito por nadie: no hay forma de que algo que venga de la web acabe dentro de una orden.
+- **Quien actualiza es el servidor**, con la misma orden que se escribe a mano (`actualizar.sh`), y siempre desde el repositorio del que se instaló ZOCO. Desde el panel no se puede elegir otro origen ni subir un archivo.
+- **Solo quien administra la instalación**: la persona propietaria de la primera organización. Lo comprueba la base de datos con una función propia (migración 24), no el panel. Tiene que haber entrado con su cuenta (una clave de la API no sirve, tenga los permisos que tenga), con el doble paso hecho si lo tiene, y volver a escribir su contraseña. Los intentos de contraseña cuentan en el mismo tope que los de entrar.
+- **Queda apuntado** quién lo pidió, cuándo y de qué versión a cuál, en la actividad de la organización y en los sucesos de seguridad. Si no se puede apuntar, no se pide.
+- **Tope:** 12 búsquedas y 12 peticiones cada diez minutos por persona; si no se puede contar (Redis caído), no se deja.
+- **Lo que el programa lee del servidor lo lee con desconfianza:** el apunte de cómo va se valida campo a campo y, si no se entiende, es como si no hubiera. Está en una carpeta que el programa puede leer pero no escribir.
+- **El detalle técnico** de una actualización fallida (las últimas 40 líneas de la compilación) solo lo ve quien administra la instalación.
+- **Antes de tocar nada se hace una copia**, con ZOCO ya parado. Si la versión nueva falla, se vuelve a la anterior y, si hacía falta, a los datos de esa copia.
+
+**Límite conocido, anterior a este botón:** la copia de cada noche, el vigilante de Caddy y el de las actualizaciones lanzan como administrador órdenes que están en la carpeta del programa (`/opt/zoco/infrastructure/servidor`), y esa carpeta es del usuario `zoco`. Quien llegara a controlar el programa podría cambiarlas y, con ellas, hacerse administrador del servidor. Para cerrarlo hay que dejar esas órdenes en una carpeta que solo escriba el administrador y refrescarla en cada actualización. Está pendiente (ver DECISIONES.md, «Pendiente de decidir»).
+
 ## Lo que entra en cada fase
 
 | Fase | Medida |

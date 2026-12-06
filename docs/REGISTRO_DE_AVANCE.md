@@ -14,6 +14,44 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 8.1b · 7 de diciembre de 2026 · Actualizar ZOCO desde el panel
+
+Preguntaste si se podía subir un zip de actualización desde Configuración. Te propuse dos caminos y elegiste el botón: ZOCO mira en tu GitHub si hay versión nueva y se actualiza con un toque.
+
+**Qué funciona**
+
+- **En Configuración hay un apartado nuevo, «Actualizaciones».** Dice la versión instalada. Al abrirlo (y con «Buscar actualizaciones») mira en tu repositorio de GitHub si hay una nueva y, si la hay, enseña su número y la lista de lo que trae.
+- **«Actualizar ahora»** explica lo que va a pasar (el panel y las tiendas parados entre 5 y 15 minutos, copia de seguridad antes, vuelta atrás si falla) y te pide la contraseña otra vez.
+- **Mientras actualiza**, la pantalla enseña los cinco pasos y por cuál va. Como ZOCO está parado, que no conteste es lo normal: la pantalla sigue preguntando y, al terminar, se pone al día sola. Puedes cerrarla; la actualización sigue en el servidor.
+- **Al terminar** dice cómo fue. Si falló, dice por qué con palabras, ZOCO sigue con la versión anterior, y «Ver el detalle técnico» enseña las líneas del fallo con un botón para copiarlas.
+- **Solo lo ve quien administra la instalación:** quien creó la cuenta al instalar (la persona propietaria de la primera organización). Si pasas la propiedad a otra persona, pasa a ser ella.
+- **La actualización es ahora más segura, también desde el terminal.** Antes hacía la copia y después paraba; ahora para primero, y así la copia tiene hasta el último pedido. Antes solo volvía atrás si la versión nueva no compilaba; ahora también si compila pero no arranca. Y si la versión nueva cambiaba la base de datos, la deja como estaba en la copia. Pase lo que pase, ZOCO no se queda parado.
+- **La primera instalación sigue siendo con las tres órdenes del terminal.** A partir de ahí, ya no hace falta entrar al servidor para actualizar.
+
+**Cómo está hecho por dentro** (decisiones 263 a 268): el programa no se actualiza a sí mismo, porque no es administrador del servidor. Deja un aviso vacío en una carpeta suya; un vigilante del servidor lo ve y lanza la misma orden que se escribe a mano. Nada que venga de la web llega a esa orden: ni una versión, ni una dirección, ni un archivo. Lo que el servidor apunta, el programa lo puede leer pero no escribir.
+
+**Probado**
+
+- 8 pruebas nuevas (410 en total, todas superadas): 6 de la API con un «GitHub» de mentira en una carpeta, 1 de la base de datos y 1 del panel.
+- **Ensayo de la instalación ampliado** (80 comprobaciones de las órdenes y 15 con el navegador, sin fallos en la última pasada): sobre una copia limpia, entra en el panel, ve la versión nueva, la pide con la contraseña, el servidor recoge el aviso, compila y arranca, y el panel —con la misma sesión— cuenta que se hizo. Después, una versión que no compila y otra que compila, no arranca y además cambia la base de datos: en las dos vuelve sola a la anterior, con los pedidos y los productos de antes, y el panel lo cuenta.
+- **Recorrido del panel entero** con la pantalla nueva dentro: 1.465 vistas medidas y 1.757 comprobaciones en los cinco anchos, sin fallos. La pantalla nueva se mide en siete estados; aparte medí otros cuatro (falló, hecha, sin cambios y «aquí no se puede actualizar») en los mismos anchos, también sin fallos.
+
+**Lo que encontré al ensayarlo y corregí**
+
+- El detalle técnico de un fallo enseñaba las últimas líneas del registro, que eran las de volver atrás (que sale bien), no las del fallo. Ahora las líneas del fallo se apartan en el momento.
+- En el ensayo, los servicios arrancados por la actualización se quedaban con el cerrojo que impide dos actualizaciones a la vez, y la siguiente decía «ya hay una en marcha». En un servidor no pasa (los arranca systemd), pero se ha cerrado igual.
+- El mensaje de un fallo llevaba rutas del servidor; ahora el panel enseña el motivo y las rutas quedan para quien mira desde el terminal.
+
+**Lo que no se ha podido probar**
+
+- **systemd recogiendo el aviso de verdad.** En el ensayo se lee el archivo del vigilante y se lanza a mano la orden que él lanzaría. Es lo primero que hay que mirar cuando lo instales: si al pulsar «Actualizar ahora» la pantalla dice a los dos minutos que el servidor no ha empezado, se actualiza con la orden de siempre y me lo dices.
+- **GitHub de verdad** desde el servidor (en las pruebas el repositorio es una carpeta). Con el repositorio público no necesita nada; si lo pasas a privado, hará falta darle permiso al servidor.
+- Un móvil real.
+
+**Lo que no hace:** no avisa sola de que hay versión nueva (mira al abrir la pantalla), no deja elegir a qué versión ir ni volver a una anterior desde el panel (para eso está `restaurar.sh`), y no actualiza los programas del servidor (PostgreSQL, Node.js…).
+
+**Para ti:** una cosa queda apuntada en «Pendiente de decidir» (DECISIONES.md) y en SEGURIDAD.md: las órdenes que el servidor lanza como administrador (la copia de cada noche y, ahora, la actualización) están en la carpeta del programa. No es nuevo ni afecta al uso normal, pero conviene cerrarlo antes de abrir ZOCO a más gente.
+
 ## Entrega 2.11 · 6 de diciembre de 2026 · Traducciones: la tienda en varios idiomas
 
 Era lo último que quedaba de la fase 2. Decidiste que la IA propone y tú revisas, y así está hecho.

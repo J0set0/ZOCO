@@ -11,7 +11,8 @@ di "Panel:   $ZOCO_URL_PANEL"
 di "Tiendas: $ZOCO_URL_TIENDA"
 di
 if [ "$PRUEBA" != 1 ]; then
-  for s in "${SERVICIOS[@]}" caddy postgresql redis-server; do
+  # Los dos últimos son el reloj de la copia de cada noche y el vigilante que actualiza cuando el panel lo pide.
+  for s in "${SERVICIOS[@]}" caddy postgresql redis-server zoco-copia.timer zoco-actualizar.path; do
     if systemctl is-active --quiet "$s"; then di "  en marcha   $s"; else di "  PARADO      $s   (míralo con: sudo journalctl -u $s -n 50)"; fi
   done
   di

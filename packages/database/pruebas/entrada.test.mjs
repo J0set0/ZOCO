@@ -30,7 +30,33 @@ test("ninguna función de acceso la puede usar cualquiera: solo la aplicación",
          OR NOT p.prosecdef OR pg_get_userbyid(p.proowner) <> 'zoco_acceso')`);
   assert.deepEqual(r.rows, []);
   const cuantas = await raiz.query("SELECT count(*)::int AS n FROM pg_proc WHERE proname LIKE 'acceso\\_%'");
-  assert.equal(cuantas.rows[0].n, 18);
+  assert.equal(cuantas.rows[0].n, 19);
+});
+
+test("administra la instalación quien es propietario de la primera organización, y nadie más", async () => {
+  const administra = async (usuario) => (await sin("SELECT acceso_administra_la_instalacion($1) AS si", [usuario])).rows[0].si;
+  const rol = async (clave) => (await raiz.query("SELECT id FROM roles WHERE key = $1 AND organization_id IS NULL", [clave])).rows[0].id;
+  const persona = async (correo) => (await sin("SELECT acceso_registrar_usuario($1, 'Persona', 'huella') AS id", [correo])).rows[0].id;
+  // Las pruebas comparten base de datos: la primera organización es la de fecha más antigua, y se le pone una anterior a todas.
+  const primera = (await raiz.query("INSERT INTO organizations (name, slug, created_at) VALUES ('La primera', 'la-primera-de-todas', '1999-01-01') RETURNING id")).rows[0].id;
+  const segunda = (await raiz.query("INSERT INTO organizations (name, slug) VALUES ('La segunda', 'la-segunda-de-todas') RETURNING id")).rows[0].id;
+  const [duena, ayudante, otra, nadie] = await Promise.all(["duena@ejemplo.es", "ayudante@ejemplo.es", "otra-duena@ejemplo.es", "nadie@ejemplo.es"].map(persona));
+  await raiz.query("INSERT INTO memberships (organization_id, user_id, role_id) VALUES ($1,$2,$3), ($1,$4,$5), ($6,$7,$3)",
+    [primera, duena, await rol("propietario"), ayudante, await rol("administrador"), segunda, otra]);
+  assert.deepEqual(await Promise.all([duena, ayudante, otra, nadie].map(administra)), [true, false, false, false]);
+  // Un rol propio de la organización que se llame igual no vale: tiene que ser el de sistema.
+  const falso = (await raiz.query("INSERT INTO roles (organization_id, key, name) VALUES ($1, 'propietario', 'Propietario de pega') RETURNING id", [primera])).rows[0].id;
+  await raiz.query("UPDATE memberships SET role_id = $1 WHERE user_id = $2", [falso, ayudante]);
+  assert.equal(await administra(ayudante), false);
+  // Si la propiedad pasa a otra persona, pasa también la administración de la instalación.
+  await raiz.query("UPDATE memberships SET role_id = $1 WHERE user_id = $2", [await rol("propietario"), ayudante]);
+  await raiz.query("UPDATE memberships SET role_id = $1 WHERE user_id = $2", [await rol("administrador"), duena]);
+  assert.deepEqual(await Promise.all([duena, ayudante].map(administra)), [false, true]);
+  // Una organización borrada no cuenta: la primera pasa a ser la siguiente.
+  await raiz.query("UPDATE organizations SET deleted_at = now() WHERE id = $1", [primera]);
+  await raiz.query("UPDATE organizations SET created_at = '1999-06-01' WHERE id = $1", [segunda]);
+  assert.deepEqual(await Promise.all([ayudante, otra].map(administra)), [false, true]);
+  await raiz.query("DELETE FROM organizations WHERE id = ANY($1)", [[primera, segunda]]);
 });
 
 test("cambiar la contraseña cierra las demás sesiones y deja abierta la actual", async () => {

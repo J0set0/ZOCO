@@ -34,9 +34,7 @@ paso "2 de 4 · Parando ZOCO"
 servicios stop
 
 paso "3 de 4 · Restaurando la base de datos y los archivos"
-pg psql -q -d postgres -c "DROP DATABASE IF EXISTS \"${BD}\" WITH (FORCE)" >/dev/null
-pg psql -q -d postgres -c "CREATE DATABASE \"${BD}\" ENCODING 'UTF8' TEMPLATE template0" >/dev/null
-pg pg_restore --exit-on-error --dbname "$BD" < "$base.dump"
+restaurar_base_de_datos "$base.dump"
 # El secreto de la copia tiene que ser el de la instalación: con otro no se leen las claves de pago ni el doble paso guardados.
 if [ -f "$base.ajustes" ]; then
   de_la_copia="$(sed -n 's/^ZOCO_SECRETO=//p' "$base.ajustes")"

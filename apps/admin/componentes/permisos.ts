@@ -10,6 +10,7 @@ export const GRUPOS_DE_PERMISOS: { nombre: string; claves: string[] }[] = [
 
 const ACCIONES: Record<string, string> = {
   "organizacion.crear": "Creó la organización", "organizacion.cambiar": "Cambió los datos de la organización",
+  "sistema.actualizar": "Pidió actualizar ZOCO a la última versión",
   "persona.cambiar": "Cambió el rol de una persona", "persona.quitar": "Quitó a una persona de la organización",
   "invitacion.crear": "Invitó a una persona", "invitacion.anular": "Anuló una invitación", "invitacion.aceptar": "Aceptó su invitación",
   "rol.crear": "Creó un rol", "rol.cambiar": "Cambió un rol", "rol.borrar": "Borró un rol",
