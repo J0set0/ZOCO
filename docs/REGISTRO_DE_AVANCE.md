@@ -29,7 +29,7 @@ Con esto queda hecha la fase 4. Va en la misma versión (0.7.0) que las entregas
 **Lo que no se trae, y la guía lo dice antes de empezar**
 
 - Pedidos, cupones, opiniones, páginas y blog.
-- Las contraseñas de los clientes: cada uno pone una nueva la primera vez que entra.
+- Las contraseñas de los clientes: en ZOCO entran con un código que les llega al correo y, si quieren, se ponen después una contraseña nueva.
 - De WooCommerce, los productos agrupados. De PrestaShop, las combinaciones (su exportación no las lleva) y la foto llega en pequeño.
 
 **Probado**
