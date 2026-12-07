@@ -122,7 +122,8 @@ export function Actualizaciones({ inicial }: { inicial: Datos | null }) {
   const enMarcha = esperaDesde !== null || vuelta?.state === "running" || datos.requestedAt !== null;
   if (enMarcha) {
     const paso = vuelta?.state === "running" ? vuelta.step : 0;
-    const sinRecoger = datos.requestedAt !== null && Date.now() - Date.parse(datos.requestedAt) > 120_000;
+    // Si ZOCO no contesta es que el servidor ya ha empezado: el aviso de «no ha empezado» solo vale mientras sí contesta.
+    const sinRecoger = !parado && datos.requestedAt !== null && Date.now() - Date.parse(datos.requestedAt) > 120_000;
     return (
       <Tarjeta titulo="Actualizando ZOCO">
         <p className="apagado" style={{ marginBottom: "var(--e5)" }}>
@@ -131,10 +132,14 @@ export function Actualizaciones({ inicial }: { inicial: Datos | null }) {
         <ol className="marcas" aria-label="Pasos de la actualización">
           {PASOS.map((nombre, i) => {
             const n = i + 1;
+            // Con ZOCO parado no se puede preguntar por cuál va. Lo que se sabe: ya ha mirado (por eso ha parado) y está entre
+            // parar y compilar; hasta que no arranca, la pantalla no vuelve a tener respuesta.
+            const hecho = parado ? n === 1 : n < paso;
+            const ahora = parado ? n >= 2 && n <= 4 : n === paso;
             return (
-              <li key={nombre} className={n < paso ? "ya" : n === paso ? "hoy" : undefined} aria-current={n === paso ? "step" : undefined}>
+              <li key={nombre} className={hecho ? "ya" : ahora ? "hoy" : undefined} aria-current={ahora ? "step" : undefined}>
                 <i><Icono n="ok" /></i>
-                <span>{nombre}{n === 4 ? " (lo más largo)" : ""}<span className="oculto">{n < paso ? " · hecho" : n === paso ? " · en marcha" : " · pendiente"}</span></span>
+                <span>{nombre}{n === 4 ? " (lo más largo)" : ""}<span className="oculto">{hecho ? " · hecho" : ahora ? " · en marcha" : " · pendiente"}</span></span>
               </li>
             );
           })}
@@ -143,7 +148,7 @@ export function Actualizaciones({ inicial }: { inicial: Datos | null }) {
           {sinRecoger
             ? <Alerta tono="aviso">El servidor todavía no ha empezado. Si sigue así un par de minutos más, actualiza desde el servidor con la orden «actualizar.sh» y dile a quien te ayuda que el vigilante de actualizaciones no ha respondido.</Alerta>
             : parado
-              ? <Alerta tono="info">ZOCO está parado mientras se actualiza. Es lo normal: esta pantalla sigue preguntando y se pondrá al día sola.</Alerta>
+              ? <Alerta tono="info">ZOCO está parado mientras se actualiza: va por alguno de los pasos marcados. Es lo normal; esta pantalla sigue preguntando y se pondrá al día sola.</Alerta>
               : <Alerta tono="info">{paso ? `Paso ${paso} de ${PASOS.length}.` : "Avisando al servidor…"} Antes de tocar nada se hace una copia de seguridad, y si la versión nueva falla, ZOCO vuelve solo a la que tenía.</Alerta>}
         </div>
       </Tarjeta>

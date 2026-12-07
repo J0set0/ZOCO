@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.5.2 · 7 dic 2026
+
+- Actualizaciones: mientras ZOCO está parado, la pantalla marca el primer paso como hecho y los tres siguientes en marcha (antes no marcaba ninguno).
+- Actualizaciones: el aviso de «el servidor todavía no ha empezado» ya no puede salir cuando el servidor sí ha empezado y la actualización pasa de dos minutos.
+
 ## 0.5.1 · 7 dic 2026
 
 - Primera versión puesta con el botón «Actualizar» del panel en el servidor de verdad. No cambia nada de lo que se ve: solo el número, para probar el botón.

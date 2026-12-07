@@ -1,6 +1,6 @@
 {
   "name": "@zoco/database",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

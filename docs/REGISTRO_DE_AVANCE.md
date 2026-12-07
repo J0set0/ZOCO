@@ -42,7 +42,13 @@ Preguntaste si se podía subir un zip de actualización desde Configuración. Te
 - En el ensayo, los servicios arrancados por la actualización se quedaban con el cerrojo que impide dos actualizaciones a la vez, y la siguiente decía «ya hay una en marcha». En un servidor no pasa (los arranca systemd), pero se ha cerrado igual.
 - El mensaje de un fallo llevaba rutas del servidor; ahora el panel enseña el motivo y las rutas quedan para quien mira desde el terminal.
 
-**Lo que no se ha podido probar**
+**Comprobado en tu servidor el 7 de diciembre de 2026** (con tus capturas)
+
+- El servidor tenía una versión anterior al botón. La orden `actualizar.sh` de entonces lo llevó a la 0.5.0, y una segunda pasada dejó puesto el vigilante y reinició ZOCO. Ese caso no estaba previsto: lo arreglé esa misma mañana (la segunda pasada ahora reinicia sola).
+- Después, desde el móvil: «Buscar actualizaciones» encontró la 0.5.1 en GitHub, «Actualizar ahora» con la contraseña, el servidor recogió el aviso, y en algo más de un minuto la pantalla se recargó sola con «ZOCO 0.5.1», «Al día» y «Hecha».
+- Al verlo salieron dos fallos de presentación, corregidos en la 0.5.2: con ZOCO parado ningún paso salía marcado (ahora marca el primero como hecho y los tres siguientes en marcha), y si la actualización pasaba de dos minutos habría salido por error el aviso de «el servidor todavía no ha empezado».
+
+**Lo que no se ha podido probar** (escrito antes de la comprobación de arriba; los dos primeros puntos ya están comprobados)
 
 - **systemd recogiendo el aviso de verdad.** En el ensayo se lee el archivo del vigilante y se lanza a mano la orden que él lanzaría. Es lo primero que hay que mirar cuando lo instales: si al pulsar «Actualizar ahora» la pantalla dice a los dos minutos que el servidor no ha empezado, se actualiza con la orden de siempre y me lo dices.
 - **GitHub de verdad** desde el servidor (en las pruebas el repositorio es una carpeta). Con el repositorio público no necesita nada; si lo pasas a privado, hará falta darle permiso al servidor.

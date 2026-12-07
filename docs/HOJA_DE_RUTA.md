@@ -75,5 +75,5 @@
 | Entrega | Contenido | Estado |
 | --- | --- | --- |
 | 8.1 | Instalación en un servidor con una orden: https, arranque automático, copia de cada noche, restaurar, actualizar y cabeceras de seguridad del panel | Hecha y ensayada (falta instalarla en un servidor de verdad) |
-| 8.1b | Actualizar desde el panel: Configuración › Actualizaciones mira en GitHub si hay versión nueva y la pone con un botón; copia antes y vuelta atrás sola si falla | Hecha y ensayada (falta verla en un servidor de verdad, con systemd recogiendo el aviso) |
+| 8.1b | Actualizar desde el panel: Configuración › Actualizaciones mira en GitHub si hay versión nueva y la pone con un botón; copia antes y vuelta atrás sola si falla | Hecha, ensayada y comprobada en el servidor el 7 dic 2026 (de la 0.5.0 a la 0.5.1 desde el móvil) |
 | 8.2 | Auditoría de seguridad (incluido que las órdenes del servidor que corren como administrador no estén en la carpeta del programa), rendimiento con mucha carga, vigilancia y avisos si algo se cae, copias fuera del servidor | Pendiente |
