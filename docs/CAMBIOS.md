@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.5.1 · 7 dic 2026
+
+- Primera versión puesta con el botón «Actualizar» del panel en el servidor de verdad. No cambia nada de lo que se ve: solo el número, para probar el botón.
+- En un servidor instalado antes de que existiera el botón, la segunda pasada de `actualizar.sh` lo deja activo y reinicia ZOCO para que se entere.
+
 ## 0.5.0 · en curso (fase 2)
 
 - Pago en línea: tarjeta con Stripe o con Redsys (el TPV de tu banco) y pago desde el banco con GoCardless. En la tienda › Pagos se añaden, se conectan con las claves de tu cuenta (se guardan cifradas y no vuelven a la pantalla), se comprueban y se activan. Para Stripe y GoCardless se da la dirección de avisos con botón de copiar; Redsys no la necesita.
