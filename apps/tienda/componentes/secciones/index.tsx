@@ -8,6 +8,7 @@ import { Banner, Categorias, Heroe, Intro, Preguntas, Promesa, Rejilla, TextoYFo
 import { NoEncontrada, TextoLegal } from "./Legal";
 import { Propia } from "./Pagina";
 import { Ficha, Relacionados } from "./Producto";
+import { Visita } from "../cliente/Visita";
 
 export interface Datos { slug?: string; filtros?: Filtros; clave?: string; nuevo?: boolean; pago?: AvisoDePago }
 
@@ -42,7 +43,16 @@ export function secciones(id: string, c: Contexto): Seccion[] {
   return pagina(c.p, id).sections;
 }
 
+/** Qué clase de página es cada una, para la analítica. La del producto la apunta su ficha, que es la que sabe qué producto es. */
+const CLASE_DE_VISITA: Record<string, string> = { inicio: "inicio", coleccion: "categoria", categoria: "categoria", pagina: "pagina", "aviso-legal": "pagina", privacidad: "pagina", cesta: "carrito", pago: "pago" };
+
 /** Pinta las secciones de una página, en su orden. */
 export function Pagina({ id, c, d = {} }: { id: string; c: Contexto; d?: Datos }) {
-  return <>{secciones(id, c).map((s) => { const pinta = CATALOGO[s.type]; return pinta ? <div key={s.id} data-seccion={s.type} data-id={s.id}>{pinta(s, c, d)}</div> : null; })}</>;
+  return (
+    <>
+      {secciones(id, c).map((s) => { const pinta = CATALOGO[s.type]; return pinta ? <div key={s.id} data-seccion={s.type} data-id={s.id}>{pinta(s, c, d)}</div> : null; })}
+      {/* Una página vista, para la analítica. En vista previa no se cuenta. */}
+      {c.t.preview || id === "producto" ? null : <Visita base={c.base} clase={CLASE_DE_VISITA[id] ?? "otra"} />}
+    </>
+  );
 }

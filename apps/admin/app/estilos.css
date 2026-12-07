@@ -645,3 +645,15 @@ fieldset.sin-marco{border:0;padding:0;margin:0;min-width:0}
 .detalle-tecnico{margin-top:var(--e3)}
 .detalle-tecnico summary{cursor:pointer;font-weight:600;font-size:14.5px;min-height:var(--toque);display:flex;align-items:center;color:var(--acento)}
 .detalle-tecnico pre{margin:var(--e2) 0 var(--e3);padding:var(--e3);border-radius:var(--radio-ctrl);background:#F4F2FB;border:1px solid var(--linea);font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Análisis: dos tarjetas a la par en pantallas anchas, los avisos, los aparatos y el cambio bajo una cifra. */
+.a-la-par{grid-template-columns:minmax(0,1fr)}
+@media(min-width:1100px){.a-la-par{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ic-aviso{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto;align-self:flex-start}
+.ic-aviso svg{width:20px;height:20px}
+.ic-aviso.error{background:var(--error-suave);color:var(--error)} .ic-aviso.aviso{background:var(--aviso-suave);color:var(--aviso)} .ic-aviso.info{background:var(--info-suave);color:var(--info)}
+.nota-al-pie{font-size:13.5px;margin:var(--e3) 0 var(--e4)}
+.fila .der .cambio{display:block;font-size:12.5px}
+.aparatos{list-style:none;margin:var(--e5) 0 0;padding:var(--e4) 0 0;border-top:1px solid var(--linea);display:flex;flex-wrap:wrap;gap:var(--e3) var(--e5)}
+.aparatos li{display:flex;align-items:center;gap:var(--e2);font-size:14px;white-space:nowrap}
+.aparatos svg{width:18px;height:18px;color:var(--apagado)}

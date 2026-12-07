@@ -18,7 +18,7 @@ export const SECCIONES: Seccion[] = [
   { ruta: "clientes", nombre: "Clientes", icono: "cliente", titulo: "Clientes", vacio: "Aún no hay clientes", detalle: "Cada tienda guardará sus clientes por separado.", fase: 1, hecha: true },
   { ruta: "marketing", nombre: "Marketing IA", icono: "marketing", titulo: "Marketing IA", vacio: "Aún no hay campañas", detalle: "Aquí la IA preparará campañas para que tú las apruebes.", fase: 7 },
   { ruta: "automatizaciones", nombre: "Automatizaciones", icono: "auto", titulo: "Automatizaciones IA", vacio: "Aún no hay automatizaciones", detalle: "Aquí activarás lo que la plataforma hace sola en cada tienda.", fase: 6 },
-  { ruta: "analisis", nombre: "Análisis", icono: "analisis", titulo: "Analítica IA", vacio: "Aún no hay datos que analizar", detalle: "Aquí verás las ventas y las previsiones cuando haya pedidos.", fase: 3 },
+  { ruta: "analisis", nombre: "Análisis", icono: "analisis", titulo: "Análisis", vacio: "Aún no hay datos que analizar", detalle: "Aquí verás las visitas, la conversión, las ventas y el margen.", fase: 3, hecha: true },
   { ruta: "plantillas", nombre: "Plantillas", icono: "plantilla", titulo: "Plantillas", vacio: "Tu biblioteca está vacía", detalle: "Aquí guardarás, importarás y asignarás plantillas a tus tiendas.", fase: 4 },
   { ruta: "apps", nombre: "Apps", icono: "apps", titulo: "Apps e integraciones", vacio: "Aún no hay apps conectadas", detalle: "Aquí conectarás pagos, envíos, anuncios y correo.", fase: 7 },
 ];

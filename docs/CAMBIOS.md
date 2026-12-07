@@ -1,5 +1,15 @@
 # Cambios
 
+## 0.6.0 · 7 dic 2026
+
+- **Análisis**: pantalla nueva en el panel con visitantes, pedidos cobrados, conversión, ventas, compra media, margen, unidades y páginas vistas de un periodo (7, 30 o 90 días, o lo que va de mes), cada cifra comparada con los mismos días de antes.
+- Gráficos de visitantes y de ventas por día, el camino de entrar a comprar (vieron un producto, añadieron, empezaron a pagar, compraron), de qué webs viene la gente y con qué aparato, el reparto tienda por tienda y los productos más vistos y más vendidos con su margen.
+- Avisos de lo que merece atención: visitas que caen, conversión que baja, una tienda donde no entra nadie, un producto muy visto que no se vende, algo vendido por debajo de su coste y ventas que suben.
+- La tienda cuenta las visitas sin cookies y sin guardar datos de quien entra. No cuenta robots, vistas previas, tiendas sin publicar ni a quien pide que no se le siga. La página de privacidad de cada tienda lo explica.
+- Las visitas se empiezan a contar al instalar esta versión: de antes no hay. Las ventas y el margen sí salen de todos los pedidos.
+- Trae un cambio en la base de datos (dos tablas nuevas). Al actualizar se hace solo, con su copia de seguridad antes.
+- Inicio: las marcas del eje del gráfico de ventas salen siempre en números limpios (con ventas pequeñas podían salir «5 €, 4 €, 3 €, 1 €»).
+
 ## 0.5.3 · 7 dic 2026
 
 - Seguridad del servidor: el programa en marcha ya no puede cambiar su propia carpeta. Hay dos usuarios sin privilegios: `zoco` lo ejecuta y `zoco-obra` es el dueño de la carpeta y lo compila.

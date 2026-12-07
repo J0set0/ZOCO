@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**323 direcciones**: 1 ya construida, 181 de la fase 1, 114 de la fase 2 y 27 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**325 direcciones**: 1 ya construida, 181 de la fase 1, 114 de la fase 2 y 29 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -26,6 +26,21 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | GET | `/system/update` | Qué versión hay instalada, si hay una nueva en GitHub y cómo va la actualización | Quien haya entrado | 2 |  |
 | POST | `/system/update/check` | Mirar en GitHub si hay versión nueva. No cambia lo instalado | Quien haya entrado | 2 |  |
 | POST | `/system/update/apply` | Pedir al servidor que actualice ZOCO. Vuelve a pedir la contraseña | Quien haya entrado | 2 |  |
+
+## Analítica
+
+| Método | Dirección | Qué hace | Quién puede | Fase | Notas |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/analytics` | Visitas, conversión, ventas, margen, comparación con el periodo anterior y entre tiendas, productos, y lo que merece atención | `analitica.ver` | 3 |  |
+| POST | `/storefront/{storeId}/visits` | Apunta una página vista en la tienda. No guarda la dirección de quien visita ni usa cookies | Cualquiera | 3 |  |
+| GET | `/overview` | La pantalla de inicio: lo cobrado hoy y este mes, lo que hay por hacer (por preparar, por cobrar, pocas unidades) y los últimos pedidos, en las tiendas a las que llega quien llama | `pedidos.ver` | 3 |  |
+| GET | `/analytics/overview` | Cifras de todas las tiendas: vendido, cobrado, margen, pedidos y conversión | `analitica.ver` | 3 |  |
+| GET | `/analytics/stores` | Comparativa entre tiendas | `analitica.ver` | 3 |  |
+| GET | `/analytics/timeseries` | Evolución día a día de una cifra, por tienda | `analitica.ver` | 3 |  |
+| GET | `/stores/{storeId}/analytics/summary` | Cifras de una tienda en un periodo, comparadas con el anterior | `analitica.ver` | 3 |  |
+| GET | `/stores/{storeId}/analytics/products` | Productos más vendidos y más rentables | `analitica.ver` | 3 | Por páginas |
+| GET | `/stores/{storeId}/analytics/funnel` | Embudo: visitas, carritos, pagos empezados y compras | `analitica.ver` | 3 |  |
+| GET | `/stores/{storeId}/analytics/breakdown` | Reparto por canal, país o dispositivo | `analitica.ver` | 3 |  |
 
 ## Acceso
 
@@ -390,19 +405,6 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | POST | `/storefront/{storeId}/customers/me/downloads/{downloadId}/link` | Un enlace para descargar ahora uno de mis productos digitales | El cliente, en su cuenta | 2 |  |
 | POST | `/storefront/{storeId}/consents` | Guardar los permisos de un visitante (publicidad, analítica) | Cualquiera | 2 |  |
 | POST | `/storefront/{storeId}/events` | Apuntar lo que pasa en la tienda para la analítica (sin datos personales) | Cualquiera | 3 |  |
-
-## Analítica
-
-| Método | Dirección | Qué hace | Quién puede | Fase | Notas |
-| --- | --- | --- | --- | --- | --- |
-| GET | `/overview` | La pantalla de inicio: lo cobrado hoy y este mes, lo que hay por hacer (por preparar, por cobrar, pocas unidades) y los últimos pedidos, en las tiendas a las que llega quien llama | `pedidos.ver` | 3 |  |
-| GET | `/analytics/overview` | Cifras de todas las tiendas: vendido, cobrado, margen, pedidos y conversión | `analitica.ver` | 3 |  |
-| GET | `/analytics/stores` | Comparativa entre tiendas | `analitica.ver` | 3 |  |
-| GET | `/analytics/timeseries` | Evolución día a día de una cifra, por tienda | `analitica.ver` | 3 |  |
-| GET | `/stores/{storeId}/analytics/summary` | Cifras de una tienda en un periodo, comparadas con el anterior | `analitica.ver` | 3 |  |
-| GET | `/stores/{storeId}/analytics/products` | Productos más vendidos y más rentables | `analitica.ver` | 3 | Por páginas |
-| GET | `/stores/{storeId}/analytics/funnel` | Embudo: visitas, carritos, pagos empezados y compras | `analitica.ver` | 3 |  |
-| GET | `/stores/{storeId}/analytics/breakdown` | Reparto por canal, país o dispositivo | `analitica.ver` | 3 |  |
 
 ## Informes
 

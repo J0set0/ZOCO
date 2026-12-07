@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { leerEstado, type Estado } from "../estado";
 import { aEuros } from "../../componentes/formato";
-import { Grafico } from "../../componentes/Grafico";
+import { Grafico, tope } from "../../componentes/Grafico";
 import { Icono } from "../../componentes/Icono";
 import { COBROS_DE_PEDIDO, ESTADOS_DE_PEDIDO, type CobroDePedido, type EstadoDePedido } from "../../componentes/pedidos";
 import { Cabecera, Cifra, Fila, Pildora, Tarjeta, Vacio } from "../../componentes/piezas";
@@ -29,12 +29,6 @@ const diaLargo = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numer
 const diaCorto = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", timeZone: "UTC" });
 const deDia = (dia: string) => new Date(dia + "T12:00:00Z");
 
-/** El techo del gráfico: el primer número «redondo» (1, 2, 4, 5 u 8 seguido de ceros) que deja dentro la cifra más alta y se divide bien en cuatro. */
-function tope(maximo: number): number {
-  if (maximo <= 0) return 4;
-  const base = 10 ** Math.floor(Math.log10(maximo));
-  return [1, 2, 4, 5, 8, 10].map((f) => f * base).find((t) => t >= maximo && t >= 4) ?? 4;
-}
 
 /** Cuánto se lleva vendido respecto al mes pasado a estas alturas, dicho con palabras además de con la flecha. */
 function comparado(mes: number, antes: number): { sube?: string; baja?: string; nota?: string } {

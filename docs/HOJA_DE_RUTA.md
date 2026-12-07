@@ -68,7 +68,7 @@
 | Entrega | Contenido | Estado |
 | --- | --- | --- |
 | 3.1 | Inicio con cifras de verdad: ventas de hoy y del mes, lo que hay por hacer, los últimos pedidos, las ventas de 30 días y las de cada tienda | Hecha |
-| 3.2 | Analítica: visitas, conversión, margen, comparativas entre tiendas y periodos, y alertas | Pendiente |
+| 3.2 | Analítica: visitas, conversión, margen, comparativas entre tiendas y periodos, y alertas | Hecha y probada (pantalla «Análisis»; los avisos son reglas fijas: que la IA los explique es de la fase 5) |
 
 ## Fase 8, por entregas
 

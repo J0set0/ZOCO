@@ -15,6 +15,7 @@ import { type ParteVendida } from "../catalogo/packs.js";
 import { DescuentosServicio } from "../descuentos/descuentos.servicio.js";
 import { cifraEn, dineroEn } from "../traducciones/textos.js";
 import { TarjetasServicio } from "../tarjetas/tarjetas.servicio.js";
+import { VisitasServicio } from "../analitica/visitas.servicio.js";
 
 /** Un carrito sin tocar durante este tiempo deja de valer. */
 const DIAS_DE_CARRITO = 30;
@@ -45,7 +46,7 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
   private reloj: NodeJS.Timeout | null = null;
   constructor(private readonly escaparate: EscaparateServicio, private readonly pedidos: PedidosServicio, private readonly idempotencia: Idempotencia,
     private readonly correo: Correo, @Inject(CONFIGURACION) private readonly cfg: Configuracion, private readonly descuentos: DescuentosServicio, private readonly bd: Bd,
-    private readonly tarjetas: TarjetasServicio) {}
+    private readonly tarjetas: TarjetasServicio, private readonly visitas: VisitasServicio) {}
 
   // Cada minuto se avisa por correo de los pagos que han llegado (con tarjeta, desde el banco o confirmados a mano en el panel)
   // y de los paquetes que han salido.
@@ -193,6 +194,8 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
         if ((await tx.cartItem.count({ where: { cartId: c.id } })) >= MAX_LINEAS) throw noValido([{ field: "variantId", message: `El carrito admite como mucho ${MAX_LINEAS} productos distintos` }]);
         await tx.cartItem.create({ data: { organizationId: t.organizationId, storeId: t.id, cartId: c.id, variantId: v.id, quantity: cantidad, unitPrice: euros(v.precio) } });
       }
+      // Para la analítica: quien ya estaba contado hoy ha añadido este producto al carrito.
+      await this.visitas.marcar(tx, t, "carrito", v.productoId);
       return this.ver(tx, t, await this.tocar(tx, c.id));
     });
   }
@@ -355,6 +358,8 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
       }
       // El idioma en el que se ha comprado: en él irán los correos de este pedido (también los que salen solos, días después).
       await tx.order.update({ where: { id: p.id }, data: { language: t.tr.lengua } });
+      // Para la analítica: quien ya estaba contado hoy ha hecho un pedido.
+      await this.visitas.marcar(tx, t, "compra");
       if (datos.expectedTotal !== undefined && datos.expectedTotal !== p.total)
         throw new Problema(409, "compra.total_cambiado", "El total ha cambiado", `Ahora son ${p.total.replace(".", ",")} ${t.defaultCurrency}. Revisa el pedido y vuelve a confirmarlo.`, [{ field: "expectedTotal", message: p.total }]);
 
@@ -495,12 +500,12 @@ export class CarritoServicio implements OnApplicationBootstrap, OnApplicationShu
   /** Una variante que se puede comprar ahora: de un producto a la venta, con precio. Con su precio con impuestos y lo que queda. */
   private async vendible(tx: Tx, t: Tienda, varianteId: string, campo = "variantId") {
     const v = await tx.productVariant.findFirst({ where: { id: varianteId, storeId: t.id, deletedAt: null, product: { status: "active", deletedAt: null } },
-      select: { id: true, title: true, trackInventory: true, product: { select: { title: true, delivery: true, taxClassId: true } } } });
+      select: { id: true, productId: true, title: true, trackInventory: true, product: { select: { title: true, delivery: true, taxClassId: true } } } });
     const [precios, tipos] = v ? await Promise.all([this.escaparate.precios(tx, t, [v.id]), this.escaparate.tipos(tx, t)]) : [new Map(), new Map()];
     if (!v || !precios.has(v.id)) throw noValido([{ field: campo, message: "Ese producto ya no está a la venta" }]);
     const libre = (await this.escaparate.existencias(tx, [v.id])).get(v.id) ?? 0;
     const sinLimite = v.product.delivery === "download" || !v.trackInventory;
-    return { id: v.id, nombre: v.title === "Única" ? v.product.title : `${v.product.title} · ${v.title}`, precio: this.escaparate.bruto(t, precios.get(v.id)!.amount, tipos.get(v.product.taxClassId) ?? 0),
+    return { id: v.id, productoId: v.productId, nombre: v.title === "Única" ? v.product.title : `${v.product.title} · ${v.title}`, precio: this.escaparate.bruto(t, precios.get(v.id)!.amount, tipos.get(v.product.taxClassId) ?? 0),
       maximo: sinLimite ? MAX_UNIDADES : Math.min(MAX_UNIDADES, libre) };
   }
   private cabe(v: { nombre: string; maximo: number }, cantidad: number, campo: string) {

@@ -152,6 +152,12 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 - `acceso_administra_la_instalacion(usuario)`: dice si una persona es propietaria (con el rol de sistema, y sin estar limitada a una tienda) de la primera organización que se creó y no está borrada. Es quien puede actualizar ZOCO desde el panel. Como las demás funciones de acceso, es del usuario `zoco_acceso` y solo la puede llamar la aplicación.
 - Para poder contestar, `zoco_acceso` puede leer las pertenencias (`memberships`); no puede cambiarlas.
 
+## Migración 25 · Visitas
+
+- `store_visits`: una fila por visitante, día y tienda. Guarda cuántas páginas vio, si vio un producto, si añadió al carrito, si empezó a pagar y si compró, de qué web venía (solo el nombre del sitio), con qué aparato (móvil, tableta u ordenador) y por qué clase de página entró. El visitante es una huella de 32 letras que cambia cada día y en cada tienda: no hay columna para la dirección de internet ni para el navegador.
+- `product_views`: una fila por producto y día, con las veces que se vio su ficha y las veces que se añadió al carrito.
+- Las dos van separadas por organización como el resto (RLS) y se borran con su tienda. Las cifras de Análisis se calculan al leer; no hay tablas de resumen.
+
 ## Diseño de las fases 1 a 3
 
 El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 11 de fuera del diseño (las 10 del principio y los códigos de entrada de los clientes) suman 98. Las 61 de la fase 1 ya están en la base de datos real (migración 3). De las 26 de las fases 2 y 3, 13 están ya construidas; las otras 13 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.

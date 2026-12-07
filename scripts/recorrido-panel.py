@@ -34,6 +34,9 @@ STRIPE_BUENA, SECRETO_STRIPE, CLAVE_REDSYS = "sk_test_ZocoDePruebas1234567890", 
 CORREO, NOMBRE, ORG = "jose@ejemplo.es", "Jose Tomas Fernández de la Vega", "Mis Tiendas Online, Sociedad Limitada"
 CLAVE, CLAVE_NUEVA = "una frase larga para entrar", "otra frase distinta y larga"
 SECCIONES = ["tiendas", "productos", "pedidos", "clientes", "marketing", "automatizaciones", "analisis", "plantillas", "apps"]
+# La tienda pública que arranca recorrido-panel.sh, y un navegador como los de la gente: a los automáticos no se les cuenta la visita.
+TIENDA_PUBLICA = os.environ.get("ZOCO_RECORRIDO_TIENDA", "http://localhost:3105")
+NAVEGADOR_NORMAL = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"
 
 # El medidor es el mismo que el de la maqueta: se toma de control-diseno.py sin ejecutarlo.
 MEDIR = re.search(r'MEDIR = r"""(.*?)"""', (pathlib.Path(__file__).parent / "control-diseno.py").read_text(encoding="utf-8"), re.S).group(1)
@@ -1410,6 +1413,36 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.goto(f"{BASE}/pedidos/{tienda}/{de_la_web}", wait_until="networkidle")
     comprobar(await sale("Marta Sánchez Prieto", "Desde", "La tienda online", "Hecho el", "Pedido hecho en la tienda online", "Confirmar que ha llegado el dinero"), "El pedido de la tienda online llega al panel diciendo de dónde viene, con su cliente y su cobro a la espera", ancho)
     await medir(pag, ancho, "pedido-de-la-tienda-online")
+    # Análisis. Antes de que entre nadie: las ventas salen de los pedidos y de las visitas dice que aún no hay, sin pintar ceros.
+    await pag.goto(BASE + "/analisis?tienda=" + tienda, wait_until="networkidle")
+    antes_de_entrar = await pag.inner_text("main")
+    sin_contar = "Todavía no ha entrado nadie que contar" in antes_de_entrar
+    if sin_contar:
+        comprobar(await sale("comparado con los 30 días anteriores", "Pedidos cobrados", "Ventas por día", "Sin visitas en estos días", "De entrar a comprar"), "Análisis, sin visitas: enseña lo vendido y dice que aún no ha entrado nadie", ancho)
+        await medir(pag, ancho, "analisis-sin-visitas")
+    # Alguien entra desde un buscador con un navegador normal, mira un producto y se va: el panel lo cuenta sin saber quién es.
+    visita = await nav.new_context(viewport={"width": 390, "height": 844}, user_agent=NAVEGADOR_NORMAL, locale="es-ES")
+    pv = await visita.new_page()
+    await pv.goto(f"{TIENDA_PUBLICA}/{tienda}", wait_until="networkidle", referer="https://www.google.com/search?q=tienda"); await pv.wait_for_timeout(500)
+    comprobar(not await visita.cookies() and await pv.evaluate("() => localStorage.length + sessionStorage.length") == 0, "Entrar en la tienda no deja cookies ni guarda nada en el navegador de quien entra", ancho)
+    await pv.goto(f"{TIENDA_PUBLICA}/{tienda}/producto/{datos['data'][0]['slug']}", wait_until="networkidle"); await pv.wait_for_timeout(500)
+    await visita.close()
+    cifras = (await api(pag, "GET", f"/analytics?storeId={tienda}"))["datos"]
+    comprobar(cifras["counting"] is True and cifras["totals"]["visitors"] >= 1 and cifras["funnel"]["sawProduct"] >= 1 and any(o["source"] == "google.com" for o in cifras["sources"]) and any(a["device"] == "movil" for a in cifras["devices"]),
+              "La visita queda contada: un visitante, que vio un producto, que vino de google.com, con el móvil", ancho)
+    comprobar(not any(k in json.dumps(cifras) for k in ("iPhone", "Mozilla", "127.0.0.1", "::1")), "En las cifras no hay ni rastro del navegador ni de la dirección de quien entró", ancho)
+    await pag.goto(BASE + "/analisis?tienda=" + tienda, wait_until="networkidle")
+    comprobar(await sale("Visitantes por día", "Vieron un producto", "google.com", "Móvil", "Productos") and "Todavía no ha entrado nadie que contar" not in await pag.inner_text("main"),
+              "Análisis, con visitas: visitantes, el camino hasta la compra, de dónde vienen y con qué aparato", ancho)
+    await medir(pag, ancho, "analisis-con-visitas")
+    for periodo, texto in (("7", "comparado con los 7 días anteriores"), ("mes", "Del 1 ")):
+        await pag.click(f".pestanas a[href*='periodo={periodo}']"); await pag.wait_for_url(f"**/analisis?periodo={periodo}*")
+        comprobar(await sale(texto) and await pag.get_attribute(".pestanas a[aria-current=page]", "href") == f"/analisis?periodo={periodo}&tienda={tienda}", f"Análisis: el periodo «{periodo}» se elige con un toque y conserva la tienda", ancho)
+    await medir(pag, ancho, "analisis-este-mes")
+    await pag.goto(BASE + "/analisis", wait_until="networkidle")
+    comprobar(await sale("Pedidos cobrados", "comparado con los 30 días anteriores"), "Análisis de todas las tiendas juntas", ancho)
+    await medir(pag, ancho, "analisis-todas")
+    await pag.goto(f"{BASE}/pedidos/{tienda}/{de_la_web}", wait_until="networkidle")  # de vuelta al pedido, que el recorrido sigue con él
     # La compradora se arrepiente y llama: se cancela en el panel y su enlace lo dice.
     await pag.click("text=Cancelar el pedido"); await pag.wait_for_selector(".hoja")
     await pag.click(".hoja #reason"); await pag.keyboard.type("Lo ha pedido la clienta por teléfono", delay=10)

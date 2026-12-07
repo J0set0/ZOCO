@@ -14,6 +14,47 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 3.2 · 7 de diciembre de 2026 · Análisis: visitas, conversión, margen y avisos
+
+La sección «Análisis» del menú ya no es un cartel de «próximamente»: enseña cuánta gente entra en cada tienda, cuánta compra, lo que se vende y lo que queda.
+
+**Qué hay**
+
+- **Ocho cifras del periodo**, cada una comparada con los mismos días de antes: visitantes, pedidos cobrados, conversión, ventas, compra media, margen, unidades vendidas y páginas vistas. El periodo se elige con un toque: 7, 30 o 90 días, o lo que va de mes. Con varias tiendas, se miran todas juntas o una sola.
+- **Dos gráficos**: visitantes por día y ventas por día.
+- **De entrar a comprar**: cuántos entraron, cuántos vieron un producto, cuántos añadieron al carrito, cuántos empezaron a pagar y cuántos compraron. Se ve en qué paso se queda la gente.
+- **De dónde vienen** (Google, Instagram, directo…) y con qué aparato (móvil, tableta, ordenador).
+- **Tienda por tienda** y **los productos** más vistos y más vendidos, con sus vistas, sus ventas y su margen.
+- **Lo que merece atención**, arriba del todo: visitas que caen, conversión que baja, una tienda publicada donde no entra nadie, un producto que se mira mucho y no se vende, algo vendido por debajo de su coste, mucho vendido sin coste puesto, y ventas que suben. Son reglas fijas que solo saltan cuando hay datos suficientes; no son de IA (eso es de la fase 5).
+
+**Cómo se cuentan las visitas**
+
+- **Sin cookies y sin datos personales.** No se guarda la dirección de internet ni el navegador de nadie: solo una huella que cambia cada día y en cada tienda. No hace falta aviso de cookies por esto, y la página de privacidad de cada tienda lo explica (también en inglés).
+- **No se cuenta** a los robots, a quien tiene puesto que no se le siga, las vistas previas ni las tiendas sin publicar.
+- **Empiezan a contarse al instalar esta versión**: de antes no hay visitas. Las ventas y el margen sí salen de todos los pedidos que ya había.
+- **El margen** solo se calcula sobre lo que tiene coste puesto en su ficha, y la pantalla dice qué parte de lo vendido cubre.
+
+**Probado**
+
+- 12 pruebas nuevas (423 en total): 9 de la API, 2 del panel y 1 de la tienda.
+- **De punta a punta con un navegador de verdad**: entra en la tienda desde un buscador, mira un producto y lo añade a la cesta. Queda una sola visita con tres páginas, «vio un producto», «añadió», «vino de google.com» y «móvil»; el navegador no recibe ninguna cookie ni guarda nada; y a quien pide que no se le siga no se le cuenta.
+- La pantalla se ha mirado en móvil, tableta y ordenador: sin nada, sin visitas pero con ventas, con dos meses de datos, con dos tiendas (una con el nombre muy largo), con 7 días y con «este mes».
+- El recorrido del panel la incluye ya, con una visita real a la tienda: 1.485 vistas medidas y 1.797 comprobaciones en cinco anchos, sin fallos. El de la tienda (387 vistas y 410 comprobaciones) y el ensayo de la instalación (99 comprobaciones y 15 con navegador) también salen limpios.
+
+**Lo que no se ha podido probar:** visitas de gente de verdad en tu servidor (detrás de Caddy). Lo ensayado es lo mismo en local: la tienda pasa a la API la dirección de quien entra igual que ya hace para el tope de peticiones.
+
+**Límites conocidos**
+
+- Quien entra dos días distintos cuenta como dos visitantes, y dos personas con la misma conexión y el mismo modelo de móvil cuentan como una. Sirve para ver si una tienda va a más o a menos, no para contar personas una a una.
+- Los avisos se ven al abrir la pantalla; todavía no llegan por correo ni al móvil.
+- Con tiendas en monedas distintas, el dinero que se suma es solo el de la moneda principal, y la pantalla lo dice.
+- «Ventas» es el dinero cobrado menos el devuelto (lo pagado con tarjeta regalo se contó al vender la tarjeta). La lista de productos cuenta lo vendido sin IVA y no resta todavía lo devuelto.
+
+**Lo que encontré al probarlo**
+
+- El gráfico de ventas de Inicio, con ventas pequeñas, ponía marcas raras en el eje («5 €, 4 €, 3 €, 1 €»). Arreglado en Inicio y en Análisis.
+- Con nada de lo vendido con coste puesto, el aviso decía «solo el 0 %…». Ahora dice que lo vendido no tiene coste puesto y dónde se pone.
+
 ## Entrega 8.1c · 7 de diciembre de 2026 · El programa en marcha ya no puede cambiarse a sí mismo
 
 Era lo que quedó apuntado al hacer el botón «Actualizar»: las órdenes que el servidor lanza como administrador estaban en la carpeta del programa, y esa carpeta era del mismo usuario que ejecuta el programa. Quien llegara a controlar el programa podía acabar controlando el servidor.

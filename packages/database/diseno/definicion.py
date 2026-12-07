@@ -484,6 +484,21 @@ t("DailyProductMetric", "daily_product_metrics", 3, "tienda", "Resumen diario de
    c("revenue", "dinero", 0), c("cost", "dinero", 0)],
   [r("product", "products", borrar="Cascade"), r("variant", "product_variants", borrar="Cascade")],
   unicos=[["variant_id", "date", "currency"]], indices=[["store_id", "date"]])
+# Las visitas de la tienda se guardan aquí, en PostgreSQL, y no en ClickHouse: un servidor pequeño no lo tiene, y a esta escala
+# no hace falta. No hay datos personales: ni dirección IP, ni cookies. El visitante es una huella que cambia cada día.
+t("StoreVisit", "store_visits", 3, "tienda", "Una fila por visitante y día en cada tienda: qué hizo (ver un producto, añadir al carrito, empezar a pagar, comprar), de dónde vino y con qué aparato. Sin datos personales",
+  [c("date", "fecha"), c("visitor", "texto"), c("page_views", "entero", 0), c("saw_product", "si_no", False), c("added_to_cart", "si_no", False),
+   c("began_checkout", "si_no", False), c("purchased", "si_no", False), c("source", "texto", nulo=True), c("device", "texto"), c("landing", "texto", nulo=True)],
+  unicos=[["store_id", "date", "visitor"]],
+  sql=['ALTER TABLE "store_visits" ADD CONSTRAINT "store_visits_visitor_check" CHECK ("visitor" ~ \'^[0-9a-f]{32}$\');',
+       'ALTER TABLE "store_visits" ADD CONSTRAINT "store_visits_device_check" CHECK ("device" IN (\'movil\', \'tableta\', \'ordenador\'));',
+       'ALTER TABLE "store_visits" ADD CONSTRAINT "store_visits_source_check" CHECK ("source" IS NULL OR length("source") BETWEEN 1 AND 120);',
+       'ALTER TABLE "store_visits" ADD CONSTRAINT "store_visits_landing_check" CHECK ("landing" IS NULL OR "landing" IN (\'inicio\', \'producto\', \'categoria\', \'pagina\', \'carrito\', \'otra\'));',
+       'ALTER TABLE "store_visits" ADD CONSTRAINT "store_visits_page_views_check" CHECK ("page_views" >= 0);'])
+t("ProductView", "product_views", 3, "tienda", "Cuántas veces se ha visto y se ha añadido al carrito cada producto, por día",
+  [c("date", "fecha"), c("views", "entero", 0), c("add_to_carts", "entero", 0)],
+  [r("product", "products", borrar="Cascade")], unicos=[["product_id", "date"]], indices=[["store_id", "date"]],
+  sql=['ALTER TABLE "product_views" ADD CONSTRAINT "product_views_no_negativos" CHECK ("views" >= 0 AND "add_to_carts" >= 0);'])
 t("Report", "reports", 3, "tienda?", "Informes guardados, con su programación y a quién se envían",
   [c("name", "texto"), c("definition", "json"), c("schedule", "texto", nulo=True), c("recipients", "textos"),
    c("last_run_at", "fecha_hora", nulo=True)], [r("created_by", "users", nulo=True, borrar="SetNull")])

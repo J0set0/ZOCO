@@ -64,6 +64,8 @@ try {
   const { Redis } = createRequire(api + "/package.json")("ioredis");
   const memoria = new Redis(redis.toString(), { lazyConnect: true, maxRetriesPerRequest: 1 });
   await memoria.connect(); await memoria.flushdb(); memoria.disconnect();
+  // Estas pruebas abren en un minuto más pantallas que nadie en una hora: el tope de peticiones por persona se pone a cero entre las más largas.
+  const olvidarTopes = async () => { const m = new Redis(redis.toString(), { lazyConnect: true, maxRetriesPerRequest: 1 }); await m.connect(); const claves = await m.keys("zoco:tope:*"); if (claves.length) await m.del(claves); m.disconnect(); };
   const procesoApi = lanzar("node", ["dist/main.js"], api);
   lanzar("node", ["node_modules/next/dist/bin/next", "start", "-p", "3101"], aqui);
   await esperar("http://localhost:4101/api/v1/salud");
@@ -139,7 +141,7 @@ try {
   });
 
   await prueba("cada sección del menú abre con su título y su estado vacío", async () => {
-    const secciones = { marketing: "Marketing IA", automatizaciones: "Automatizaciones IA", analisis: "Analítica IA", plantillas: "Plantillas", apps: "Apps e integraciones" };
+    const secciones = { marketing: "Marketing IA", automatizaciones: "Automatizaciones IA", plantillas: "Plantillas", apps: "Apps e integraciones" };
     for (const [ruta, titulo] of Object.entries(secciones)) {
       const r = await jose.get("/" + ruta);
       assert.equal(r.status, 200, ruta);
@@ -148,6 +150,14 @@ try {
       assert.match(r.html, /class="vacio"/, ruta);
       assert.match(r.html, /aria-current="page"/, ruta);
     }
+  });
+
+  await prueba("sin tiendas, Análisis no enseña cifras a cero: dice que primero hace falta una tienda", async () => {
+    const r = await jose.get("/analisis");
+    assert.equal(r.status, 200);
+    for (const t of ["<h1>Análisis</h1>", "<title>Análisis · ZOCO</title>", "Primero necesitas una tienda", 'href="/tiendas"']) assert.ok(r.html.includes(t), "falta «" + t + "»");
+    for (const t of ["Pedidos cobrados", "Visitantes por día", "se conecta en la fase"]) assert.ok(!r.html.includes(t), "sobra «" + t + "»");
+    assert.match(r.html, /aria-current="page"/, "Análisis va marcado en el menú");
   });
 
   await prueba("sin tiendas, la pantalla de tiendas invita a crear la primera", async () => {
@@ -761,6 +771,32 @@ try {
     assert.match(ajena, /No tienes permiso para ver esto/);
     assert.doesNotMatch(ajena, /Versión instalada/);
     assert.equal((await marta.get("/api/v1/system/update")).status, 403);
+  });
+
+  await prueba("análisis: las cifras del periodo salen de los pedidos cobrados, se elige el periodo y la tienda, y sin visitas lo dice en vez de pintar ceros", async () => {
+    await olvidarTopes();
+    const datos = JSON.parse((await jose.get("/api/v1/analytics")).html);
+    assert.ok(datos.totals.orders > 0 && datos.counting === false, "hay pedidos cobrados y ninguna visita contada");
+    const html = pantalla((await jose.get("/analisis")).html);
+    for (const t of ["Análisis", "comparado con los 30 días anteriores", "Todavía no ha entrado nadie que contar", "sin cookies", "Visitantes", "Pedidos cobrados", "Conversión", "Ventas", "Compra media", "Margen", "Unidades vendidas",
+      "Páginas vistas", "Visitantes por día", "Sin visitas en estos días", "Ventas por día", "De entrar a comprar", "De dónde vienen", "Productos", "Todas las tiendas"]) assert.ok(html.includes(t), "falta «" + t + "»");
+    assert.ok(!html.includes("Aún no hay nada que analizar"), "con pedidos cobrados no sale el vacío general");
+    const cruda = (await jose.get("/analisis")).html;
+    assert.match(cruda, /<a[^>]*aria-current="page"[^>]*href="\/analisis"[^>]*>30 días<\/a>|<a[^>]*href="\/analisis"[^>]*aria-current="page"[^>]*>30 días<\/a>/, "el periodo de partida son 30 días");
+    assert.ok(cruda.includes(`>${datos.totals.orders}<`), "sale el número de pedidos cobrados");
+    // Otro periodo y una sola tienda: los enlaces del periodo conservan la tienda.
+    const siete = (await jose.get("/analisis?periodo=7&tienda=" + d.tienda)).html;
+    assert.ok(pantalla(siete).includes("comparado con los 7 días anteriores"));
+    assert.match(siete, /href="\/analisis\?periodo=7&amp;tienda=[0-9a-f-]{36}"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/analisis\?periodo=7&amp;tienda=[0-9a-f-]{36}"/);
+    assert.ok(siete.includes(`href="/analisis?periodo=90&amp;tienda=${d.tienda}"`) && siete.includes(`href="/analisis?tienda=${d.tienda}"`), "los periodos conservan la tienda");
+    assert.ok(!pantalla(siete).includes("Tienda por tienda"), "con una sola tienda elegida no hay reparto por tienda");
+    assert.ok(pantalla((await jose.get("/analisis?periodo=mes")).html).includes("Este mes"));
+    // Lo que no vale no rompe la pantalla: un periodo inventado son 30 días y una tienda que no existe se dice.
+    assert.ok(pantalla((await jose.get("/analisis?periodo=siempre&tienda=no")).html).includes("comparado con los 30 días anteriores"));
+    const ajena = pantalla((await jose.get("/analisis?tienda=00000000-0000-4000-8000-000000000000")).html);
+    assert.ok(ajena.includes("No se han podido leer las cifras") && !ajena.includes("Pedidos cobrados"));
+    // Marta solo puede leer: ve las cifras, que es leer.
+    assert.ok(pantalla((await marta.get("/analisis")).html).includes("Pedidos cobrados"));
   });
 
   await prueba("traducciones: con un solo idioma se explica; con más, cada idioma con sus grupos, sus textos, lo que falta y el inglés de serie", async () => {

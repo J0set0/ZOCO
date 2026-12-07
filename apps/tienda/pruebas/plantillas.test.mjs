@@ -112,6 +112,25 @@ test("solo el panel puede meter la tienda en un marco, y solo por la dirección 
   assert.match(proxy, /cabeceras\.delete\("x-zoco-constructor"\)/, "la cabecera del constructor no se acepta de fuera");
 });
 
+// ───────────── Las visitas ─────────────
+test("cada página avisa de que se ha visto, sin cookies ni nada guardado en el navegador, y la vista previa no cuenta", () => {
+  const aviso = leer("../componentes/cliente/Visita.tsx"), ruta = leer("../app/[tienda]/visita/route.ts"), paginas = leer("../componentes/secciones/index.tsx"), ficha = leer("../componentes/secciones/Producto.tsx");
+  // Todas las páginas pasan por «Pagina», que pone el aviso; la del producto lo pone ella, con su producto. En la vista previa, ninguna.
+  assert.match(paginas, /\{c\.t\.preview \|\| id === "producto" \? null : <Visita base=\{c\.base\} clase=\{CLASE_DE_VISITA\[id\] \?\? "otra"\} \/>\}/);
+  assert.match(ficha, /\{c\.t\.preview \? null : <Visita base=\{c\.base\} clase="producto" producto=\{p\.id\} \/>\}/);
+  // El aviso no lee ni escribe nada del navegador: ni cookies ni almacenes. Y de dónde se viene solo cuenta si es otra web.
+  for (const prohibido of ["document.cookie", "localStorage", "sessionStorage", "indexedDB"]) assert.ok(!aviso.includes(prohibido), "el aviso de visita no puede tocar " + prohibido);
+  assert.match(aviso, /new URL\(document\.referrer\)\.host !== window\.location\.host/);
+  // Las clases de página que manda la tienda son las que conoce la API, y la ruta responde siempre lo mismo.
+  const deLaApi = JSON.parse(leer("../../api/src/analitica/visitas.servicio.ts").match(/export const CLASES_DE_PAGINA = (\[[^\]]+\])/)[1]);
+  assert.deepEqual(JSON.parse(ruta.match(/const CLASES = new Set\((\[[^\]]+\])\)/)[1]).sort(), [...deLaApi].sort());
+  for (const clase of Object.values(JSON.parse(paginas.match(/const CLASE_DE_VISITA: Record<string, string> = (\{[^}]+\})/)[1].replace(/([{,]\s*)([a-z]+):/g, '$1"$2":')))) assert.ok(deLaApi.includes(clase), clase);
+  assert.equal(ruta.split("return nada()").length - 1, 4, "la ruta no dice si ha contado o no");
+  // Lo que la API necesita para no contar dos veces (y que no guarda) viaja en cabeceras propias; la petición de no seguir, también.
+  const api = leer("../lib/api.ts");
+  for (const cabecera of ["x-zoco-navegador", "x-zoco-no-seguir"]) assert.ok(api.includes(cabecera), "falta pasar " + cabecera);
+});
+
 // ───────────── Los textos fijos y los idiomas ─────────────
 test("la lista de textos fijos de la tienda está al día (se rehace con «node scripts/textos-fijos.mjs»)", async () => {
   const { execFileSync } = await import("node:child_process");

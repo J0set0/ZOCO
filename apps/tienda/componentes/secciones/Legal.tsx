@@ -27,6 +27,8 @@ export function TextoLegal({ s, c }: { s: Seccion; c: Contexto }) {
         <p>{correo ? u("Puedes pedir ver tus datos, corregirlos, borrarlos, llevártelos, limitar su uso u oponerte a él escribiendo a {correo}.", { correo }) : u("Puedes pedir ver tus datos, corregirlos, borrarlos, llevártelos, limitar su uso u oponerte a él.")} {u("Si crees que no se han respetado, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).")}</p>
         <h2>{u("Cookies")}</h2>
         <p>{u("Esta tienda solo usa una cookie, necesaria para recordar tu cesta mientras compras. No usa cookies de publicidad ni de análisis.")}</p>
+        <h2>{u("Visitas")}</h2>
+        <p>{u("Para saber cuánta gente entra, la tienda cuenta las visitas sin cookies y sin guardar tu dirección de internet ni nada que te identifique. Si tu navegador pide que no se te siga, no se te cuenta.")}</p>
       </article>
     );
   }

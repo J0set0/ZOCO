@@ -2,9 +2,9 @@
 
 Documento generado a partir de `packages/database/diseno/definicion.py`. Para cambiar el diseño se cambia ese archivo y se vuelve a generar.
 
-**87 tablas nuevas** (61 en la fase 1, 19 en la fase 2, 7 en la fase 3), **27 listas cerradas** y **23 permisos nuevos**. Las 10 tablas que ya existen se mantienen; a tres se les añaden columnas.
+**89 tablas nuevas** (61 en la fase 1, 19 en la fase 2, 9 en la fase 3), **27 listas cerradas** y **23 permisos nuevos**. Las 10 tablas que ya existen se mantienen; a tres se les añaden columnas.
 
-**Construidas:** 75 de 87 (las de la fase 1 están en la base de datos real desde la migración 3). El resto sigue como diseño.
+**Construidas:** 77 de 89 (las de la fase 1 están en la base de datos real desde la migración 3). El resto sigue como diseño.
 
 Las normas comunes (identificadores, fechas, dinero, separación) y cómo se ha comprobado están en `BASE_DE_DATOS.md`.
 
@@ -104,6 +104,8 @@ Las normas comunes (identificadores, fechas, dinero, separación) y cómo se ha 
 | --- | --- | --- | --- | --- | --- |
 | `daily_store_metrics` | Resumen diario de cada tienda. Separa lo vendido, lo cobrado y el coste | De una tienda | Se borra | Sí | Diseñada |
 | `daily_product_metrics` | Resumen diario de cada variante: visitas, carritos, unidades, ingresos y coste | De una tienda | Se borra | Sí | Diseñada |
+| `store_visits` | Una fila por visitante y día en cada tienda: qué hizo (ver un producto, añadir al carrito, empezar a pagar, comprar), de dónde vino y con qué aparato. Sin datos personales | De una tienda | Se borra | Sí | En la base de datos |
+| `product_views` | Cuántas veces se ha visto y se ha añadido al carrito cada producto, por día | De una tienda | Se borra | Sí | En la base de datos |
 | `reports` | Informes guardados, con su programación y a quién se envían | De la organización o de una tienda | Se borra | Sí | Diseñada |
 | `report_runs` | Cada vez que se genera un informe, con su archivo | De la organización | Se borra | Sí | Diseñada |
 | `alert_rules` | Reglas de alerta: qué cifra vigilar y cuándo avisar | De la organización o de una tienda | Se borra | Sí | Diseñada |
@@ -794,6 +796,23 @@ Resumen diario de cada variante: visitas, carritos, unidades, ingresos y coste.
 - **Datos:** `date`* (fecha), `currency`* (moneda), `views`* (número entero), `add_to_carts`* (número entero), `units_sold`* (número entero), `revenue`* (dinero), `cost`* (dinero)
 - **Apunta a:** `product_id`* → `products`, `variant_id`* → `product_variants`
 - **No se puede repetir:** `variant_id` + `date` + `currency`
+
+### `store_visits`
+
+Una fila por visitante y día en cada tienda: qué hizo (ver un producto, añadir al carrito, empezar a pagar, comprar), de dónde vino y con qué aparato. Sin datos personales.
+
+- **Datos:** `date`* (fecha), `visitor`* (texto), `page_views`* (número entero), `saw_product`* (sí o no), `added_to_cart`* (sí o no), `began_checkout`* (sí o no), `purchased`* (sí o no), `source` (texto), `device`* (texto), `landing` (texto)
+- **No se puede repetir:** `store_id` + `date` + `visitor`
+- **Comprobaciones propias:** 5
+
+### `product_views`
+
+Cuántas veces se ha visto y se ha añadido al carrito cada producto, por día.
+
+- **Datos:** `date`* (fecha), `views`* (número entero), `add_to_carts`* (número entero)
+- **Apunta a:** `product_id`* → `products`
+- **No se puede repetir:** `product_id` + `date`
+- **Comprobaciones propias:** 1
 
 ### `reports`
 

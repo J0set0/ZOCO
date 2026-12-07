@@ -15,6 +15,9 @@
    "name": "Sistema"
   },
   {
+   "name": "Analítica"
+  },
+  {
    "name": "Acceso"
   },
   {
@@ -57,9 +60,6 @@
    "name": "Tienda pública"
   },
   {
-   "name": "Analítica"
-  },
-  {
    "name": "Informes"
   },
   {
@@ -92,6 +92,108 @@
      },
      "500": {
       "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": []
+   }
+  },
+  "/analytics": {
+   "get": {
+    "operationId": "getAnalytics",
+    "summary": "Visitas, conversión, ventas, margen, comparación con el periodo anterior y entre tiendas, productos, y lo que merece atención",
+    "tags": [
+     "Analítica"
+    ],
+    "x-zoco-permiso": "analitica.ver",
+    "x-zoco-fase": 3,
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/storefront/{storeId}/visits": {
+   "post": {
+    "operationId": "postStorefrontStoreidVisits",
+    "summary": "Apunta una página vista en la tienda. No guarda la dirección de quien visita ni usa cookies",
+    "tags": [
+     "Analítica"
+    ],
+    "x-zoco-permiso": "publico",
+    "x-zoco-fase": 3,
+    "parameters": [
+     {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
      }
     },
     "security": []

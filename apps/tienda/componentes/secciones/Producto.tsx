@@ -7,6 +7,7 @@ import { Comprar } from "../cliente/Comprar";
 import { Tarjeta } from "../Tarjeta";
 import { enFrase, type Contexto } from "./Inicio";
 import { euros, plazo, u } from "../../lib/textos";
+import { Visita } from "../cliente/Visita";
 
 export const leerProducto = (tiendaId: string, slug: string) => (/^[a-z0-9-]{1,120}$/.test(slug) ? leer<Producto>(`/storefront/${tiendaId}/products/${slug}`) : Promise.resolve(null));
 
@@ -24,6 +25,8 @@ export async function Ficha({ c, slug }: { s: Seccion; c: Contexto; slug: string
         <a href={c.base || "/"}>{u("Inicio")}</a> / <a href={`${c.base}/coleccion`}>{u("La colección")}</a> / {p.categories[0] ? <><a href={`${c.base}/coleccion/${p.categories[0].slug}`}>{p.categories[0].name}</a> / </> : null}<span aria-current="page">{p.title}</span>
       </nav>
       <Comprar p={p} tiendaId={c.t.id} base={c.base} garantias={garantias} confirma={["las-dos", "salto"].includes(animacionesDe(c.t.theme?.tokens?.animaciones).cesta)} />
+      {/* Una ficha vista, para la analítica (en vista previa no se cuenta). */}
+      {c.t.preview ? null : <Visita base={c.base} clase="producto" producto={p.id} />}
     </div>
   );
 }

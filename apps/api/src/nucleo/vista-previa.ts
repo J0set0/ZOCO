@@ -9,7 +9,14 @@ import type { Traductor } from "../traducciones/traducciones.servicio.js";
  * Lo que trae cada petición pública: la clave de vista previa (si la hay), la respuesta (para no dejar guardar en caché lo privado) y,
  * en las de una tienda, con qué se traducen sus textos al idioma en el que se está viendo.
  */
-export const peticionPublica = new AsyncLocalStorage<{ vista: string | null; respuesta: Response; usada?: boolean; traductor?: Traductor }>();
+export const peticionPublica = new AsyncLocalStorage<{
+  vista: string | null; respuesta: Response; usada?: boolean; traductor?: Traductor;
+  /** Quien visita la tienda, para contar las visitas: su dirección (no se guarda), su navegador y si ha pedido que no se le siga. */
+  visitante?: { ip: string | null; navegador: string | null; noSeguir: boolean };
+}>();
+/** La tienda (que es la que habla con la API) pasa aquí el navegador de quien la visita, y si ha pedido que no se le siga. */
+export const CABECERA_DE_NAVEGADOR = "x-zoco-navegador";
+export const CABECERA_DE_NO_SEGUIR = "x-zoco-no-seguir";
 /** El idioma en el que se está viendo la tienda pública. Lo manda la aplicación de la tienda, que lo saca de la dirección (…/en/…). */
 export const CABECERA_DE_IDIOMA = "x-zoco-idioma";
 export const CABECERA_DE_VISTA = "x-zoco-vista";

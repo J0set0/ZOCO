@@ -163,6 +163,16 @@ Lo comprueba el ensayo de la instalación con dos usuarios de verdad: quien ejec
 
 **Lo que queda, y por qué:** las migraciones de la base de datos se aplican como administrador de PostgreSQL (crean usuarios internos, y eso solo lo puede hacer él) con la herramienta que está en la carpeta del programa. Esa carpeta ya no la puede tocar el programa en marcha, pero sí lo que se ejecuta al compilar: los paquetes de los que depende ZOCO. Es la misma confianza que se le da al repositorio y a su lista cerrada de paquetes (`pnpm-lock.yaml`, con la huella de cada uno).
 
+## Medición de visitas (entrega 3.2, construida y probada)
+
+- **Sin cookies y sin datos personales.** La tienda avisa a la API de cada página vista; la API calcula una huella con el día, la tienda, la dirección de internet y el navegador, mezclados con el secreto de la instalación, y guarda solo la huella. Ni la dirección ni el navegador se guardan, y la huella cambia cada día y en cada tienda: no sirve para seguir a nadie.
+- **A quién no se cuenta:** robots y navegadores automáticos, quien tiene puesto en su navegador que no se le siga (DNT o GPC), las vistas previas y las tiendas sin publicar.
+- **De dónde viene** quien entra solo queda el nombre del sitio (`google.com`), nunca la dirección completa ni lo que buscó.
+- **El aviso responde siempre lo mismo** (204), se haya contado o no, y tiene el tope de peticiones del escaparate.
+- **Quién ve las cifras:** quien tiene el permiso «ver la analítica», y solo las de las tiendas a las que llega. Comprobado con sesión y con clave de la API.
+- **Límite conocido:** las visitas no son un dato contable. Alguien que se lo proponga puede inflarlas desde su conexión cambiando de navegador, hasta donde le deje el tope de peticiones. Las ventas y el margen no dependen de eso: salen de los pedidos cobrados.
+- **Comprobado con un navegador de verdad:** entrar en la tienda no deja ninguna cookie ni guarda nada en el navegador, y en las cifras no aparece ni la dirección ni el navegador de quien entró.
+
 ## Lo que entra en cada fase
 
 | Fase | Medida |

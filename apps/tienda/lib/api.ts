@@ -100,6 +100,11 @@ export async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, e
   const cabeceras: Record<string, string> = { accept: "application/json", ...extra };
   const deQuien = await headers(), origen = deQuien.get("x-forwarded-for")?.split(",")[0]?.trim();
   if (origen) cabeceras["x-forwarded-for"] = origen;
+  // Para la analítica: el navegador de quien visita (con la dirección, sirve para no contarlo dos veces en un día; no se guarda)
+  // y si ha pedido en su navegador que no se le siga (entonces no se le cuenta).
+  const navegador = deQuien.get("user-agent");
+  if (navegador) cabeceras["x-zoco-navegador"] = navegador.slice(0, 300);
+  if (deQuien.get("dnt") === "1" || deQuien.get("sec-gpc") === "1") cabeceras["x-zoco-no-seguir"] = "1";
   // El idioma en el que se está viendo la tienda (lo pone proxy.ts a partir de la dirección): la API contesta con sus textos en ese idioma.
   const idioma = deQuien.get(CABECERA_DE_IDIOMA);
   if (idioma) cabeceras[CABECERA_DE_IDIOMA] = idioma;

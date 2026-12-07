@@ -60,16 +60,19 @@ import { Ia } from "./traducciones/ia.js";
 import { TraduccionesControlador } from "./traducciones/traducciones.controlador.js";
 import { TraduccionesServicio } from "./traducciones/traducciones.servicio.js";
 import { ActualizacionesServicio } from "./sistema/actualizaciones.servicio.js";
+import { AnaliticaControlador } from "./analitica/analitica.controlador.js";
+import { AnaliticaServicio } from "./analitica/analitica.servicio.js";
+import { VisitasServicio } from "./analitica/visitas.servicio.js";
 import { SistemaControlador } from "./sistema/sistema.controlador.js";
 import { TiendasControlador } from "./tiendas/tiendas.controlador.js";
 import { TiendasServicio } from "./tiendas/tiendas.servicio.js";
 
 @Module({
-  controllers: [SaludControlador, AccesoControlador, OrganizacionControlador, TiendasControlador, CatalogoControlador, ExistenciasControlador, ClientesControlador, ComprasControlador, PedidosControlador, FacturasControlador, ArchivosControlador, DatosControlador, ImportacionesControlador, EscaparateControlador, CarritoControlador, TemasControlador, PaginasControlador, MenusControlador, VistaPreviaControlador, DescuentosControlador, DominiosControlador, CuentasControlador, PagosControlador, TarjetasControlador, ResumenControlador, TraduccionesControlador, SistemaControlador],
+  controllers: [SaludControlador, AccesoControlador, OrganizacionControlador, TiendasControlador, CatalogoControlador, ExistenciasControlador, ClientesControlador, ComprasControlador, PedidosControlador, FacturasControlador, ArchivosControlador, DatosControlador, ImportacionesControlador, EscaparateControlador, CarritoControlador, TemasControlador, PaginasControlador, MenusControlador, VistaPreviaControlador, DescuentosControlador, DominiosControlador, CuentasControlador, PagosControlador, TarjetasControlador, ResumenControlador, TraduccionesControlador, SistemaControlador, AnaliticaControlador],
   providers: [
     { provide: CONFIGURACION, useFactory: () => leerConfiguracion() },
     { provide: ALMACEN, useFactory: (cfg: Configuracion) => crearAlmacen(cfg.almacen), inject: [CONFIGURACION] },
-    Bd, Memoria, Limites, Correo, SaludServicio, AccesoServicio, OrganizacionServicio, Idempotencia, TiendasServicio, CatalogoServicio, ExistenciasServicio, ClientesServicio, ComprasServicio, PedidosServicio, FacturasServicio, ArchivosServicio, ExportacionesServicio, ImportacionesServicio, EscaparateServicio, PublicarServicio, CarritoServicio, TemasServicio, PaginasServicio, MenusServicio, VistaPreviaServicio, DescuentosServicio, Dns, DominiosServicio, CuentasServicio, Pasarelas, PagosServicio, TarjetasServicio, ResumenServicio, Ia, TraduccionesServicio, ActualizacionesServicio,
+    Bd, Memoria, Limites, Correo, SaludServicio, AccesoServicio, OrganizacionServicio, Idempotencia, TiendasServicio, CatalogoServicio, ExistenciasServicio, ClientesServicio, ComprasServicio, PedidosServicio, FacturasServicio, ArchivosServicio, ExportacionesServicio, ImportacionesServicio, EscaparateServicio, PublicarServicio, CarritoServicio, TemasServicio, PaginasServicio, MenusServicio, VistaPreviaServicio, DescuentosServicio, Dns, DominiosServicio, CuentasServicio, Pasarelas, PagosServicio, TarjetasServicio, ResumenServicio, Ia, TraduccionesServicio, ActualizacionesServicio, AnaliticaServicio, VisitasServicio,
     { provide: APP_GUARD, useClass: Guardian },
     { provide: APP_FILTER, useClass: FiltroDeErrores },
   ],

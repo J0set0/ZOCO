@@ -141,6 +141,8 @@ export const INGLES: Record<string, string> = {
   "Esta tienda no existe": "This shop does not exist",
   "Esta tienda online es de {titular}.": "This online shop belongs to {titular}.",
   "Esta tienda solo usa una cookie, necesaria para recordar tu cesta mientras compras. No usa cookies de publicidad ni de análisis.": "This shop uses a single cookie, needed to remember your basket while you shop. It uses no advertising or analytics cookies.",
+  "Visitas": "Visits",
+  "Para saber cuánta gente entra, la tienda cuenta las visitas sin cookies y sin guardar tu dirección de internet ni nada que te identifique. Si tu navegador pide que no se te siga, no se te cuenta.": "To know how many people come in, the shop counts visits without cookies and without storing your internet address or anything that identifies you. If your browser asks not to be tracked, you are not counted.",
   "Estado": "Status",
   "Estamos esperando a que tu banco confirme el pago. Vuelve a cargar esta página en unos minutos.": "We are waiting for your bank to confirm the payment. Reload this page in a few minutes.",
   "Estamos para ayudarte": "We are here to help",

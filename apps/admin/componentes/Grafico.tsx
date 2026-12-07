@@ -5,6 +5,16 @@ export interface Serie {
   valores: number[];
 }
 
+/**
+ * El techo del gráfico: el primer número «redondo» que deja dentro la cifra más alta y cuyos cuartos son números enteros,
+ * para que las cuatro marcas del eje salgan limpias (con 5 saldrían 3,75, 2,5 y 1,25).
+ */
+export function tope(maximo: number): number {
+  if (!(maximo > 0)) return 4;
+  const base = 10 ** Math.floor(Math.log10(Math.max(1, maximo)));
+  return [1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8, 10, 12, 16, 20].map((f) => Math.round(f * base)).find((t) => t >= maximo && t % 4 === 0) ?? 4;
+}
+
 /** Une los puntos con curvas suaves. Las curvas no se salen de entre «arriba» y «abajo»: con días a cero y picos, no bajan del suelo. */
 function suave(pts: [number, number][], arriba: number, abajo: number): string {
   const dentro = (y: number) => Math.min(abajo, Math.max(arriba, y));

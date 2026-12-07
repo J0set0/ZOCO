@@ -35,6 +35,9 @@ E = "/storefront/{storeId}"      # lo que usa la tienda pública
 
 # ───────────────────────── Sistema ─────────────────────────
 ruta("GET", "/salud", "Estado de la API, la base de datos y las colas", "publico", 0, "Sistema")
+# Analítica. Las visitas las apunta la tienda pública, sin datos personales; las cifras las ve quien tiene permiso para ver las cifras.
+ruta("GET", "/analytics", "Visitas, conversión, ventas, margen, comparación con el periodo anterior y entre tiendas, productos, y lo que merece atención", "analitica.ver", 3, "Analítica")
+ruta("POST", "/storefront/{storeId}/visits", "Apunta una página vista en la tienda. No guarda la dirección de quien visita ni usa cookies", "publico", 3, "Analítica")
 # Actualizar el programa desde el panel. Solo quien administra la instalación (la persona propietaria de la primera organización),
 # con su sesión: nunca con una clave de la API. La API no actualiza nada: pide al servidor que lo haga y cuenta cómo va.
 ruta("GET", "/system/update", "Qué versión hay instalada, si hay una nueva en GitHub y cómo va la actualización", "sesion", 2, "Sistema")

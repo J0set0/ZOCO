@@ -132,6 +132,8 @@ model Organization {
   importJobErrors ImportJobError[]
   importMappings ImportMapping[]
   exportJobs ExportJob[]
+  storeVisits StoreVisit[]
+  productViews ProductView[]
 
   components Component[]
   sections Section[]
@@ -343,6 +345,8 @@ model Store {
   importJobErrors ImportJobError[]
   importMappings ImportMapping[]
   exportJobs ExportJob[]
+  storeVisits StoreVisit[]
+  productViews ProductView[]
 
   sections Section[]
   storePublications StorePublication[]
@@ -1090,6 +1094,7 @@ model Product {
   discountTargets DiscountTarget[] @relation("DiscountTarget_product")
   productRelationsAsProduct ProductRelation[] @relation("ProductRelation_product")
   productRelationsAsRelatedProduct ProductRelation[] @relation("ProductRelation_relatedProduct")
+  productViews ProductView[] @relation("ProductView_product")
 
   dailyProductMetrics DailyProductMetric[] @relation("DailyProductMetric_product")
 
@@ -2733,6 +2738,54 @@ model Translation {
   @@unique([storeId, entityType, entityId, field, language])
   @@index([organizationId])
   @@map("translations")
+}
+
+// Fase 3 · Una fila por visitante y día en cada tienda: qué hizo (ver un producto, añadir al carrito, empezar a pagar, comprar), de dónde vino y con qué aparato. Sin datos personales.
+model StoreVisit {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  date DateTime @db.Date
+  visitor String
+  pageViews Int @default(0) @map("page_views")
+  sawProduct Boolean @default(false) @map("saw_product")
+  addedToCart Boolean @default(false) @map("added_to_cart")
+  beganCheckout Boolean @default(false) @map("began_checkout")
+  purchased Boolean @default(false)
+  source String?
+  device String
+  landing String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+
+  @@unique([storeId, date, visitor])
+  @@index([organizationId])
+  @@map("store_visits")
+}
+
+// Fase 3 · Cuántas veces se ha visto y se ha añadido al carrito cada producto, por día.
+model ProductView {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String @map("store_id") @db.Uuid
+  productId String @map("product_id") @db.Uuid
+  date DateTime @db.Date
+  views Int @default(0)
+  addToCarts Int @default(0) @map("add_to_carts")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  product Product @relation("ProductView_product", fields: [productId, storeId], references: [id, storeId], onDelete: Cascade)
+
+  @@unique([productId, date])
+  @@index([storeId, date])
+  @@index([organizationId])
+  @@map("product_views")
 }
 
 enum ReportRunStatus {
