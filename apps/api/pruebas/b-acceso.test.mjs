@@ -57,7 +57,7 @@ test("la instalación crea la primera cuenta como propietaria de su organizació
   assert.equal(s.datos.organization.name, "Mis Tiendas, S. L.");
   assert.equal(s.datos.organization.slug, "mis-tiendas-s-l");
   assert.equal(s.datos.role, "propietario");
-  assert.equal(s.datos.permissions.length, 27);
+  assert.equal(s.datos.permissions.length, 29);
   assert.equal(s.datos.secondStepPending, false);
   d.jose = s.datos.user.id; d.org = s.datos.organization.id;
   const auditoria = await e.raiz.query("SELECT action, actor_user_id FROM audit_logs WHERE organization_id = $1", [d.org]);

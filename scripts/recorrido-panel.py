@@ -1456,6 +1456,19 @@ async def recorrido(nav, ancho, alto, primera):
     await pag.goto(BASE + "/analisis", wait_until="networkidle")
     comprobar(await sale("Pedidos cobrados", "comparado con los 30 días anteriores"), "Análisis de todas las tiendas juntas", ancho)
     await medir(pag, ancho, "analisis-todas")
+    # El asistente de IA. En este recorrido la IA no está conectada (no hay clave): el botón está en todas las pantallas y, al
+    # abrirlo, dice qué falta y dónde se conecta, sin llamar a nadie. Con la IA en marcha se recorre en scripts/recorrido-asistente.sh.
+    boton = ".asis-btn" if ancho < 1000 else ".asis-lat"
+    comprobar(await pag.locator(boton).is_visible() and await pag.locator(".asis").count() == 0, "El botón del asistente de IA está a la vista y el asistente, recogido", ancho)
+    await pag.click(boton); await pag.wait_for_selector(".asis.ver"); await pag.wait_for_selector(".asis-hilo >> text=La IA todavía no está conectada")
+    comprobar("Estás en: Análisis" in await pag.inner_text(".asis-cab") and await pag.locator("#asis-txt").is_disabled() and await pag.locator(".asis-ideas").count() == 0,
+              "Asistente sin IA conectada: dice dónde estás y qué falta, y no deja escribir ni ofrece preguntas", ancho)
+    await medir(pag, ancho, "asistente-sin-conectar", completa=False)
+    await pag.click(".asis-hilo >> text=Ver cómo se conecta"); await pag.wait_for_url("**/configuracion/ia")
+    if await pag.locator(".asis.ver").count(): await pag.click(".asis-cerrar")
+    comprobar(await sale("La IA no está conectada", "console.anthropic.com", "ZOCO_IA_CLAVE", "Pendiente de aprobar", "Director", "Hasta dónde llega") and "Gasto y parada" not in await pag.inner_text("main"),
+              "Configuración › IA sin clave: explica cómo conectarla y enseña el agente; sin IA no hay gasto ni nada que parar", ancho)
+    await medir(pag, ancho, "config-ia-sin-conectar")
     await pag.goto(f"{BASE}/pedidos/{tienda}/{de_la_web}", wait_until="networkidle")  # de vuelta al pedido, que el recorrido sigue con él
     # La compradora se arrepiente y llama: se cancela en el panel y su enlace lo dice.
     await pag.click("text=Cancelar el pedido"); await pag.wait_for_selector(".hoja")

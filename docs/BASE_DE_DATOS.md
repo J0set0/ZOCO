@@ -165,6 +165,19 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 - `themes` gana dos columnas: de qué plantilla de la biblioteca salió el tema y qué versión lleva puesta. Si la plantilla se borra, el tema se queda como está, sin esa relación.
 - Las dos tablas nuevas van separadas por organización (RLS), como el resto.
 
+## Migración 27 · Inteligencia
+
+Seis tablas para la IA (fase 5). Todas son de la organización y llevan la misma separación entre organizaciones que las demás.
+
+- `ai_settings`: una fila por organización, con la parada general (cuándo y quién) y el tope de gasto del mes en céntimos de dólar.
+- `ai_agents`: lo que la organización ha cambiado de cada agente (si está activo, su nivel de 0 a 2 y sus instrucciones propias). Los agentes en sí están en el programa.
+- `ai_runs`: cada vez que un agente trabaja: quién se lo pidió, desde qué pantalla y tienda, la pregunta, la respuesta o el motivo por el que no terminó, el modelo, los tokens y el coste en millonésimas de dólar.
+- `ai_run_steps`: cada herramienta que usó, con lo que pidió y un resumen de lo que recibió. La aplicación no puede cambiarlos.
+- `ai_proposals`: los cambios preparados, con lo que había antes, su estado (pendiente, aplicada, descartada) y quién decidió.
+- `ai_memories`: lo que la IA recuerda. Se crea ya, pero no se usa hasta la entrega 5.2.
+
+Añade dos permisos, `ia.usar` e `ia.gestionar`, a los roles de propietario y administrador.
+
 ## Diseño de las fases 1 a 3
 
 El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 11 de fuera del diseño (las 10 del principio y los códigos de entrada de los clientes) suman 98. Las 61 de la fase 1 ya están en la base de datos real (migración 3). De las 26 de las fases 2 y 3, 13 están ya construidas; las otras 13 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.

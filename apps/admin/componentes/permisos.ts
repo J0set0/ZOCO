@@ -6,6 +6,7 @@ export const GRUPOS_DE_PERMISOS: { nombre: string; claves: string[] }[] = [
   { nombre: "Clientes", claves: ["clientes.ver", "clientes.gestionar", "clientes.exportar"] },
   { nombre: "Pedidos y pagos", claves: ["pedidos.ver", "pedidos.gestionar", "pagos.ver", "pagos.reembolsar", "facturas.emitir"] },
   { nombre: "Cifras", claves: ["analitica.ver", "informes.gestionar", "alertas.gestionar"] },
+  { nombre: "IA", claves: ["ia.usar", "ia.gestionar"] },
 ];
 
 const ACCIONES: Record<string, string> = {
@@ -42,6 +43,8 @@ const ACCIONES: Record<string, string> = {
   "plantilla.crear": "Guardó una plantilla en la biblioteca", "plantilla.cambiar": "Cambió el nombre de una plantilla", "plantilla.version": "Guardó una versión nueva de una plantilla",
   "plantilla.restaurar": "Volvió a una versión anterior de una plantilla", "plantilla.duplicar": "Duplicó una plantilla", "plantilla.borrar": "Borró una plantilla de la biblioteca",
   "plantilla.importar": "Importó una plantilla de un archivo", "plantilla.exportar": "Descargó una plantilla de la biblioteca",
+  "ia.parar": "Paró la IA de la organización", "ia.reanudar": "Reanudó la IA de la organización", "ia.cambiar": "Cambió el tope de gasto de la IA", "ia.agente.cambiar": "Cambió un agente de IA",
+  "ia.propuesta.aprobar": "Aprobó una propuesta de la IA", "ia.propuesta.descartar": "Descartó una propuesta de la IA",
   "pagina.crear": "Creó una página", "pagina.cambiar": "Cambió los datos de una página", "pagina.publicar": "Publicó una página", "pagina.retirar": "Retiró una página", "pagina.recuperar": "Recuperó una versión de una página", "pagina.borrar": "Borró una página",
   "descuento.crear": "Creó un descuento", "descuento.cambiar": "Cambió un descuento", "descuento.pausar": "Pausó un descuento", "descuento.activar": "Activó un descuento", "descuento.borrar": "Borró un descuento",
   "dominio.crear": "Añadió un dominio", "dominio.verificar": "Comprobó un dominio", "dominio.principal": "Cambió el dominio principal", "dominio.borrar": "Quitó un dominio",
@@ -52,5 +55,5 @@ export const aFrase = (accion: string): string => ACCIONES[accion] ?? accion;
 
 export const GRUPOS_DE_ACCIONES: { valor: string; nombre: string }[] = [
   { valor: "", nombre: "Toda la actividad" }, { valor: "persona.", nombre: "Personas" }, { valor: "invitacion.", nombre: "Invitaciones" },
-  { valor: "rol.", nombre: "Roles" }, { valor: "clave_api.", nombre: "Claves de la API" }, { valor: "organizacion.", nombre: "Organización" }, { valor: "tienda.", nombre: "Tiendas" }, { valor: "producto.", nombre: "Productos" }, { valor: "precio.", nombre: "Precios" }, { valor: "existencias.", nombre: "Existencias" }, { valor: "compra.", nombre: "Compras" }, { valor: "proveedor.", nombre: "Proveedores" }, { valor: "pedido.", nombre: "Pedidos" }, { valor: "cliente.", nombre: "Clientes" }, { valor: "impuesto.", nombre: "Impuestos" }, { valor: "forma_de_pago.", nombre: "Pagos" }, { valor: "envio.", nombre: "Envíos" }, { valor: "factura.", nombre: "Facturas" }, { valor: "tema.", nombre: "Aspecto" }, { valor: "plantilla.", nombre: "Plantillas" }, { valor: "pagina.", nombre: "Páginas" }, { valor: "menu.", nombre: "Menús" }, { valor: "descuento.", nombre: "Descuentos" },
+  { valor: "rol.", nombre: "Roles" }, { valor: "clave_api.", nombre: "Claves de la API" }, { valor: "organizacion.", nombre: "Organización" }, { valor: "tienda.", nombre: "Tiendas" }, { valor: "producto.", nombre: "Productos" }, { valor: "precio.", nombre: "Precios" }, { valor: "existencias.", nombre: "Existencias" }, { valor: "compra.", nombre: "Compras" }, { valor: "proveedor.", nombre: "Proveedores" }, { valor: "pedido.", nombre: "Pedidos" }, { valor: "cliente.", nombre: "Clientes" }, { valor: "impuesto.", nombre: "Impuestos" }, { valor: "forma_de_pago.", nombre: "Pagos" }, { valor: "envio.", nombre: "Envíos" }, { valor: "factura.", nombre: "Facturas" }, { valor: "tema.", nombre: "Aspecto" }, { valor: "plantilla.", nombre: "Plantillas" }, { valor: "pagina.", nombre: "Páginas" }, { valor: "menu.", nombre: "Menús" }, { valor: "descuento.", nombre: "Descuentos" }, { valor: "ia.", nombre: "IA" },
 ];

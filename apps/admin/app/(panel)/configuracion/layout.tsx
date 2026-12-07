@@ -14,12 +14,13 @@ export default async function Configuracion({ children }: { children: ReactNode 
     { ruta: "/configuracion/organizacion", nombre: "Organización" },
     ...(permisos.includes("usuarios.gestionar") ? [{ ruta: "/configuracion/personas", nombre: "Personas" }, { ruta: "/configuracion/roles", nombre: "Roles" }] : []),
     ...(permisos.includes("claves_api.gestionar") ? [{ ruta: "/configuracion/claves", nombre: "Claves de la API" }] : []),
+    ...(permisos.includes("ia.usar") ? [{ ruta: "/configuracion/ia", nombre: "IA" }] : []),
     ...(permisos.includes("auditoria.ver") ? [{ ruta: "/configuracion/actividad", nombre: "Actividad" }] : []),
     ...(administra ? [{ ruta: "/configuracion/actualizaciones", nombre: "Actualizaciones" }] : []),
   ];
   return (
     <>
-      <Cabecera titulo="Configuración" sub="Tu cuenta, las personas de la organización y la seguridad." />
+      <Cabecera titulo="Configuración" sub="Tu cuenta, las personas de la organización, la IA y la seguridad." />
       <MenuDeConfiguracion enlaces={enlaces} />
       {children}
     </>

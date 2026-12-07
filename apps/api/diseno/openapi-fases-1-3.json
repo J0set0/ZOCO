@@ -64,6 +64,9 @@
   },
   {
    "name": "Alertas"
+  },
+  {
+   "name": "Inteligencia"
   }
  ],
  "paths": {
@@ -21691,6 +21694,658 @@
       "$ref": "#/components/responses/Problema"
      },
      "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/ai": {
+   "get": {
+    "operationId": "getAi",
+    "summary": "Cómo está la IA: si está conectada, si está parada, cuánto ha gastado este mes y cuántas propuestas esperan",
+    "tags": [
+     "Inteligencia"
+    ],
+    "x-zoco-permiso": "ia.usar",
+    "x-zoco-fase": 5,
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   },
+   "patch": {
+    "operationId": "patchAi",
+    "summary": "Parar o reanudar la IA de la organización, o cambiar su tope de gasto del mes",
+    "tags": [
+     "Inteligencia"
+    ],
+    "x-zoco-permiso": "ia.gestionar",
+    "x-zoco-fase": 5,
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/ai/agents": {
+   "get": {
+    "operationId": "getAiAgents",
+    "summary": "Los agentes: de qué se ocupa cada uno, qué herramientas tiene y hasta dónde puede llegar",
+    "tags": [
+     "Inteligencia"
+    ],
+    "x-zoco-permiso": "ia.usar",
+    "x-zoco-fase": 5,
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/ai/agents/{agentKey}": {
+   "patch": {
+    "operationId": "patchAiAgentsAgentkey",
+    "summary": "Encender o apagar un agente, bajarle el nivel o darle instrucciones propias",
+    "tags": [
+     "Inteligencia"
+    ],
+    "x-zoco-permiso": "ia.gestionar",
+    "x-zoco-fase": 5,
+    "parameters": [
+     {
+      "name": "agentKey",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/ai/runs": {
+   "post": {
+    "operationId": "postAiRuns",
+    "summary": "Preguntar al asistente. Contesta enseguida con la ejecución; cómo avanza se mira aparte",
+    "tags": [
+     "Inteligencia"
+    ],
+    "x-zoco-permiso": "ia.usar",
+    "x-zoco-fase": 5,
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   },
+   "get": {
+    "operationId": "getAiRuns",
+    "summary": "Lo que ha trabajado la IA: cada pregunta con su respuesta y lo que costó",
+    "tags": [
+     "Inteligencia"
+    ],
+    "x-zoco-permiso": "ia.usar",
+    "x-zoco-fase": 5,
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Limite"
+     },
+     {
+      "$ref": "#/components/parameters/Cursor"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Pagina"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/ai/runs/{runId}": {
+   "get": {
+    "operationId": "getAiRunsRunid",
+    "summary": "Una ejecución, con los pasos que ha dado y las propuestas que ha dejado",
+    "tags": [
+     "Inteligencia"
+    ],
+    "x-zoco-permiso": "ia.usar",
+    "x-zoco-fase": 5,
+    "parameters": [
+     {
+      "name": "runId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/ai/runs/{runId}/stop": {
+   "post": {
+    "operationId": "postAiRunsRunidStop",
+    "summary": "Parar una ejecución que está trabajando",
+    "tags": [
+     "Inteligencia"
+    ],
+    "x-zoco-permiso": "ia.usar",
+    "x-zoco-fase": 5,
+    "parameters": [
+     {
+      "name": "runId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/ai/proposals": {
+   "get": {
+    "operationId": "getAiProposals",
+    "summary": "Los cambios que la IA ha dejado preparados",
+    "tags": [
+     "Inteligencia"
+    ],
+    "x-zoco-permiso": "ia.usar",
+    "x-zoco-fase": 5,
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Limite"
+     },
+     {
+      "$ref": "#/components/parameters/Cursor"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Pagina"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/ai/proposals/{proposalId}/approve": {
+   "post": {
+    "operationId": "postAiProposalsProposalidApprove",
+    "summary": "Aprobar una propuesta: se hace el cambio, con los permisos de quien la aprueba",
+    "tags": [
+     "Inteligencia"
+    ],
+    "x-zoco-permiso": "ia.usar",
+    "x-zoco-fase": 5,
+    "parameters": [
+     {
+      "name": "proposalId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/ai/proposals/{proposalId}/discard": {
+   "post": {
+    "operationId": "postAiProposalsProposalidDiscard",
+    "summary": "Descartar una propuesta: no se cambia nada",
+    "tags": [
+     "Inteligencia"
+    ],
+    "x-zoco-permiso": "ia.usar",
+    "x-zoco-fase": 5,
+    "parameters": [
+     {
+      "name": "proposalId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
       "$ref": "#/components/responses/Problema"
      },
      "422": {

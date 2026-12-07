@@ -14,6 +14,32 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 5.1 · 7 de diciembre de 2026 · El asistente de IA en cada pantalla
+
+Versión 0.8.0. Primera entrega de la fase de inteligencia.
+
+**Qué hay**
+
+- **El asistente**, en todas las pantallas del panel, donde lo ponía la maqueta que aprobaste: botón redondo abajo en el móvil y «Asistente de IA» en el menú del ordenador. Dice en qué pantalla estás y ofrece tres preguntas de esa pantalla.
+- **Mira antes de contestar.** Tiene siete herramientas: el resumen de Inicio, las cifras de Análisis, buscar productos, leer una ficha, los últimos pedidos, lo que se agota y preparar textos de un producto. Mientras trabaja se ve qué consulta.
+- **Propone y tú apruebas.** Desde la ficha de un producto, «Mejora los textos de este producto» deja una propuesta con el antes y el después. Se aprueba o se descarta ahí mismo o en Configuración › IA. Hasta entonces no cambia nada.
+- **Configuración › IA**: si está conectada, lo gastado este mes y su tope, parar y reanudar, lo pendiente de aprobar, el agente (encenderlo, bajarle el nivel, darle instrucciones propias) y todo lo que ha trabajado, con lo que costó cada pregunta.
+- **Dos permisos nuevos**: usar la IA y llevarla. Los tienen el propietario y el administrador.
+
+**Lo que conviene saber**
+
+- **Hace falta una clave de Anthropic** en el servidor. Es de pago por uso; con el modelo de partida (Haiku 5.5) una pregunta normal cuesta menos de una décima de céntimo. Sin clave ZOCO funciona igual, y el asistente y Configuración › IA explican cómo conectarla.
+- **La IA ve lo mismo que quien le pregunta.** Si esa persona no puede ver las ventas, la IA tampoco.
+- **No le llegan datos personales de clientes**: ni nombres, ni correos, ni direcciones.
+- **Tope de gasto**: 5 dólares al mes de partida. Al llegar, deja de contestar hasta el mes siguiente. Se cambia en Configuración › IA.
+- En esta entrega hay un agente, el director. Los especialistas, la memoria, la investigación y el constructor por IA van en la 5.2.
+
+**Probado**
+
+- 12 pruebas nuevas (458 en total): 11 de la API y 1 del panel. Entre ellas: que sin clave no se llama a nadie; que la IA recibe sus herramientas y la pantalla; que lo que ve de pedidos no lleva datos de la clienta; que una propuesta no cambia nada hasta aprobarla y no se aprueba dos veces; que si el producto cambió entretanto no se aplica; que quien no puede cambiar productos no puede aprobar; que quien lleva una sola tienda no ve las demás; la parada, el tope de gasto a media pregunta, las ocho vueltas y las doce herramientas; y que un texto con órdenes dentro de una descripción le llega como dato.
+- **Con un navegador de verdad**, en cinco anchos: preguntar desde Análisis, ver los pasos y la respuesta, una propuesta desde la ficha de un producto, aprobarla y ver el producto cambiado, descartar otra, Configuración › IA, parar y reanudar. Es un recorrido nuevo (`scripts/recorrido-asistente.sh`).
+- **No probado en real, y es importante:** una clave de Anthropic de verdad. Todo lo anterior está hecho con una IA de mentira que contesta lo que dice un guion. Está comprobado lo que hace ZOCO con lo que la IA pide y contesta; no lo bien que contesta el modelo ni que la API de verdad acepte cada petición tal cual. Lo primero que hay que hacer al poner la clave es una pregunta de prueba.
+
 ## Entrega 4.3 · 7 de diciembre de 2026 · Traer una tienda de otra plataforma
 
 Con esto queda hecha la fase 4. Va en la misma versión (0.7.0) que las entregas 4.1 y 4.2.

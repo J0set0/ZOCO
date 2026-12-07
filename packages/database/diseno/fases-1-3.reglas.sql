@@ -115,7 +115,9 @@ INSERT INTO "permissions" ("key", "description") VALUES
   ('informes.gestionar', 'Crear y programar informes'),
   ('alertas.gestionar', 'Configurar alertas y atenderlas'),
   ('datos.importar', 'Traer productos, clientes y pedidos de un archivo o de otra tienda'),
-  ('descuentos.gestionar', 'Crear descuentos, cupones y tarjetas regalo')
+  ('descuentos.gestionar', 'Crear descuentos, cupones y tarjetas regalo'),
+  ('ia.usar', 'Preguntar a la IA y aprobar o descartar lo que propone'),
+  ('ia.gestionar', 'Parar la IA, fijar cuánto puede gastar y cambiar sus agentes y su memoria')
 ON CONFLICT ("key") DO NOTHING;
 INSERT INTO "role_permissions" ("role_id", "permission_id")
 SELECT r."id", p."id" FROM "roles" r CROSS JOIN "permissions" p

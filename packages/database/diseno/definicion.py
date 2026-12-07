@@ -89,6 +89,8 @@ PERMISOS = {
     "alertas.gestionar": ("Configurar alertas y atenderlas", False),
     "datos.importar": ("Traer productos, clientes y pedidos de un archivo o de otra tienda", False),
     "descuentos.gestionar": ("Crear descuentos, cupones y tarjetas regalo", False),
+    "ia.usar": ("Preguntar a la IA y aprobar o descartar lo que propone", False),
+    "ia.gestionar": ("Parar la IA, fijar cuánto puede gastar y cambiar sus agentes y su memoria", False),
 }
 
 # ───────────────────────── Listas cerradas ─────────────────────────
@@ -534,3 +536,41 @@ t("Alert", "alerts", 3, "tienda?", "Alertas levantadas: pocas existencias, pagos
 t("Notification", "notifications", 3, "org", "Avisos para cada persona dentro del panel",
   [c("title", "texto"), c("body", "texto", nulo=True), c("link", "texto", nulo=True), c("read_at", "fecha_hora", nulo=True)],
   [r("user", "users", borrar="Cascade"), r("alert", "alerts", nulo=True, borrar="Cascade")], indices=[["user_id", "read_at"]])
+
+# ═════════════════════════ FASE 5 · Inteligencia ═════════════════════════
+# La IA trabaja como una persona más, pero con menos manos: lee con las herramientas que se le dan y, cuando quiere cambiar algo,
+# deja una propuesta que alguien aprueba o descarta. Cada vez que trabaja queda una ejecución con sus pasos y con lo que ha costado.
+t("AiSettings", "ai_settings", 5, "org", "Cómo quiere la organización su IA: si está parada y cuánto puede gastar al mes",
+  [c("paused_at", "fecha_hora", nulo=True), c("monthly_limit_cents", "entero", 500)],
+  [r("paused_by", "users", nulo=True, borrar="SetNull")], unicos=[["organization_id"]],
+  sql=NO_NEGATIVO("ai_settings", "monthly_limit_cents"))
+t("AiAgent", "ai_agents", 5, "org", "Lo que la organización ha cambiado de cada agente: si está activo, hasta dónde puede llegar y sus instrucciones propias",
+  [c("key", "texto"), c("is_enabled", "si_no", True), c("autonomy", "entero", 2), c("extra_instructions", "texto", nulo=True)],
+  unicos=[["organization_id", "key"]],
+  sql=['ALTER TABLE "ai_agents" ADD CONSTRAINT "ai_agents_autonomy_check" CHECK ("autonomy" BETWEEN 0 AND 2);',
+       'ALTER TABLE "ai_agents" ADD CONSTRAINT "ai_agents_instructions_check" CHECK ("extra_instructions" IS NULL OR length("extra_instructions") <= 2000);'])
+t("AiRun", "ai_runs", 5, "tienda?", "Cada vez que un agente trabaja: quién se lo pidió, desde qué pantalla, qué contestó y cuánto costó",
+  [c("agent_key", "texto"), c("conversation_id", "uuid"), c("parent_run_id", "uuid", nulo=True), c("screen", "texto", nulo=True),
+   c("instruction", "texto"), c("status", "texto", "running"), c("answer", "texto", nulo=True), c("error", "texto", nulo=True),
+   c("model", "texto"), c("input_tokens", "entero", 0), c("output_tokens", "entero", 0), c("cost_micros", "grande", 0),
+   c("steps", "entero", 0), c("finished_at", "fecha_hora", nulo=True)],
+  [r("user", "users", nulo=True, borrar="SetNull")],
+  indices=[["organization_id", "created_at"], ["conversation_id", "created_at"], ["parent_run_id"]],
+  sql=NO_NEGATIVO("ai_runs", "input_tokens", "output_tokens", "cost_micros", "steps")
+      + ['ALTER TABLE "ai_runs" ADD CONSTRAINT "ai_runs_status_check" CHECK ("status" IN (\'running\', \'done\', \'failed\', \'stopped\'));'])
+t("AiRunStep", "ai_run_steps", 5, "org", "Cada herramienta que usa un agente en una ejecución, con lo que pidió y un resumen de lo que recibió",
+  [c("position", "entero"), c("tool", "texto"), c("input", "json", "{}"), c("output", "texto", nulo=True), c("is_error", "si_no", False)],
+  [r("run", "ai_runs", borrar="Cascade")], unicos=[["run_id", "position"]], sin_actualizar=True)
+t("AiProposal", "ai_proposals", 5, "tienda?", "Un cambio que un agente deja preparado para que una persona lo apruebe o lo descarte",
+  [c("agent_key", "texto"), c("kind", "texto"), c("title", "texto"), c("summary", "texto"), c("payload", "json", "{}"),
+   c("before", "json", nulo=True), c("status", "texto", "pending"), c("result", "json", nulo=True), c("error", "texto", nulo=True),
+   c("decided_at", "fecha_hora", nulo=True)],
+  [r("run", "ai_runs", borrar="Cascade"), r("decided_by", "users", nulo=True, borrar="SetNull")],
+  indices=[["organization_id", "status", "created_at"]],
+  sql=['ALTER TABLE "ai_proposals" ADD CONSTRAINT "ai_proposals_status_check" CHECK ("status" IN (\'pending\', \'applied\', \'discarded\', \'failed\'));'])
+t("AiMemory", "ai_memories", 5, "tienda?", "Lo que la IA recuerda de la organización o de una tienda: datos, gustos, decisiones e investigaciones",
+  [c("kind", "texto", "fact"), c("text", "texto"), c("agent_key", "texto", nulo=True)],
+  [r("run", "ai_runs", nulo=True), r("created_by", "users", nulo=True, borrar="SetNull")],
+  indices=[["organization_id", "created_at"]],
+  sql=['ALTER TABLE "ai_memories" ADD CONSTRAINT "ai_memories_kind_check" CHECK ("kind" IN (\'fact\', \'preference\', \'decision\', \'research\'));',
+       'ALTER TABLE "ai_memories" ADD CONSTRAINT "ai_memories_text_check" CHECK (length("text") BETWEEN 1 AND 4000);'])

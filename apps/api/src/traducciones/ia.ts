@@ -6,6 +6,9 @@ import { Problema, sinServicio } from "../nucleo/errores.js";
 import { IDIOMAS } from "./textos.js";
 
 export interface PorTraducir { id: string; texto: string }
+/** Un trozo de lo que manda o contesta la IA: texto, el uso de una herramienta, su resultado… Lo que no se conoce se devuelve tal cual. */
+export interface BloqueDeIa { type: string; text?: string; id?: string; name?: string; input?: unknown; [otro: string]: unknown }
+export interface RespuestaDeIa { model?: string; stop_reason?: string; content?: BloqueDeIa[]; usage?: { input_tokens?: number; output_tokens?: number } }
 const VERSION = "2026-10-21";
 /** Cuánto se manda de una vez: pocos textos y no muy largos, para que la respuesta quepa y se pueda comprobar entera. */
 const POR_LOTE = 30, LETRAS_POR_LOTE = 7000;
@@ -75,11 +78,13 @@ export class Ia {
     return salida;
   }
 
-  private async pedir(cuerpo: Record<string, unknown>): Promise<{ stop_reason?: string; content?: { type: string; text?: string }[] }> {
+  /** Una petición a la API de mensajes. La usan las traducciones y los agentes: los fallos salen ya explicados en español. */
+  async pedir(cuerpo: Record<string, unknown>, segundos = 90): Promise<RespuestaDeIa> {
+    if (!this.conectada) throw new Problema(409, "ia.sin_conectar", "La IA no está conectada", "Hace falta una clave de la API de Anthropic en el servidor (ZOCO_IA_CLAVE).");
     let respuesta: Response;
     try {
       respuesta = await fetch(this.cfg.ia.api + "/v1/messages", {
-        method: "POST", signal: AbortSignal.timeout(90_000),
+        method: "POST", signal: AbortSignal.timeout(segundos * 1000),
         headers: { "content-type": "application/json", "x-api-key": this.cfg.ia.clave!, "anthropic-version": VERSION },
         body: JSON.stringify(cuerpo),
       });
@@ -87,7 +92,7 @@ export class Ia {
       this.registro.warn(`No se ha podido hablar con la IA: ${e instanceof Error ? e.message : String(e)}`);
       throw sinServicio("No se ha podido hablar con la IA. Vuelve a intentarlo dentro de un momento.");
     }
-    if (respuesta.ok) return (await respuesta.json()) as { stop_reason?: string; content?: { type: string; text?: string }[] };
+    if (respuesta.ok) return (await respuesta.json()) as RespuestaDeIa;
     const error = (await respuesta.json().catch(() => null)) as { error?: { type?: string; message?: string } } | null;
     const tipo = error?.error?.type ?? "";
     this.registro.warn(`La IA ha contestado ${respuesta.status} ${tipo}: ${(error?.error?.message ?? "").slice(0, 200)}`);

@@ -2,9 +2,9 @@
 
 Documento generado a partir de `packages/database/diseno/definicion.py`. Para cambiar el diseño se cambia ese archivo y se vuelve a generar.
 
-**91 tablas nuevas** (61 en la fase 1, 19 en la fase 2, 9 en la fase 3), **27 listas cerradas** y **23 permisos nuevos**. Las 10 tablas que ya existen se mantienen; a tres se les añaden columnas.
+**97 tablas nuevas** (61 en la fase 1, 19 en la fase 2, 9 en la fase 3), **27 listas cerradas** y **25 permisos nuevos**. Las 10 tablas que ya existen se mantienen; a tres se les añaden columnas.
 
-**Construidas:** 79 de 91 (las de la fase 1 están en la base de datos real desde la migración 3). El resto sigue como diseño.
+**Construidas:** 85 de 97 (las de la fase 1 están en la base de datos real desde la migración 3). El resto sigue como diseño.
 
 Las normas comunes (identificadores, fechas, dinero, separación) y cómo se ha comprobado están en `BASE_DE_DATOS.md`.
 
@@ -151,6 +151,8 @@ Las normas comunes (identificadores, fechas, dinero, separación) y cómo se ha 
 | `alertas.gestionar` | Configurar alertas y atenderlas | No |
 | `datos.importar` | Traer productos, clientes y pedidos de un archivo o de otra tienda | No |
 | `descuentos.gestionar` | Crear descuentos, cupones y tarjetas regalo | No |
+| `ia.usar` | Preguntar a la IA y aprobar o descartar lo que propone | No |
+| `ia.gestionar` | Parar la IA, fijar cuánto puede gastar y cambiar sus agentes y su memoria | No |
 
 El propietario los tiene todos. El administrador, todos menos `organizacion.administrar`.
 
@@ -866,3 +868,52 @@ Avisos para cada persona dentro del panel.
 
 - **Datos:** `title`* (texto), `body` (texto), `link` (texto), `read_at` (fecha y hora)
 - **Apunta a:** `user_id`* → `users`, `alert_id` → `alerts`
+
+### `ai_settings`
+
+Cómo quiere la organización su IA: si está parada y cuánto puede gastar al mes.
+
+- **Datos:** `paused_at` (fecha y hora), `monthly_limit_cents`* (número entero)
+- **Apunta a:** `paused_by_id` → `users`
+- **No se puede repetir:** `organization_id`
+- **Comprobaciones propias:** 1
+
+### `ai_agents`
+
+Lo que la organización ha cambiado de cada agente: si está activo, hasta dónde puede llegar y sus instrucciones propias.
+
+- **Datos:** `key`* (texto), `is_enabled`* (sí o no), `autonomy`* (número entero), `extra_instructions` (texto)
+- **No se puede repetir:** `organization_id` + `key`
+- **Comprobaciones propias:** 2
+
+### `ai_runs`
+
+Cada vez que un agente trabaja: quién se lo pidió, desde qué pantalla, qué contestó y cuánto costó.
+
+- **Datos:** `agent_key`* (texto), `conversation_id`* (identificador), `parent_run_id` (identificador), `screen` (texto), `instruction`* (texto), `status`* (texto), `answer` (texto), `error` (texto), `model`* (texto), `input_tokens`* (número entero), `output_tokens`* (número entero), `cost_micros`* (número entero largo), `steps`* (número entero), `finished_at` (fecha y hora)
+- **Apunta a:** `user_id` → `users`
+- **Comprobaciones propias:** 5
+
+### `ai_run_steps`
+
+Cada herramienta que usa un agente en una ejecución, con lo que pidió y un resumen de lo que recibió.
+
+- **Datos:** `position`* (número entero), `tool`* (texto), `input`* (datos con forma libre), `output` (texto), `is_error`* (sí o no)
+- **Apunta a:** `run_id`* → `ai_runs`
+- **No se puede repetir:** `run_id` + `position`
+
+### `ai_proposals`
+
+Un cambio que un agente deja preparado para que una persona lo apruebe o lo descarte.
+
+- **Datos:** `agent_key`* (texto), `kind`* (texto), `title`* (texto), `summary`* (texto), `payload`* (datos con forma libre), `before` (datos con forma libre), `status`* (texto), `result` (datos con forma libre), `error` (texto), `decided_at` (fecha y hora)
+- **Apunta a:** `run_id`* → `ai_runs`, `decided_by_id` → `users`
+- **Comprobaciones propias:** 1
+
+### `ai_memories`
+
+Lo que la IA recuerda de la organización o de una tienda: datos, gustos, decisiones e investigaciones.
+
+- **Datos:** `kind`* (texto), `text`* (texto), `agent_key` (texto)
+- **Apunta a:** `run_id` → `ai_runs`, `created_by_id` → `users`
+- **Comprobaciones propias:** 2

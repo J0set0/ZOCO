@@ -52,6 +52,8 @@ export const TOPES = {
   claves: { nombre: "claves", maximo: 600, segundos: 60, siFalla: "abrir" },
   // Buscar y pedir actualizaciones del programa: pocas veces, y si no se puede contar, no se deja.
   sistema: { nombre: "sistema", maximo: 12, segundos: 600, siFalla: "cerrar" },
+  // Preguntas a la IA, por persona: cada una cuesta dinero. Si no se puede contar, no se deja.
+  ia: { nombre: "ia", maximo: 30, segundos: 600, siFalla: "cerrar" },
 } as const satisfies Record<string, Tope>;
 
 @Injectable()

@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.8.0 · 7 dic 2026
+
+- **Asistente de IA en todas las pantallas**: en el móvil, el botón redondo de abajo; en el ordenador, «Asistente de IA» en el menú. Sabe en qué pantalla y en qué tienda estás.
+- Le preguntas por tus ventas, tus visitas, tus productos, tus pedidos o lo que se agota, y lo mira antes de contestar. Se ve qué ha consultado.
+- **Propone y tú apruebas**: desde la ficha de un producto le pides que mejore sus textos y te deja una propuesta con el antes y el después. Hasta que no la apruebas, no cambia nada.
+- **Configuración › IA**: parar la IA, el tope de gasto al mes (5 dólares de partida), lo que hay pendiente de aprobar, el agente y todo lo que ha trabajado, con lo que costó.
+- La IA ve lo mismo que puede ver quien le pregunta, y nunca datos personales de clientes.
+- **Hace falta una clave de Anthropic** en el servidor (de pago por uso). Sin ella, ZOCO funciona igual y el asistente explica cómo conectarla.
+- Dos permisos nuevos, para decidir quién puede usar la IA y quién la lleva.
+- Trae un cambio en la base de datos (seis tablas nuevas). Al actualizar se hace solo, con su copia de seguridad antes.
+
 ## 0.7.0 · 7 dic 2026
 
 - **Plantillas**: la sección «Plantillas» del menú es ya la biblioteca de la organización. Guardas con nombre el aspecto de una tienda (colores, letras, botones, animaciones y portada) y lo pones en las demás.

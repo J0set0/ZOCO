@@ -200,6 +200,19 @@ Es el único sitio donde ZOCO descarga algo de una dirección que viene escrita 
 
 Los archivos de WooCommerce y de PrestaShop se leen como datos y pasan por las mismas validaciones que el CSV de ZOCO: ninguno ejecuta nada ni se guarda tal cual.
 
+## La IA (entrega 5.1, construida y probada con una IA de mentira)
+
+- **La IA no tiene acceso a la base de datos.** Solo puede usar una lista cerrada de herramientas. Cada una llama al mismo servicio que el panel, con la identidad de la persona que pregunta: se aplican sus permisos, sus tiendas y la separación entre organizaciones. Una herramienta que el agente no tiene no se ejecuta aunque la IA la pida.
+- **Ninguna herramienta cambia nada.** Las de «proponer» guardan una propuesta. El cambio lo hace una persona al aprobarla, con sus propios permisos, por el servicio de siempre; lo guardado se valida otra vez y, si el dato cambió entretanto, no se aplica.
+- **Datos que no salen**: a la IA no le llegan nombres, correos, direcciones ni teléfonos de clientes, ni claves de pago, ni contraseñas. Hay una prueba que hace una compra con datos de una clienta y comprueba que ninguno aparece en lo que se manda.
+- **Instrucciones escondidas en los datos**: lo que la IA lee de la tienda va siempre como resultado de una herramienta, nunca en sus instrucciones. Los nombres que sí van en las instrucciones se limpian de saltos de línea. Y si aun así la engañaran, lo más que puede hacer es dejar una propuesta que una persona tiene que aprobar viendo el antes y el después.
+- **La pantalla desde la que se pregunta** solo sirve para decirle a la IA dónde está la persona. La tienda y el producto que salen de ella solo se aceptan si son de quien pregunta.
+- **Frenos duros**: parada general, tope de gasto al mes, y por pregunta 8 vueltas, 12 herramientas y 150 segundos. Una pregunta a la vez por persona y 30 cada diez minutos. Se comprueban en el programa antes de cada vuelta.
+- **La clave de Anthropic** vive en el archivo de ajustes del servidor y nunca vuelve al panel. Si Anthropic la rechaza, se dice sin enseñarla.
+- **Lo que contesta la IA nunca se pinta como HTML**: el panel solo entiende párrafos, listas y negritas.
+- **Quién**: preguntar y decidir sobre propuestas pide el permiso `ia.usar`; parar la IA, cambiar el tope o los agentes, `ia.gestionar`. Cada persona ve sus preguntas; quien lleva la IA, las de todos. Un programa con una clave de la API no puede preguntar ni aprobar.
+- **No probado**: una clave de verdad. Lo comprobado es el comportamiento de ZOCO ante lo que la IA pide y contesta, con un simulador.
+
 ## Lo que entra en cada fase
 
 | Fase | Medida |

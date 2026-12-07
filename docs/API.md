@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**336 direcciones**: 1 ya construida, 181 de la fase 1, 114 de la fase 2 y 29 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**347 direcciones**: 1 ya construida, 181 de la fase 1, 114 de la fase 2 y 29 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -443,6 +443,22 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | GET | `/notifications` | Mis avisos | Quien haya entrado | 3 | Por páginas |
 | POST | `/notifications/{avisoId}/read` | Marcar un aviso como leído | Quien haya entrado | 3 |  |
 | POST | `/notifications/read-all` | Marcar todos mis avisos como leídos | Quien haya entrado | 3 |  |
+
+## Inteligencia
+
+| Método | Dirección | Qué hace | Quién puede | Fase | Notas |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/ai` | Cómo está la IA: si está conectada, si está parada, cuánto ha gastado este mes y cuántas propuestas esperan | `ia.usar` | 5 |  |
+| PATCH | `/ai` | Parar o reanudar la IA de la organización, o cambiar su tope de gasto del mes | `ia.gestionar` | 5 |  |
+| GET | `/ai/agents` | Los agentes: de qué se ocupa cada uno, qué herramientas tiene y hasta dónde puede llegar | `ia.usar` | 5 |  |
+| PATCH | `/ai/agents/{agentKey}` | Encender o apagar un agente, bajarle el nivel o darle instrucciones propias | `ia.gestionar` | 5 |  |
+| POST | `/ai/runs` | Preguntar al asistente. Contesta enseguida con la ejecución; cómo avanza se mira aparte | `ia.usar` | 5 |  |
+| GET | `/ai/runs` | Lo que ha trabajado la IA: cada pregunta con su respuesta y lo que costó | `ia.usar` | 5 | Por páginas |
+| GET | `/ai/runs/{runId}` | Una ejecución, con los pasos que ha dado y las propuestas que ha dejado | `ia.usar` | 5 |  |
+| POST | `/ai/runs/{runId}/stop` | Parar una ejecución que está trabajando | `ia.usar` | 5 |  |
+| GET | `/ai/proposals` | Los cambios que la IA ha dejado preparados | `ia.usar` | 5 | Por páginas |
+| POST | `/ai/proposals/{proposalId}/approve` | Aprobar una propuesta: se hace el cambio, con los permisos de quien la aprueba | `ia.usar` | 5 |  |
+| POST | `/ai/proposals/{proposalId}/discard` | Descartar una propuesta: no se cambia nada | `ia.usar` | 5 |  |
 
 ## Errores
 

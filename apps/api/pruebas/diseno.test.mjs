@@ -23,7 +23,7 @@ test("ninguna dirección está repetida y todas dicen quién puede usarlas y en 
   assert.equal(new Set(nombres).size, nombres.length);
   for (const o of operaciones) {
     assert.ok(o["x-zoco-permiso"], o.camino);
-    assert.ok([0, 1, 2, 3, 4].includes(o["x-zoco-fase"]), o.camino);
+    assert.ok([0, 1, 2, 3, 4, 5].includes(o["x-zoco-fase"]), o.camino);
     assert.ok(o.summary.length >= 4, o.camino);
   }
 });

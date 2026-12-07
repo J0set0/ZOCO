@@ -73,7 +73,7 @@ sudo bash /opt/zoco/infrastructure/servidor/ajustar.sh CORREO_REMITENTE 'Mi Tien
 ```
 
 4. Crea tu tienda en el panel y, en la tienda › Pagos, conecta tus formas de cobro (más abajo).
-5. Opcional, si vas a tener tiendas en varios idiomas: conecta la IA para que proponga las traducciones (tú las revisas antes de que se vean). Hace falta una clave de la API de Anthropic, que se crea en console.anthropic.com («API keys») y se paga por uso:
+5. Opcional: conecta la IA. Con ella hay un asistente en cada pantalla del panel (mira tus datos y deja cambios preparados para que los apruebes) y, si tienes tiendas en varios idiomas, propone las traducciones (tú las revisas antes de que se vean). En Configuración › IA se para, se le pone un tope de gasto al mes y se ve lo que ha hecho. Hace falta una clave de la API de Anthropic, que se crea en console.anthropic.com («API keys») y se paga por uso:
 
 ```bash
 sudo bash /opt/zoco/infrastructure/servidor/ajustar.sh ZOCO_IA_CLAVE 'sk-ant-…'

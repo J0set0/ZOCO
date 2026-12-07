@@ -102,9 +102,9 @@ test("el diseño aplicado coincide exactamente con el esquema diseñado", () => 
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
-test("hay 102 tablas y todas tienen un identificador UUID", async () => {
+test("hay 108 tablas y todas tienen un identificador UUID", async () => {
   const todas = await nombres(TABLAS);
-  assert.equal(todas.length, 102);
+  assert.equal(todas.length, 108);
   const sin = await nombres(`${TABLAS} AND c.relname NOT IN ('role_permissions','store_settings')
     AND NOT EXISTS (SELECT 1 FROM information_schema.columns k WHERE k.table_schema='public' AND k.table_name=c.relname AND k.column_name='id' AND k.data_type='uuid')`);
   assert.deepEqual(sin, []);
@@ -196,7 +196,7 @@ test("los usuarios de la base de datos de la aplicación no son administradores 
 
 test("los tres roles de partida reciben los permisos nuevos", async () => {
   const r = await raiz.query(`SELECT r.key, count(*)::int AS n FROM roles r JOIN role_permissions rp ON rp.role_id=r.id WHERE r.organization_id IS NULL GROUP BY 1 ORDER BY 1`);
-  assert.deepEqual(r.rows, [{ key: "administrador", n: 26 }, { key: "lector", n: 7 }, { key: "propietario", n: 27 }]);
+  assert.deepEqual(r.rows, [{ key: "administrador", n: 28 }, { key: "lector", n: 7 }, { key: "propietario", n: 29 }]);
 });
 
 // ───────────────────────── Comportamiento, con el usuario de la aplicación ─────────────────────────

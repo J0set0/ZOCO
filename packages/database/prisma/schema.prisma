@@ -135,6 +135,12 @@ model Organization {
   exportJobs ExportJob[]
   storeVisits StoreVisit[]
   productViews ProductView[]
+  aiSettings AiSettings[]
+  aiAgents AiAgent[]
+  aiRuns AiRun[]
+  aiRunSteps AiRunStep[]
+  aiProposals AiProposal[]
+  aiMemories AiMemory[]
 
   @@map("organizations")
 }
@@ -170,6 +176,10 @@ model User {
   libraryTemplates LibraryTemplate[] @relation("LibraryTemplate_createdBy")
   libraryTemplateVersions LibraryTemplateVersion[] @relation("LibraryTemplateVersion_createdBy")
   exportJobs ExportJob[] @relation("ExportJob_createdBy")
+  aiSettings AiSettings[] @relation("AiSettings_pausedBy")
+  aiRuns AiRun[] @relation("AiRun_user")
+  aiProposals AiProposal[] @relation("AiProposal_decidedBy")
+  aiMemories AiMemory[] @relation("AiMemory_createdBy")
 
   @@map("users")
   pageVersions PageVersion[] @relation("PageVersion_createdBy")
@@ -332,6 +342,9 @@ model Store {
   exportJobs ExportJob[]
   storeVisits StoreVisit[]
   productViews ProductView[]
+  aiRuns AiRun[]
+  aiProposals AiProposal[]
+  aiMemories AiMemory[]
 
   @@unique([organizationId, slug])
   @@unique([id, organizationId])
@@ -2804,4 +2817,155 @@ model LibraryTemplateVersion {
   @@index([organizationId])
   @@index([createdById])
   @@map("library_template_versions")
+}
+
+// Fase 5 · Cómo quiere la organización su IA: si está parada y cuánto puede gastar al mes.
+model AiSettings {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  pausedById String? @map("paused_by_id") @db.Uuid
+  pausedAt DateTime? @map("paused_at") @db.Timestamptz(6)
+  monthlyLimitCents Int @default(500) @map("monthly_limit_cents")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  pausedBy User? @relation("AiSettings_pausedBy", fields: [pausedById], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId])
+  @@index([pausedById])
+  @@map("ai_settings")
+}
+
+// Fase 5 · Lo que la organización ha cambiado de cada agente: si está activo, hasta dónde puede llegar y sus instrucciones propias.
+model AiAgent {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  key String
+  isEnabled Boolean @default(true) @map("is_enabled")
+  autonomy Int @default(2)
+  extraInstructions String? @map("extra_instructions")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, key])
+  @@map("ai_agents")
+}
+
+// Fase 5 · Cada vez que un agente trabaja: quién se lo pidió, desde qué pantalla, qué contestó y cuánto costó.
+model AiRun {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String? @map("store_id") @db.Uuid
+  userId String? @map("user_id") @db.Uuid
+  agentKey String @map("agent_key")
+  conversationId String @map("conversation_id") @db.Uuid
+  parentRunId String? @map("parent_run_id") @db.Uuid
+  screen String?
+  instruction String
+  status String @default("running")
+  answer String?
+  error String?
+  model String
+  inputTokens Int @default(0) @map("input_tokens")
+  outputTokens Int @default(0) @map("output_tokens")
+  costMicros BigInt @default(0) @map("cost_micros")
+  steps Int @default(0)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store? @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  user User? @relation("AiRun_user", fields: [userId], references: [id], onDelete: SetNull)
+  aiRunSteps AiRunStep[] @relation("AiRunStep_run")
+  aiProposals AiProposal[] @relation("AiProposal_run")
+  aiMemories AiMemory[] @relation("AiMemory_run")
+
+  @@unique([id, organizationId])
+  @@index([organizationId, createdAt])
+  @@index([conversationId, createdAt])
+  @@index([parentRunId])
+  @@index([storeId])
+  @@index([userId])
+  @@map("ai_runs")
+}
+
+// Fase 5 · Cada herramienta que usa un agente en una ejecución, con lo que pidió y un resumen de lo que recibió.
+model AiRunStep {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  runId String @map("run_id") @db.Uuid
+  position Int
+  tool String
+  input Json @default("{}")
+  output String?
+  isError Boolean @default(false) @map("is_error")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  run AiRun @relation("AiRunStep_run", fields: [runId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@unique([runId, position])
+  @@index([organizationId])
+  @@map("ai_run_steps")
+}
+
+// Fase 5 · Un cambio que un agente deja preparado para que una persona lo apruebe o lo descarte.
+model AiProposal {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String? @map("store_id") @db.Uuid
+  runId String @map("run_id") @db.Uuid
+  decidedById String? @map("decided_by_id") @db.Uuid
+  agentKey String @map("agent_key")
+  kind String
+  title String
+  summary String
+  payload Json @default("{}")
+  before Json?
+  status String @default("pending")
+  result Json?
+  error String?
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store? @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  run AiRun @relation("AiProposal_run", fields: [runId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  decidedBy User? @relation("AiProposal_decidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, status, createdAt])
+  @@index([storeId])
+  @@index([runId])
+  @@index([decidedById])
+  @@map("ai_proposals")
+}
+
+// Fase 5 · Lo que la IA recuerda de la organización o de una tienda: datos, gustos, decisiones e investigaciones.
+model AiMemory {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  storeId String? @map("store_id") @db.Uuid
+  runId String? @map("run_id") @db.Uuid
+  createdById String? @map("created_by_id") @db.Uuid
+  kind String @default("fact")
+  text String
+  agentKey String? @map("agent_key")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  store Store? @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  run AiRun? @relation("AiMemory_run", fields: [runId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  createdBy User? @relation("AiMemory_createdBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([storeId])
+  @@index([runId])
+  @@index([createdById])
+  @@map("ai_memories")
 }

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Asistente } from "./Asistente";
 import { Icono } from "./Icono";
 import { Avisos, Hoja } from "./Interactivas";
 import { Marca } from "./Marca";
@@ -16,20 +17,24 @@ async function salir(): Promise<void> {
 }
 
 /** El armazón del panel: menú lateral en ordenador y barra inferior en móvil. */
-export function Armazon({ children, persona, organizacion }: { children: ReactNode; persona: string; organizacion: string }) {
+export function Armazon({ children, persona, organizacion, ia = false }: { children: ReactNode; persona: string; organizacion: string; /** Si quien mira puede usar la IA: entonces tiene el asistente en todas las pantallas. */ ia?: boolean }) {
   const ruta = usePathname();
   const [menu, setMenu] = useState(false);
+  const [asis, setAsis] = useState(false);
   const cerrar = useCallback(() => setMenu(false), []);
+  const cerrarAsis = useCallback(() => setAsis(false), []);
   const actual = (r: string) => (r === "/" ? ruta === "/" : ruta === r || ruta.startsWith(r + "/"));
   const marca = (r: string) => (actual(r) ? ({ "aria-current": "page" } as const) : {});
   const inicial = (organizacion.trim()[0] ?? "Z").toUpperCase();
 
   // Al cambiar de pantalla se cierra la hoja del menú.
   useEffect(() => setMenu(false), [ruta]);
+  // En el móvil el asistente ocupa la pantalla: al ir a otra, se recoge. En el ordenador se queda a un lado.
+  useEffect(() => { if (window.innerWidth < 1000) setAsis(false); }, [ruta]);
 
   return (
     <>
-      <div className="armazon">
+      <div className={ia ? "armazon con-ia" : "armazon"}>
         <aside className="lateral" aria-label="Menú principal">
           <Marca sobre="oscuro" alto={36} />
           <div className="negocio" style={{ cursor: "default" }}>
@@ -50,6 +55,12 @@ export function Armazon({ children, persona, organizacion }: { children: ReactNo
             </Link>
           ))}
           <div className="fin">
+            {ia ? (
+              <button type="button" className="asis-lat" onClick={() => setAsis((v) => !v)} aria-haspopup="dialog" aria-expanded={asis}>
+                <Icono n="ia" />
+                Asistente de IA
+              </button>
+            ) : null}
             <Link prefetch={false} href="/configuracion" {...marca("/configuracion")}>
               <Icono n="config" />
               Configuración
@@ -107,6 +118,18 @@ export function Armazon({ children, persona, organizacion }: { children: ReactNo
           </button>
         </div>
       </Hoja>
+      {ia ? (
+        <>
+          {asis ? null : (
+            <button type="button" className="asis-btn" onClick={() => setAsis(true)} aria-label="Abrir el asistente de IA" aria-haspopup="dialog">
+              <Icono n="ia" />
+            </button>
+          )}
+          <Suspense fallback={null}>
+            <Asistente abierto={asis} alCerrar={cerrarAsis} />
+          </Suspense>
+        </>
+      ) : null}
       <Avisos />
     </>
   );

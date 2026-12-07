@@ -30,5 +30,5 @@ export default async function Panel({ children }: { children: ReactNode }) {
   }
   if (s.estado === "segundo-paso") redirect("/entrar?paso=codigo");
   if (s.estado === "fuera") redirect((await leerInstalacion())?.pending ? "/instalar" : "/entrar");
-  return <Armazon persona={s.sesion.user.name} organizacion={s.sesion.organization?.name ?? "Sin organización"}>{children}</Armazon>;
+  return <Armazon persona={s.sesion.user.name} organizacion={s.sesion.organization?.name ?? "Sin organización"} ia={s.sesion.permissions.includes("ia.usar")}>{children}</Armazon>;
 }

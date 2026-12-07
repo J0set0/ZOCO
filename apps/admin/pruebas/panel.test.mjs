@@ -853,6 +853,23 @@ try {
     assert.ok(suya.includes("1. Los productos") && suya.includes("Importar lo hace quien tiene permiso para importar datos") && !suya.includes("Importar productos") && !suya.includes("Importar clientes"));
   });
 
+  await prueba("la IA: sin clave en el servidor, Configuración › IA explica cómo conectarla y enseña el agente; el asistente está en el armazón de quien puede usarla y en el de nadie más", async () => {
+    const R = "/configuracion/ia";
+    const cruda = (await jose.get(R)).html, html = pantalla(cruda);
+    assert.match(cruda, new RegExp(`href="${R}"[^>]*aria-current="page"|aria-current="page"[^>]*href="${R}"`), "el apartado va marcado");
+    for (const t of ["La IA no está conectada", "console.anthropic.com", "ajustar.sh ZOCO_IA_CLAVE", "ZOCO funciona entero sin IA", "Pendiente de aprobar", "No hay nada pendiente", "Agentes", "Director", "De qué se ocupa", "Lo que puede hacer",
+      "Ver las cifras de Análisis", "Dejar preparados textos nuevos para un producto", "Hasta dónde llega", "Prepara cambios", "Ningún agente cambia nada por su cuenta", "Instrucciones propias", "La IA todavía no ha trabajado"]) assert.ok(cruda.includes(t) || html.includes(t), "falta «" + t + "»");
+    // Sin IA conectada y sin nada gastado no se enseñan el gasto ni el botón de parar: no hay nada que parar.
+    assert.ok(!html.includes("Gasto y parada") && !html.includes("Parar la IA"));
+    assert.equal(veces(cruda, 'role="radio"'), 3, "tres niveles entre los que elegir");
+    // El botón del asistente está en todas las pantallas de quien puede usar la IA: en el menú y, para el móvil, flotando.
+    for (const ruta of ["/", "/pedidos", R]) { const p = (await jose.get(ruta)).html; assert.ok(p.includes('class="asis-lat"') && p.includes("Abrir el asistente de IA"), "falta el asistente en " + ruta); }
+    // Quien no puede usar la IA no tiene ni el apartado ni el botón.
+    const suya = (await marta.get(R)).html, inicio = (await marta.get("/configuracion")).html;
+    assert.ok(pantalla(suya).includes("No tienes permiso") && !pantalla(suya).includes("Director"));
+    for (const p of [suya, inicio, (await marta.get("/")).html]) assert.ok(!p.includes("asis-lat") && !p.includes("Abrir el asistente de IA") && !p.includes(`href="${R}"`));
+  });
+
   await prueba("traducciones: con un solo idioma se explica; con más, cada idioma con sus grupos, sus textos, lo que falta y el inglés de serie", async () => {
     const api = async (metodo, ruta, cuerpo) => { const r = await jose.pedir(metodo, "/api/v1" + ruta, cuerpo); assert.ok(r.status < 300, `${metodo} ${ruta}: ${r.html}`); return JSON.parse(r.html || "null"); };
     const T = `/stores/${d.tienda}`, P = `/tiendas/${d.tienda}/traducciones`;
