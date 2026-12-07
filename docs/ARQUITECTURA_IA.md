@@ -1,6 +1,6 @@
 # Arquitectura de la IA
 
-La primera parte está construida (entrega 5.1, versión 0.8.0): el asistente de cada pantalla, el agente director, sus herramientas, las propuestas, los frenos y el coste. Lo demás llega en la 5.2 y en la fase 6, y se dice en cada apartado.
+Están construidas las entregas 5.1 y 5.2 (versión 0.9.0): el asistente de cada pantalla, el agente director y el de diseño, sus herramientas, los encargos, las propuestas, la memoria, los frenos y el coste. Lo que falta (la investigación, más especialistas y la fase 6) se dice en cada apartado.
 
 **Importante:** todo está probado con una IA de mentira que sigue un guion (contesta como la API de Anthropic). Lo que se ha comprobado es lo que hace ZOCO con lo que la IA pide y contesta. Lo bien que conteste un modelo de verdad no se puede comprobar sin una clave.
 
@@ -55,7 +55,7 @@ Una propuesta guarda qué cambiaría, lo que había antes y por qué. Se ve en e
 - si lo que había ya no es lo mismo, no se aplica;
 - el cambio se hace por el servicio de siempre, a nombre de quien aprueba, y se apunta qué agente lo preparó.
 
-Hoy hay un tipo: los textos de un producto. La 5.2 añade el aspecto de una tienda.
+Hay dos tipos: los textos de un producto y el aspecto de una tienda (colores, letras, botones y textos de la portada). El aspecto aprobado entra en la biblioteca como plantilla «preparada por la IA» y se pone en la tienda como tema guardado, sin activar.
 
 ## Frenos (construido)
 
@@ -71,17 +71,24 @@ El motor de límites por tipo de acción (cambio máximo de precio, frecuencia, 
 
 ## Agentes
 
-Construido: el **director**, que atiende el asistente de todas las pantallas. Los agentes están en el programa (`inteligencia/agentes.ts`); la organización solo los apaga, les baja el nivel o les añade instrucciones propias, que van después de las reglas comunes.
+Los agentes están en el programa (`inteligencia/agentes.ts`); la organización solo los apaga, les baja el nivel o les añade instrucciones propias, que van después de las reglas comunes.
 
-Pendiente (5.2 y fases 6 y 7): que el director reparta el trabajo entre especialistas (investigación de mercado, competencia, inteligencia de producto, diseño, textos, plantillas…) y la memoria.
+| Agente | Qué hace | Herramientas |
+| --- | --- | --- |
+| Director | Atiende el asistente de todas las pantallas | Las siete de lectura y de textos, la memoria y `encargar` |
+| Diseño | Prepara el aspecto de una tienda por encargo del director | `ver_aspecto` y `proponer_aspecto` |
+
+**Encargos.** El director tiene la herramienta `encargar`. Al usarla se abre una ejecución hija para el especialista, con sus herramientas, sin la conversación y sin poder encargar a nadie. Lo que contesta vuelve al director. Como mucho tres encargos por pregunta; el gasto del especialista cuenta en el mismo tope y parar la pregunta lo para.
+
+Pendiente (5.3 y fases 6 y 7): investigación de mercado, competencia, inteligencia de producto, precios, SEO, marketing y los demás.
 
 ## El asistente de cada pantalla (construido)
 
 Es la cara del director dentro del panel (decisión 24). Con cada pregunta va la dirección de la pantalla; ZOCO la convierte en palabras («Productos › la tienda «Casa Albar» › la ficha de un producto») y saca de ella la tienda y el producto abiertos, solo si son de quien pregunta. Contesta con una explicación o con una propuesta, que se aprueba o se descarta ahí mismo. Lo ve quien tiene el permiso de usar la IA.
 
-## Memoria (5.2)
+## Memoria (construida)
 
-Texto con la búsqueda de PostgreSQL, por organización y por tienda. Sin `pgvector`: buscar por significado necesita otro proveedor (decisión 308). La tabla ya existe (`ai_memories`), vacía.
+Notas cortas de la organización o de una tienda: cómo quiere la persona que trabaje la IA, datos del negocio y decisiones. Las apunta la IA cuando la persona se lo dice (`guardar_en_memoria`) o una persona a mano en Configuración › IA. Las doce más recientes van con cada pregunta; las demás se buscan con `buscar_en_memoria`. Tope: 200 notas de 500 letras. Sin `pgvector`: buscar por significado necesita otro proveedor (decisión 308).
 
 ## Coste (construido)
 

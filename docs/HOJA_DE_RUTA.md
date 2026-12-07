@@ -7,7 +7,7 @@
 | 2 | Tienda pública: motor, temas, constructor visual, formato de plantillas, dominios y publicación. Cupones, packs, tarjetas regalo y traducciones | Hecha |
 | 3 | Centro de mando: panel global, analítica, comparativas y alertas | Hecha (3.1 y 3.2). Que la IA explique las alertas es de la fase 5 |
 | 4 | Plantillas inteligentes: biblioteca, importadores, conversión, versiones y asignación. Traer una tienda entera desde Shopify, WooCommerce o PrestaShop | Hecha (4.1, 4.2 y 4.3). Probada con archivos hechos aquí con la forma de los de verdad: falta probarla con un tema y unas exportaciones reales tuyas. Que la IA adapte plantillas es de la fase 5 |
-| 5 | Inteligencia: agente director, registro de agentes, memoria, investigación y constructor por IA. Asistente de IA en cada pantalla | En parte: el asistente, el director, las propuestas y los frenos están hechos (5.1). Faltan la memoria, los especialistas, la investigación y el constructor por IA (5.2) |
+| 5 | Inteligencia: agente director, registro de agentes, memoria, investigación y constructor por IA. Asistente de IA en cada pantalla | En parte: el asistente, el director, las propuestas, los frenos (5.1), la memoria, el agente de diseño y el aspecto por IA (5.2) están hechos. Falta la investigación de producto y de mercado (5.3) |
 | 6 | Comercio autónomo: conversión, pruebas A/B, precios, previsión y motor de límites | Pendiente |
 | 7 | Funciones avanzadas: marketing, SEO, clientes, integraciones. Reseñas, ventanas emergentes, fidelización y blog. Suscripciones y venta a empresas | Pendiente |
 | 8 | Producción: auditoría, rendimiento, copias, vigilancia y despliegue | En parte: la instalación en un servidor está hecha (8.1). Falta lo demás |
@@ -83,7 +83,8 @@
 | Entrega | Contenido | Estado |
 | --- | --- | --- |
 | 5.1 | El asistente de IA en cada pantalla, el agente director con sus herramientas (mirar cifras, productos, pedidos y existencias), propuestas que se aprueban o se descartan (textos de un producto), frenos (parada, tope de gasto, límites por pregunta) y Configuración › IA | Hecha y probada con una IA de mentira que sigue un guion. Falta probarla con una clave de Anthropic de verdad |
-| 5.2 | Memoria, especialistas a los que el director reparte el trabajo, constructor por IA (el aspecto y la portada de una tienda como propuesta), adaptar plantillas e investigación de producto y de mercado | Pendiente |
+| 5.2 | Memoria de la IA (notas que se ven y se borran), un agente de diseño al que el director le encarga el aspecto de una tienda, y el aspecto como propuesta: colores, letras, botones y textos de la portada, que al aprobarse queda en la biblioteca y en la tienda sin activar | Hecha y probada con una IA de mentira. Falta probarla con una clave de Anthropic de verdad |
+| 5.3 | Investigación de producto y de mercado (buscar fuera de la tienda), más especialistas y que la IA monte secciones de la portada | Pendiente. La investigación necesita la búsqueda en internet de Anthropic, que no se puede probar sin una clave |
 
 ## Fase 8, por entregas
 

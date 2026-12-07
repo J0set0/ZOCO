@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Llama, Permiso, type Quien } from "../nucleo/acceso.js";
 import { Identificador, Pagina } from "../nucleo/comun.js";
@@ -21,6 +21,11 @@ const Preguntar = z.object({
   screen: z.string().max(200).regex(/^\/[^\s]*$/, "La pantalla es una dirección del panel").nullable().optional(),
   storeId: z.uuid("Esa tienda no existe").nullable().optional(),
   conversationId: z.uuid("Esa conversación no existe").optional(),
+}).strict();
+const Apuntar = z.object({
+  text: z.string({ error: "Escribe la nota" }).trim().min(3, "Escribe la nota").max(500, "Como mucho 500 letras"),
+  kind: z.enum(["preference", "fact", "decision"], { error: "Di de qué tipo es la nota" }),
+  storeId: z.uuid("Esa tienda no existe").nullable().optional(),
 }).strict();
 const Estado = Pagina.extend({ status: z.enum(["pending", "applied", "discarded", "all"]).default("pending") });
 const AGENTE = z.string().regex(/^[a-z][a-z-]{1,40}$/, "Ese agente no existe");
@@ -62,6 +67,18 @@ export class InteligenciaControlador {
   @Post("runs/:runId/stop") @HttpCode(200) @Permiso("ia.usar")
   @ApiOperation({ summary: "Parar una ejecución que está trabajando" })
   parar(@Llama() q: Quien, @Param("runId") e: string) { return this.inteligencia.parar(q, id(e)); }
+
+  @Get("memories") @Permiso("ia.usar")
+  @ApiOperation({ summary: "Lo que la IA tiene apuntado de la organización: cómo quiere que trabaje, datos del negocio y decisiones" })
+  memoria(@Llama() q: Quien, @Query() consulta: unknown) { return this.inteligencia.memoria(q, leer(Pagina, consulta)); }
+
+  @Post("memories") @Permiso("ia.gestionar")
+  @ApiOperation({ summary: "Apuntar a mano una nota en la memoria de la IA" })
+  apuntar(@Llama() q: Quien, @Body() cuerpo: unknown) { return this.inteligencia.apuntar(q, leer(Apuntar, cuerpo)); }
+
+  @Delete("memories/:memoryId") @HttpCode(204) @Permiso("ia.gestionar")
+  @ApiOperation({ summary: "Borrar una nota de la memoria de la IA" })
+  olvidar(@Llama() q: Quien, @Param("memoryId") n: string) { return this.inteligencia.olvidar(q, id(n)); }
 
   @Get("proposals") @Permiso("ia.usar")
   @ApiOperation({ summary: "Los cambios que la IA ha dejado preparados" })

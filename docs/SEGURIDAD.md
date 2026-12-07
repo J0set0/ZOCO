@@ -211,6 +211,9 @@ Los archivos de WooCommerce y de PrestaShop se leen como datos y pasan por las m
 - **La clave de Anthropic** vive en el archivo de ajustes del servidor y nunca vuelve al panel. Si Anthropic la rechaza, se dice sin enseñarla.
 - **Lo que contesta la IA nunca se pinta como HTML**: el panel solo entiende párrafos, listas y negritas.
 - **Quién**: preguntar y decidir sobre propuestas pide el permiso `ia.usar`; parar la IA, cambiar el tope o los agentes, `ia.gestionar`. Cada persona ve sus preguntas; quien lleva la IA, las de todos. Un programa con una clave de la API no puede preguntar ni aprobar.
+- **Memoria** (entrega 5.2): son notas de la organización, visibles y borrables en Configuración › IA. Van con cada pregunta después de las reglas y dichas como notas, en una sola línea cada una. Solo las escribe a mano quien lleva la IA; la IA apunta lo que la persona le dice, y tiene tope (200 notas de 500 letras). Quien lleva una sola tienda no ve las notas de otra.
+- **Encargos a especialistas** (entrega 5.2): el especialista trabaja con la identidad de quien preguntó, con sus propias herramientas y ninguna más, sin la conversación y sin poder encargar a otros. Su gasto cuenta en el mismo tope y parar la pregunta lo para.
+- **Aspecto por IA** (entrega 5.2): lo propuesto pasa por las mismas comprobaciones que un tema hecho a mano, antes de ser propuesta y otra vez al aprobarla. Aprobar no cambia lo que ve el público: deja un tema sin activar.
 - **No probado**: una clave de verdad. Lo comprobado es el comportamiento de ZOCO ante lo que la IA pide y contesta, con un simulador.
 
 ## Lo que entra en cada fase

@@ -22377,6 +22377,166 @@
      }
     ]
    }
+  },
+  "/ai/memories": {
+   "get": {
+    "operationId": "getAiMemories",
+    "summary": "Lo que la IA tiene apuntado de la organización: cómo quiere que trabaje, datos del negocio y decisiones",
+    "tags": [
+     "Inteligencia"
+    ],
+    "x-zoco-permiso": "ia.usar",
+    "x-zoco-fase": 5,
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Limite"
+     },
+     {
+      "$ref": "#/components/parameters/Cursor"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Hecho",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Pagina"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "postAiMemories",
+    "summary": "Apuntar a mano una nota en la memoria de la IA",
+    "tags": [
+     "Inteligencia"
+    ],
+    "x-zoco-permiso": "ia.gestionar",
+    "x-zoco-fase": 5,
+    "responses": {
+     "201": {
+      "description": "Creado",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ficha"
+        }
+       }
+      }
+     },
+     "400": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Ficha"
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
+  },
+  "/ai/memories/{memoryId}": {
+   "delete": {
+    "operationId": "deleteAiMemoriesMemoryid",
+    "summary": "Borrar una nota de la memoria de la IA",
+    "tags": [
+     "Inteligencia"
+    ],
+    "x-zoco-permiso": "ia.gestionar",
+    "x-zoco-fase": 5,
+    "parameters": [
+     {
+      "name": "memoryId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Hecho"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "404": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "429": {
+      "$ref": "#/components/responses/Problema"
+     },
+     "500": {
+      "$ref": "#/components/responses/Problema"
+     }
+    },
+    "security": [
+     {
+      "sesion": []
+     },
+     {
+      "claveDeApi": []
+     }
+    ]
+   }
   }
  },
  "components": {

@@ -14,6 +14,32 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 5.2 · 7 de diciembre de 2026 · Memoria, agente de diseño y aspecto por IA
+
+Versión 0.9.0.
+
+**Qué hay**
+
+- **El aspecto de una tienda, por IA.** En el apartado «Aspecto» de una tienda, el asistente ofrece preparar uno nuevo. El director se lo encarga a un **agente de diseño**, que mira cómo es ahora la tienda y deja una propuesta: colores (cada uno con su muestra), letras, botones y los textos de la portada, con el antes y el después.
+- **Aprobar no cambia lo que ve el público.** Queda como plantilla en la biblioteca («preparada por la IA») y como tema guardado en la tienda, sin activar. En «Aspecto» sale con «Ver cómo queda» y «Activar».
+- **Memoria.** Lo que le dices sobre cómo quieres que trabaje o sobre tu negocio lo apunta y lo tiene en cuenta en las conversaciones siguientes. En Configuración › IA se ve todo lo apuntado (y si lo apuntó la IA o lo escribió alguien), se escriben notas a mano y se borran.
+- **Dos agentes** en Configuración › IA: el director y el de diseño. Se ven los pasos de cada uno en cada pregunta.
+
+**Lo que conviene saber**
+
+- Los colores que no se leerían no llegan a propuesta: se le devuelven al agente para que los corrija.
+- La IA no toca las fotos, el logotipo ni las secciones de la portada.
+- Aprobar un aspecto lo hace quien llega a todas las tiendas, porque entra en la biblioteca.
+- **Queda fuera, y lo digo claro:** la investigación de producto y de mercado (que la IA busque fuera de tu tienda). Necesita la búsqueda en internet de Anthropic, que se cobra aparte y no puedo probar sin una clave de verdad. Prefiero hacerla cuando tengas clave y la probemos, antes que entregarte algo sin probar.
+
+**Un fallo que encontró el recorrido y corregí antes de entregar:** una tienda que nunca ha tocado su aspecto no tiene ningún tema guardado, y el agente de diseño decía que no había de dónde partir. Es el caso más normal. Ahora parte de la plantilla de la tienda tal cual, y tiene su prueba.
+
+**Probado**
+
+- 3 pruebas nuevas de la API (461 en total), largas: la memoria de punta a punta, el encargo al agente de diseño con todo lo que recibe cada uno, la aprobación (plantilla en la biblioteca y tema sin activar, con la tienda pública igual que estaba), lo que no vale, los límites de los encargos y una tienda sin tema.
+- **Con un navegador de verdad**, en cinco anchos: pedir un aspecto desde «Aspecto», ver el encargo y los pasos de cada agente, la propuesta con sus colores, aprobarla, verla en «Aspecto»; decirle una preferencia, verla en Configuración › IA, escribir una nota a mano y borrarla.
+- **No probado en real:** una clave de Anthropic de verdad, igual que en la 5.1.
+
 ## Entrega 5.1 · 7 de diciembre de 2026 · El asistente de IA en cada pantalla
 
 Versión 0.8.0. Primera entrega de la fase de inteligencia.

@@ -1,5 +1,14 @@
 # Cambios
 
+## 0.9.0 · 7 dic 2026
+
+- **La IA cambia el aspecto de una tienda, si tú lo apruebas**: desde «Aspecto», pídele por ejemplo «cambia los colores a tonos azules». El director se lo encarga a un agente de diseño, que te deja una propuesta con cada color a la vista, las letras y los botones.
+- Al aprobarla queda como **plantilla en tu biblioteca** («preparada por la IA») y como tema guardado en la tienda, **sin activar**: la miras con «Ver cómo queda» y la activas cuando quieras.
+- Los colores que no se leerían no llegan a proponerse. La IA no toca fotos, logotipo ni secciones.
+- **Memoria**: dile cómo quieres que trabaje («trátame de tú», «no hacemos descuentos») y lo recuerda en las siguientes conversaciones. En Configuración › IA ves todo lo que tiene apuntado, escribes notas a mano y las borras.
+- En Configuración › IA salen ya los dos agentes, el director y el de diseño; cada uno se apaga o se le baja el nivel por separado.
+- No trae cambios en la base de datos.
+
 ## 0.8.0 · 7 dic 2026
 
 - **Asistente de IA en todas las pantallas**: en el móvil, el botón redondo de abajo; en el ordenador, «Asistente de IA» en el menú. Sabe en qué pantalla y en qué tienda estás.

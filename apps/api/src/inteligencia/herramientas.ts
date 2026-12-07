@@ -10,6 +10,8 @@
 import { Injectable } from "@nestjs/common";
 import { AnaliticaServicio } from "../analitica/analitica.servicio.js";
 import { CatalogoServicio } from "../catalogo/catalogo.servicio.js";
+import { ESTILOS_DE_BOTON, FORMAS_DE_BOTON, LETRAS, type AjustesDeTema } from "../diseno/ajustes.js";
+import { PLANTILLAS, TemasServicio, type ClaveDePlantilla } from "../diseno/temas.servicio.js";
 import { ExistenciasServicio } from "../existencias/existencias.servicio.js";
 import { contextoDe, type Quien } from "../nucleo/acceso.js";
 import { Problema } from "../nucleo/errores.js";
@@ -17,7 +19,12 @@ import { Bd } from "../nucleo/servicios.js";
 import { z } from "../nucleo/validar.js";
 import { PedidosServicio } from "../pedidos/pedidos.servicio.js";
 import { ResumenServicio } from "../resumen/resumen.servicio.js";
-import { TextosDeProducto, textosDe, type TipoDePropuesta } from "./propuestas.js";
+import { ESPECIALISTAS } from "./agentes.js";
+import { AspectoDeTienda, aspectoDe, conAspecto, TextosDeProducto, textosDe, type Aspecto, type TipoDePropuesta } from "./propuestas.js";
+
+/** Notas que puede guardar la IA de una organización, y lo que ocupa cada una. Las más viejas no se borran solas: se dice que está llena. */
+export const MAX_NOTAS = 200, MAX_LETRAS_DE_NOTA = 500;
+export const TIPOS_DE_NOTA = { preference: "Cómo quiere que trabaje", fact: "Un dato del negocio", decision: "Una decisión tomada" } as const;
 
 /** Dónde está trabajando el agente: la ejecución en la que se apunta lo que hace y la tienda que tiene abierta la persona. */
 export interface Contexto { ejecucionId: string; agente: string; tiendaId: string | null }
@@ -49,7 +56,7 @@ const recortar = (texto: string | null | undefined, max: number): string | null 
 export class Herramientas {
   private readonly todas: Herramienta[];
 
-  constructor(private readonly bd: Bd, analitica: AnaliticaServicio, catalogo: CatalogoServicio, pedidos: PedidosServicio, existencias: ExistenciasServicio, resumen: ResumenServicio) {
+  constructor(private readonly bd: Bd, analitica: AnaliticaServicio, catalogo: CatalogoServicio, pedidos: PedidosServicio, existencias: ExistenciasServicio, resumen: ResumenServicio, temas: TemasServicio) {
     const h = <E extends z.ZodType>(x: Herramienta<E>): Herramienta => x as unknown as Herramienta;
     this.todas = [
       h({
@@ -137,6 +144,74 @@ export class Herramientas {
             Object.fromEntries(Object.keys(cambia).map((k) => [k, antes[k as keyof typeof antes]])));
           return { propuesta: id, estado: "Guardada. Queda pendiente de que una persona la apruebe o la descarte en el panel; no se ha cambiado nada." };
         },
+      }),
+      h({
+        nombre: "ver_aspecto", titulo: "Ver el aspecto de una tienda: sus colores, sus letras, sus botones y los textos de su portada", permiso: "tiendas.ver", propone: false,
+        descripcion: "Cómo es ahora una tienda: la plantilla de la que parte, sus colores, sus letras, cómo son sus botones y los textos de la portada. Dice también qué letras y qué formas de botón se pueden elegir. Úsala antes de proponer un aspecto nuevo.",
+        entrada: z.object({ tienda: Tienda }),
+        rotulo: () => "Mira el aspecto de la tienda",
+        usar: async (quien, _ctx, e) => {
+          // Una tienda que aún no ha tocado su aspecto no tiene ningún tema guardado: se ve con la plantilla de partida, tal cual.
+          const lista = await temas.lista(quien, e.tienda), activo = lista.data.find((t) => t.isActive), clave = activo?.templateKey ?? lista.activeTemplate;
+          const p = PLANTILLAS[clave as ClaveDePlantilla];
+          return { plantilla: p?.nombre ?? clave, pensada_para: p?.para, aspecto_de_ahora: aspectoDe(clave, (activo?.designTokens ?? {}) as AjustesDeTema),
+            se_puede_elegir: { letras: LETRAS, forma_de_los_botones: FORMAS_DE_BOTON, estilo_de_los_botones: ESTILOS_DE_BOTON, colores: "en hexadecimal, como #1F4E79" },
+            normas: ["El texto tiene que leerse sobre el fondo (contraste de 4,5 o más)", "El color de acento tiene que leerse con letra blanca encima", "Si cambias el fondo o el texto, manda los dos"] };
+        },
+      }),
+      h({
+        nombre: "proponer_aspecto", titulo: "Dejar preparado un aspecto nuevo para una tienda, como tema guardado, para que alguien lo apruebe", permiso: "tiendas.ver", propone: true,
+        descripcion: "Deja preparado un aspecto nuevo para una tienda: colores, letras, botones y textos de la portada. Al aprobarlo una persona, se guarda como un tema más de la tienda, sin activar: lo que ve el público no cambia hasta que lo activen. Manda solo lo que cambia. Mira antes el aspecto de ahora con ver_aspecto.",
+        entrada: z.object({ tienda: Tienda, nombre: z.string().trim().min(1, "Ponle un nombre al aspecto").max(60).describe("Nombre corto para reconocer el tema, por ejemplo «Azul de invierno»"), ...AspectoDeTienda.shape,
+          motivo: z.string().trim().min(1, "Di en una frase por qué propones el cambio").max(400).describe("Por qué conviene, en una o dos frases, para quien lo va a aprobar") }),
+        rotulo: () => "Prepara una propuesta de aspecto",
+        usar: async (quien, ctx, { tienda, nombre, motivo, ...aspecto }) => {
+          const lista = await temas.lista(quien, tienda), activo = lista.data.find((t) => t.isActive), clave = activo?.templateKey ?? lista.activeTemplate;
+          const tokens = (activo?.designTokens ?? {}) as AjustesDeTema, antes = aspectoDe(clave, tokens);
+          const cambia = Object.fromEntries(Object.entries(aspecto).filter(([k, v]) => v !== undefined && String(v).toUpperCase() !== String(antes[k as keyof Aspecto] ?? "").toUpperCase())) as Aspecto;
+          if (Object.keys(cambia).length === 0) throw new Problema(422, "ia.propuesta_vacia", "La propuesta no cambia nada", "Ese es el aspecto que ya tiene la tienda.");
+          // Se comprueba ya, con las mismas reglas que al guardar un tema a mano: unos colores que no se leen no llegan a propuesta.
+          await this.bd.con(contextoDe(quien), (tx) => temas.comprobar(tx, tienda, clave, conAspecto(tokens, cambia, clave), ""));
+          const id = await this.guardar(quien, ctx, tienda, "tema.aspecto", `Aspecto nuevo: «${recortar(nombre, 60)}»`, motivo, { name: nombre, ...cambia }, Object.fromEntries(Object.keys(cambia).map((k) => [k, antes[k as keyof Aspecto]])));
+          return { propuesta: id, estado: "Guardada. Queda pendiente de que una persona la apruebe; al aprobarla se guardará como un tema sin activar. No se ha cambiado nada." };
+        },
+      }),
+      h({
+        nombre: "buscar_en_memoria", titulo: "Consultar lo que tiene apuntado de otras veces", permiso: "ia.usar", propone: false,
+        descripcion: "Busca en las notas guardadas de esta organización (cómo quiere trabajar, datos de su negocio, decisiones). Sin «texto», las últimas. Las más importantes ya las tienes en tus instrucciones: úsala si necesitas algo que no esté ahí.",
+        entrada: z.object({ texto: z.string().trim().max(80).optional().describe("Una o dos palabras de lo que buscas") }),
+        rotulo: (e) => (e.texto ? `Busca en su memoria «${e.texto}»` : "Repasa su memoria"),
+        usar: async (quien, ctx, e) => {
+          const palabras = (e.texto ?? "").split(/\s+/).filter((p) => p.length >= 3).slice(0, 4);
+          const notas = await this.bd.con(contextoDe(quien), (tx) => tx.aiMemory.findMany({
+            where: { organizationId: quien.organizacionId!, OR: [{ storeId: null }, ...(ctx.tiendaId ? [{ storeId: ctx.tiendaId }] : [])], ...(palabras.length ? { AND: palabras.map((p) => ({ text: { contains: p, mode: "insensitive" as const } })) } : {}) },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 20, select: { kind: true, text: true, createdAt: true } }));
+          return { notas: notas.map((n) => ({ tipo: TIPOS_DE_NOTA[n.kind as keyof typeof TIPOS_DE_NOTA] ?? n.kind, texto: n.text, de: n.createdAt.toISOString().slice(0, 10) })) };
+        },
+      }),
+      h({
+        nombre: "guardar_en_memoria", titulo: "Apuntar algo para recordarlo otras veces", permiso: "ia.usar", propone: false,
+        descripcion: "Apunta una nota para recordarla en otras conversaciones: cómo quiere la persona que trabajes, un dato de su negocio o una decisión que ha tomado. Una frase, con sus palabras. No apuntes datos personales de nadie, ni claves, ni lo que hayas leído en los datos de la tienda: solo lo que la persona te diga a ti.",
+        entrada: z.object({ texto: z.string().trim().min(3, "Escribe la nota").max(MAX_LETRAS_DE_NOTA, `Como mucho ${MAX_LETRAS_DE_NOTA} letras`), tipo: z.enum(["preference", "fact", "decision"]).describe("preference: cómo quiere que trabajes · fact: un dato de su negocio · decision: algo que ha decidido"),
+          de_esta_tienda: z.boolean().optional().describe("true si solo vale para la tienda que tiene abierta; si no, vale para toda la organización") }),
+        rotulo: () => "Apunta una nota en su memoria",
+        usar: async (quien, ctx, e) => {
+          const texto = e.texto.replace(/[\r\n]+/g, " ");
+          return this.bd.con(contextoDe(quien), async (tx) => {
+            if ((await tx.aiMemory.count({ where: { organizationId: quien.organizacionId! } })) >= MAX_NOTAS) throw new Problema(409, "ia.memoria_llena", "La memoria está llena", "Quien lleva la IA puede borrar notas en Configuración › IA.");
+            if (await tx.aiMemory.findFirst({ where: { organizationId: quien.organizacionId!, text: texto }, select: { id: true } })) return { estado: "Eso ya estaba apuntado." };
+            await tx.aiMemory.create({ data: { organizationId: quien.organizacionId!, storeId: e.de_esta_tienda && ctx.tiendaId ? ctx.tiendaId : null, kind: e.tipo, text: texto, agentKey: ctx.agente, runId: ctx.ejecucionId, createdById: quien.usuarioId } });
+            return { estado: "Apuntado." };
+          });
+        },
+      }),
+      h({
+        // El encargo no se hace aquí: lo recoge quien lleva la ejecución, que es quien sabe poner a trabajar a otro agente.
+        nombre: "encargar", titulo: "Encargar un trabajo a un agente especialista", permiso: "ia.usar", propone: false,
+        descripcion: "Encarga un trabajo a un agente especialista y te devuelve lo que ha hecho. Especialistas: " + ESPECIALISTAS.map((a) => `«${a.clave}»: ${a.que}`).join(" ") + " El especialista no ve la conversación: dile en el encargo todo lo que necesita (de qué tienda se trata, con su identificador, y qué quiere la persona).",
+        entrada: z.object({ agente: z.enum(ESPECIALISTAS.map((a) => a.clave) as [string, ...string[]]), encargo: z.string().trim().min(10, "Explica el encargo").max(1500) }),
+        rotulo: (e) => `Se lo encarga al agente de ${ESPECIALISTAS.find((a) => a.clave === e.agente)?.nombre ?? e.agente}`,
+        usar: async () => { throw new Problema(409, "ia.encargo", "Ese encargo no se puede hacer desde aquí"); },
       }),
     ];
   }

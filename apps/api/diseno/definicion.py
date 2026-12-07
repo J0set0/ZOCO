@@ -383,3 +383,6 @@ ruta("POST", "/ai/runs/{runId}/stop", "Parar una ejecución que está trabajando
 ruta("GET", "/ai/proposals", "Los cambios que la IA ha dejado preparados", "ia.usar", 5, G, "lista")
 ruta("POST", "/ai/proposals/{proposalId}/approve", "Aprobar una propuesta: se hace el cambio, con los permisos de quien la aprueba", "ia.usar", 5, G)
 ruta("POST", "/ai/proposals/{proposalId}/discard", "Descartar una propuesta: no se cambia nada", "ia.usar", 5, G)
+ruta("GET", "/ai/memories", "Lo que la IA tiene apuntado de la organización: cómo quiere que trabaje, datos del negocio y decisiones", "ia.usar", 5, G, "lista")
+ruta("POST", "/ai/memories", "Apuntar a mano una nota en la memoria de la IA", "ia.gestionar", 5, G)
+ruta("DELETE", "/ai/memories/{memoryId}", "Borrar una nota de la memoria de la IA", "ia.gestionar", 5, G)

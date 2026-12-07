@@ -795,3 +795,9 @@ fieldset.sin-marco{border:0;padding:0;margin:0;min-width:0}
 .detalle-ia .sub-t{margin-top:var(--e2)}
 .detalle-ia .respuesta-ia{white-space:pre-wrap;overflow-wrap:anywhere}
 .orden{display:block;margin-top:var(--e2);padding:var(--e2) var(--e3);border-radius:10px;background:var(--fondo);border:1px solid var(--linea);font:500 13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;user-select:all}
+.p-color{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid var(--linea-2);vertical-align:-2px;margin-right:6px}
+.agentes-ia{display:grid;gap:var(--e5)}
+.agentes-ia .agente-ia+.agente-ia{padding-top:var(--e5);border-top:1px solid var(--linea)}
+.nota-ia{display:grid;gap:var(--e3);margin-top:var(--e4);padding-top:var(--e4);border-top:1px solid var(--linea);justify-items:start}
+.nota-ia .campo{width:100%;margin:0}
+@media(min-width:700px){.nota-ia .campo:has(select){max-width:320px}}

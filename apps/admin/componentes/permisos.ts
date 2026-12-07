@@ -45,6 +45,7 @@ const ACCIONES: Record<string, string> = {
   "plantilla.importar": "Importó una plantilla de un archivo", "plantilla.exportar": "Descargó una plantilla de la biblioteca",
   "ia.parar": "Paró la IA de la organización", "ia.reanudar": "Reanudó la IA de la organización", "ia.cambiar": "Cambió el tope de gasto de la IA", "ia.agente.cambiar": "Cambió un agente de IA",
   "ia.propuesta.aprobar": "Aprobó una propuesta de la IA", "ia.propuesta.descartar": "Descartó una propuesta de la IA",
+  "ia.memoria.apuntar": "Apuntó una nota en la memoria de la IA", "ia.memoria.borrar": "Borró una nota de la memoria de la IA",
   "pagina.crear": "Creó una página", "pagina.cambiar": "Cambió los datos de una página", "pagina.publicar": "Publicó una página", "pagina.retirar": "Retiró una página", "pagina.recuperar": "Recuperó una versión de una página", "pagina.borrar": "Borró una página",
   "descuento.crear": "Creó un descuento", "descuento.cambiar": "Cambió un descuento", "descuento.pausar": "Pausó un descuento", "descuento.activar": "Activó un descuento", "descuento.borrar": "Borró un descuento",
   "dominio.crear": "Añadió un dominio", "dominio.verificar": "Comprobó un dominio", "dominio.principal": "Cambió el dominio principal", "dominio.borrar": "Quitó un dominio",

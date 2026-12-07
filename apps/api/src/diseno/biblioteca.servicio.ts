@@ -177,6 +177,19 @@ export class BibliotecaServicio {
     });
   }
 
+  /** Una plantilla que ha preparado un agente de IA y que una persona ha aprobado. Entra como cualquier otra: sin nada de una tienda concreta. */
+  async guardarDeLaIa(quien: Quien, datos: { name: string; description: string | null; baseKey: string; design: AjustesDeTema; agente: string }) {
+    this.exigirTodas(quien);
+    return this.bd.con(contextoDe(quien), async (tx) => {
+      if ((await tx.libraryTemplate.count({ where: { deletedAt: null } })) >= MAX_PLANTILLAS) throw choca(`La biblioteca ya tiene ${MAX_PLANTILLAS} plantillas`, "Borra alguna que no uses.");
+      const { diseno } = paraLaBiblioteca(datos.design);
+      const p = await tx.libraryTemplate.create({ data: { organizationId: quien.organizacionId!, createdById: quien.usuarioId, name: datos.name, description: datos.description, baseKey: datos.baseKey, origin: "ai", source: datos.agente }, select: PLANTILLA });
+      await tx.libraryTemplateVersion.create({ data: { organizationId: quien.organizacionId!, templateId: p.id, createdById: quien.usuarioId, number: 1, design: diseno as object, note: "Preparada por la IA" } });
+      await anotar(tx, quien, "plantilla.crear", "plantilla", p.id, { nombre: p.name, base: p.baseKey, de: "ia", agente: datos.agente });
+      return { id: p.id, name: p.name };
+    });
+  }
+
   /** La plantilla en un archivo, para guardarla o llevarla a otra instalación de ZOCO. Lleva solo el aspecto: ni fotos ni datos de ninguna tienda. */
   async exportar(quien: Quien, id: string): Promise<{ nombre: string; archivo: ArchivoDePlantilla }> {
     return this.bd.con(contextoDe(quien), async (tx) => {

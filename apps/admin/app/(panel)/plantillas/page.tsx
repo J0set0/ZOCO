@@ -48,7 +48,7 @@ export default async function Plantillas() {
                   <Muestra estilo={p.style} nombre={p.name} />
                   <div className="txt">
                     <div className="titulo"><b>{p.name}</b>{activas > 0 ? <Pildora tono="bien" punto>{plural(activas, "tienda la enseña", "tiendas la enseñan")}</Pildora> : null}</div>
-                    <span>{p.origin === "imported" && p.source ? `${p.source} · ` : ""}Parte de «{p.baseName}» · versión {p.version}{p.usedIn.length > activas ? ` · guardada en ${plural(p.usedIn.length - activas, "tienda", "tiendas")}` : ""}</span>
+                    <span>{p.origin === "imported" && p.source ? `${p.source} · ` : p.origin === "ai" ? "Preparada por la IA · " : ""}Parte de «{p.baseName}» · versión {p.version}{p.usedIn.length > activas ? ` · guardada en ${plural(p.usedIn.length - activas, "tienda", "tiendas")}` : ""}</span>
                   </div>
                   <Link prefetch={false} className="btn mini" href={`/plantillas/${p.id}`}><Icono n="plantilla" />Abrir</Link>
                 </li>

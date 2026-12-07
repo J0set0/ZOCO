@@ -1,6 +1,6 @@
 {
   "name": "@zoco/worker",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "dependencies": {
     "bullmq": "^6.7.10",

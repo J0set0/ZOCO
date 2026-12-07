@@ -9,7 +9,7 @@ import { aFechaYHora } from "../../../../componentes/formato";
 import { Icono } from "../../../../componentes/Icono";
 import { Hoja, Interruptor } from "../../../../componentes/Interactivas";
 import { errorDe, pedir, textoDe } from "../../../../componentes/pedir";
-import { Alerta, Area, Campo, Fila, Pildora, Tarjeta, Vacio } from "../../../../componentes/piezas";
+import { Alerta, Area, Campo, Fila, Pildora, Seleccion, Tarjeta, Vacio } from "../../../../componentes/piezas";
 import { useAccion } from "../../../../componentes/usarAccion";
 
 export interface EstadoDeIa { connected: boolean; model: string; priceKnown: boolean; paused: boolean; pausedAt: string | null; pausedBy: string | null; monthlyLimitCents: number; spentMicros: number; pendingProposals: number; canUse: boolean; canManage: boolean }
@@ -17,7 +17,8 @@ export interface AgenteDeIa { key: string; name: string; description: string; re
   tools: { name: string; title: string; proposes: boolean; allowed: boolean }[] }
 export interface EjecucionDeIa { id: string; agentName: string; instruction: string; status: "running" | "done" | "failed" | "stopped"; answer: string | null; error: string | null; screen: string | null; storeName: string | null; askedBy: string | null;
   inputTokens: number; outputTokens: number; costMicros: number; steps: number; createdAt: string }
-interface Detalle extends Omit<EjecucionDeIa, "steps"> { steps: { position: number; label: string; isError: boolean }[]; proposals: PropuestaDeIa[] }
+interface Detalle extends Omit<EjecucionDeIa, "steps"> { steps: { position: number; label: string; isError: boolean; by?: string | null }[]; proposals: PropuestaDeIa[] }
+export interface NotaDeIa { id: string; kind: "preference" | "fact" | "decision"; kindName: string; text: string; storeName: string | null; byAgent: boolean; by: string | null; createdAt: string }
 
 const NIVELES = [{ valor: 0, nombre: "Solo lee", detalle: "Mira los datos y contesta" }, { valor: 1, nombre: "Recomienda", detalle: "Además dice qué haría" }, { valor: 2, nombre: "Prepara cambios", detalle: "Los deja para que alguien los apruebe" }];
 /** Dólares, que es como cobra Anthropic. Los importes muy pequeños se enseñan con más decimales para que no parezcan cero. */
@@ -139,7 +140,7 @@ function Historial({ ejecuciones }: { ejecuciones: EjecucionDeIa[] }) {
           <div className="detalle-ia">
             <h4 className="sub-t">Lo que se le pidió</h4>
             <p>{abierta.instruction}</p>
-            {abierta.steps.length ? (<><h4 className="sub-t">Lo que consultó</h4><ul className="asis-pasos">{abierta.steps.map((p) => <li key={p.position} className={p.isError ? "mal" : ""}><Icono n={p.isError ? "aviso" : "ok"} />{p.label}</li>)}</ul></>) : null}
+            {abierta.steps.length ? (<><h4 className="sub-t">Lo que consultó</h4><ul className="asis-pasos">{abierta.steps.map((p) => <li key={p.position} className={p.isError ? "mal" : ""}><Icono n={p.isError ? "aviso" : "ok"} />{p.by ? `${p.by}: ${p.label.charAt(0).toLowerCase()}${p.label.slice(1)}` : p.label}</li>)}</ul></>) : null}
             <h4 className="sub-t">{abierta.status === "done" ? "Lo que contestó" : "Cómo terminó"}</h4>
             <p className="respuesta-ia">{abierta.status === "done" ? abierta.answer : abierta.error ?? ESTADO[abierta.status].nombre}</p>
             {abierta.proposals.length ? (<><h4 className="sub-t">Lo que dejó preparado</h4><ul className="a-lista">{abierta.proposals.map((p) => <li key={p.id}>{p.title} — {p.status === "applied" ? "aprobada" : p.status === "discarded" ? "descartada" : "pendiente"}</li>)}</ul></>) : null}
@@ -152,7 +153,44 @@ function Historial({ ejecuciones }: { ejecuciones: EjecucionDeIa[] }) {
   );
 }
 
-export function Ia({ estado, agentes, propuestas, ejecuciones }: { estado: EstadoDeIa; agentes: AgenteDeIa[]; propuestas: PropuestaDeIa[]; ejecuciones: EjecucionDeIa[] }) {
+/** Lo que la IA tiene apuntado: lo que le han dicho en una conversación y lo que escribe a mano quien la lleva. */
+function Memoria({ notas, puede }: { notas: NotaDeIa[]; puede: boolean }) {
+  const { ocupado, problema, hacer } = useAccion();
+  const [texto, setTexto] = useState("");
+  const [tipo, setTipo] = useState("preference");
+  const [aBorrar, setABorrar] = useState<NotaDeIa | null>(null);
+  const apuntar = (e: FormEvent) => { e.preventDefault(); void hacer(() => pedir("POST", "/ai/memories", { text: texto, kind: tipo }), "Nota apuntada", () => setTexto("")); };
+  return (
+    <>
+      <p className="apagado nota-al-pie">Lo que la IA recuerda de una conversación a otra: cómo quieres que trabaje, datos de tu negocio y decisiones que has tomado. Lo tiene en cuenta siempre, pero no puede saltarse sus reglas por ello.</p>
+      {notas.length === 0 ? <Vacio icono="ia" titulo="Todavía no tiene nada apuntado">Dile en el asistente cómo quieres que trabaje («trátame de tú», «no uses exclamaciones») y lo apuntará aquí.{puede ? " También puedes escribir una nota tú." : ""}</Vacio> : (
+        <ul className="lista plana">
+          {notas.map((n) => (
+            <Fila key={n.id} plana titulo={n.text} detalle={[n.kindName, n.storeName ? `Solo en ${n.storeName}` : null, n.byAgent ? `La apuntó la IA${n.by ? ` hablando con ${n.by}` : ""}` : n.by ? `La escribió ${n.by}` : null, aFechaYHora(n.createdAt)].filter(Boolean).join(" · ")}
+              derecha={puede ? <button type="button" className="discreto" onClick={() => setABorrar(n)} aria-label={`Borrar la nota «${n.text.slice(0, 50)}»`}>Borrar</button> : undefined} />
+          ))}
+        </ul>
+      )}
+      {puede ? (
+        <form className="nota-ia" onSubmit={apuntar} noValidate>
+          <Area id="nota-texto" etiqueta="Apuntar una nota" rows={2} maxLength={500} value={texto} onChange={(e) => setTexto(e.target.value)} error={errorDe(problema, "text")} ayuda="Una frase. Por ejemplo: «Vendemos sobre todo a mujeres de 35 a 55 años» o «No hacemos descuentos»." />
+          <Seleccion id="nota-tipo" etiqueta="Qué es" value={tipo} onChange={(e) => setTipo(e.target.value)} opciones={[{ valor: "preference", nombre: "Cómo quiero que trabaje" }, { valor: "fact", nombre: "Un dato del negocio" }, { valor: "decision", nombre: "Una decisión tomada" }]} />
+          <button type="submit" className="btn" disabled={ocupado || texto.trim().length < 3}>Apuntar</button>
+        </form>
+      ) : null}
+      {problema && textoDe(problema) ? <Alerta>{textoDe(problema)}</Alerta> : null}
+      <Hoja abierta={aBorrar !== null} alCerrar={() => setABorrar(null)} titulo="¿Borrar esta nota?" sub="La IA dejará de tenerla en cuenta.">
+        <p className="respuesta-ia">{aBorrar?.text}</p>
+        <div className="pie">
+          <button type="button" className="btn" onClick={() => setABorrar(null)}>Cancelar</button>
+          <button type="button" className="btn principal" disabled={ocupado} onClick={() => aBorrar && void hacer(() => pedir("DELETE", "/ai/memories/" + aBorrar.id), "Nota borrada", () => setABorrar(null))}>{ocupado ? "Borrando…" : "Borrar"}</button>
+        </div>
+      </Hoja>
+    </>
+  );
+}
+
+export function Ia({ estado, agentes, propuestas, ejecuciones, notas }: { estado: EstadoDeIa; agentes: AgenteDeIa[]; propuestas: PropuestaDeIa[]; ejecuciones: EjecucionDeIa[]; notas: NotaDeIa[] }) {
   const router = useRouter();
   const [decididas, setDecididas] = useState<Record<string, PropuestaDeIa>>({});
   return (
@@ -181,8 +219,10 @@ export function Ia({ estado, agentes, propuestas, ejecuciones }: { estado: Estad
         )}
       </Tarjeta>
       <Tarjeta titulo="Agentes">
-        {agentes.map((a) => <Agente key={a.key} a={a} puede={estado.canManage} />)}
-        <p className="mini apagado nota-al-pie">Los demás agentes (investigación, diseño, plantillas…) llegan en la siguiente entrega.</p>
+        <div className="agentes-ia">{agentes.map((a) => <Agente key={a.key} a={a} puede={estado.canManage} />)}</div>
+      </Tarjeta>
+      <Tarjeta titulo="Memoria" accion={notas.length ? <Pildora>{notas.length}</Pildora> : undefined}>
+        <Memoria notas={notas} puede={estado.canManage} />
       </Tarjeta>
       <Tarjeta titulo={estado.canManage ? "Lo que ha trabajado" : "Lo que te ha contestado"}>
         <Historial ejecuciones={ejecuciones} />

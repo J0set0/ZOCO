@@ -180,6 +180,62 @@ async def recorrer(nav, ancho, alto, sembrada, p):
     comprobar("ahora no: su nivel no llega" in await pag.inner_text(".agente-ia"), "Al bajarle el nivel, el agente ya no puede dejar cambios preparados, y se dice", ancho)
     await medir(pag, ancho, "config-nivel", completa=True)
     await pag.click(".elige-uno >> text=Prepara cambios"); await pag.wait_for_selector(".elige-uno [aria-checked=true] >> text=Prepara cambios")
+
+    # 4 · El aspecto de la tienda: el director se lo encarga al agente de diseño, que deja una propuesta con sus colores a la vista.
+    #     Al aprobarla queda un tema guardado, sin activar.
+    temas_antes = p.pedir("GET", T + "/themes")["data"]
+    await pag.goto(f"{BASE}/tiendas/{tienda}/aspecto", wait_until="networkidle")
+    if await pag.locator(".asis.ver").count() == 0: await abrir()
+    comprobar("Estoy viendo el aspecto de esta tienda" in await pag.inner_text(".asis-hilo"), "En Aspecto, el asistente ofrece preparar un aspecto nuevo", ancho)
+    nombre = f"Azul de invierno {ancho}"
+    guion([{"usar": [{"name": "encargar", "input": {"agente": "diseno", "encargo": f"La tienda con identificador {tienda} quiere sus colores en tonos azules, que se lean bien."}}], "espera": 200},
+           {"usar": [{"name": "ver_aspecto", "input": {"tienda": tienda}}], "espera": 200},
+           {"usar": [{"name": "proponer_aspecto", "input": {"tienda": tienda, "nombre": nombre, "acento": "#1F4E79", "fondo": "#F4F7FB", "texto": "#14213D", "botonFondo": "#1F4E79", "botonTexto": "#FFFFFF", "botonForma": "pildora",
+                                                            "titulos": "DM Serif Display", "titular": "Piel para todo el invierno", "motivo": "Tonos azules y sobrios, con el texto bien legible sobre un fondo casi blanco."}}], "espera": 200},
+           {"texto": "He dejado preparado un aspecto en azules, con botones en píldora.", "espera": 200},
+           {"texto": "Te he dejado preparado un aspecto nuevo en tonos azules. Si lo apruebas se guarda como tema, sin cambiar lo que ve el público.", "espera": 200}])
+    await pag.click(".asis-ideas .opcion >> text=Cambia los colores a tonos azules")
+    await pag.wait_for_selector(".propuesta", timeout=30000); await pag.wait_for_selector(".asis-turno .burbuja.ia:not(.pensando)")
+    pasos = await pag.inner_text(".asis-pasos")
+    comprobar("Se lo encarga al agente de Diseño" in pasos and "Diseño: mira el aspecto de la tienda" in pasos and "Diseño: prepara una propuesta de aspecto" in pasos, "Se ve que el director se lo encarga al agente de diseño y qué hace cada uno", ancho)
+    comprobar(await pag.locator(".propuesta .p-color").count() >= 8 and "Píldora" in await pag.inner_text(".propuesta") and "DM Serif Display" in await pag.inner_text(".propuesta"),
+              "La propuesta de aspecto enseña cada color con su muestra, y las letras y los botones con su nombre", ancho)
+    await medir(pag, ancho, "aspecto-propuesta")
+    await pag.click(".propuesta >> text=Aprobar"); await pag.wait_for_selector(".propuesta >> text=Aprobada", timeout=30000)
+    temas = p.pedir("GET", T + "/themes")["data"]
+    nuevo = next((t for t in temas if t["name"] == nombre), None)
+    comprobar(nuevo is not None and nuevo["isActive"] is False and len(temas) == len(temas_antes) + 1 and next((t["id"] for t in temas if t["isActive"]), None) == next((t["id"] for t in temas_antes if t["isActive"]), None),
+              "Al aprobarla queda un tema guardado más, sin activar: el que ve el público es el de antes", ancho)
+    comprobar("Lo que ve el público no cambia hasta que lo actives" in await pag.inner_text(".propuesta") and await pag.locator(".propuesta >> text=Verlo en Aspecto").count() == 1, "La propuesta aprobada dice que es un tema guardado y lleva a verlo", ancho)
+    await medir(pag, ancho, "aspecto-aprobada")
+    await cerrar()
+    await pag.goto(f"{BASE}/tiendas/{tienda}/aspecto", wait_until="networkidle")
+    comprobar(nombre in await pag.inner_text("main"), "El tema nuevo sale en el apartado «Aspecto» de la tienda", ancho)
+    await medir(pag, ancho, "aspecto-con-el-tema", completa=True)
+
+    # 5 · La memoria: lo que se le dice queda apuntado y se ve en Configuración › IA, donde también se escribe y se borra a mano.
+    await abrir()
+    nota = f"Trátame de tú y no uses exclamaciones ({ancho})"
+    guion([{"usar": [{"name": "guardar_en_memoria", "input": {"texto": nota, "tipo": "preference"}}]}, {"texto": "Apuntado. A partir de ahora te trato de tú."}])
+    await pag.fill("#asis-txt", "Trátame de tú y no uses exclamaciones"); await pag.press("#asis-txt", "Enter")
+    await pag.wait_for_selector(".asis-pasos >> text=Apunta una nota en su memoria", timeout=30000); await pag.wait_for_selector(".asis-turno .burbuja.ia:not(.pensando)")
+    await medir(pag, ancho, "memoria-apuntada")
+    await cerrar()
+    await pag.goto(BASE + "/configuracion/ia", wait_until="networkidle")
+    principal = await pag.inner_text("main")
+    comprobar(nota in principal and "La apuntó la IA hablando con" in principal and "Diseño" in principal and "Dejar preparado un aspecto nuevo para una tienda" in principal,
+              "Configuración › IA: la nota que apuntó la IA, con quién hablaba, y los dos agentes", ancho)
+    a_mano = f"No hacemos descuentos fuera de rebajas ({ancho})"
+    await pag.fill("#nota-texto", a_mano); await pag.select_option("#nota-tipo", "decision"); await pag.click(".nota-ia .btn")
+    await pag.wait_for_selector(f".lista >> text={a_mano}")
+    comprobar("Una decisión tomada" in await pag.inner_text("main") and await pag.input_value("#nota-texto") == "", "Una nota escrita a mano queda en la lista y el campo se vacía", ancho)
+    await medir(pag, ancho, "config-memoria", completa=True)
+    await pag.click(f"button[aria-label^='Borrar la nota «{a_mano[:30]}']"); await pag.wait_for_selector(".hoja")
+    comprobar(a_mano in await pag.inner_text(".hoja"), "Antes de borrar una nota se pregunta, enseñándola", ancho)
+    await medir(pag, ancho, "config-memoria-borrar")
+    await pag.click(".hoja .btn.principal"); await pag.wait_for_selector(".hoja", state="detached")
+    await pag.wait_for_function("t => !document.querySelector('main').innerText.includes(t)", arg=a_mano)
+    comprobar(nota in await pag.inner_text("main"), "Se borra esa nota y las demás siguen", ancho)
     for e in errores:
         fallos.append((ancho, "consola", [e[:200]]))
     await ctx.close()

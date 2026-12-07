@@ -858,10 +858,11 @@ try {
     const cruda = (await jose.get(R)).html, html = pantalla(cruda);
     assert.match(cruda, new RegExp(`href="${R}"[^>]*aria-current="page"|aria-current="page"[^>]*href="${R}"`), "el apartado va marcado");
     for (const t of ["La IA no está conectada", "console.anthropic.com", "ajustar.sh ZOCO_IA_CLAVE", "ZOCO funciona entero sin IA", "Pendiente de aprobar", "No hay nada pendiente", "Agentes", "Director", "De qué se ocupa", "Lo que puede hacer",
-      "Ver las cifras de Análisis", "Dejar preparados textos nuevos para un producto", "Hasta dónde llega", "Prepara cambios", "Ningún agente cambia nada por su cuenta", "Instrucciones propias", "La IA todavía no ha trabajado"]) assert.ok(cruda.includes(t) || html.includes(t), "falta «" + t + "»");
+      "Ver las cifras de Análisis", "Dejar preparados textos nuevos para un producto", "Encargar un trabajo a un agente especialista", "Diseño", "Dejar preparado un aspecto nuevo para una tienda", "Hasta dónde llega", "Prepara cambios",
+      "Ningún agente cambia nada por su cuenta", "Instrucciones propias", "Memoria", "Todavía no tiene nada apuntado", "Apuntar una nota", "La IA todavía no ha trabajado"]) assert.ok(cruda.includes(t) || html.includes(t), "falta «" + t + "»");
     // Sin IA conectada y sin nada gastado no se enseñan el gasto ni el botón de parar: no hay nada que parar.
     assert.ok(!html.includes("Gasto y parada") && !html.includes("Parar la IA"));
-    assert.equal(veces(cruda, 'role="radio"'), 3, "tres niveles entre los que elegir");
+    assert.equal(veces(cruda, 'role="radio"'), 6, "dos agentes, con tres niveles cada uno entre los que elegir");
     // El botón del asistente está en todas las pantallas de quien puede usar la IA: en el menú y, para el móvil, flotando.
     for (const ruta of ["/", "/pedidos", R]) { const p = (await jose.get(ruta)).html; assert.ok(p.includes('class="asis-lat"') && p.includes("Abrir el asistente de IA"), "falta el asistente en " + ruta); }
     // Quien no puede usar la IA no tiene ni el apartado ni el botón.

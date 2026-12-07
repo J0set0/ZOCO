@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**347 direcciones**: 1 ya construida, 181 de la fase 1, 114 de la fase 2 y 29 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**350 direcciones**: 1 ya construida, 181 de la fase 1, 114 de la fase 2 y 29 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -459,6 +459,9 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | GET | `/ai/proposals` | Los cambios que la IA ha dejado preparados | `ia.usar` | 5 | Por páginas |
 | POST | `/ai/proposals/{proposalId}/approve` | Aprobar una propuesta: se hace el cambio, con los permisos de quien la aprueba | `ia.usar` | 5 |  |
 | POST | `/ai/proposals/{proposalId}/discard` | Descartar una propuesta: no se cambia nada | `ia.usar` | 5 |  |
+| GET | `/ai/memories` | Lo que la IA tiene apuntado de la organización: cómo quiere que trabaje, datos del negocio y decisiones | `ia.usar` | 5 | Por páginas |
+| POST | `/ai/memories` | Apuntar a mano una nota en la memoria de la IA | `ia.gestionar` | 5 |  |
+| DELETE | `/ai/memories/{memoryId}` | Borrar una nota de la memoria de la IA | `ia.gestionar` | 5 |  |
 
 ## Errores
 

@@ -12,15 +12,25 @@ import { Pildora } from "./piezas";
 import { SECCIONES } from "./secciones";
 
 export interface PropuestaDeIa {
-  id: string; kind: string; kindName: string; title: string; summary: string; payload: Record<string, unknown>; before: Record<string, unknown> | null;
+  id: string; kind: string; kindName: string; storeId: string | null; title: string; summary: string; payload: Record<string, unknown>; before: Record<string, unknown> | null; result: Record<string, unknown> | null;
   status: "pending" | "applied" | "discarded" | "failed"; canApprove: boolean; storeName: string | null; agentName: string; decidedBy: string | null; createdAt: string;
 }
-interface Paso { position: number; label: string; isError: boolean }
+interface Paso { position: number; label: string; isError: boolean; by?: string | null }
 interface Ejecucion { id: string; conversationId: string; status: "running" | "done" | "failed" | "stopped"; answer: string | null; error: string | null; steps: Paso[]; proposals: PropuestaDeIa[] }
 interface Estado { connected: boolean; paused: boolean; canManage: boolean }
 interface Turno { clave: number; pregunta: string; ejecucion: Ejecucion | null; problema: string | null }
 
-const CAMPOS: Record<string, string> = { title: "Nombre", description: "Descripción", seoTitle: "Título para buscadores", seoDescription: "Descripción para buscadores" };
+const CAMPOS: Record<string, string> = { title: "Nombre", description: "Descripción", seoTitle: "Título para buscadores", seoDescription: "Descripción para buscadores",
+  acento: "Color de acento", fondo: "Color del fondo", texto: "Color del texto", titulos: "Letra de los títulos", letra: "Letra del texto", botonForma: "Esquinas de los botones", botonEstilo: "Estilo de los botones",
+  botonFondo: "Color de los botones", botonTexto: "Color de la letra de los botones", titular: "Titular de la portada", boton: "Botón de la portada", intro: "Presentación de la portada" };
+const VALORES: Record<string, string> = { rectas: "Rectas", redondeadas: "Redondeadas", pildora: "Píldora", relleno: "Rellenos", borde: "Solo con borde" };
+/** Un valor de una propuesta de aspecto, como se lee: los colores, con su muestra al lado. */
+function Valor({ v }: { v: unknown }) {
+  if (v === null || v === undefined || v === "") return <>(como en la plantilla)</>;
+  const t = String(v);
+  if (/^#[0-9a-f]{6}$/i.test(t)) return <><i className="p-color" style={{ background: t }} aria-hidden="true" />{t.toUpperCase()}</>;
+  return <>{VALORES[t] ?? t}</>;
+}
 
 /** Qué se le puede pedir desde cada pantalla. Solo cosas que sabe hacer de verdad con sus herramientas. */
 function ideasDe(ruta: string): { hola: string; ideas: string[] } {
@@ -29,6 +39,7 @@ function ideasDe(ruta: string): { hola: string; ideas: string[] } {
   if (uno === "productos" && dos && tres) return { hola: "Estoy viendo este producto. Puedo revisar su ficha y dejarte preparados unos textos mejores para que los apruebes.", ideas: ["Mejora los textos de este producto", "¿Qué le falta a esta ficha para vender más?", "Escribe el título y la descripción para buscadores"] };
   if (uno === "productos") return { hola: "Estoy viendo tu catálogo. Puedo buscar productos, decirte qué se está agotando y mejorar sus textos.", ideas: ["¿Qué productos se están quedando sin existencias?", "¿Cuáles son los productos más vendidos este mes?"] };
   if (uno === "pedidos") return { hola: "Estoy viendo tus pedidos. Puedo decirte qué queda por preparar y por cobrar.", ideas: ["¿Qué pedidos tengo por preparar?", "¿Hay pedidos sin cobrar?"] };
+  if (uno === "tiendas" && tres === "aspecto") return { hola: "Estoy viendo el aspecto de esta tienda. Puedo dejarte preparado uno nuevo como tema guardado, para que lo veas antes de activarlo.", ideas: ["Propón un aspecto más cálido y elegante para esta tienda", "Cambia los colores a tonos azules, que se lean bien", "¿Qué mejorarías del aspecto de esta tienda?"] };
   if (uno === "tiendas") return { hola: "Estoy viendo tus tiendas. Puedo comparar cómo va cada una y decirte dónde mirar.", ideas: ["¿Qué tienda necesita más atención?", "Compara las ventas de mis tiendas este mes"] };
   return { hola: "Puedo explicarte tus cifras, buscar en tus productos y pedidos, y dejar preparadas mejoras para que tú las apruebes.", ideas: ["¿Cómo van las ventas este mes?", "¿Qué tengo por hacer hoy?", "¿Qué debería mirar esta semana?"] };
 }
@@ -57,6 +68,7 @@ function Texto({ t }: { t: string }) {
 
 /** Una propuesta: qué cambiaría, con su antes y su después, y los botones para aprobarla o descartarla. */
 export function Propuesta({ p, alDecidir, sinAviso = false }: { p: PropuestaDeIa; alDecidir: (p: PropuestaDeIa) => void; /** En el asistente no hace falta el aviso breve: la propia propuesta dice cómo ha quedado. */ sinAviso?: boolean }) {
+  const aspecto = p.kind === "tema.aspecto";
   const [ocupada, setOcupada] = useState<"si" | "no" | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
   const decidir = async (aprobar: boolean) => {
@@ -65,10 +77,10 @@ export function Propuesta({ p, alDecidir, sinAviso = false }: { p: PropuestaDeIa
     setOcupada(null);
     if (!r.ok) { setFallo(textoDe(r.problema) || r.problema.title); return; }
     alDecidir(r.datos);
-    if (!sinAviso) avisar(aprobar ? "Propuesta aprobada: el cambio está hecho" : "Propuesta descartada");
+    if (!sinAviso) avisar(!aprobar ? "Propuesta descartada" : aspecto ? "Propuesta aprobada: la plantilla está guardada" : "Propuesta aprobada: el cambio está hecho");
   };
   const cambios = Object.entries(p.payload).filter(([k]) => k in CAMPOS);
-  const corto = (v: unknown) => (v === null || v === undefined || v === "" ? "(vacío)" : String(v));
+  const corto = (v: unknown) => (aspecto ? <Valor v={v} /> : v === null || v === undefined || v === "" ? "(vacío)" : String(v));
   return (
     <div className="propuesta">
       <div className="p-cab">
@@ -93,12 +105,16 @@ export function Propuesta({ p, alDecidir, sinAviso = false }: { p: PropuestaDeIa
           </div>
         ) : (
           <>
-            <span className="nota">Para aprobarla hace falta permiso para cambiar productos. Puede aprobarla quien lo tenga.</span>
+            <span className="nota">Para aprobarla hace falta permiso para {aspecto ? "cambiar el aspecto de las tiendas" : "cambiar productos"}. Puede aprobarla quien lo tenga.</span>
             <div className="p-botones"><button type="button" className="btn" disabled={ocupada !== null} onClick={() => decidir(false)}>{ocupada === "no" ? "Descartando…" : "Descartar"}</button></div>
           </>
         )
       ) : (
-        <span className="nota">{p.status === "applied" ? `Hecho${p.decidedBy ? `, la aprobó ${p.decidedBy}` : ""}. Queda apuntado en el registro de actividad.` : "No se ha cambiado nada."}</span>
+        <>
+          <span className="nota">{p.status !== "applied" ? "No se ha cambiado nada." : aspecto ? `Guardado como la plantilla «${String(p.result?.themeName ?? p.payload.name ?? "")}» de tu biblioteca y puesto en la tienda como tema sin activar${p.decidedBy ? ` (lo aprobó ${p.decidedBy})` : ""}. Lo que ve el público no cambia hasta que lo actives.`
+            : `Hecho${p.decidedBy ? `, la aprobó ${p.decidedBy}` : ""}. Queda apuntado en el registro de actividad.`}</span>
+          {p.status === "applied" && aspecto && p.storeId ? <div className="p-botones"><Link className="btn" href={`/tiendas/${p.storeId}/aspecto`}><Icono n="pincel" />Verlo en Aspecto</Link></div> : null}
+        </>
       )}
     </div>
   );
@@ -203,7 +219,7 @@ export function Asistente({ abierto, alCerrar }: { abierto: boolean; alCerrar: (
               <div className="burbuja yo">{t.pregunta}</div>
               {t.ejecucion && t.ejecucion.steps.length > 0 ? (
                 <ul className="asis-pasos" aria-label="Lo que ha consultado">
-                  {t.ejecucion.steps.map((p) => <li key={p.position} className={p.isError ? "mal" : ""}><Icono n={p.isError ? "aviso" : "ok"} />{p.label}</li>)}
+                  {t.ejecucion.steps.map((p) => <li key={p.position} className={p.isError ? "mal" : ""}><Icono n={p.isError ? "aviso" : "ok"} />{p.by ? `${p.by}: ${p.label.charAt(0).toLowerCase()}${p.label.slice(1)}` : p.label}</li>)}
                 </ul>
               ) : null}
               {t.problema ? <div className="burbuja ia fallo" role="alert">{t.problema}</div>
