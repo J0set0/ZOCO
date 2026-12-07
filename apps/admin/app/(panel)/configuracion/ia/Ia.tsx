@@ -166,7 +166,7 @@ function Memoria({ notas, puede }: { notas: NotaDeIa[]; puede: boolean }) {
       {notas.length === 0 ? <Vacio icono="ia" titulo="Todavía no tiene nada apuntado">Dile en el asistente cómo quieres que trabaje («trátame de tú», «no uses exclamaciones») y lo apuntará aquí.{puede ? " También puedes escribir una nota tú." : ""}</Vacio> : (
         <ul className="lista plana">
           {notas.map((n) => (
-            <Fila key={n.id} plana titulo={n.text} detalle={[n.kindName, n.storeName ? `Solo en ${n.storeName}` : null, n.byAgent ? `La apuntó la IA${n.by ? ` hablando con ${n.by}` : ""}` : n.by ? `La escribió ${n.by}` : null, aFechaYHora(n.createdAt)].filter(Boolean).join(" · ")}
+            <Fila key={n.id} plana larga titulo={n.text} detalle={[n.kindName, n.storeName ? `Solo en ${n.storeName}` : null, n.byAgent ? `La apuntó la IA${n.by ? ` hablando con ${n.by}` : ""}` : n.by ? `La escribió ${n.by}` : null, aFechaYHora(n.createdAt)].filter(Boolean).join(" · ")}
               derecha={puede ? <button type="button" className="discreto" onClick={() => setABorrar(n)} aria-label={`Borrar la nota «${n.text.slice(0, 50)}»`}>Borrar</button> : undefined} />
           ))}
         </ul>

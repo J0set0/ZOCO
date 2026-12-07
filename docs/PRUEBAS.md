@@ -77,7 +77,7 @@ Tampoco entra en `pnpm probar`. Arranca la API y el panel sobre una base de dato
 
 Comprueba lo que hace ZOCO con lo que la IA pide y contesta. No comprueba lo bien que contesta un modelo de verdad: eso solo se ve con una clave.
 
-Última pasada (7 de diciembre de 2026): 95 vistas medidas y 123 comprobaciones en los cinco anchos, sin fallos.
+Última pasada (7 de diciembre de 2026): 95 vistas medidas y 128 comprobaciones en los cinco anchos, sin fallos.
 
 ```bash
 bash scripts/recorrido-asistente.sh capturas-asistente

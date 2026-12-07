@@ -39,6 +39,7 @@ Versión 0.9.0.
 - 3 pruebas nuevas de la API (461 en total), largas: la memoria de punta a punta, el encargo al agente de diseño con todo lo que recibe cada uno, la aprobación (plantilla en la biblioteca y tema sin activar, con la tienda pública igual que estaba), lo que no vale, los límites de los encargos y una tienda sin tema.
 - **Con un navegador de verdad**, en cinco anchos: pedir un aspecto desde «Aspecto», ver el encargo y los pasos de cada agente, la propuesta con sus colores, aprobarla, verla en «Aspecto»; decirle una preferencia, verla en Configuración › IA, escribir una nota a mano y borrarla.
 - **No probado en real:** una clave de Anthropic de verdad, igual que en la 5.1.
+- **Un fallo que vi al hacerte las capturas, ya subida la 0.9.0, y corregí en la 0.9.1:** en el móvil las notas de la memoria salían cortadas con puntos suspensivos. El recorrido no lo cazó porque medía que estuvieran, no que se leyeran enteras; ahora lo mide.
 
 ## Entrega 5.1 · 7 de diciembre de 2026 · El asistente de IA en cada pantalla
 

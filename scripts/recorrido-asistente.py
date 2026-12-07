@@ -229,6 +229,8 @@ async def recorrer(nav, ancho, alto, sembrada, p):
     await pag.fill("#nota-texto", a_mano); await pag.select_option("#nota-tipo", "decision"); await pag.click(".nota-ia .btn")
     await pag.wait_for_selector(f".lista >> text={a_mano}")
     comprobar("Una decisión tomada" in await pag.inner_text("main") and await pag.input_value("#nota-texto") == "", "Una nota escrita a mano queda en la lista y el campo se vacía", ancho)
+    cortadas = await pag.evaluate("[...document.querySelectorAll('.fila.larga .txt b, .fila.larga .txt > span')].filter((x) => x.scrollWidth > x.clientWidth + 1).length")
+    comprobar(cortadas == 0 and await pag.locator(".fila.larga").count() >= 2, "Las notas de la memoria se leen enteras, sin puntos suspensivos", ancho)
     await medir(pag, ancho, "config-memoria", completa=True)
     await pag.click(f"button[aria-label^='Borrar la nota «{a_mano[:30]}']"); await pag.wait_for_selector(".hoja")
     comprobar(a_mano in await pag.inner_text(".hoja"), "Antes de borrar una nota se pregunta, enseñándola", ancho)

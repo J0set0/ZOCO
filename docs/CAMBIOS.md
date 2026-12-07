@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.9.1 · 7 dic 2026
+
+- En Configuración › IA, las notas de la memoria se leen enteras: en el móvil salían cortadas con puntos suspensivos.
+
 ## 0.9.0 · 7 dic 2026
 
 - **La IA cambia el aspecto de una tienda, si tú lo apruebas**: desde «Aspecto», pídele por ejemplo «cambia los colores a tonos azules». El director se lo encarga a un agente de diseño, que te deja una propuesta con cada color a la vista, las letras y los botones.
