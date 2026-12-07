@@ -134,7 +134,10 @@ preparar_actualizaciones() {
     chown root:zoco "$SISTEMA"; chmod 2750 "$SISTEMA"
     chown zoco:zoco "$(dirname "$SOLICITUD")"; chmod 700 "$(dirname "$SOLICITUD")"
   fi
+  AJUSTES_NUEVOS=0
   if ! grep -q '^ZOCO_ACTUALIZAR_SOLICITUD=' "$ENV"; then
+    # Un servidor instalado antes de que existiera el botón: el programa tiene que volver a arrancar para enterarse.
+    AJUSTES_NUEVOS=1
     cat >> "$ENV" <<AJUSTES
 
 # El botón «Actualizar» del panel: dónde deja el programa el aviso y dónde lee cómo va la actualización.

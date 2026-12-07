@@ -110,7 +110,7 @@ Solo ve este apartado **quien administra la instalación**: la persona propietar
 
 Por dentro: el programa no puede actualizarse a sí mismo (no es administrador del servidor). Deja un aviso vacío en `/var/lib/zoco/solicitudes/actualizar`; el vigilante `zoco-actualizar.path` lo ve y lanza `actualizar.sh`, que apunta cómo va en `/var/lib/zoco-sistema/actualizacion.json` (y lo que sale al compilar, en `actualizacion.log`, en la misma carpeta; si falla, las líneas del fallo quedan aparte en `actualizacion.motivo`). Si el vigilante no respondiera, la pantalla lo dice a los dos minutos y se actualiza con la orden de siempre; un aviso sin recoger se retira solo al cuarto de hora.
 
-En un servidor instalado antes de que existiera este botón, basta con lanzar una vez `actualizar.sh` a mano: deja puesto el vigilante.
+En un servidor instalado antes de que existiera este botón hay que lanzar `actualizar.sh` a mano dos veces: la primera trae la versión que tiene el botón, y la segunda deja puesto el vigilante y reinicia ZOCO un momento para que se entere.
 
 ### Copias de seguridad
 

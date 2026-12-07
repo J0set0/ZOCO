@@ -54,6 +54,10 @@ if [ "$antes" = "$nuevo" ]; then
   TERMINADA=1
   anotar_actualizacion unchanged 1 "Ya tienes la última versión: $ACT_VERSION_ANTES."
   di "Ya tienes la última versión: $ACT_VERSION_ANTES."
+  if [ "$AJUSTES_NUEVOS" = 1 ]; then
+    di "Se ha dejado preparado el botón «Actualizar» del panel. ZOCO se reinicia un momento para enterarse."
+    servicios restart
+  fi
   exit 0
 fi
 ACT_VERSION_DESPUES="$(como_zoco git show "origin/$rama:package.json" | node -e 'let t = ""; process.stdin.on("data", (d) => (t += d)).on("end", () => process.stdout.write(JSON.parse(t).version))' 2>/dev/null || true)"
