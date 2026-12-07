@@ -63,10 +63,42 @@ Las ocho plantillas de la maqueta tienen motor desde la entrega 2.4 (`apps/tiend
 
 Cada tienda elige su plantilla en el apartado «Aspecto» del panel (se guarda como su tema activo). Ajustar colores y textos de cada tienda llega con la entrega 2.5.
 
+## La biblioteca de plantillas (entregas 4.1 y 4.2)
+
+En el panel, «Plantillas» es la biblioteca de la organización.
+
+- **Qué es una plantilla de la biblioteca:** un aspecto guardado con nombre. Es una de las ocho plantillas de serie más lo que se ha cambiado sobre ella con el constructor visual: colores, letras, botones, animaciones y la portada sección a sección.
+- **Qué no lleva:** nada que sea de una tienda concreta. Ni el logotipo, ni las fotos, ni las categorías a las que apuntan los productos. Una sección que no existe sin su foto (el banner) no se guarda, y se dice.
+- **Cómo se hace una:** desde el apartado «Aspecto» de una tienda («Guardar como plantilla»), desde «Plantillas» («Nueva plantilla») o importando un archivo.
+- **Cómo se edita:** se pone en una tienda, se ajusta allí con el constructor visual y se guarda como **versión nueva**. Las versiones no se cambian; se puede volver a cualquiera (se guarda otra igual) y se conservan las últimas 50.
+- **Cómo se usa:** «Usar en tiendas» la pone como un tema guardado en cada tienda elegida. No cambia lo que ve el público salvo que se pida activarla. Si la tienda ya la tenía, se actualiza conservando su logotipo y sus fotos. Cada tienda lleva su versión hasta que se le pone la nueva.
+- **Cómo se ve antes de activarla:** «Ver cómo queda» abre la tienda con ese tema puesto, con el enlace privado de vista previa. El público sigue viendo el suyo.
+- **Quién:** la cambia quien tiene permiso de diseño y llega a todas las tiendas. Quien lleva una sola tienda la ve y la usa en la suya.
+
+### Importar
+
+Se importa un archivo de hasta 20 MB. De él solo se **leen datos**: nada se ejecuta, se guarda ni se sirve.
+
+| Archivo | Qué se lee | Qué sale |
+| --- | --- | --- |
+| Plantilla de ZOCO (`.json`, o un ZIP con `plantilla.json`) | El aspecto entero | La misma plantilla |
+| Tema de Shopify en ZIP | `config/settings_data.json` (colores, letras, botones) y `templates/index.json` (las secciones de la portada y sus textos) | Colores, letras parecidas, botones y las secciones que ZOCO tiene: portada con foto, presentación, productos, categorías, texto con foto, preguntas y garantías |
+| Web en HTML, o proyecto React o Next.js, en ZIP | Sus hojas de estilo (y los colores con nombre de Tailwind) y el titular de la primera página | Colores, letras parecidas, forma de los botones y el titular |
+
+- Lo que sale pasa por las mismas reglas que cualquier tema: colores que se lean, letras de la lista de ZOCO, secciones de los tipos que existen. Si un color no se lee, se ajusta lo justo y se dice.
+- Lo que no tiene sitio en ZOCO (un boletín, un vídeo, una sección hecha a medida) no se trae, y el informe dice cuáles.
+- **No se convierte código:** ni Liquid, ni React, ni JavaScript. ZOCO pinta siempre con sus propias piezas. Lo que se convierte es el aspecto.
+- **Derechos:** quien importa tiene que marcar que tiene derecho a usar esa plantilla, y puede apuntar de dónde es. Las plantillas importadas son solo de su organización: ZOCO no las reparte.
+- Cada plantilla importada guarda su informe: qué se ha traído y qué se ha quedado fuera.
+
+### Exportar
+
+«Descargar» da la plantilla en un archivo `.plantilla-zoco.json` con su nombre, su plantilla de serie y su aspecto. No lleva fotos ni ningún dato de la organización o de sus tiendas. Sirve para guardarla o para llevarla a otro ZOCO.
+
 ## Lo que viene
 
 | Fase | Qué se añade |
 | --- | --- |
 | 2 | El motor que pinta una plantilla, el catálogo de tipos de sección y componente, y el constructor visual |
-| 4 | Biblioteca, importadores (ZIP, HTML, React, Next.js, tema de Shopify, Liquid), conversión, versiones y asignación a tiendas |
-| 4 | Agente de plantillas: analiza, adapta y mejora, con vista de antes y después |
+| 4 | Hecho: biblioteca, importadores, conversión del aspecto, versiones y asignación a tiendas (ver arriba) |
+| 5 | Agente de plantillas: analiza, adapta y mejora, con vista de antes y después |

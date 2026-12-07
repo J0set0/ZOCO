@@ -68,7 +68,9 @@ export default async function LayoutDeTienda({ children, params }: Props & { chi
       {/* El fondo de la página entera, también lo que asoma al estirar la pantalla del móvil. */}
       <style>{`html,body{background:${v["--fondo"]}}`}</style>
       {panel ? <PuenteDelConstructor panel={panel} /> : null}
-      {t.preview && !panel ? <div className="vista-previa" role="status"><b>{u("Vista previa")}</b> {t.published
+      {t.preview && !panel ? <div className="vista-previa" role="status"><b>{u("Vista previa")}</b> {t.theme?.previewing
+        ? u("Así se vería la tienda con el tema «{tema}». El público sigue viendo el suyo, y desde aquí no se puede comprar.", { tema: t.theme.previewing })
+        : t.published
         ? (t.theme?.draft ? u("Así se verá la tienda con los cambios sin publicar. El público todavía no los ve, y desde aquí no se puede comprar.") : u("No hay cambios sin publicar: así la ve el público. Desde aquí no se puede comprar."))
         : u("Así se verá la tienda. Aún no está publicada: solo la ve quien tiene este enlace y no se puede comprar.")}</div> : null}
       <Cabecera t={t} p={p} base={base} categorias={categorias} unidades={cesta?.itemCount ?? 0} />

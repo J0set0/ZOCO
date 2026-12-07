@@ -11,6 +11,8 @@ import type { Traductor } from "../traducciones/traducciones.servicio.js";
  */
 export const peticionPublica = new AsyncLocalStorage<{
   vista: string | null; respuesta: Response; usada?: boolean; traductor?: Traductor;
+  /** En una vista previa, el tema guardado que se quiere ver en lugar del que ve el público (para probar uno antes de activarlo). */
+  tema?: string | null;
   /** Quien visita la tienda, para contar las visitas: su dirección (no se guarda), su navegador y si ha pedido que no se le siga. */
   visitante?: { ip: string | null; navegador: string | null; noSeguir: boolean };
 }>();
@@ -20,6 +22,8 @@ export const CABECERA_DE_NO_SEGUIR = "x-zoco-no-seguir";
 /** El idioma en el que se está viendo la tienda pública. Lo manda la aplicación de la tienda, que lo saca de la dirección (…/en/…). */
 export const CABECERA_DE_IDIOMA = "x-zoco-idioma";
 export const CABECERA_DE_VISTA = "x-zoco-vista";
+/** Con una clave de vista previa que valga, qué tema guardado de la tienda se quiere ver. Sin clave no cuenta. */
+export const CABECERA_DE_TEMA = "x-zoco-tema";
 
 const firma = (secreto: string, texto: string): Buffer =>
   createHmac("sha256", Buffer.from(hkdfSync("sha256", secreto, "zoco", "vista-previa", 32))).update(texto).digest();

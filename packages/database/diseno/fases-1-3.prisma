@@ -76,6 +76,8 @@ model Organization {
   shippingMethods ShippingMethod[]
   assets Asset[]
   themes Theme[]
+  libraryTemplates LibraryTemplate[]
+  libraryTemplateVersions LibraryTemplateVersion[]
   pages Page[]
   pageVersions PageVersion[]
   navigationMenus NavigationMenu[]
@@ -179,6 +181,8 @@ model User {
   orderStatusHistory OrderStatusHistory[] @relation("OrderStatusHistory_actorUser")
   refunds Refund[] @relation("Refund_createdBy")
   importJobs ImportJob[] @relation("ImportJob_createdBy")
+  libraryTemplates LibraryTemplate[] @relation("LibraryTemplate_createdBy")
+  libraryTemplateVersions LibraryTemplateVersion[] @relation("LibraryTemplateVersion_createdBy")
   exportJobs ExportJob[] @relation("ExportJob_createdBy")
 
   storePublications StorePublication[] @relation("StorePublication_publishedBy")
@@ -2344,17 +2348,22 @@ model Theme {
   draftTokens Json? @map("draft_tokens")
   draftUpdatedAt DateTime? @map("draft_updated_at") @db.Timestamptz(6)
   isActive Boolean @default(false) @map("is_active")
+  // Si el tema salió de una plantilla de la biblioteca: cuál y qué versión de ella lleva puesta.
+  libraryTemplateId String? @map("library_template_id") @db.Uuid
+  libraryVersion Int? @map("library_version")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   store Store @relation(fields: [storeId, organizationId], references: [id, organizationId], onDelete: Restrict)
+  libraryTemplate LibraryTemplate? @relation("Theme_libraryTemplate", fields: [libraryTemplateId, organizationId], references: [id, organizationId], onDelete: Restrict)
 
   storePublications StorePublication[] @relation("StorePublication_theme")
 
   @@unique([id, storeId])
   @@index([organizationId])
   @@index([storeId])
+  @@index([libraryTemplateId])
   @@map("themes")
 }
 
@@ -2786,6 +2795,56 @@ model ProductView {
   @@index([storeId, date])
   @@index([organizationId])
   @@map("product_views")
+}
+
+// Fase 4 · La biblioteca de plantillas de la organización: un aspecto guardado con nombre, para usarlo en cualquier tienda.
+model LibraryTemplate {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  createdById String? @map("created_by_id") @db.Uuid
+  name String
+  description String?
+  baseKey String @map("base_key")
+  origin String @default("own")
+  source String?
+  license String?
+  // Si se importó de un archivo: qué se entendió de él y qué se quedó fuera.
+  importReport Json? @map("import_report")
+  currentVersion Int @default(1) @map("current_version")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  createdBy User? @relation("LibraryTemplate_createdBy", fields: [createdById], references: [id], onDelete: SetNull)
+  libraryTemplateVersions LibraryTemplateVersion[] @relation("LibraryTemplateVersion_template")
+  themes Theme[] @relation("Theme_libraryTemplate")
+
+  @@unique([id, organizationId])
+  @@index([organizationId])
+  @@index([createdById])
+  @@map("library_templates")
+}
+
+// Fase 4 · Cada versión guardada de una plantilla de la biblioteca. No se cambian: se añade otra.
+model LibraryTemplateVersion {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  templateId String @map("template_id") @db.Uuid
+  createdById String? @map("created_by_id") @db.Uuid
+  number Int
+  design Json @default("{}")
+  note String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  template LibraryTemplate @relation("LibraryTemplateVersion_template", fields: [templateId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  createdBy User? @relation("LibraryTemplateVersion_createdBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([templateId, number])
+  @@index([organizationId])
+  @@index([createdById])
+  @@map("library_template_versions")
 }
 
 enum ReportRunStatus {

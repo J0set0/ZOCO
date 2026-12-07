@@ -91,7 +91,7 @@ test("un CSV de productos de Shopify: variantes, opciones heredadas, filas de so
   const archivo = await subirCsv(a.nav, d.shopify, "products_export_1.csv", csv);
   const check = (await a.nav.post(d.shopify + "/imports", { assetId: archivo, entity: "products", dryRun: true })).datos.check;
   assert.deepEqual([check.source, check.totalRows, check.toCreate, check.errorCount, check.errors[0]], ["shopify", 5, 2, 1, { rowNumber: 6, message: "No se entiende el precio: escribe un importe, por ejemplo 19,90" }]);
-  assert.deepEqual(check.ignoredColumns, ["Tags", "Published", "Image Src"]);
+  assert.deepEqual(check.ignoredColumns, ["Tags", "Published"]);   // la columna de las fotos ya se usa: se pueden traer
   const hecha = await importar(a.nav, d.shopify, archivo, "products");
   assert.deepEqual([hecha.status, hecha.source, hecha.createdRows, hecha.failedRows], ["done", "shopify_csv", 2, 1]);
   const c = await ficha(d.shopify, "camiseta-tecnica");

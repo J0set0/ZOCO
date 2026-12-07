@@ -102,9 +102,9 @@ test("el diseño aplicado coincide exactamente con el esquema diseñado", () => 
   assert.equal(r.status, 0, r.stdout + r.stderr);
 });
 
-test("hay 100 tablas y todas tienen un identificador UUID", async () => {
+test("hay 102 tablas y todas tienen un identificador UUID", async () => {
   const todas = await nombres(TABLAS);
-  assert.equal(todas.length, 100);
+  assert.equal(todas.length, 102);
   const sin = await nombres(`${TABLAS} AND c.relname NOT IN ('role_permissions','store_settings')
     AND NOT EXISTS (SELECT 1 FROM information_schema.columns k WHERE k.table_schema='public' AND k.table_name=c.relname AND k.column_name='id' AND k.data_type='uuid')`);
   assert.deepEqual(sin, []);

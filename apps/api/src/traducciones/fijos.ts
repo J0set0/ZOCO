@@ -41,6 +41,7 @@ export const TEXTOS_DE_LA_TIENDA: readonly string[] = [
   "Aquí todavía no hay nada a la venta.",
   "Así se verá la tienda con los cambios sin publicar. El público todavía no los ve, y desde aquí no se puede comprar.",
   "Así se verá la tienda. Aún no está publicada: solo la ve quien tiene este enlace y no se puede comprar.",
+  "Así se vería la tienda con el tema «{tema}». El público sigue viendo el suyo, y desde aquí no se puede comprar.",
   "Aún no tienes pedidos.",
   "Aviso legal",
   "Ayuda",

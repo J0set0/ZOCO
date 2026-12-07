@@ -112,6 +112,17 @@ test("solo el panel puede meter la tienda en un marco, y solo por la dirección 
   assert.match(proxy, /cabeceras\.delete\("x-zoco-constructor"\)/, "la cabecera del constructor no se acepta de fuera");
 });
 
+test("con el enlace de vista previa se puede ver un tema guardado; sin el enlace, el tema pedido no viaja a la API", () => {
+  const ruta = leer("../app/[tienda]/vista/[clave]/route.ts"), api = leer("../lib/api.ts"), marco = leer("../app/[tienda]/layout.tsx");
+  // El enlace guarda el tema pedido solo si tiene forma de identificador, y lo borra cuando se abre sin él.
+  assert.match(ruta, /if \(tema && ES_UUID\.test\(tema\)\) r\.cookies\.set\(cookieDeTema, tema\.toLowerCase\(\), \{ httpOnly: true/);
+  assert.match(ruta, /else r\.cookies\.set\(cookieDeTema, "", \{[^}]*maxAge: 0 \}\)/);
+  // A la API solo se le pide otro tema cuando hay clave de vista previa: el público no puede pedirlo.
+  assert.match(api, /const tema = vista && tienda \? await temaDeVista\(tienda\) : null;\s*if \(tema\) cabeceras\["x-zoco-tema"\] = tema;/);
+  // Y la tienda avisa arriba de qué tema se está viendo.
+  assert.match(marco, /t\.theme\?\.previewing\s*\? u\("Así se vería la tienda con el tema «\{tema\}»/);
+});
+
 // ───────────── Las visitas ─────────────
 test("cada página avisa de que se ha visto, sin cookies ni nada guardado en el navegador, y la vista previa no cuenta", () => {
   const aviso = leer("../componentes/cliente/Visita.tsx"), ruta = leer("../app/[tienda]/visita/route.ts"), paginas = leer("../componentes/secciones/index.tsx"), ficha = leer("../componentes/secciones/Producto.tsx");

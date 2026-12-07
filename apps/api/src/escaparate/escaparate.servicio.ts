@@ -97,7 +97,7 @@ export class EscaparateServicio {
         tx.paymentMethod.findMany({ where: { storeId: t.id, isEnabled: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, provider: true, displayName: true, config: true, credentialsRef: true } }),
         envia(t.kind) ? tx.shippingZone.findMany({ where: { storeId: t.id }, select: { countries: true, shippingMethods: { where: { isEnabled: true }, select: { freeOver: true, minDays: true, maxDays: true } } } }) : Promise.resolve([]),
         tx.productCategory.count({ where: { storeId: t.id } }),
-        tx.theme.findFirst({ where: { storeId: t.id, isActive: true }, select: { id: true, templateKey: true, designTokens: true, draftTokens: true } }),
+        this.temaQueSeVe(tx, t),
         tx.page.findMany({ where: { storeId: t.id, kind: "custom", status: "published", deletedAt: null }, orderBy: [{ title: "asc" }, { id: "asc" }], take: 30, select: { id: true, title: true, slug: true } }),
       ]);
       const rotulo = (id: string, label: string) => t.tr.de("menu_item", id, "label", label);
@@ -141,7 +141,9 @@ export class EscaparateServicio {
         menus: { principal: arriba, pie: abajo },
         // La plantilla con la que se pinta: la del tema activo o, si no hay ninguno, la de partida.
         // La vista previa enseña el borrador del constructor, si lo hay; el público, lo publicado.
-        theme: { template: tema?.templateKey ?? PLANTILLA_DE_PARTIDA, tokens: tokens as Record<string, unknown>, images: await this.fotosDelTema(tx, t.id, tokens), draft: Boolean(t.enVista && tema?.draftTokens) },
+        theme: { template: tema?.templateKey ?? PLANTILLA_DE_PARTIDA, tokens: tokens as Record<string, unknown>, images: await this.fotosDelTema(tx, t.id, tokens), draft: Boolean(t.enVista && tema?.draftTokens),
+          // Si lo que se está viendo es un tema guardado que no es el que ve el público, su nombre: la tienda lo avisa arriba.
+          previewing: tema && t.enVista && !tema.isActive ? tema.name : null },
       };
     });
   }
@@ -361,13 +363,23 @@ export class EscaparateServicio {
     return mapa;
   }
 
+  /**
+   * El tema con el que se pinta la tienda: el activo. En una vista previa se puede pedir otro de los guardados de la tienda, para
+   * verlo antes de activarlo; si ese no existe (o no es de esta tienda), se enseña el activo.
+   */
+  private async temaQueSeVe(tx: Tx, t: Tienda) {
+    const TEMA = { id: true, name: true, templateKey: true, designTokens: true, draftTokens: true, isActive: true } as const;
+    const pedido = t.enVista ? peticionPublica.getStore()?.tema : null;
+    return (pedido ? await tx.theme.findFirst({ where: { id: pedido, storeId: t.id }, select: TEMA }) : null) ?? tx.theme.findFirst({ where: { storeId: t.id, isActive: true }, select: TEMA });
+  }
+
   /** Una foto de un producto a la venta, o el logo o la foto de portada de la tienda. Solo de una tienda publicada. */
   async foto(tiendaId: string, archivoId: string) {
     const a = await this.con(tiendaId, async (tx, t) => {
       const ARCHIVO = { storageKey: true, mimeType: true, originalName: true, byteSize: true, checksumSha256: true, uploadedAt: true, deletedAt: true } as const;
       const foto = await tx.productImage.findFirst({ where: { storeId: t.id, assetId: archivoId, product: { status: "active", deletedAt: null } }, select: { asset: { select: ARCHIVO } } });
       // También las fotos que usa el tema que ve el público (en la vista previa, las de su borrador); ninguna otra foto de la tienda.
-      const deTema = foto ? null : await tx.theme.findFirst({ where: { storeId: t.id, isActive: true }, select: { designTokens: true, draftTokens: true } })
+      const deTema = foto ? null : await this.temaQueSeVe(tx, t)
         .then((x) => (x && [x.designTokens, t.enVista ? x.draftTokens : null].some((k) => k && fotosDe(k as AjustesDeTema).some((f) => f.id === archivoId)) ? x : null));
       const a = foto?.asset ?? (deTema ? await tx.asset.findFirst({ where: { id: archivoId, storeId: t.id, kind: "image" }, select: ARCHIVO }) : null);
       if (!a || !a.uploadedAt || a.deletedAt) throw noEncontrado("Esa foto");

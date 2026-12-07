@@ -173,6 +173,33 @@ Lo comprueba el ensayo de la instalación con dos usuarios de verdad: quien ejec
 - **Límite conocido:** las visitas no son un dato contable. Alguien que se lo proponga puede inflarlas desde su conexión cambiando de navegador, hasta donde le deje el tope de peticiones. Las ventas y el margen no dependen de eso: salen de los pedidos cobrados.
 - **Comprobado con un navegador de verdad:** entrar en la tienda no deja ninguna cookie ni guarda nada en el navegador, y en las cifras no aparece ni la dirección ni el navegador de quien entró.
 
+## Importar plantillas (entrega 4.2, construida y probada)
+
+- **Nada de lo importado se ejecuta, se guarda ni se sirve.** De un ZIP solo se leen archivos de datos y de texto concretos (los ajustes y la portada de un tema, hojas de estilo, la primera página). El Liquid, el JavaScript y el HTML no se interpretan: de las páginas se saca texto plano y de las hojas de estilo, colores y nombres de letras.
+- **Lo que sale es siempre un aspecto de ZOCO** y pasa por las mismas reglas que el de cualquier tema: una lista cerrada de campos, colores con forma de color, letras de la lista de ZOCO y secciones de los tipos que existen. Un archivo que traiga cualquier otra cosa (una sección de «código», una hoja de estilo propia) se rechaza entero.
+- **Los textos se limpian**: sin etiquetas, sin código de plantilla y sin los signos `<` y `>`. Además, el panel y la tienda nunca los pintan como HTML.
+- **El ZIP no se abre a ciegas**: como mucho 20 MB, 8.000 entradas y 150 MB una vez abierto; solo se descomprimen los archivos que se van a leer y ninguno de más de 1 MB. Nada se escribe en el disco, así que una ruta maliciosa dentro del ZIP no puede salirse de ningún sitio.
+- **El archivo se lee con tope** aunque la petición diga otro tamaño, y la dirección solo admite el archivo tal cual (ni formularios ni JSON).
+- **Fotos y enlaces de fuera no se traen**: al importar una plantilla, ZOCO no descarga nada de las direcciones que haya dentro del archivo. (Las fotos de producto de una tienda que se trae sí, con las reglas del apartado siguiente.)
+- **Derechos**: no se importa sin marcar que se tiene derecho a usar la plantilla; queda apuntado quién la importó, de qué archivo y con qué licencia. Las plantillas son solo de su organización.
+- **El archivo que se descarga** lleva solo el aspecto: ningún identificador, correo ni dato de la organización o de sus tiendas.
+- **Ver un tema guardado en la tienda** solo es posible con una clave de vista previa que valga: sin ella, pedir otro tema no tiene efecto, y nunca se enseña un tema de otra tienda.
+
+## Traer fotos de otra tienda (entrega 4.3, construida y probada)
+
+Es el único sitio donde ZOCO descarga algo de una dirección que viene escrita en un archivo. Por eso:
+
+- **Solo si se pide.** La casilla sale en la revisión de la importación y la decide quien importa. Hace falta el permiso de importar y el de la tienda.
+- **Solo direcciones públicas de internet**, por http o https. Antes de conectar se mira a qué dirección de verdad lleva el nombre, y se conecta a esa misma (no se vuelve a preguntar). Las direcciones del propio servidor, de redes privadas, de enlace local y las reservadas se rechazan, también las escritas de formas raras.
+- **Cada redirección se vuelve a comprobar**, y como mucho son tres.
+- **Topes**: 15 MB y 20 segundos por foto, 8 fotos por producto y 4.000 por importación. Solo se traen para productos que no tienen ninguna.
+- **No se manda nada nuestro**: ni cookies, ni claves, ni cabeceras con datos de la tienda. Las direcciones con usuario y contraseña dentro se rechazan.
+- **Lo que llega se trata como una foto subida a mano**: tiene que ser una imagen de las admitidas, se comprueba por su contenido y no por su nombre, y pasa por el mismo almacén de archivos.
+- **Una foto que no se puede traer no para la importación**: se apunta en la fila, con la dirección y el motivo, y el producto queda creado sin ella.
+- `ZOCO_FOTOS_DE_PRUEBA` es un interruptor solo para las pruebas (deja pedir fotos a un servidor de la misma máquina). En producción no hace nada aunque esté puesto, y hay una prueba que lo comprueba.
+
+Los archivos de WooCommerce y de PrestaShop se leen como datos y pasan por las mismas validaciones que el CSV de ZOCO: ninguno ejecuta nada ni se guarda tal cual.
+
 ## Lo que entra en cada fase
 
 | Fase | Medida |

@@ -30,7 +30,7 @@ const Seccion = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("preguntas"), props: z.object({ titulo: texto(80),
     lista: z.array(z.object({ pregunta: obligatorio("la pregunta", 160), respuesta: obligatorio("la respuesta", 1000) }).strict(), { error: "Escribe al menos una pregunta" }).min(1, "Escribe al menos una pregunta").max(20, "Como mucho 20 preguntas") }).strict() }),
 ], { error: "Ese tipo de sección no existe" }).and(z.object({ id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Identificador de sección no válido").max(64), visible: z.boolean().default(true) }));
-const Ajustes = z.object({
+export const Ajustes = z.object({
   acento: color.nullable().optional(), logo: foto, intro: texto(300), anuncio: z.boolean({ error: "Di si se enseña el aviso de envíos" }).optional(),
   portada: z.object({ titular: texto(80), boton: texto(30), foto }).strict().optional(),
   inicio: z.array(Seccion).max(20, "Como mucho 20 secciones en la portada").refine((l) => new Set(l.map((x) => x.id)).size === l.length, "Hay dos secciones con el mismo identificador").optional(),

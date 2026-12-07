@@ -24,7 +24,8 @@ export interface Ajustes {
   botones?: BotonesGuardados;
   animaciones?: { botones?: string | null; fotos?: string | null; secciones?: string | null; cesta?: string | null };
 }
-export interface Tema { id: string; name: string; templateKey: string; templateName: string; isActive: boolean; designTokens: Ajustes; draftTokens: Ajustes | null; draftUpdatedAt: string | null }
+/** «libraryTemplateId» y «libraryVersion»: si el tema salió de una plantilla de la biblioteca, cuál y qué versión lleva puesta. */
+export interface Tema { id: string; name: string; templateKey: string; templateName: string; isActive: boolean; designTokens: Ajustes; draftTokens: Ajustes | null; draftUpdatedAt: string | null; libraryTemplateId?: string | null; libraryVersion?: number | null }
 export interface Temas { data: Tema[]; activeTemplate: string }
 
 /** Las letras que sirve la aplicación de las tiendas (las mismas que acepta la API). */

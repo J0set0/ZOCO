@@ -435,8 +435,24 @@ t("Translation", "translations", 2, "tienda", "Traducciones de los textos de la 
    c("is_machine", "si_no", False), c("reviewed_at", "fecha_hora", nulo=True), c("source_hash", "texto")],
   unicos=[["store_id", "entity_type", "entity_id", "field", "language"]])
 t("Theme", "themes", 2, "tienda", "Temas de cada tienda: colores, tipografías y medidas. Solo uno está activo",
-  [c("name", "texto"), c("design_tokens", "json", "{}"), c("is_active", "si_no", False)],
+  [c("name", "texto"), c("design_tokens", "json", "{}"), c("is_active", "si_no", False), c("library_version", "entero", nulo=True)],
+  [r("library_template", "library_templates", nulo=True)],
   sql=UNO_POR("themes", "un_tema_activo", '"store_id"', '"is_active"'))
+# La biblioteca de plantillas (fase 4). Una plantilla de la biblioteca es un aspecto guardado con nombre: la plantilla de serie de la
+# que parte y lo que se ha cambiado sobre ella. Es de la organización, no de una tienda: se usa en las tiendas que se quiera.
+# Cada vez que se guarda queda una versión nueva; las anteriores no se tocan.
+t("LibraryTemplate", "library_templates", 4, "org", "La biblioteca de plantillas de la organización: un aspecto guardado con nombre, para usarlo en cualquier tienda",
+  [c("name", "texto"), c("description", "texto", nulo=True), c("base_key", "texto"), c("origin", "texto", "own"), c("source", "texto", nulo=True),
+   c("license", "texto", nulo=True), c("import_report", "json", nulo=True), c("current_version", "entero", 1)],
+  [r("created_by", "users", nulo=True, borrar="SetNull")], borrado="marcar",
+  sql=['ALTER TABLE "library_templates" ADD CONSTRAINT "library_templates_origin_check" CHECK ("origin" IN (\'own\', \'imported\', \'ai\'));',
+       'ALTER TABLE "library_templates" ADD CONSTRAINT "library_templates_name_check" CHECK (length("name") BETWEEN 1 AND 80);',
+       'ALTER TABLE "library_templates" ADD CONSTRAINT "library_templates_version_check" CHECK ("current_version" >= 1);'])
+t("LibraryTemplateVersion", "library_template_versions", 4, "org", "Cada versión guardada de una plantilla de la biblioteca. No se cambian: se añade otra",
+  [c("number", "entero"), c("design", "json", "{}"), c("note", "texto", nulo=True)],
+  [r("template", "library_templates", borrar="Cascade"), r("created_by", "users", nulo=True, borrar="SetNull")],
+  unicos=[["template_id", "number"]], sin_actualizar=True,
+  sql=['ALTER TABLE "library_template_versions" ADD CONSTRAINT "library_template_versions_number_check" CHECK ("number" >= 1);'])
 t("Component", "components", 2, "sistema", "Catálogo de piezas con las que se montan las páginas. Las de sistema las ven todas las organizaciones",
   [c("key", "texto"), c("name", "texto"), c("category", "texto"), c("version", "texto", "1"), c("props_schema", "json", "{}"),
    c("is_enabled", "si_no", True)], unicos=[["organization_id", "key"]])

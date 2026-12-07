@@ -1,10 +1,13 @@
-// ZOCO · Importar productos o clientes desde un CSV: el que exporta ZOCO (para Excel o estándar) o el que exporta Shopify.
+// ZOCO · Importar productos o clientes desde un CSV: el que exporta ZOCO (para Excel o estándar) o los que exportan Shopify,
+// WooCommerce y PrestaShop. Con los productos se pueden traer también sus fotos, de las direcciones que dice el archivo.
 // Primero se puede «comprobar» el archivo (no guarda nada y dice qué se creará y qué se cambiará); después se importa.
 // La importación sigue sola en segundo plano: cada producto o cliente se guarda por separado, con las mismas reglas que en el
 // panel, y lo que no se puede traer queda apuntado con su fila y el motivo. Repetir la importación no duplica nada: los
 // productos se reconocen por su identificador y sus variantes por la referencia; los clientes, por el correo.
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Readable } from "node:stream";
 import { ALMACEN, type Almacen } from "../archivos/almacen.js";
+import { ArchivosServicio } from "../archivos/archivos.servicio.js";
 import { aTrozoDeDireccion } from "../acceso/acceso.servicio.js";
 import { CatalogoServicio } from "../catalogo/catalogo.servicio.js";
 import { ClientesServicio } from "../clientes/clientes.servicio.js";
@@ -15,9 +18,14 @@ import { choca, noEncontrado, noValido, Problema } from "../nucleo/errores.js";
 import { Bd } from "../nucleo/servicios.js";
 import { TiendasServicio } from "../tiendas/tiendas.servicio.js";
 import { leerCsv } from "./csv.js";
+import { FotoNoTraida, traerFoto } from "./fotos-de-fuera.js";
 import { columnas, faltan, filaDeCliente, filaDeProducto, type FilaDeCliente, type FilaDeProducto, type Origen, type Que } from "./importar.js";
+import { deOtraTienda } from "./otras-tiendas.js";
 
 const TOPE_DE_FILAS = 20_000;
+/** Fotos que se traen de fuera: como mucho estas por producto y estas por importación. */
+const FOTOS_POR_PRODUCTO = 8, FOTOS_POR_IMPORTACION = 4000;
+const ARCHIVO_DE_ORIGEN: Record<Origen, string> = { zoco: "csv", shopify: "shopify_csv", woocommerce: "woocommerce_csv", prestashop: "prestashop_csv" };
 const CORTADA_TRAS_MS = 10 * 60_000;
 const IMPORTACION = { id: true, entity: true, source: true, status: true, options: true, totalRows: true, processedRows: true, createdRows: true, updatedRows: true, failedRows: true,
   error: true, startedAt: true, finishedAt: true, createdAt: true, updatedAt: true } as const;
@@ -39,23 +47,26 @@ const euros = (n: number | null) => (n === null ? null : n.toFixed(2));
 export class ImportacionesServicio {
   private readonly registro = new Logger("Importaciones");
   constructor(private readonly bd: Bd, private readonly tiendas: TiendasServicio, private readonly catalogo: CatalogoServicio, private readonly clientes: ClientesServicio,
-    private readonly existencias: ExistenciasServicio, @Inject(ALMACEN) private readonly almacen: Almacen) {}
+    private readonly existencias: ExistenciasServicio, private readonly archivos: ArchivosServicio, @Inject(ALMACEN) private readonly almacen: Almacen) {}
 
   private ver(j: Fila) {
-    const o = j.options as { archivo?: string; sobran?: string[] };
+    const o = j.options as { archivo?: string; sobran?: string[]; fotos?: boolean; fotosTraidas?: number };
     // Si una importación «en marcha» lleva mucho sin avanzar, es que ZOCO se reinició a medias.
     const cortada = (j.status === "running" || j.status === "queued") && Date.now() - j.updatedAt.getTime() > CORTADA_TRAS_MS;
     return { id: j.id, entity: j.entity, source: j.source, status: cortada ? "failed" : j.status, fileName: o.archivo ?? null, ignoredColumns: o.sobran ?? [],
       totalRows: j.totalRows, processedRows: j.processedRows, createdRows: j.createdRows, updatedRows: j.updatedRows, failedRows: j.failedRows,
+      /** Si se pidió traer las fotos y cuántas se han traído. */
+      withPhotos: o.fotos === true, photosImported: o.fotosTraidas ?? 0,
       error: cortada ? "Se cortó a medias (ZOCO se reinició). Vuelve a importar el mismo archivo: lo que ya se trajo no se duplica." : j.error,
       startedAt: j.startedAt, finishedAt: j.finishedAt, createdAt: j.createdAt };
   }
 
   // ───────────── Leer y comprobar el archivo ─────────────
   private async leer(quien: Quien, tiendaId: string, assetId: string, que: Que): Promise<Leida> {
-    const a = await this.bd.con(contextoDe(quien), async (tx) => {
+    const { a, conIva } = await this.bd.con(contextoDe(quien), async (tx) => {
       await this.tiendas.abrir(tx, quien, tiendaId, true);
-      return tx.asset.findFirst({ where: { id: assetId, storeId: tiendaId, deletedAt: null }, select: { kind: true, uploadedAt: true, storageKey: true, originalName: true } });
+      const tienda = await tx.store.findUniqueOrThrow({ where: { id: tiendaId }, select: { pricesIncludeTax: true } });
+      return { a: await tx.asset.findFirst({ where: { id: assetId, storeId: tiendaId, deletedAt: null }, select: { kind: true, uploadedAt: true, storageKey: true, originalName: true } }), conIva: tienda.pricesIncludeTax };
     });
     if (!a) throw noValido([{ field: "assetId", message: "Ese archivo no existe en esta tienda" }]);
     if (a.kind !== "document" || !a.uploadedAt) throw noValido([{ field: "assetId", message: "Ese archivo no es un CSV subido para importar" }]);
@@ -64,18 +75,26 @@ export class ImportacionesServicio {
     const { filas } = leerCsv(Buffer.concat(trozos));
     if (filas.length < 2) throw noValido([{ field: "assetId", message: "El archivo no tiene filas: la primera debe ser la de los títulos de las columnas y después, una fila por cada dato" }], "El archivo está vacío");
     if (filas.length - 1 > TOPE_DE_FILAS) throw noValido([{ field: "assetId", message: `Como mucho ${TOPE_DE_FILAS.toLocaleString("es-ES")} filas por archivo: pártelo en varios` }], "El archivo es demasiado grande");
-    const [cabecera, ...datos] = filas;
-    const { donde, origen, sobran } = columnas(que, cabecera!);
+    const [cabeceraDelArchivo, ...datosDelArchivo] = filas;
+    // Los archivos de productos de WooCommerce y PrestaShop se pasan primero a la forma del de ZOCO; cada fila recuerda su número en el archivo.
+    const otra = que === "products" ? deOtraTienda(cabeceraDelArchivo!, datosDelArchivo, conIva) : null;
+    const cabecera = otra?.cabecera ?? cabeceraDelArchivo!, datos = otra?.filas ?? datosDelArchivo;
+    const leidas = columnas(que, cabecera), donde = leidas.donde, origen = otra?.origen ?? leidas.origen, sobran = otra?.sobran ?? leidas.sobran;
     const falta = faltan(que, donde);
     if (falta.length) throw noValido([{ field: "assetId", message: `Al archivo le falta la columna con ${falta.join(" y ")}. ¿Es un archivo de ${que === "products" ? "productos" : "clientes"}?` }], "No se reconocen las columnas");
-    const buenas: Leida["buenas"] = [], malas: Leida["malas"] = [];
+    const buenas: Leida["buenas"] = [], malas: Leida["malas"] = [...(otra?.malas ?? [])];
+    const fotosSueltas: { handle: string; direcciones: string[] }[] = [];
     datos.forEach((f, i) => {
-      const numero = i + 2;
+      const numero = otra?.numeros[i] ?? i + 2;
       const r = que === "products" ? filaDeProducto(f, numero, donde) : filaDeCliente(f, numero, donde);
       if ("error" in r) malas.push({ numero, mensaje: r.error });
+      else if ("foto" in r) fotosSueltas.push(r.foto);
       else if (!("salta" in r)) buenas.push(r);
     });
-    return { que, origen, nombre: a.originalName, sobran, buenas, malas, total: datos.length };
+    // Las fotos que Shopify pone en filas aparte se apuntan al producto del que son.
+    for (const s of fotosSueltas) { const suyo = (buenas as FilaDeProducto[]).find((b) => b.handle === s.handle); if (suyo) suyo.photos = [...new Set([...suyo.photos, ...s.direcciones])]; }
+    malas.sort((x, y) => x.numero - y.numero);
+    return { que, origen, nombre: a.originalName, sobran, buenas, malas, total: datosDelArchivo.filter((f) => f.some((x) => x.trim() !== "")).length };
   }
 
   /** Agrupa las filas de productos por producto (su identificador, o su nombre si no lo trae). */
@@ -103,26 +122,28 @@ export class ImportacionesServicio {
         for (const c of correos) if (hay.has(c)) cambiar++; else crear++;
       }
     });
-    return { entity: leida.que, source: leida.origen, fileName: leida.nombre, totalRows: leida.total, toCreate: crear, toUpdate: cambiar,
+    // Cuántas fotos dice el archivo que tienen sus productos (las que se traerían, si se pide).
+    const fotos = leida.que === "products" ? [...this.productosDe(leida.buenas as FilaDeProducto[]).values()].reduce((n, g) => n + Math.min(FOTOS_POR_PRODUCTO, new Set(g.flatMap((f) => f.photos)).size), 0) : 0;
+    return { entity: leida.que, source: leida.origen, fileName: leida.nombre, totalRows: leida.total, toCreate: crear, toUpdate: cambiar, photos: fotos,
       ignoredColumns: leida.sobran, errors: leida.malas.slice(0, 50).map((m) => ({ rowNumber: m.numero, message: m.mensaje })), errorCount: leida.malas.length };
   }
 
   // ───────────── Empezar, ver, parar ─────────────
-  async crear(quien: Quien, tiendaId: string, datos: { assetId: string; entity: Que; dryRun?: boolean }) {
+  async crear(quien: Quien, tiendaId: string, datos: { assetId: string; entity: Que; dryRun?: boolean; photos?: boolean }) {
     const leida = await this.leer(quien, tiendaId, datos.assetId, datos.entity);
     if (datos.dryRun) return { check: await this.resumen(quien, tiendaId, leida) };
     const j = await this.bd.con(contextoDe(quien), async (tx) => {
       const enMarcha = await tx.importJob.findFirst({ where: { storeId: tiendaId, status: { in: ["queued", "running"] }, updatedAt: { gt: new Date(Date.now() - CORTADA_TRAS_MS) } }, select: { id: true } });
       if (enMarcha) throw choca("Ya hay una importación en marcha en esta tienda", "Espera a que termine o párala.");
-      const nueva = await tx.importJob.create({ data: { organizationId: quien.organizacionId!, storeId: tiendaId, assetId: datos.assetId, createdById: quien.usuarioId, source: leida.origen === "shopify" ? "shopify_csv" : "csv",
+      const nueva = await tx.importJob.create({ data: { organizationId: quien.organizacionId!, storeId: tiendaId, assetId: datos.assetId, createdById: quien.usuarioId, source: ARCHIVO_DE_ORIGEN[leida.origen],
         entity: datos.entity, status: "running", startedAt: new Date(), totalRows: leida.total, failedRows: leida.malas.length,
-        options: { archivo: leida.nombre, sobran: leida.sobran } }, select: IMPORTACION });
+        options: { archivo: leida.nombre, sobran: leida.sobran, ...(datos.entity === "products" && datos.photos ? { fotos: true } : {}) } }, select: IMPORTACION });
       if (leida.malas.length) await tx.importJobError.createMany({ data: leida.malas.map((m) => ({ organizationId: quien.organizacionId!, storeId: tiendaId, importJobId: nueva.id, rowNumber: m.numero, message: m.mensaje })) });
-      await anotar(tx, quien, "datos.importar", "importacion", nueva.id, { entity: datos.entity, rows: leida.total, source: leida.origen }, tiendaId);
+      await anotar(tx, quien, "datos.importar", "importacion", nueva.id, { entity: datos.entity, rows: leida.total, source: leida.origen, fotos: datos.entity === "products" && datos.photos === true }, tiendaId);
       return nueva;
     });
     // Sigue sola en segundo plano: quien la pidió puede cerrar la pantalla.
-    setImmediate(() => void this.procesar(quien, tiendaId, j.id, leida).catch((e: unknown) => this.registro.error(`Importación ${j.id}: ${String(e)}`)));
+    setImmediate(() => void this.procesar(quien, tiendaId, j.id, leida, datos.entity === "products" && datos.photos === true).catch((e: unknown) => this.registro.error(`Importación ${j.id}: ${String(e)}`)));
     return this.ver(j);
   }
 
@@ -161,8 +182,8 @@ export class ImportacionesServicio {
   }
 
   // ───────────── Importar de verdad ─────────────
-  private async procesar(quien: Quien, tiendaId: string, id: string, leida: Leida): Promise<void> {
-    const cuenta = { procesadas: leida.malas.length, creadas: 0, cambiadas: 0, fallidas: leida.malas.length };
+  private async procesar(quien: Quien, tiendaId: string, id: string, leida: Leida, conFotos = false): Promise<void> {
+    const cuenta = { procesadas: leida.malas.length, creadas: 0, cambiadas: 0, fallidas: leida.malas.length, fotos: 0, fotosPedidas: 0 };
     const fallos: { numero: number; mensaje: string }[] = [];
     let ultimo = Date.now();
     const apuntar = async (final: boolean): Promise<boolean> => {
@@ -171,6 +192,7 @@ export class ImportacionesServicio {
         if (fallos.length) await tx.importJobError.createMany({ data: fallos.splice(0).map((m) => ({ organizationId: quien.organizacionId!, storeId: tiendaId, importJobId: id, rowNumber: m.numero, message: m.mensaje })) });
         if (ahora.status === "cancelled") return false;
         await tx.importJob.update({ where: { id }, data: { processedRows: cuenta.procesadas, createdRows: cuenta.creadas, updatedRows: cuenta.cambiadas, failedRows: cuenta.fallidas, updatedAt: new Date(),
+          ...(conFotos ? { options: { archivo: leida.nombre, sobran: leida.sobran, fotos: true, fotosTraidas: cuenta.fotos } } : {}),
           ...(final ? { status: "done", finishedAt: new Date() } : {}) } });
         if (final) await anunciar(tx, quien, "import.completed", "importacion", id, { entity: leida.que, created: cuenta.creadas, updated: cuenta.cambiadas, failed: cuenta.fallidas }, tiendaId);
         return true;
@@ -184,7 +206,9 @@ export class ImportacionesServicio {
         for (const [clave, grupo] of this.productosDe(leida.buenas as FilaDeProducto[])) {
           try {
             const r = await this.producto(quien, tiendaId, clave, grupo, cache, leida.nombre);
-            if (r === "creado") cuenta.creadas++; else cuenta.cambiadas++;
+            if (r.resultado === "creado") cuenta.creadas++; else cuenta.cambiadas++;
+            // Las fotos, después: si alguna no se puede traer, el producto se queda igualmente y se dice cuál ha faltado.
+            if (conFotos) await this.fotos(quien, tiendaId, r.id, grupo, cuenta, fallos, async () => { if (Date.now() - ultimo > 1500) await apuntar(false); });
           } catch (error) {
             cuenta.fallidas += grupo.length;
             fallos.push({ numero: grupo[0]!.numero, mensaje: (grupo.length > 1 ? `Producto de las filas ${grupo[0]!.numero} a ${grupo.at(-1)!.numero}: ` : "") + motivo(error) });
@@ -252,7 +276,40 @@ export class ImportacionesServicio {
     return ids;
   }
 
-  private async producto(quien: Quien, tiendaId: string, clave: string, grupo: FilaDeProducto[], cache: Awaited<ReturnType<ImportacionesServicio["preparar"]>>, archivo: string): Promise<"creado" | "cambiado"> {
+  /**
+   * Trae las fotos de un producto de las direcciones que dice el archivo. Solo si el producto todavía no tiene ninguna: volver a
+   * importar el mismo archivo no las duplica ni pisa las que se hayan puesto a mano. Cada foto pasa la misma comprobación que
+   * una subida desde el panel.
+   */
+  private async fotos(quien: Quien, tiendaId: string, productoId: string, grupo: FilaDeProducto[], cuenta: { fotos: number; fotosPedidas: number }, fallos: { numero: number; mensaje: string }[], respira: () => Promise<void>): Promise<void> {
+    const direcciones = [...new Set(grupo.flatMap((f) => f.photos))].slice(0, FOTOS_POR_PRODUCTO);
+    if (direcciones.length === 0) return;
+    const yaTiene = await this.bd.con(contextoDe(quien), (tx) => tx.productImage.count({ where: { productId: productoId } }));
+    if (yaTiene > 0) return;
+    const titulo = grupo.find((f) => f.title)?.title ?? grupo[0]!.handle, numero = grupo[0]!.numero;
+    for (const direccion of direcciones) {
+      if (cuenta.fotosPedidas >= FOTOS_POR_IMPORTACION) {
+        if (cuenta.fotosPedidas === FOTOS_POR_IMPORTACION) { fallos.push({ numero, mensaje: `Se han traído las primeras ${FOTOS_POR_IMPORTACION.toLocaleString("es-ES")} fotos. Para las demás, vuelve a importar el mismo archivo: los productos que ya tienen fotos no se tocan` }); cuenta.fotosPedidas++; }
+        return;
+      }
+      cuenta.fotosPedidas++;
+      const corta = direccion.length > 80 ? direccion.slice(0, 77) + "…" : direccion;
+      let apuntada: string | null = null;
+      try {
+        const { bytes, nombre } = await traerFoto(direccion);
+        apuntada = (await this.archivos.apuntar(quien, tiendaId, { name: nombre, kind: "image", byteSize: bytes.length })).id;
+        await this.archivos.subir(quien, tiendaId, apuntada, Readable.from([bytes]));
+        await this.archivos.anadirFoto(quien, tiendaId, productoId, { assetId: apuntada });
+        cuenta.fotos++;
+      } catch (error) {
+        if (apuntada) await this.archivos.borrar(quien, tiendaId, apuntada).catch(() => undefined);
+        fallos.push({ numero, mensaje: `No se ha traído una foto de «${titulo}» (${corta}): ${error instanceof FotoNoTraida ? error.message : motivo(error).replace(/\.$/, "").toLowerCase()}` });
+      }
+      await respira();
+    }
+  }
+
+  private async producto(quien: Quien, tiendaId: string, clave: string, grupo: FilaDeProducto[], cache: Awaited<ReturnType<ImportacionesServicio["preparar"]>>, archivo: string): Promise<{ resultado: "creado" | "cambiado"; id: string }> {
     const datos = grupo.find((f) => f.title) ?? grupo[0]!;
     // Shopify solo pone el nombre de cada opción en la primera fila del producto: el resto lo hereda.
     const nombres = (grupo.find((f) => f.options.some((o) => o.nombre))?.options ?? []).map((o) => o.nombre);
@@ -306,7 +363,7 @@ export class ImportacionesServicio {
         if ((hay?.onHand ?? 0) !== f.stock) await this.existencias.ajustar(quien, tiendaId, { variantId: v.id, warehouseId: cache.almacen, onHand: f.stock, note: `Importado de «${archivo}»` });
       }
     }
-    return resultado;
+    return { resultado, id: producto.id };
   }
 
   // ───────────── Un cliente ─────────────

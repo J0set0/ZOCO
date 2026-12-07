@@ -1,7 +1,8 @@
-// ZOCO · Entender un CSV para importarlo: qué formato es (el que exporta ZOCO o el de Shopify), qué columna es cada dato,
-// y convertir cada fila en un producto o un cliente. Aquí no se guarda nada: solo se lee y se comprueba.
+// ZOCO · Entender un CSV para importarlo: qué formato es (el que exporta ZOCO, o el de Shopify, WooCommerce o PrestaShop), qué
+// columna es cada dato, y convertir cada fila en un producto o un cliente. Aquí no se guarda nada: solo se lee y se comprueba.
+// Los archivos de productos de WooCommerce y PrestaShop se pasan antes a la forma del de ZOCO (ver otras-tiendas.ts).
 
-export type Origen = "zoco" | "shopify";
+export type Origen = "zoco" | "shopify" | "woocommerce" | "prestashop";
 export type Que = "products" | "customers";
 
 /** Una cabecera en forma comparable: minúsculas, sin tildes ni signos. «Código postal» → «codigo postal». */
@@ -27,19 +28,23 @@ const PRODUCTO = {
   compareAt: ["precio anterior", "variant compare at price"],
   cost: ["coste", "cost per item"],
   stock: ["unidades", "variant inventory qty"],
+  // Las direcciones de internet de las fotos del producto en la tienda de la que viene (separadas por «|» si hay varias).
+  photos: ["fotos", "image src"],
 } as const;
 const CLIENTE = {
-  email: ["correo", "email", "correo electronico"],
+  email: ["correo", "email", "correo electronico", "direccion de correo electronico", "email address", "e mail"],
   firstName: ["nombre", "first name"],
   lastName: ["apellidos", "last name"],
+  // WooCommerce da el nombre y los apellidos juntos en una columna.
+  fullName: ["name", "nombre completo", "nombre y apellidos"],
   phone: ["telefono", "phone", "default address phone"],
-  marketing: ["acepta correos de novedades", "accepts email marketing", "accepts marketing"],
+  marketing: ["acepta correos de novedades", "accepts email marketing", "accepts marketing", "newsletter", "boletin de noticias", "boletin"],
   line1: ["direccion", "default address address1", "address1"],
   line2: ["default address address2", "address2"],
-  postalCode: ["codigo postal", "default address zip", "zip"],
-  city: ["localidad", "default address city", "city"],
-  region: ["provincia", "default address province code", "province code"],
-  country: ["pais", "default address country code", "country code"],
+  postalCode: ["codigo postal", "default address zip", "zip", "postal code"],
+  city: ["localidad", "default address city", "city", "ciudad"],
+  region: ["provincia", "default address province code", "province code", "region"],
+  country: ["pais", "default address country code", "country code", "country region", "pais region"],
   company: ["default address company", "company"],
 } as const;
 export type CampoDeProducto = keyof typeof PRODUCTO;
@@ -52,7 +57,10 @@ export function columnas(que: Que, cabecera: string[]): { donde: Record<string, 
     const i = c.findIndex((x) => (nombres as readonly string[]).includes(x));
     if (i >= 0) donde[campo] = i;
   }
-  const origen: Origen = c.includes("handle") || c.includes("first name") || c.includes("variant price") ? "shopify" : "zoco";
+  const origen: Origen = c.includes("handle") || c.includes("variant price") || c.includes("accepts email marketing") || c.includes("default address address1") ? "shopify"
+    : que === "customers" && (c.includes("username") || c.includes("nombre de usuario") || c.includes("total spend") || c.includes("gasto total")) ? "woocommerce"
+    : que === "customers" && (c.includes("social title") || c.includes("tratamiento") || c.includes("partner offers") || c.includes("ofertas de asociados")) ? "prestashop"
+    : c.includes("first name") ? "shopify" : "zoco";
   const usadas = new Set(Object.values(donde));
   return { donde, origen, sobran: cabecera.filter((_, i) => !usadas.has(i) && cabecera[i]!.trim() !== "") };
 }
@@ -122,14 +130,21 @@ export interface FilaDeProducto {
   numero: number; handle: string; title: string; description: string | null; vendor: string | null; status: "draft" | "active" | "archived" | null;
   delivery: "shipped" | "download" | null; categories: string[]; variant: string; sku: string | null; barcode: string | null; weight: number | null;
   options: Opcion[]; price: number | null; compareAt: number | null; cost: number | null; stock: number | null;
+  /** Las direcciones de las fotos del producto en la tienda de la que viene. */
+  photos: string[];
 }
+/** Las direcciones de fotos de una celda: una o varias, separadas por «|» o por espacios. Solo las que son de una web. */
+export const direccionesDeFotos = (t: string): string[] => [...new Set(t.split(/\s*\|\s*|\s+/).map((x) => x.trim()).filter((x) => /^https?:\/\/[^\s"'<>|]+$/i.test(x) && x.length <= 2000))];
 export interface FilaDeCliente {
   numero: number; email: string; firstName: string | null; lastName: string | null; phone: string | null; marketing: boolean | null;
   address: { line1: string; line2: string | null; postalCode: string; city: string; region: string | null; country: string; company: string | null } | null;
 }
 
-/** Convierte una fila en un producto (o dice qué tiene mal). La fila que solo trae una foto de Shopify (sin variante) se salta. */
-export function filaDeProducto(fila: string[], numero: number, donde: Record<string, number>): FilaDeProducto | { salta: true } | { error: string } {
+/**
+ * Convierte una fila en un producto (o dice qué tiene mal). Shopify pone cada foto de más en una fila aparte, solo con el
+ * identificador del producto y la dirección de la foto: esas filas no son una variante, y se devuelven como «foto».
+ */
+export function filaDeProducto(fila: string[], numero: number, donde: Record<string, number>): FilaDeProducto | { salta: true } | { foto: { handle: string; direcciones: string[] } } | { error: string } {
   const t = (campo: CampoDeProducto) => texto(fila, donde[campo]);
   const handle = t("handle"), title = t("title");
   const opciones: Opcion[] = [];
@@ -139,7 +154,7 @@ export function filaDeProducto(fila: string[], numero: number, donde: Record<str
     if (valor && !(nombre === "Title" && valor === "Default Title")) opciones.push({ nombre, valor });
   }
   const hayVariante = t("sku") || t("price") || opciones.length > 0 || t("variant") || title;
-  if (!hayVariante) return { salta: true };
+  if (!hayVariante) { const sueltas = direccionesDeFotos(t("photos")); return handle && sueltas.length ? { foto: { handle: handle.toLowerCase(), direcciones: sueltas } } : { salta: true }; }
   if (!handle && !title) return { error: "Falta el nombre del producto" };
   const precio = importe(t("price")), anterior = importe(t("compareAt")), coste = importe(t("cost")), peso = entero(t("weight")), unidades = entero(t("stock"));
   for (const [valor, que] of [[precio, "el precio"], [anterior, "el precio anterior"], [coste, "el coste"]] as const)
@@ -155,7 +170,7 @@ export function filaDeProducto(fila: string[], numero: number, donde: Record<str
     numero, handle: handle.toLowerCase(), title, description: t("description") ? deHtml(t("description")) : null, vendor: t("vendor") || null, status: est, delivery: entrega,
     categories: t("categories") ? t("categories").split("|").map((x) => x.trim()).filter(Boolean) : [],
     variant: t("variant") || opciones.map((o) => o.valor).join(" · "), sku: t("sku") || null, barcode: t("barcode") || null, weight: peso,
-    options: opciones, price: precio, compareAt: anterior, cost: coste, stock: unidades,
+    options: opciones, price: precio, compareAt: anterior, cost: coste, stock: unidades, photos: direccionesDeFotos(t("photos")),
   };
 }
 
@@ -166,10 +181,14 @@ export function filaDeCliente(fila: string[], numero: number, donde: Record<stri
   if (!email) return { error: "Falta el correo" };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: `El correo «${email}» no es válido` };
   const linea = t("line1"), ciudad = t("city"), cp = t("postalCode"), pais = t("country").toUpperCase();
-  const conDireccion = Boolean(linea || ciudad || cp);
+  // Si el archivo no trae columna de calle (el de clientes de WooCommerce solo da la ciudad), no hay dirección que guardar: no es un error.
+  const conDireccion = "line1" in donde && Boolean(linea || ciudad || cp);
   if (conDireccion && !(linea && ciudad && cp)) return { error: "La dirección está a medias: hacen falta la calle, el código postal y la localidad" };
+  // El nombre y los apellidos juntos: la primera palabra es el nombre y el resto, los apellidos.
+  const junto = t("fullName").replace(/\s+/g, " "), corte = junto.indexOf(" ");
+  const nombre = t("firstName") || (corte > 0 ? junto.slice(0, corte) : junto), apellidos = t("lastName") || (t("firstName") || corte <= 0 ? "" : junto.slice(corte + 1));
   return {
-    numero, email, firstName: t("firstName") || null, lastName: t("lastName") || null, phone: t("phone") || null, marketing: siONo(t("marketing")),
+    numero, email, firstName: nombre || null, lastName: apellidos || null, phone: t("phone") || null, marketing: siONo(t("marketing")),
     address: conDireccion ? { line1: linea, line2: t("line2") || null, postalCode: cp, city: ciudad, region: t("region") || null, country: pais.length === 2 ? pais : "ES", company: t("company") || null } : null,
   };
 }

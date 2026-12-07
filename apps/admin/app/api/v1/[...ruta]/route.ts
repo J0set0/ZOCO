@@ -23,7 +23,7 @@ async function pasar(peticion: NextRequest, { params }: { params: Promise<{ ruta
 
   let respuesta: Response;
   // Al subir un archivo, su contenido pasa a la API según llega, sin guardarlo entero en memoria, y con tiempo de sobra.
-  const subida = peticion.method === "PUT" && ruta.at(-1) === "content";
+  const subida = (peticion.method === "PUT" && ruta.at(-1) === "content") || (peticion.method === "POST" && ruta.join("/") === "library/templates/import");
   const reloj = new AbortController();
   const tope = setTimeout(() => reloj.abort(), subida ? 30 * 60_000 : 30_000);
   try {

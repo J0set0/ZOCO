@@ -14,6 +14,64 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 4.3 · 7 de diciembre de 2026 · Traer una tienda de otra plataforma
+
+Con esto queda hecha la fase 4. Va en la misma versión (0.7.0) que las entregas 4.1 y 4.2.
+
+**Qué hay**
+
+- **«Traer de otra tienda»**, un apartado nuevo dentro de cada tienda. Eliges de dónde vienes (Shopify, WooCommerce o PrestaShop) y te lleva en tres pasos: los productos, los clientes y el aspecto. En cada paso dice qué archivo descargar en la otra plataforma y tiene el botón para subirlo aquí.
+- **La importación entiende los archivos de WooCommerce y de PrestaShop**, en español y en inglés, además de los de Shopify y los de ZOCO. Trae los productos con sus variantes (talla, color…), las categorías, los precios con su precio anterior, las existencias, las referencias, el peso y las fotos. De los clientes, el nombre, el correo, el teléfono, la dirección y si quieren recibir el boletín.
+- **Antes de guardar nada** enseña cuántos productos va a crear, cuáles va a actualizar y qué filas no valen y por qué. Volver a subir el mismo archivo no duplica nada.
+- **Fotos**: con la casilla «Traer también las fotos» marcada, ZOCO las baja de la tienda vieja y las pone en cada producto. La que no se puede traer se dice con su dirección y su motivo, y el producto queda creado igual.
+- **De Shopify** ahora se traen todas las fotos de cada producto, no solo la primera.
+
+**Lo que no se trae, y la guía lo dice antes de empezar**
+
+- Pedidos, cupones, opiniones, páginas y blog.
+- Las contraseñas de los clientes: cada uno pone una nueva la primera vez que entra.
+- De WooCommerce, los productos agrupados. De PrestaShop, las combinaciones (su exportación no las lleva) y la foto llega en pequeño.
+
+**Probado**
+
+- 8 pruebas nuevas (446 en total): 7 de la API y 1 del panel. Entre ellas: un archivo de WooCommerce con variantes y fotos y vuelto a subir sin duplicar, uno en inglés con el peso en libras, uno de PrestaShop con el precio con y sin IVA según la tienda, las fotos de más de Shopify, los clientes de las dos plataformas, y que un archivo no puede mandar al servidor a pedir direcciones de su propia red (se comprueba que al servidor de pruebas solo le llegan las peticiones permitidas).
+- **Con un navegador de verdad:** la guía de las tres plataformas en móvil y en ordenador, y una importación de WooCommerce con fotos hecha desde el panel, de principio a fin.
+- **Un fallo que encontré al repasar y corregí antes de entregar:** las fotos solo se traían si la dirección llevaba un número en vez de un nombre (las de las pruebas llevaban número; las de una tienda de verdad llevan nombre). Ahora hay una prueba que trae una foto por su nombre, y otra de que el permiso que usan las pruebas para ir a un servidor de la misma máquina no vale en un servidor de verdad.
+- **No probado en real:** archivos descargados de una tienda de verdad de Shopify, WooCommerce o PrestaShop (los de las pruebas están hechos aquí con las mismas columnas), ni fotos traídas de una tienda de internet (en las pruebas las sirve un servidor de esta misma máquina).
+
+## Entregas 4.1 y 4.2 · 7 de diciembre de 2026 · Biblioteca de plantillas e importar plantillas
+
+La sección «Plantillas» del menú ya no es un cartel de «próximamente»: es la biblioteca de plantillas de la organización.
+
+**Qué hay**
+
+- **Guardar el aspecto de una tienda con nombre.** Desde el apartado «Aspecto» de la tienda o desde «Plantillas». Se guardan los colores, las letras, los botones, las animaciones y la portada sección a sección. No se guardan el logotipo ni las fotos: son de cada tienda.
+- **Ponerla en otras tiendas** con «Usar en tiendas». Queda como un tema guardado en cada una y **no cambia lo que ve el público** hasta que la activas. Si la tienda ya la tenía, se actualiza conservando su logotipo y sus fotos.
+- **Ver cómo queda** antes de activarla: abre la tienda con ese tema puesto, con tus productos de verdad. Solo lo ve quien tiene el enlace; arriba avisa de qué tema se está viendo.
+- **Versiones.** Cada guardado es una versión nueva. Se vuelve a cualquiera sin perder ninguna, y la ficha dice qué tienda lleva qué versión y cuál se ha quedado atrás.
+- **Duplicar, renombrar, descargar y borrar.** Borrar una plantilla no cambia ninguna tienda.
+- **Importar** un archivo: una plantilla de ZOCO, un **tema de Shopify en ZIP**, o una **web o un proyecto (HTML, React, Next.js) en ZIP**. Se traen sus colores, sus letras (la más parecida de las de ZOCO), sus botones y, de un tema de Shopify, las secciones de la portada que ZOCO tiene, con sus textos. Al terminar, un informe dice qué se ha traído y qué no.
+
+**Lo que conviene saber de importar**
+
+- **Se convierte el aspecto, no el código.** ZOCO no ejecuta ni guarda nada del archivo (ni Liquid, ni JavaScript, ni HTML): lo lee como datos. Una sección hecha a medida, un boletín o un vídeo no se traen, y el informe lo dice.
+- **Las fotos no se traen.** Cada tienda sube las suyas.
+- **Hay que marcar que tienes derecho a usar la plantilla** (es tuya, la has comprado o su licencia lo permite). Queda apuntado y no sale de tu organización.
+
+**Probado**
+
+- 15 pruebas nuevas (438 en total): 13 de la API, 1 del panel y 1 de la tienda. Entre ellas: que nada de una tienda viaja en la plantilla, que un tema guardado no se ve sin el enlace de vista previa, que un ZIP hecho para tumbar el servidor (miles de archivos, o enorme al abrirlo) se rechaza, que el código y las etiquetas de un tema no aparecen en lo importado, y que lo importado se puede poner en una tienda y la tienda se ve con ello.
+- **Con un navegador de verdad:** importar un tema en ZIP desde el panel, ver su informe, descargarlo, ponerlo en una tienda y abrir «Ver cómo queda».
+- Las pantallas se han mirado en móvil, tableta y ordenador, y el recorrido del panel las incluye.
+
+**Lo que no se ha podido probar:** un tema de Shopify de verdad (de pago) ni una web tuya. Los archivos de las pruebas están hechos aquí con la misma forma. Los temas guardan sus ajustes de maneras distintas: si importas uno y el informe se queda corto, dímelo y se afina con ese tema.
+
+**Límites conocidos**
+
+- Los temas antiguos de Shopify no guardan la portada en un archivo de datos: de ellos se traen colores, letras y botones, y la portada queda la de la plantilla de serie.
+- De una web o de un proyecto React o Next.js se trae menos que de un tema: colores, letras, forma de los botones y el titular.
+- Las letras se cambian por la más parecida de las doce de ZOCO.
+
 ## Entrega 3.2 · 7 de diciembre de 2026 · Análisis: visitas, conversión, margen y avisos
 
 La sección «Análisis» del menú ya no es un cartel de «próximamente»: enseña cuánta gente entra en cada tienda, cuánta compra, lo que se vende y lo que queda.

@@ -2,7 +2,7 @@
 
 Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato completo, en formato OpenAPI 3.1, está en `apps/api/diseno/openapi-fases-1-3.json`.
 
-**325 direcciones**: 1 ya construida, 181 de la fase 1, 114 de la fase 2 y 29 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
+**336 direcciones**: 1 ya construida, 181 de la fase 1, 114 de la fase 2 y 29 de la fase 3. Todas empiezan por `/api/v1`. Lo que aquí figura es el contrato; los datos exactos de cada petición se detallan al construir cada módulo.
 
 ## Normas comunes
 
@@ -335,6 +335,17 @@ Documento generado a partir de `apps/api/diseno/definicion.py`. El contrato comp
 | PUT | `/stores/{storeId}/themes/{temaId}/draft` | Guardar el borrador del constructor visual (lo ve la vista previa, no el público) | `diseno.editar` | 2 |  |
 | POST | `/stores/{storeId}/themes/{temaId}/draft/publish` | Publicar el borrador del constructor visual | `diseno.editar` | 2 | No se repite |
 | DELETE | `/stores/{storeId}/themes/{temaId}/draft` | Descartar el borrador del constructor visual | `diseno.editar` | 2 |  |
+| GET | `/library/templates` | La biblioteca de plantillas de la organización, con las tiendas donde se usa cada una | `tiendas.ver` | 4 |  |
+| POST | `/library/templates` | Guardar una plantilla nueva: en blanco sobre una de serie o con el aspecto de un tema de una tienda | `diseno.editar` | 4 |  |
+| POST | `/library/templates/import` | Importar una plantilla de un archivo: una de ZOCO exportada, un tema de Shopify en ZIP o una web o proyecto en ZIP. Solo se leen datos: nada se ejecuta | `diseno.editar` | 4 |  |
+| GET | `/library/templates/{templateId}` | Una plantilla de la biblioteca, con sus versiones y dónde se usa | `tiendas.ver` | 4 |  |
+| GET | `/library/templates/{templateId}/export` | Descargar una plantilla de la biblioteca en un archivo, para guardarla o llevarla a otro ZOCO | `tiendas.ver` | 4 |  |
+| PATCH | `/library/templates/{templateId}` | Cambiar el nombre o la descripción de una plantilla | `diseno.editar` | 4 |  |
+| DELETE | `/library/templates/{templateId}` | Borrar una plantilla de la biblioteca. Las tiendas que la usan no cambian | `diseno.editar` | 4 |  |
+| POST | `/library/templates/{templateId}/versions` | Guardar una versión nueva con el aspecto que tiene ahora un tema de una tienda | `diseno.editar` | 4 |  |
+| POST | `/library/templates/{templateId}/restore` | Volver a una versión anterior (se guarda como versión nueva) | `diseno.editar` | 4 |  |
+| POST | `/library/templates/{templateId}/duplicate` | Duplicar una plantilla | `diseno.editar` | 4 | No se repite |
+| POST | `/library/templates/{templateId}/apply` | Poner una plantilla en una o varias tiendas, como tema guardado de cada una, y activarla si se pide | `diseno.editar` | 4 |  |
 | GET | `/stores/{storeId}/pages` | Lista de páginas | `tiendas.ver` | 2 | Por páginas |
 | POST | `/stores/{storeId}/pages` | Crear una página | `diseno.editar` | 2 |  |
 | GET | `/stores/{storeId}/pages/{paginaId}` | Ver una página | `tiendas.ver` | 2 |  |

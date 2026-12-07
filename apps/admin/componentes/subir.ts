@@ -27,6 +27,27 @@ function sello(): string | null {
 
 const sinConexion: Problema = { status: 0, code: "sin_conexion", title: "No hay conexión con ZOCO", detail: "Comprueba tu conexión y vuelve a intentarlo." };
 
+/**
+ * Manda un archivo tal cual a una dirección de la API que lo recibe así (importar una plantilla). Lo que lo acompaña va en la dirección.
+ * Si la API dice que el archivo no vale, el error sale con el nombre del archivo.
+ */
+export async function mandarArchivo<T>(ruta: string, archivo: File, tope: number, topeEnTexto: string): Promise<Resultado<T>> {
+  if (archivo.size > tope) return { ok: false, problema: { status: 422, code: "validacion", title: `«${archivo.name}» pesa demasiado`, detail: `Como mucho ${topeEnTexto}.` } };
+  if (archivo.size === 0) return { ok: false, problema: { status: 422, code: "validacion", title: `«${archivo.name}» está vacío` } };
+  const cabeceras: Record<string, string> = { "content-type": "application/octet-stream" };
+  const s = sello();
+  if (s) cabeceras["x-zoco-csrf"] = s;
+  let r: Response;
+  try { r = await fetch("/api/v1" + ruta, { method: "POST", headers: cabeceras, body: archivo, credentials: "same-origin" }); } catch { return { ok: false, problema: sinConexion }; }
+  const datos = (await r.json().catch(() => null)) as unknown;
+  if (r.ok) return { ok: true, datos: datos as T };
+  if (datos && typeof datos === "object" && "title" in datos) {
+    const p = datos as Problema, delArchivo = p.errors?.find((x) => x.field === "file")?.message;
+    return { ok: false, problema: delArchivo ? { ...p, title: `«${archivo.name}» no se puede importar`, detail: delArchivo + ".", errors: [] } : p };
+  }
+  return { ok: false, problema: { status: r.status, code: "servicio_no_disponible", title: "ZOCO no responde", detail: "Inténtalo dentro de un momento." } };
+}
+
 /** Sube un archivo a una tienda. Va diciendo el progreso (de 0 a 1). */
 export async function subirArchivo(tiendaId: string, archivo: File, clase: Clase, alProgreso?: (parte: number) => void): Promise<Resultado<Archivo>> {
   if (archivo.size > TOPE[clase].bytes) return { ok: false, problema: { status: 422, code: "validacion", title: `«${archivo.name}» pesa demasiado`, detail: `Como mucho ${TOPE[clase].texto}.` } };

@@ -2,9 +2,9 @@
 
 Documento generado a partir de `packages/database/diseno/definicion.py`. Para cambiar el diseño se cambia ese archivo y se vuelve a generar.
 
-**89 tablas nuevas** (61 en la fase 1, 19 en la fase 2, 9 en la fase 3), **27 listas cerradas** y **23 permisos nuevos**. Las 10 tablas que ya existen se mantienen; a tres se les añaden columnas.
+**91 tablas nuevas** (61 en la fase 1, 19 en la fase 2, 9 en la fase 3), **27 listas cerradas** y **23 permisos nuevos**. Las 10 tablas que ya existen se mantienen; a tres se les añaden columnas.
 
-**Construidas:** 77 de 89 (las de la fase 1 están en la base de datos real desde la migración 3). El resto sigue como diseño.
+**Construidas:** 79 de 91 (las de la fase 1 están en la base de datos real desde la migración 3). El resto sigue como diseño.
 
 Las normas comunes (identificadores, fechas, dinero, separación) y cómo se ha comprobado están en `BASE_DE_DATOS.md`.
 
@@ -702,7 +702,25 @@ Traducciones de los textos de la tienda (productos, categorías, páginas, menú
 
 Temas de cada tienda: colores, tipografías y medidas. Solo uno está activo.
 
-- **Datos:** `name`* (texto), `design_tokens`* (datos con forma libre), `is_active`* (sí o no)
+- **Datos:** `name`* (texto), `design_tokens`* (datos con forma libre), `is_active`* (sí o no), `library_version` (número entero)
+- **Apunta a:** `library_template_id` → `library_templates`
+- **Comprobaciones propias:** 1
+
+### `library_templates`
+
+La biblioteca de plantillas de la organización: un aspecto guardado con nombre, para usarlo en cualquier tienda.
+
+- **Datos:** `name`* (texto), `description` (texto), `base_key`* (texto), `origin`* (texto), `source` (texto), `license` (texto), `import_report` (datos con forma libre), `current_version`* (número entero)
+- **Apunta a:** `created_by_id` → `users`
+- **Comprobaciones propias:** 3
+
+### `library_template_versions`
+
+Cada versión guardada de una plantilla de la biblioteca. No se cambian: se añade otra.
+
+- **Datos:** `number`* (número entero), `design`* (datos con forma libre), `note` (texto)
+- **Apunta a:** `template_id`* → `library_templates`, `created_by_id` → `users`
+- **No se puede repetir:** `template_id` + `number`
 - **Comprobaciones propias:** 1
 
 ### `components`

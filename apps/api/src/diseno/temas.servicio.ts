@@ -46,13 +46,13 @@ function limpiar(a: AjustesDeTema): AjustesDeTema {
     inicio, colores: colores && (colores.fondo || colores.texto) ? colores : undefined, letras: letras && (letras.titulos || letras.texto) ? letras : undefined };
   return JSON.parse(JSON.stringify(r));
 }
-function luminancia(hex: string): number {
+export function luminancia(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 }
-const contraste = (a: string, b: string): number => { const [x, y] = [luminancia(a), luminancia(b)].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); };
+export const contraste = (a: string, b: string): number => { const [x, y] = [luminancia(a), luminancia(b)].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); };
 
-const TEMA = { id: true, name: true, templateKey: true, designTokens: true, draftTokens: true, draftUpdatedAt: true, isActive: true, createdAt: true, updatedAt: true } as const;
+const TEMA = { id: true, name: true, templateKey: true, designTokens: true, draftTokens: true, draftUpdatedAt: true, isActive: true, libraryTemplateId: true, libraryVersion: true, createdAt: true, updatedAt: true } as const;
 const ver = <T extends { templateKey: string }>(t: T) => ({ ...t, templateName: PLANTILLAS[t.templateKey as ClaveDePlantilla]?.nombre ?? t.templateKey });
 
 @Injectable()
@@ -114,7 +114,7 @@ export class TemasServicio {
   }
 
   /** Limpia los ajustes y comprueba lo que no se puede comprobar solo con su forma: colores que se lean, fotos y categorías de esta tienda. */
-  private async comprobar(tx: Tx, tiendaId: string, plantilla: string, datos: AjustesDeTema, prefijo = "designTokens."): Promise<AjustesDeTema> {
+  async comprobar(tx: Tx, tiendaId: string, plantilla: string, datos: AjustesDeTema, prefijo = "designTokens."): Promise<AjustesDeTema> {
     const ajustes = limpiar(datos);
     const errores: { field: string; message: string }[] = [];
     if (ajustes.acento && contraste(ajustes.acento, "#FFFFFF") < 4.5) errores.push({ field: prefijo + "acento", message: "Ese color no se lee bien con letra blanca encima: elige uno más oscuro" });
@@ -188,15 +188,20 @@ export class TemasServicio {
   async activar(quien: Quien, tiendaId: string, id: string) {
     return this.bd.con(contextoDe(quien), async (tx) => {
       await this.tiendas.abrir(tx, quien, tiendaId, true);
-      const t = await tx.theme.findFirst({ where: { id, storeId: tiendaId }, select: TEMA });
-      if (!t) throw noEncontrado("Ese tema");
-      if (t.isActive) return ver(t);
-      await tx.theme.updateMany({ where: { storeId: tiendaId, isActive: true }, data: { isActive: false, updatedAt: new Date() } });
-      const activo = await tx.theme.update({ where: { id }, data: { isActive: true, updatedAt: new Date() }, select: TEMA });
-      await anotar(tx, quien, "tema.activar", "tema", id, { plantilla: t.templateKey }, tiendaId);
-      await anunciar(tx, quien, "theme.activated", "theme", id, { template: t.templateKey }, tiendaId);
-      return ver(activo);
+      return this.activarEn(tx, quien, tiendaId, id);
     });
+  }
+
+  /** Lo mismo, dentro de una operación ya abierta y con la tienda ya comprobada (lo usa también la biblioteca de plantillas). */
+  async activarEn(tx: Tx, quien: Quien, tiendaId: string, id: string) {
+    const t = await tx.theme.findFirst({ where: { id, storeId: tiendaId }, select: TEMA });
+    if (!t) throw noEncontrado("Ese tema");
+    if (t.isActive) return ver(t);
+    await tx.theme.updateMany({ where: { storeId: tiendaId, isActive: true }, data: { isActive: false, updatedAt: new Date() } });
+    const activo = await tx.theme.update({ where: { id }, data: { isActive: true, updatedAt: new Date() }, select: TEMA });
+    await anotar(tx, quien, "tema.activar", "tema", id, { plantilla: t.templateKey }, tiendaId);
+    await anunciar(tx, quien, "theme.activated", "theme", id, { template: t.templateKey }, tiendaId);
+    return ver(activo);
   }
 
   async borrar(quien: Quien, tiendaId: string, id: string) {

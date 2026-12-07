@@ -1,7 +1,9 @@
 // El enlace privado de vista previa: guarda su clave en una cookie de esta tienda y lleva a la portada. Si la clave no tiene
 // forma de serlo, ni se guarda; si no vale (caducada, anulada), la tienda sencillamente no aparece.
+// Con «?tema=…» enseña un tema guardado de la tienda en lugar del que ve el público (para probarlo antes de activarlo); sin él,
+// vuelve a enseñar el del público.
 import { NextResponse } from "next/server";
-import { CLAVE_DE_VISTA, COOKIE_DE_VISTA, ES_UUID } from "../../../../lib/api";
+import { CLAVE_DE_VISTA, COOKIE_DE_TEMA, COOKIE_DE_VISTA, ES_UUID } from "../../../../lib/api";
 
 export async function GET(peticion: Request, { params }: { params: Promise<{ tienda: string; clave: string }> }): Promise<Response> {
   const { tienda, clave } = await params;
@@ -13,6 +15,9 @@ export async function GET(peticion: Request, { params }: { params: Promise<{ tie
   const r = NextResponse.redirect(destino, 303);
   const segura = peticion.headers.get("x-forwarded-proto") === "https" || process.env.ZOCO_URL_TIENDA?.startsWith("https://") === true;
   r.cookies.set(`${COOKIE_DE_VISTA}_${tienda.replaceAll("-", "")}`, clave, { httpOnly: true, sameSite: "lax", secure: segura, path: "/", maxAge: Math.min(segundos, 7 * 86_400) });
+  const tema = new URL(peticion.url).searchParams.get("tema"), cookieDeTema = `${COOKIE_DE_TEMA}_${tienda.replaceAll("-", "")}`;
+  if (tema && ES_UUID.test(tema)) r.cookies.set(cookieDeTema, tema.toLowerCase(), { httpOnly: true, sameSite: "lax", secure: segura, path: "/", maxAge: Math.min(segundos, 7 * 86_400) });
+  else r.cookies.set(cookieDeTema, "", { httpOnly: true, sameSite: "lax", secure: segura, path: "/", maxAge: 0 });
   r.headers.set("Cache-Control", "no-store");
   r.headers.set("Referrer-Policy", "no-referrer");
   return r;

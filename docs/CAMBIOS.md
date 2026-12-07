@@ -1,5 +1,20 @@
 # Cambios
 
+## 0.7.0 · 7 dic 2026
+
+- **Plantillas**: la sección «Plantillas» del menú es ya la biblioteca de la organización. Guardas con nombre el aspecto de una tienda (colores, letras, botones, animaciones y portada) y lo pones en las demás.
+- Cada vez que guardas queda una **versión**. Se puede volver a cualquiera, duplicar la plantilla y ver en qué tiendas está y con qué versión.
+- **Usar en tiendas**: se pone como un tema guardado en las tiendas que elijas. No cambia lo que ve el público hasta que la activas, y al actualizarla cada tienda conserva su logotipo y sus fotos.
+- **Ver cómo queda**: abre la tienda con ese tema puesto antes de activarlo. Solo lo ve quien tiene el enlace.
+- **Importar**: una plantilla de ZOCO, un tema de Shopify en ZIP, o una web o proyecto (HTML, React, Next.js) en ZIP. Se traen sus colores, sus letras, sus botones y las secciones de la portada que ZOCO tiene. Su código no se ejecuta ni se guarda, y un informe dice qué se ha traído y qué no.
+- **Descargar** una plantilla en un archivo, para guardarla o llevarla a otro ZOCO.
+- En el apartado «Aspecto» de cada tienda salen aparte los temas que vienen de la biblioteca, con «Guardar como plantilla».
+- **Traer de otra tienda**: apartado nuevo en cada tienda con una guía paso a paso para venirte de **Shopify, WooCommerce o PrestaShop**: qué archivo descargar allí, dónde subirlo aquí y qué no se trae.
+- La importación de productos y de clientes entiende ya los archivos de **WooCommerce** y de **PrestaShop**, además de los de Shopify y los de ZOCO: productos con sus variantes, categorías, precios, existencias y referencias. Antes de guardar nada enseña qué va a crear.
+- **Fotos**: si dejas marcada la casilla, ZOCO trae las fotos de los productos desde la tienda vieja (hasta 8 por producto). La que no se pueda traer se dice, y lo demás sigue.
+- No se traen pedidos, cupones, opiniones, páginas ni las contraseñas de los clientes.
+- Trae un cambio en la base de datos (dos tablas nuevas). Al actualizar se hace solo, con su copia de seguridad antes.
+
 ## 0.6.0 · 7 dic 2026
 
 - **Análisis**: pantalla nueva en el panel con visitantes, pedidos cobrados, conversión, ventas, compra media, margen, unidades y páginas vistas de un periodo (7, 30 o 90 días, o lo que va de mes), cada cifra comparada con los mismos días de antes.

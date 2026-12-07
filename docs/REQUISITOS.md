@@ -52,17 +52,17 @@ Son los 26 puntos del documento. La columna «Estado» se actualiza al cerrar ca
 | 9 | Pago de prueba que funciona | 1 y 2 | Hecho y probado en el panel (entrega 1.8a): cobra un pedido al momento sin mover dinero. Falta en la tienda pública (fase 2) |
 | 10 | Gestión de pedidos | 1 | Hecho y probado: apuntar pedidos, apartar género, cobrar, dar salida, devolver el dinero y cancelar (1.8a); gastos de envío y devoluciones de género (1.8b); facturas y rectificativas (1.8c). Faltan los envíos por partes (1.8d) y VeriFactu (1.8e) |
 | 11 | Gestión de clientes | 1 | Hecho y probado (entrega 1.7): alta, datos, direcciones, grupos, permisos con historial, copia de sus datos y borrado a petición. Su ficha lleva a sus pedidos y la copia de sus datos los incluye (entrega 1.8a) |
-| 12 | Analítica con datos reales | 3 | Pendiente |
+| 12 | Analítica con datos reales | 3 | Hecho y probado (entrega 3.2): la pantalla «Análisis», con visitas contadas sin cookies, conversión, ventas y margen |
 | 13 | Centro de mando de IA | 5 | Pendiente |
 | 14 | Investigación de producto | 5 | Pendiente |
 | 15 | Páginas generadas por IA | 5 | Pendiente |
-| 16 | Importar una plantilla en ZIP | 4 | Pendiente |
-| 17 | Biblioteca de plantillas propia | 4 | Formato definido y validado; falta la biblioteca |
-| 18 | Vista previa de plantillas | 4 | Pendiente |
-| 19 | Edición de plantillas | 4 | Pendiente |
-| 20 | Duplicar plantillas | 4 | Pendiente |
-| 21 | Asignación independiente a tiendas | 4 | Pendiente |
-| 22 | Versiones de plantillas | 4 | Pendiente |
+| 16 | Importar una plantilla en ZIP | 4 | Hecho y probado (entrega 4.2): una plantilla de ZOCO, un tema de Shopify o una web o proyecto. Se convierte su aspecto; su código no se ejecuta ni se convierte |
+| 17 | Biblioteca de plantillas propia | 4 | Hecho y probado (entrega 4.1) |
+| 18 | Vista previa de plantillas | 4 | Hecho y probado (entrega 4.1): una muestra en el panel y «Ver cómo queda» en la tienda, sin cambiar lo que ve el público |
+| 19 | Edición de plantillas | 4 | Hecho (entrega 4.1): se edita en el constructor visual de una tienda y se guarda como versión nueva de la plantilla |
+| 20 | Duplicar plantillas | 4 | Hecho y probado (entrega 4.1) |
+| 21 | Asignación independiente a tiendas | 4 | Hecho y probado (entrega 4.1): una plantilla se pone en las tiendas que se quiera, cada una con su versión |
+| 22 | Versiones de plantillas | 4 | Hecho y probado (entrega 4.1): cada guardado es una versión, se vuelve a cualquiera y se guardan las últimas 50 |
 | 23 | Adaptación de plantillas por IA | 5 | Pendiente |
 | 24 | Acciones de IA auditables | 5 | La auditoría ya admite agentes como autores; falta lo demás |
 | 25 | Control de permisos | 1 | Hecho y probado para lo construido (entrega 1.3): cada dirección de la API exige su permiso, hay roles propios y nadie puede dar más permisos de los que tiene. Cada entrega nueva añade los suyos |

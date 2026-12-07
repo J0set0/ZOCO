@@ -10,6 +10,8 @@ const Importar = z.object({
   assetId: z.uuid("Sube antes el archivo CSV"),
   entity: z.enum(["products", "customers"], { error: "Di qué quieres importar: productos o clientes" }),
   dryRun: z.boolean().optional(),
+  // Con los productos, traer también sus fotos de las direcciones que dice el archivo.
+  photos: z.boolean({ error: "Di si se traen también las fotos" }).optional(),
 });
 const id = (valor: string) => leer(Identificador, valor);
 

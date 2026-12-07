@@ -31,6 +31,8 @@ import { VistaPreviaServicio } from "./diseno/vista-previa.servicio.js";
 import { MenusServicio } from "./diseno/menus.servicio.js";
 import { PaginasControlador } from "./diseno/paginas.controlador.js";
 import { PaginasServicio } from "./diseno/paginas.servicio.js";
+import { BibliotecaControlador } from "./diseno/biblioteca.controlador.js";
+import { BibliotecaServicio } from "./diseno/biblioteca.servicio.js";
 import { TemasControlador } from "./diseno/temas.controlador.js";
 import { TemasServicio } from "./diseno/temas.servicio.js";
 import { CarritoServicio } from "./escaparate/carrito.servicio.js";
@@ -68,11 +70,11 @@ import { TiendasControlador } from "./tiendas/tiendas.controlador.js";
 import { TiendasServicio } from "./tiendas/tiendas.servicio.js";
 
 @Module({
-  controllers: [SaludControlador, AccesoControlador, OrganizacionControlador, TiendasControlador, CatalogoControlador, ExistenciasControlador, ClientesControlador, ComprasControlador, PedidosControlador, FacturasControlador, ArchivosControlador, DatosControlador, ImportacionesControlador, EscaparateControlador, CarritoControlador, TemasControlador, PaginasControlador, MenusControlador, VistaPreviaControlador, DescuentosControlador, DominiosControlador, CuentasControlador, PagosControlador, TarjetasControlador, ResumenControlador, TraduccionesControlador, SistemaControlador, AnaliticaControlador],
+  controllers: [SaludControlador, AccesoControlador, OrganizacionControlador, TiendasControlador, CatalogoControlador, ExistenciasControlador, ClientesControlador, ComprasControlador, PedidosControlador, FacturasControlador, ArchivosControlador, DatosControlador, ImportacionesControlador, EscaparateControlador, CarritoControlador, TemasControlador, PaginasControlador, MenusControlador, VistaPreviaControlador, DescuentosControlador, DominiosControlador, CuentasControlador, PagosControlador, TarjetasControlador, ResumenControlador, TraduccionesControlador, SistemaControlador, AnaliticaControlador, BibliotecaControlador],
   providers: [
     { provide: CONFIGURACION, useFactory: () => leerConfiguracion() },
     { provide: ALMACEN, useFactory: (cfg: Configuracion) => crearAlmacen(cfg.almacen), inject: [CONFIGURACION] },
-    Bd, Memoria, Limites, Correo, SaludServicio, AccesoServicio, OrganizacionServicio, Idempotencia, TiendasServicio, CatalogoServicio, ExistenciasServicio, ClientesServicio, ComprasServicio, PedidosServicio, FacturasServicio, ArchivosServicio, ExportacionesServicio, ImportacionesServicio, EscaparateServicio, PublicarServicio, CarritoServicio, TemasServicio, PaginasServicio, MenusServicio, VistaPreviaServicio, DescuentosServicio, Dns, DominiosServicio, CuentasServicio, Pasarelas, PagosServicio, TarjetasServicio, ResumenServicio, Ia, TraduccionesServicio, ActualizacionesServicio, AnaliticaServicio, VisitasServicio,
+    Bd, Memoria, Limites, Correo, SaludServicio, AccesoServicio, OrganizacionServicio, Idempotencia, TiendasServicio, CatalogoServicio, ExistenciasServicio, ClientesServicio, ComprasServicio, PedidosServicio, FacturasServicio, ArchivosServicio, ExportacionesServicio, ImportacionesServicio, EscaparateServicio, PublicarServicio, CarritoServicio, TemasServicio, PaginasServicio, MenusServicio, VistaPreviaServicio, DescuentosServicio, Dns, DominiosServicio, CuentasServicio, Pasarelas, PagosServicio, TarjetasServicio, ResumenServicio, Ia, TraduccionesServicio, ActualizacionesServicio, AnaliticaServicio, VisitasServicio, BibliotecaServicio,
     { provide: APP_GUARD, useClass: Guardian },
     { provide: APP_FILTER, useClass: FiltroDeErrores },
   ],

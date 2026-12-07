@@ -158,6 +158,13 @@ Hay dos usuarios más, que no inician sesión y solo son dueños de unas pocas o
 - `product_views`: una fila por producto y día, con las veces que se vio su ficha y las veces que se añadió al carrito.
 - Las dos van separadas por organización como el resto (RLS) y se borran con su tienda. Las cifras de Análisis se calculan al leer; no hay tablas de resumen.
 
+## Migración 26 · Biblioteca de plantillas
+
+- `library_templates`: las plantillas de la biblioteca de cada organización. Su nombre, para qué es, de qué plantilla de serie parte, de dónde viene (propia o importada, y de qué), con qué licencia se usa, el informe de la importación si la hubo y cuál es su versión vigente. Se marcan como borradas.
+- `library_template_versions`: cada versión guardada, con su aspecto (sin fotos, logotipo ni categorías), su nota, quién la guardó y cuándo. La aplicación no puede cambiarlas: solo añadirlas, leerlas y borrarlas (al podar las más antiguas).
+- `themes` gana dos columnas: de qué plantilla de la biblioteca salió el tema y qué versión lleva puesta. Si la plantilla se borra, el tema se queda como está, sin esa relación.
+- Las dos tablas nuevas van separadas por organización (RLS), como el resto.
+
 ## Diseño de las fases 1 a 3
 
 El detalle está en `BASE_DE_DATOS_FASES_1_3.md`: 87 tablas nuevas, que con las 11 de fuera del diseño (las 10 del principio y los códigos de entrada de los clientes) suman 98. Las 61 de la fase 1 ya están en la base de datos real (migración 3). De las 26 de las fases 2 y 3, 13 están ya construidas; las otras 13 siguen como diseño en `packages/database/diseno` y pasan a migraciones cuando se construye cada parte.

@@ -141,7 +141,7 @@ try {
   });
 
   await prueba("cada sección del menú abre con su título y su estado vacío", async () => {
-    const secciones = { marketing: "Marketing IA", automatizaciones: "Automatizaciones IA", plantillas: "Plantillas", apps: "Apps e integraciones" };
+    const secciones = { marketing: "Marketing IA", automatizaciones: "Automatizaciones IA", apps: "Apps e integraciones" };
     for (const [ruta, titulo] of Object.entries(secciones)) {
       const r = await jose.get("/" + ruta);
       assert.equal(r.status, 200, ruta);
@@ -797,6 +797,60 @@ try {
     assert.ok(ajena.includes("No se han podido leer las cifras") && !ajena.includes("Pedidos cobrados"));
     // Marta solo puede leer: ve las cifras, que es leer.
     assert.ok(pantalla((await marta.get("/analisis")).html).includes("Pedidos cobrados"));
+  });
+
+  await prueba("plantillas: la biblioteca vacía lo explica; una plantilla se ve en la lista y en su ficha, con dónde se usa, sus versiones y lo que puede hacer cada cual", async () => {
+    await olvidarTopes();
+    const api = async (metodo, ruta, cuerpo) => { const r = await jose.pedir(metodo, "/api/v1" + ruta, cuerpo); assert.ok(r.status < 300, `${metodo} ${ruta}: ${r.html}`); return JSON.parse(r.html || "null"); };
+    const vacia = (await jose.get("/plantillas")).html;
+    for (const t of ["<h1>Plantillas</h1>", "<title>Plantillas · ZOCO</title>", "Tu biblioteca está vacía", "Nueva plantilla", "Importar", "De serie", "Lujo sereno", "Alegre y de barrio"]) assert.ok(vacia.includes(t), "falta «" + t + "»");
+    assert.equal(veces(vacia, 'src="/plantillas/'), 8, "las ocho de serie, con su miniatura");
+    assert.ok(!vacia.includes("se conecta en la fase"));
+    // Una plantilla sobre una de serie, y puesta en la tienda sin activarla.
+    const p = await api("POST", "/library/templates", { name: "Sierra clara", description: "Para las tiendas de montaña", baseKey: "imagen-y-movimiento" });
+    const lista = pantalla((await jose.get("/plantillas")).html);
+    for (const t of ["Tus plantillas", "1 plantilla", "Sierra clara", "Parte de «Imagen y movimiento» · versión 1", "Abrir"]) assert.ok(lista.includes(t), "falta «" + t + "» en la lista");
+    assert.ok(!lista.includes("Tu biblioteca está vacía"));
+    const F = "/plantillas/" + p.id;
+    let ficha = pantalla((await jose.get(F)).html);
+    for (const t of ["Sierra clara", "Parte de «Imagen y movimiento» · versión 1", "Usar en tiendas", "Cómo es", "Para las tiendas de montaña", "Fondo #0E0F0F", "Marca #D9F24B", "Anton en los títulos y Inter en el texto", "La de «Imagen y movimiento», sin cambios",
+      "Las fotos y el logotipo no van en la plantilla", "Dónde se usa", "Todavía no está en ninguna tienda", "Versiones", "Versión 1", "Vigente", "Descargar", "Duplicar", "Borrar la plantilla"]) assert.ok(ficha.includes(t), "falta «" + t + "» en la ficha");
+    assert.ok((await jose.get(F)).html.includes("<title>Sierra clara · ZOCO</title>"));
+    await api("POST", `/library/templates/${p.id}/apply`, { storeIds: [d.tienda] });
+    ficha = pantalla((await jose.get(F)).html);
+    for (const t of ["Guardada", "Ver cómo queda", "Activar", "Guardar versión"]) assert.ok(ficha.includes(t), "falta «" + t + "» tras ponerla en una tienda");
+    assert.ok(!ficha.includes("Todavía no está en ninguna tienda"));
+    // En el aspecto de la tienda sale aparte, con su nombre, y se ofrece guardar el aspecto de la tienda en la biblioteca.
+    const aspecto = pantalla((await jose.get(`/tiendas/${d.tienda}/aspecto`)).html);
+    for (const t of ["De tu biblioteca", "Sierra clara", "Versión 1 · parte de «Imagen y movimiento»", "Ver cómo queda", "Guardar como plantilla"]) assert.ok(aspecto.includes(t), "falta «" + t + "» en el aspecto");
+    // Se descarga a través del panel, como archivo.
+    const bajada = await jose.get(`/api/v1/library/templates/${p.id}/export`);
+    assert.equal(bajada.status, 200);
+    assert.deepEqual([JSON.parse(bajada.html).zoco, JSON.parse(bajada.html).nombre], ["plantilla", "Sierra clara"]);
+    // Marta solo puede leer: la ve y la descarga, pero no encuentra con qué cambiarla ni ponerla en una tienda.
+    const suya = pantalla((await marta.get("/plantillas")).html);
+    assert.ok(suya.includes("Sierra clara") && !suya.includes("Nueva plantilla") && !suya.includes("Importar"));
+    const suFicha = pantalla((await marta.get(F)).html);
+    assert.ok(suFicha.includes("Descargar"));
+    for (const t of ["Usar en tiendas", "Cambiar nombre", "Duplicar", "Borrar la plantilla", "Ver cómo queda", "Guardar versión"]) assert.ok(!suFicha.includes(t), "a Marta le sobra «" + t + "»");
+    assert.ok(!pantalla((await marta.get(`/tiendas/${d.tienda}/aspecto`)).html).includes("Guardar como plantilla"));
+    // Una plantilla que no existe, o una dirección que no lo es: «no encontrado».
+    for (const mala of ["/plantillas/00000000-0000-4000-8000-000000000000", "/plantillas/no-es-una-plantilla"]) assert.equal((await jose.get(mala)).status, 404, mala);
+    // Se borra y el tema de la tienda se queda, ya sin relación con la biblioteca.
+    assert.equal((await jose.pedir("DELETE", `/api/v1/library/templates/${p.id}`)).status, 204);
+    assert.equal((await jose.get(F)).status, 404);
+    assert.ok(!pantalla((await jose.get(`/tiendas/${d.tienda}/aspecto`)).html).includes("Sierra clara"));
+  });
+
+  await prueba("traer de otra tienda: la guía con sus pasos y sus botones de importar; quien solo puede leer la ve sin botones", async () => {
+    const R = `/tiendas/${d.tienda}/traer`;
+    const cruda = (await jose.get(R)).html, html = pantalla(cruda);
+    assert.match(cruda, new RegExp(`href="${R}"[^>]*aria-current="page"|aria-current="page"[^>]*href="${R}"`), "el apartado va marcado");
+    for (const t of ["Traer de otra tienda", "¿De dónde viene tu tienda?", "Shopify", "WooCommerce", "PrestaShop", "1. Los productos", "Ve a «Productos» y pulsa «Exportar»", "Importar productos", "2. Los clientes", "Importar clientes",
+      "Las contraseñas no se traen", "3. El aspecto", "Descargar archivo del tema", "Lo que no se trae", "Los pedidos antiguos y sus facturas"]) assert.ok(cruda.includes(t) || html.includes(t), "falta «" + t + "»");
+    assert.equal(veces(html, 'role="radio"'), 3, "tres plataformas entre las que elegir");
+    const suya = pantalla((await marta.get(R)).html);
+    assert.ok(suya.includes("1. Los productos") && suya.includes("Importar lo hace quien tiene permiso para importar datos") && !suya.includes("Importar productos") && !suya.includes("Importar clientes"));
   });
 
   await prueba("traducciones: con un solo idioma se explica; con más, cada idioma con sus grupos, sus textos, lo que falta y el inglés de serie", async () => {

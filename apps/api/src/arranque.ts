@@ -6,7 +6,7 @@ import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { NextFunction, Request, Response } from "express";
 import { AppModulo } from "./app.modulo.js";
-import { CABECERA_DE_IDIOMA, CABECERA_DE_NAVEGADOR, CABECERA_DE_NO_SEGUIR, CABECERA_DE_VISTA, peticionPublica } from "./nucleo/vista-previa.js";
+import { CABECERA_DE_IDIOMA, CABECERA_DE_NAVEGADOR, CABECERA_DE_NO_SEGUIR, CABECERA_DE_TEMA, CABECERA_DE_VISTA, peticionPublica } from "./nucleo/vista-previa.js";
 import { TraduccionesServicio, type Traductor } from "./traducciones/traducciones.servicio.js";
 
 const DE_UNA_TIENDA = /^\/api\/v1\/storefront\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(\/|$)/i;
@@ -28,7 +28,9 @@ export async function crearApi(): Promise<NestExpressApplication> {
     // La clave de vista previa solo cuenta en lo público de la tienda; el resto de la API la ignora.
     const vista = peticion.path.startsWith("/api/v1/storefront/") ? peticion.get(CABECERA_DE_VISTA) ?? null : null;
     const visitante = { ip: peticion.ip ?? null, navegador: peticion.get(CABECERA_DE_NAVEGADOR)?.slice(0, 300) ?? null, noSeguir: peticion.get(CABECERA_DE_NO_SEGUIR) === "1" };
-    const seguir = (traductor?: Traductor) => peticionPublica.run({ vista, respuesta, usada: false, traductor, visitante }, siguiente);
+    const pedido = vista ? peticion.get(CABECERA_DE_TEMA) : undefined;
+    const tema = pedido && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(pedido) ? pedido.toLowerCase() : null;
+    const seguir = (traductor?: Traductor) => peticionPublica.run({ vista, respuesta, usada: false, traductor, visitante, tema }, siguiente);
     // En lo público de una tienda, todo sale en el idioma en el que se está viendo (si la tienda lo tiene): también los avisos de error.
     const tienda = DE_UNA_TIENDA.exec(peticion.path)?.[1];
     if (!tienda) { seguir(); return; }

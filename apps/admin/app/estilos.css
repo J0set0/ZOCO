@@ -657,3 +657,38 @@ fieldset.sin-marco{border:0;padding:0;margin:0;min-width:0}
 .aparatos{list-style:none;margin:var(--e5) 0 0;padding:var(--e4) 0 0;border-top:1px solid var(--linea);display:flex;flex-wrap:wrap;gap:var(--e3) var(--e5)}
 .aparatos li{display:flex;align-items:center;gap:var(--e2);font-size:14px;white-space:nowrap}
 .aparatos svg{width:18px;height:18px;color:var(--apagado)}
+
+/* Biblioteca de plantillas: la muestra en pequeño de cómo se ve una plantilla, con sus colores y sus botones. */
+.muestra{aspect-ratio:16/9;border-radius:10px;border:1px solid var(--linea);padding:var(--e4) 18px;display:flex;align-items:center;justify-content:space-between;gap:var(--e4);overflow:hidden;min-width:0}
+.muestra .m-cuerpo{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;flex:1}
+.muestra .m-cuerpo b{font:800 20px/1.15 var(--titulos);white-space:nowrap}
+.muestra .m-linea{display:block;width:78%;height:5px;border-radius:3px;opacity:.45}
+.muestra .m-linea.corta{width:50%}
+.muestra .m-boton{margin-top:6px;padding:6px 14px;font-size:12.5px;font-weight:600;line-height:1.3;white-space:nowrap}
+.muestra .m-tonos{display:grid;gap:6px;flex:0 0 auto}
+.muestra .m-tonos i{display:block;width:20px;height:20px;border-radius:50%;border:1px solid rgba(128,128,128,.45)}
+.muestra-f{max-width:400px}
+.colores{display:flex;flex-wrap:wrap;gap:var(--e2) var(--e4);list-style:none;margin:0;padding:0}
+.colores li{display:flex;align-items:center;gap:var(--e2);font-size:14px;white-space:nowrap}
+.colores i{display:block;width:18px;height:18px;border-radius:50%;border:1px solid var(--linea-2);flex:0 0 auto}
+.datos-f{display:grid;gap:var(--e3);margin:0}
+.datos-f div{display:grid;gap:2px;min-width:0}
+.datos-f dt{font-size:13px;color:var(--apagado)}
+.datos-f dd{margin:0;font-weight:500;min-width:0}
+.ajuste{display:flex;align-items:center;justify-content:space-between;gap:var(--e4);padding:var(--e3) var(--e4);border:1px solid var(--linea);border-radius:var(--radio-ctrl);margin-bottom:var(--e4)}
+.ajuste>div{display:grid;gap:2px;min-width:0}
+.ajuste b{font-weight:600;font-size:14.5px}
+.ajuste span{color:var(--apagado);font-size:13px}
+.sub-t{font:700 14.5px/1.3 var(--titulos);margin:0 0 var(--e3)}
+.marcas-f{list-style:none;margin:0;padding:0;display:grid;gap:var(--e3)}
+.marcas-f li{display:flex;gap:var(--e3);align-items:flex-start;font-size:14.5px;line-height:1.45;min-width:0}
+.marcas-f li span{min-width:0}
+.marcas-f svg{flex:0 0 auto;width:18px;height:18px;margin-top:2px;color:var(--bien)}
+.marcas-f.fuera svg{color:var(--apagado)}
+.nombre-de-archivo{font-size:14px;min-width:0;overflow-wrap:anywhere}
+/* Traer de otra tienda: elegir la plataforma y los pasos numerados de dónde sacar cada archivo. */
+.elige-uno{display:flex;flex-wrap:wrap;gap:var(--e2)}
+.elige-uno .btn[aria-checked=true]{border-color:var(--acento);font-weight:700}
+.pasos-f{margin:0;padding-left:1.6em;display:grid;gap:var(--e2);line-height:1.5;list-style:decimal outside}
+.pasos-f li{padding-left:4px;display:list-item}
+.pasos-f li::marker{font-weight:700;color:var(--acento)}

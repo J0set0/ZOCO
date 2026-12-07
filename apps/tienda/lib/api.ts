@@ -29,7 +29,7 @@ export interface Tienda {
   paymentMethods: { id: string; provider: string; name: string; surcharge: string | null; online: boolean; countries: string[] | null }[]; shipsTo: string[]; hasCategories: boolean;
   shipping: { freeOver: string | null; minDays: number | null; maxDays: number | null } | null;
   /** «draft»: en la vista previa se está enseñando el borrador del constructor visual. «all»: todas las fotos del tema, por su número. */
-  theme: { template: string; tokens: AjustesDeTema; images: { logo: Foto | null; hero: Foto | null; all?: Record<string, Foto | null> }; draft?: boolean };
+  theme: { template: string; tokens: AjustesDeTema; images: { logo: Foto | null; hero: Foto | null; all?: Record<string, Foto | null> }; draft?: boolean; previewing?: string | null };
   pages: { title: string; slug: string }[];
   /** Los menús propios de la tienda: null en el que no tiene, y entonces se pinta el de siempre. */
   menus?: { principal: EnlaceDeMenu[] | null; pie: EnlaceDeMenu[] | null };
@@ -113,6 +113,9 @@ export async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, e
   const tienda = /^\/storefront\/([0-9a-f-]{36})(\/|$)/i.exec(ruta)?.[1];
   const vista = tienda ? await claveDeVista(tienda) : null;
   if (vista) cabeceras["x-zoco-vista"] = vista;
+  // Con el enlace de vista previa se puede pedir ver un tema guardado de la tienda en lugar del que ve el público.
+  const tema = vista && tienda ? await temaDeVista(tienda) : null;
+  if (tema) cabeceras["x-zoco-tema"] = tema;
   // La sesión de «Mi cuenta» solo viaja a las direcciones de la cuenta de cliente.
   if (tienda && /^\/storefront\/[0-9a-f-]{36}\/customers\//i.test(ruta)) { const sesion = await claveDeCliente(tienda); if (sesion) cabeceras["x-zoco-cliente"] = sesion; }
   let r: Response;
@@ -155,6 +158,12 @@ export async function claveDeVista(tiendaId: string): Promise<string | null> {
   if (deConstructor) return deConstructor;
   const valor = (await cookies()).get(`${COOKIE_DE_VISTA}_${tiendaId.replaceAll("-", "")}`)?.value ?? null;
   return valor && CLAVE_DE_VISTA.test(valor) ? valor : null;
+}
+/** El tema guardado que se quiere ver con el enlace de vista previa (va en otra cookie de la tienda, que pone el propio enlace). */
+export const COOKIE_DE_TEMA = "zoco_tema";
+export async function temaDeVista(tiendaId: string): Promise<string | null> {
+  const valor = (await cookies()).get(`${COOKIE_DE_TEMA}_${tiendaId.replaceAll("-", "")}`)?.value ?? null;
+  return valor && ES_UUID.test(valor) ? valor.toLowerCase() : null;
 }
 /** La clave con la que el constructor visual del panel está enseñando esta tienda, si esta petición es suya. */
 export async function claveDelConstructor(tiendaId: string): Promise<string | null> {

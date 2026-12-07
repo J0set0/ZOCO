@@ -40,7 +40,7 @@ test("se pueden elegir ocho plantillas; una tienda sin temas se ve con la de par
     && /^#[0-9A-F]{6}$/.test(p.style.boton.fondo) && /^#[0-9A-F]{6}$/.test(p.style.boton.texto) && p.style.boton.radio >= 0 && typeof p.style.boton.mayusculas === "boolean"));
   assert.equal((await anonimo.get("/templates")).status, 401, "sin entrar no se ven");
   assert.deepEqual((await a.nav.get(d.T + "/themes")).datos, { data: [], activeTemplate: "lujo-sereno" });
-  assert.deepEqual((await anonimo.get(`/storefront/${d.tienda}`)).datos.theme, { template: "lujo-sereno", tokens: {}, images: { logo: null, hero: null, all: {} }, draft: false });
+  assert.deepEqual((await anonimo.get(`/storefront/${d.tienda}`)).datos.theme, { template: "lujo-sereno", tokens: {}, images: { logo: null, hero: null, all: {} }, draft: false, previewing: null });
 });
 
 test("crear, activar y borrar temas: solo uno activo, y es el que ve el público", async () => {
