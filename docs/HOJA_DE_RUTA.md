@@ -76,4 +76,5 @@
 | --- | --- | --- |
 | 8.1 | Instalación en un servidor con una orden: https, arranque automático, copia de cada noche, restaurar, actualizar y cabeceras de seguridad del panel | Hecha y ensayada (falta instalarla en un servidor de verdad) |
 | 8.1b | Actualizar desde el panel: Configuración › Actualizaciones mira en GitHub si hay versión nueva y la pone con un botón; copia antes y vuelta atrás sola si falla | Hecha, ensayada y comprobada en el servidor el 7 dic 2026 (de la 0.5.0 a la 0.5.1 desde el móvil) |
-| 8.2 | Auditoría de seguridad (incluido que las órdenes del servidor que corren como administrador no estén en la carpeta del programa), rendimiento con mucha carga, vigilancia y avisos si algo se cae, copias fuera del servidor | Pendiente |
+| 8.1c | El programa en marcha no puede cambiar su propia carpeta ni las órdenes del administrador: dos usuarios (uno ejecuta, otro compila) y las órdenes del servidor en una carpeta del administrador | Hecha y ensayada con usuarios de verdad (falta verla en el servidor) |
+| 8.2 | Auditoría de seguridad, rendimiento con mucha carga, vigilancia y avisos si algo se cae, copias fuera del servidor | Pendiente |

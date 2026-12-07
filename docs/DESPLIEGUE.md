@@ -132,6 +132,8 @@ Para pasar ZOCO a otro servidor: se instala allí con la misma orden, se copian 
 | Las copias de seguridad | `/var/backups/zoco` |
 | Cómo va la última actualización y lo que salió al compilar (lo escribe el administrador; ZOCO solo lo lee) | `/var/lib/zoco-sistema` |
 | El aviso con el que el panel pide una actualización | `/var/lib/zoco/solicitudes/actualizar` |
+| La copia de las órdenes que el servidor lanza por su cuenta (copia de cada noche, Caddy y actualizar); solo la escribe el administrador | `/usr/local/lib/zoco` |
+| Los paquetes bajados para compilar (son de `zoco-obra`, el usuario que compila) | `/var/lib/zoco-obra` |
 | Los cuatro servicios | `zoco-api`, `zoco-trabajador`, `zoco-panel` y `zoco-tienda` |
 | Lo que ha ido diciendo un servicio | `sudo journalctl -u zoco-api -n 50` |
 

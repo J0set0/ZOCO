@@ -194,6 +194,52 @@ test("donde ZOCO no se instaló con su instalador, o la carpeta no es una copia 
   assert.equal(existsSync(SOLICITUD), false);
 });
 
+test("si el servidor apunta la versión instalada, la API no toca la carpeta del programa: compara en una copia aparte del repositorio", async () => {
+  const de_verdad = { ...cfg.actualizaciones };
+  const APUNTADA = join(D, "sistema", "version.json"), ESPEJO = join(D, "novedades.git");
+  const apuntarVersion = (dato) => writeFileSync(APUNTADA, JSON.stringify({ version: "1.0.0", commit: git(PROGRAMA, "rev-parse", "HEAD"), date: git(PROGRAMA, "log", "-1", "--format=%cI"), branch: "main", origin: ORIGEN, ...dato }));
+  try {
+    // La carpeta del programa deja de valer (en el servidor es de otro usuario): si la API la necesitara, esto fallaría.
+    cfg.actualizaciones.raiz = join(D, "sistema");
+    apuntarVersion({});
+    let r = await ok(a.nav.get(R));
+    assert.deepEqual([r.available, r.reason, r.installed.version, r.installed.commit, r.checkedAt], [true, null, "1.0.0", git(PROGRAMA, "rev-parse", "--short=7", "HEAD"), null]);
+    assert.equal(existsSync(ESPEJO), false, "ver la pantalla no baja nada");
+    // Sin haber mirado nunca, no deja actualizar.
+    assert.equal((await a.nav.post(R + "/apply", { password: a.clave })).status, 409);
+
+    r = await ok(a.nav.post(R + "/check"));
+    assert.equal(existsSync(join(ESPEJO, "HEAD")), true, "las novedades se bajan a una copia aparte, en los datos del programa");
+    assert.deepEqual([r.pending.count, r.pending.version, r.pending.changes.map((c) => c.title)], [2, "1.1.0", ["Versión 1.1.0: el botón de actualizar", "Los pedidos se pueden buscar por teléfono"]]);
+    assert.ok(Date.now() - Date.parse(r.checkedAt) < 60_000);
+    // Otra novedad: la segunda vez la copia ya existe y solo baja lo nuevo.
+    publicar("Las facturas salen con el logotipo");
+    r = await ok(a.nav.post(R + "/check"));
+    assert.deepEqual([r.pending.count, r.pending.changes[0].title], [3, "Las facturas salen con el logotipo"]);
+
+    r = await a.nav.post(R + "/apply", { password: a.clave });
+    assert.equal(r.status, 202, r.texto);
+    assert.equal(readFileSync(SOLICITUD, "utf8"), "");
+    rmSync(SOLICITUD);
+
+    // Cuando el servidor actualiza, apunta la versión nueva: ya no queda nada pendiente.
+    apuntarVersion({ version: "1.1.0", commit: git(OTRA, "rev-parse", "HEAD"), date: git(OTRA, "log", "-1", "--format=%cI") });
+    r = await ok(a.nav.get(R));
+    assert.deepEqual([r.installed.version, r.pending.count], ["1.1.0", 0]);
+
+    // Lo que el servidor apunta va a una orden de git: si no es un repositorio por https o una carpeta, y una rama corriente,
+    // no se usa (y como aquí la carpeta del programa tampoco vale, dice que no se puede).
+    for (const malo of [{ origin: "--upload-pack=touch /tmp/zoco-colado" }, { origin: "ext::sh -c 'touch /tmp/zoco-colado'" }, { origin: "http://sin-cifrar.ejemplo.es/zoco.git" },
+      { branch: "--output=/tmp/zoco-colado" }, { branch: "main; touch /tmp/zoco-colado" }, { commit: "HEAD" }, { version: "" }]) {
+      apuntarVersion(malo);
+      r = await ok(a.nav.get(R));
+      assert.deepEqual([r.available, r.reason], [false, "sin_repositorio"], JSON.stringify(malo));
+      assert.equal((await a.nav.post(R + "/check")).status, 409);
+    }
+    assert.equal(existsSync("/tmp/zoco-colado"), false);
+  } finally { Object.assign(cfg.actualizaciones, de_verdad); rmSync(APUNTADA, { force: true }); rmSync(SOLICITUD, { force: true }); }
+});
+
 test("si no se llega a GitHub lo dice claro; y buscar tiene un tope para que nadie lo machaque", async () => {
   await e.olvidarTopes();
   const nav = await entrarComo(e, a.correo, a.clave);

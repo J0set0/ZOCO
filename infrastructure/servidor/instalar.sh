@@ -60,13 +60,14 @@ if [ "$PRUEBA" != 1 ]; then
   command -v pnpm >/dev/null 2>&1 || npm install -g --silent "pnpm@$(node -p 'require(process.argv[1]).packageManager.split("@")[1]' "$RAIZ/package.json")"
   systemctl enable --now postgresql redis-server >/dev/null 2>&1
   id zoco >/dev/null 2>&1 || useradd --system --home-dir "$DATOS" --shell /usr/sbin/nologin zoco
+  id zoco-obra >/dev/null 2>&1 || useradd --system --home-dir "$CASA_DE_OBRA" --shell /usr/sbin/nologin zoco-obra
 fi
 for programa in node pnpm psql pg_dump pg_restore git curl; do command -v "$programa" >/dev/null 2>&1 || fallo "falta «$programa» después de instalar."; done
 di "Node.js $(node -v), pnpm $(pnpm -v), $(psql --version | awk '{ print $1, $3 }')."
 
 # ── 3 · Carpetas y ajustes ────────────────────────────────────────────────────
 paso "3 de 7 · Preparando las carpetas y los ajustes"
-mkdir -p "$ETC" "$DATOS/archivos" "$COPIAS" "$UNIDADES"
+mkdir -p "$ETC" "$DATOS/archivos" "$SISTEMA" "$COPIAS" "$UNIDADES"
 chmod 700 "$COPIAS"
 # Un puerto está libre si nadie contesta en él.
 libre() { ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
@@ -131,8 +132,9 @@ cargar_ajustes
 DOMINIO_PANEL="${ZOCO_URL_PANEL#https://}"; DOMINIO_TIENDAS="${ZOCO_URL_TIENDA#https://}"
 if [ "$PRUEBA" != 1 ]; then
   chown root:zoco "$ETC" "$ENV"; chmod 750 "$ETC"; chmod 640 "$ENV"
-  chown -R zoco:zoco "$DATOS" "$RAIZ"
 fi
+# El programa es de quien lo compila («zoco-obra») y los datos son de quien lo ejecuta («zoco»).
+repartir_propietarios
 di "Ajustes en $ENV. Archivos en $DATOS/archivos. Copias en $COPIAS."
 
 # ── 4 · La base de datos ──────────────────────────────────────────────────────
@@ -146,13 +148,13 @@ fi
 
 # ── 5 · El programa ───────────────────────────────────────────────────────────
 paso "5 de 7 · Instalando y compilando ZOCO (es el paso más largo: entre 5 y 15 minutos)"
-compilar_todo >"$DATOS/instalacion.log" 2>&1 || { tail -n 40 "$DATOS/instalacion.log" >&2; fallo "la compilación ha fallado. El detalle completo está en $DATOS/instalacion.log"; }
+compilar_todo >"$SISTEMA/instalacion.log" 2>&1 || { tail -n 40 "$SISTEMA/instalacion.log" >&2; fallo "la compilación ha fallado. El detalle completo está en $SISTEMA/instalacion.log"; }
 di "Compilado. Versión $(version_instalada)."
 
 # ── 6 · Arranque automático, https y copia nocturna ───────────────────────────
 paso "6 de 7 · Dejándolo en marcha: arranque automático, https y copia de cada noche"
 NODE="$(command -v node)"
-usuario_de_servicio() { if [ "$PRUEBA" = 1 ]; then id -un; else di zoco; fi; }
+usuario_de_servicio() { if con_usuarios; then di "$USUARIO"; else id -un; fi; }
 servicio() { # nombre, descripción, carpeta, orden
   cat > "$UNIDADES/$1.service" <<UNIDAD
 [Unit]
@@ -180,15 +182,6 @@ servicio zoco-api "API" apps/api "$NODE dist/main.js"
 servicio zoco-trabajador "Trabajador de tareas" apps/worker "$NODE dist/main.js"
 servicio zoco-panel "Panel" apps/admin "$NODE node_modules/next/dist/bin/next start -H 127.0.0.1 -p \${PUERTO_PANEL}"
 servicio zoco-tienda "Tiendas" apps/tienda "$NODE node_modules/next/dist/bin/next start -H 127.0.0.1 -p \${PUERTO_TIENDA}"
-cat > "$UNIDADES/zoco-copia.service" <<UNIDAD
-[Unit]
-Description=ZOCO · Copia de seguridad
-After=postgresql.service
-
-[Service]
-Type=oneshot
-ExecStart=/bin/bash $RAIZ/infrastructure/servidor/copia.sh
-UNIDAD
 cat > "$UNIDADES/zoco-copia.timer" <<UNIDAD
 [Unit]
 Description=ZOCO · Copia de seguridad de cada noche
@@ -204,14 +197,6 @@ UNIDAD
 
 # Caddy pone el https. Si el servidor ya tenía otras webs en Caddy, se conservan y se les añade lo de ZOCO (lo hace caddy.sh).
 # Y por si otro instalador vuelve a escribir el Caddyfile del servidor más adelante, un vigilante vuelve a unir ZOCO en cuanto cambie.
-cat > "$UNIDADES/zoco-caddy.service" <<UNIDAD
-[Unit]
-Description=ZOCO · Volver a unir ZOCO a Caddy
-
-[Service]
-Type=oneshot
-ExecStart=/bin/bash $RAIZ/infrastructure/servidor/caddy.sh
-UNIDAD
 cat > "$UNIDADES/zoco-caddy.path" <<UNIDAD
 [Unit]
 Description=ZOCO · Vigila el Caddyfile del servidor
@@ -223,10 +208,11 @@ Unit=zoco-caddy.service
 [Install]
 WantedBy=multi-user.target
 UNIDAD
-# El botón «Actualizar» del panel: un vigilante lanza la actualización cuando el panel la pide.
-preparar_actualizaciones
+# Lo que el servidor lanza por su cuenta como administrador (la copia, Caddy y actualizar cuando el panel lo pide) sale de una
+# copia de estas órdenes que solo escribe el administrador.
+preparar_servidor
 CADDY_A_MANO=""
-if salida="$(bash "$RAIZ/infrastructure/servidor/caddy.sh" 2>&1)"; then di "$salida"; else CADDY_A_MANO="$salida"; fi
+if salida="$(bash "$AQUI/caddy.sh" 2>&1)"; then di "$salida"; else CADDY_A_MANO="$salida"; fi
 if [ "$PRUEBA" != 1 ]; then
   systemctl daemon-reload
   systemctl enable "${SERVICIOS[@]}" zoco-copia.timer zoco-caddy.path >/dev/null 2>&1

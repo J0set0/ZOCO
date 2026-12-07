@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.5.3 · 7 dic 2026
+
+- Seguridad del servidor: el programa en marcha ya no puede cambiar su propia carpeta. Hay dos usuarios sin privilegios: `zoco` lo ejecuta y `zoco-obra` es el dueño de la carpeta y lo compila.
+- Lo que el servidor lanza por su cuenta como administrador (la copia de cada noche, Caddy y actualizar) sale de una copia de las órdenes que solo escribe el administrador.
+- Para mirar si hay versión nueva, la API baja las novedades a una copia aparte del repositorio y lee la versión instalada de lo que apunta el servidor.
+- Un servidor instalado antes pasa solo a este reparto la primera vez que se actualiza con esta versión ya puesta (es decir, en la actualización siguiente a esta).
+- El ensayo de la instalación se hace con dos usuarios de verdad.
+
 ## 0.5.2 · 7 dic 2026
 
 - Actualizaciones: mientras ZOCO está parado, la pantalla marca el primer paso como hecho y los tres siguientes en marcha (antes no marcaba ninguno).

@@ -28,7 +28,7 @@ if [ "${ZOCO_SI:-}" != 1 ]; then
 fi
 
 paso "1 de 4 · Copia de cómo está ahora"
-bash "$(dirname "${BASH_SOURCE[0]}")/copia.sh"
+bash "$AQUI/copia.sh"
 
 paso "2 de 4 · Parando ZOCO"
 servicios stop
@@ -50,7 +50,7 @@ if [ -f "$base.archivos.tar.gz" ] && [ "${ZOCO_ALMACEN:-local}" = local ]; then
   carpeta="$ZOCO_CARPETA_DE_ARCHIVOS"
   [ -d "$carpeta" ] && mv "$carpeta" "$carpeta.antes-de-restaurar-$(date +%Y%m%d-%H%M%S)"
   tar -C "$(dirname "$carpeta")" -xzf "$base.archivos.tar.gz"
-  [ "$PRUEBA" = 1 ] || chown -R zoco:zoco "$carpeta"
+  if con_usuarios; then chown -R "$USUARIO": "$carpeta"; fi
 fi
 # Si la copia es de una versión anterior del programa, se le aplican las novedades de la base de datos.
 migrar >/dev/null 2>&1 || fallo "la copia se ha restaurado, pero no se le han podido aplicar las novedades de la base de datos. Lánzalo otra vez o mira: sudo journalctl -u zoco-api -n 50"

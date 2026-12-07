@@ -42,7 +42,7 @@ CADDY
 cambiado=0
 if [ ! -f "$SITIOS" ] || [ "$(sitios)" != "$(cat "$SITIOS")" ]; then sitios > "$SITIOS"; chmod 644 "$SITIOS"; cambiado=1; fi
 
-hecho="$(node "$RAIZ/infrastructure/servidor/unir-caddy.mjs" "$CADDYFILE" "$SITIOS" "$PUERTO_API" "${ZOCO_CORREO_CERTIFICADOS:-}")"
+hecho="$(node "$AQUI/unir-caddy.mjs" "$CADDYFILE" "$SITIOS" "$PUERTO_API" "${ZOCO_CORREO_CERTIFICADOS:-}")"
 no_se_puede() {
   printf 'Este servidor ya tenía otras webs en Caddy (%s) y no se ha podido añadir ZOCO sin riesgo, así que no se ha tocado.\nMotivo: %s\n' "$CADDYFILE" "$1"
   exit 3

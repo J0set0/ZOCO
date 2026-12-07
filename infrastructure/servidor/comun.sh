@@ -2,12 +2,16 @@
 # ZOCO · Lo que comparten las órdenes del servidor (instalar, actualizar, copia, restaurar, estado y ajustar).
 # No se lanza sola: la cargan las demás.
 #
-# Las variables ZOCO_PRUEBA, ZOCO_ETC, ZOCO_DATOS, ZOCO_SISTEMA, ZOCO_COPIAS, ZOCO_UNIDADES, ZOCO_CADDYFILE, ZOCO_PG_SOCKET, ZOCO_PG_PUERTO
-# y ZOCO_PRUEBA_SERVICIOS solo sirven para probar estas órdenes fuera de un servidor de verdad (sin systemd y sin tocar /etc).
-# En un servidor no se ponen.
+# Las variables ZOCO_PRUEBA, ZOCO_ETC, ZOCO_DATOS, ZOCO_SISTEMA, ZOCO_ORDENES, ZOCO_CASA_DE_OBRA, ZOCO_COPIAS, ZOCO_UNIDADES, ZOCO_CADDYFILE,
+# ZOCO_PG_SOCKET, ZOCO_PG_PUERTO, ZOCO_PRUEBA_SERVICIOS, ZOCO_PRUEBA_USUARIO y ZOCO_PRUEBA_OBRA solo sirven para probar estas órdenes
+# fuera de un servidor de verdad (sin systemd y sin tocar /etc). En un servidor no se ponen.
 set -euo pipefail
 
-RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# Estas órdenes están en dos sitios: en la carpeta del programa (de donde se escriben a mano) y en una copia que solo puede
+# cambiar el administrador del servidor (de donde las lanza el servidor por su cuenta). La copia lleva apuntado dónde está el programa.
+AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$AQUI/../../raiz" ]; then RAIZ="$(cat "$AQUI/../../raiz")"; else RAIZ="$(cd "$AQUI/../.." && pwd)"; fi
+ORDENES="${ZOCO_ORDENES:-/usr/local/lib/zoco}"
 PRUEBA="${ZOCO_PRUEBA:-0}"
 ETC="${ZOCO_ETC:-/etc/zoco}"
 DATOS="${ZOCO_DATOS:-/var/lib/zoco}"
@@ -22,6 +26,14 @@ ENV="$ETC/zoco.env"
 BD="${ZOCO_BD:-zoco}"
 PG_SOCKET="${ZOCO_PG_SOCKET:-/var/run/postgresql}"
 SERVICIOS=(zoco-api zoco-trabajador zoco-panel zoco-tienda)
+# Dos usuarios sin privilegios, y ninguno es administrador. «zoco» ejecuta el programa y solo puede escribir en sus datos.
+# «zoco-obra» es el dueño de la carpeta del programa: baja las versiones y las compila, y no ejecuta nada más.
+# Así, aunque alguien llegara a controlar el programa en marcha, no podría cambiar el programa ni las órdenes del servidor.
+USUARIO="${ZOCO_PRUEBA_USUARIO:-zoco}"
+OBRA="${ZOCO_PRUEBA_OBRA:-zoco-obra}"
+CASA_DE_OBRA="${ZOCO_CASA_DE_OBRA:-/var/lib/zoco-obra}"
+# En los ensayos solo hay usuarios distintos si el ensayo los nombra.
+con_usuarios() { [ "$PRUEBA" != 1 ] || [ -n "${ZOCO_PRUEBA_OBRA:-}" ]; }
 
 di() { printf '%s\n' "$*"; }
 paso() { printf '\n── %s\n' "$*"; }
@@ -53,9 +65,53 @@ pg() {
   else runuser -u postgres -- "$herramienta" -p "$(puerto_de_postgres)" "$@"; fi
 }
 
-# Lanza una orden como el usuario «zoco», que es el dueño del programa y no es administrador.
-como_zoco() {
-  if [ "$PRUEBA" = 1 ]; then "$@"; else runuser -u zoco -- env HOME="$DATOS" PATH="$PATH" "$@"; fi
+# Lanza una orden como «zoco-obra», el dueño de la carpeta del programa: es quien baja las versiones y las compila.
+como_obra() {
+  if con_usuarios; then runuser -u "$OBRA" -- env HOME="$CASA_DE_OBRA" PATH="$PATH" "$@"; else "$@"; fi
+}
+
+# Deja cada cosa con su dueño: la carpeta del programa es de «zoco-obra» y los datos son de «zoco».
+# En un servidor instalado cuando todo era de «zoco», lo cambia una vez (y se lleva el almacén de paquetes, para no volver a bajarlos).
+repartir_propietarios() {
+  con_usuarios || return 0
+  if [ "$PRUEBA" != 1 ] && ! id "$OBRA" >/dev/null 2>&1; then useradd --system --home-dir "$CASA_DE_OBRA" --shell /usr/sbin/nologin "$OBRA"; fi
+  mkdir -p "$CASA_DE_OBRA"
+  if [ -d "$DATOS/.local/share/pnpm" ] && [ ! -e "$CASA_DE_OBRA/.local/share/pnpm" ]; then
+    mkdir -p "$CASA_DE_OBRA/.local/share"
+    mv "$DATOS/.local/share/pnpm" "$CASA_DE_OBRA/.local/share/pnpm"
+  fi
+  rm -rf "$DATOS/.local/share/pnpm" "$DATOS/.cache/pnpm"
+  chown -R "$OBRA": "$CASA_DE_OBRA"; chmod 750 "$CASA_DE_OBRA"
+  if [ "$(stat -c %U "$RAIZ")" != "$OBRA" ]; then chown -R "$OBRA": "$RAIZ"; fi
+  chown "$USUARIO": "$DATOS"
+  if [ -d "$DATOS/archivos" ]; then chown "$USUARIO": "$DATOS/archivos"; fi
+}
+
+# Copia las órdenes del servidor a la carpeta que solo escribe el administrador. De ahí las lanza el servidor por su cuenta
+# (la copia de cada noche, el vigilante de Caddy y el de las actualizaciones), no de la carpeta del programa.
+copiar_ordenes() {
+  local destino="$ORDENES/infrastructure/servidor" archivo
+  # Solo se copian si son las guardadas en git, tal cual.
+  (cd "$RAIZ" && como_obra git diff --quiet HEAD -- infrastructure/servidor) || fallo "las órdenes del servidor que hay en $RAIZ/infrastructure/servidor no son las guardadas en git: alguien las ha cambiado. No se copian. Mira cuáles con:  git -C $RAIZ status"
+  mkdir -p "$destino"
+  for archivo in "$RAIZ"/infrastructure/servidor/*.sh "$RAIZ"/infrastructure/servidor/*.mjs; do
+    install -m 644 "$archivo" "$destino/$(basename "$archivo")"
+  done
+  printf '%s\n' "$RAIZ" > "$ORDENES/raiz"
+  if [ "$PRUEBA" != 1 ]; then chown -R root:root "$ORDENES"; chmod -R go-w "$ORDENES"; fi
+}
+
+# Apunta qué versión hay instalada, de qué rama y de qué repositorio, para que el programa lo lea sin tocar su propia carpeta.
+apuntar_version() {
+  mkdir -p "$SISTEMA"
+  ( cd "$RAIZ"
+    V_COMMIT="$(como_obra git rev-parse HEAD)" V_FECHA="$(como_obra git log -1 --format=%cI)" \
+    V_RAMA="$(como_obra git rev-parse --abbrev-ref HEAD)" V_ORIGEN="$(como_obra git remote get-url origin)" node -e '
+      const fs = require("node:fs"), e = process.env, ruta = process.argv[1];
+      const dato = { version: JSON.parse(fs.readFileSync(process.argv[2], "utf8")).version, commit: e.V_COMMIT, date: e.V_FECHA, branch: e.V_RAMA, origin: e.V_ORIGEN };
+      fs.writeFileSync(ruta + ".parcial", JSON.stringify(dato) + "\n");
+      fs.chmodSync(ruta + ".parcial", 0o640);
+      fs.renameSync(ruta + ".parcial", ruta);' "$SISTEMA/version.json" "$RAIZ/package.json" )
 }
 
 servicios() {
@@ -108,17 +164,45 @@ SQL
 # Instala lo que necesita el programa y lo compila, con sus ajustes a la vista (como el usuario «zoco»).
 compilar_todo() {
   # Sin NODE_ENV=production: para compilar hacen falta también las herramientas de desarrollo.
-  (cd "$RAIZ" && como_zoco env -u NODE_ENV CI=1 pnpm install --frozen-lockfile)
+  (cd "$RAIZ" && como_obra env -u NODE_ENV CI=1 pnpm install --frozen-lockfile)
   migrar
   poner_clave_de_la_aplicacion
-  (cd "$RAIZ" && como_zoco env NODE_ENV=production API_URL="$API_URL" ZOCO_URL_PANEL="$ZOCO_URL_PANEL" ZOCO_URL_TIENDA="$ZOCO_URL_TIENDA" pnpm compilar)
+  (cd "$RAIZ" && como_obra env NODE_ENV=production API_URL="$API_URL" ZOCO_URL_PANEL="$ZOCO_URL_PANEL" ZOCO_URL_TIENDA="$ZOCO_URL_TIENDA" pnpm compilar)
 }
 
 version_instalada() {
   local numero corte
   numero="$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$RAIZ/package.json")"
-  corte="$(cd "$RAIZ" && como_zoco git log -1 --format='%h del %cd' --date=format:'%d/%m/%Y %H:%M' 2>/dev/null || true)"
+  corte="$(cd "$RAIZ" && como_obra git log -1 --format='%h del %cd' --date=format:'%d/%m/%Y %H:%M' 2>/dev/null || true)"
   di "$numero${corte:+ ($corte)}"
+}
+
+# Deja en su sitio todo lo que el servidor hace por su cuenta como administrador: la copia de cada noche, volver a unir ZOCO
+# a Caddy si alguien cambia su configuración, y actualizar cuando el panel lo pide. Las tres cosas se lanzan desde la copia de
+# las órdenes que solo escribe el administrador, no desde la carpeta del programa.
+preparar_servidor() {
+  repartir_propietarios
+  copiar_ordenes
+  mkdir -p "$UNIDADES"
+  cat > "$UNIDADES/zoco-copia.service" <<UNIDAD
+[Unit]
+Description=ZOCO · Copia de seguridad
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash $ORDENES/infrastructure/servidor/copia.sh
+UNIDAD
+  cat > "$UNIDADES/zoco-caddy.service" <<UNIDAD
+[Unit]
+Description=ZOCO · Volver a unir ZOCO a Caddy
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash $ORDENES/infrastructure/servidor/caddy.sh
+UNIDAD
+  preparar_actualizaciones
+  apuntar_version
 }
 
 # Deja listo el botón «Actualizar» del panel (Configuración › Actualizaciones).
@@ -129,10 +213,10 @@ version_instalada() {
 # programa puede leer pero no escribir.
 preparar_actualizaciones() {
   mkdir -p "$SISTEMA" "$(dirname "$SOLICITUD")" "$UNIDADES"
-  if [ "$PRUEBA" != 1 ]; then
+  if con_usuarios; then
     # Con el bit de grupo, lo que el administrador escribe ahí lo puede leer el programa sin más pasos.
-    chown root:zoco "$SISTEMA"; chmod 2750 "$SISTEMA"
-    chown zoco:zoco "$(dirname "$SOLICITUD")"; chmod 700 "$(dirname "$SOLICITUD")"
+    chown root:"$(id -gn "$USUARIO")" "$SISTEMA"; chmod 2750 "$SISTEMA"
+    chown "$USUARIO": "$(dirname "$SOLICITUD")"; chmod 700 "$(dirname "$SOLICITUD")"
   fi
   AJUSTES_NUEVOS=0
   if ! grep -q '^ZOCO_ACTUALIZAR_SOLICITUD=' "$ENV"; then
@@ -153,7 +237,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/bin/bash $RAIZ/infrastructure/servidor/actualizar.sh --desde-el-panel
+ExecStart=/bin/bash $ORDENES/infrastructure/servidor/actualizar.sh --desde-el-panel
 TimeoutStartSec=3600
 UNIDAD
   cat > "$UNIDADES/zoco-actualizar.path" <<UNIDAD

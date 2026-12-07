@@ -1,6 +1,6 @@
 {
   "name": "@zoco/template-core",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "private": true,
   "dependencies": {
     "zod": "^4.6.7"

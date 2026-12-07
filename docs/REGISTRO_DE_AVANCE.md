@@ -14,6 +14,33 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 8.1c · 7 de diciembre de 2026 · El programa en marcha ya no puede cambiarse a sí mismo
+
+Era lo que quedó apuntado al hacer el botón «Actualizar»: las órdenes que el servidor lanza como administrador estaban en la carpeta del programa, y esa carpeta era del mismo usuario que ejecuta el programa. Quien llegara a controlar el programa podía acabar controlando el servidor.
+
+**Qué cambia**
+
+- **Dos usuarios en vez de uno, y ninguno es administrador.** `zoco` ejecuta el programa y solo puede escribir en sus datos. `zoco-obra` es el dueño de la carpeta del programa: baja las versiones y las compila.
+- **Lo que el servidor hace por su cuenta** (la copia de cada noche, volver a unir ZOCO a Caddy y actualizar) sale de una copia de las órdenes que solo escribe el administrador, en `/usr/local/lib/zoco`. Se renueva en cada actualización.
+- **El panel mira si hay versión nueva sin tocar la carpeta del programa**: el servidor apunta qué versión hay instalada, y la API baja las novedades a una copia aparte del repositorio, en sus datos.
+- **Para ti no cambia nada de lo que se ve.** Las órdenes que escribes a mano son las mismas y están donde estaban.
+
+**Cómo llega a tu servidor.** Al poner esta versión desde el panel no cambia nada todavía, porque esa actualización la hacen las órdenes que ya tienes. El reparto nuevo se aplica solo en la actualización siguiente (o lanzando `actualizar.sh` una vez a mano). No hay que hacer nada más: crea el usuario nuevo, le pasa la carpeta del programa y se lleva los paquetes ya bajados para no volver a bajarlos.
+
+**Probado**
+
+- **El ensayo de la instalación se hace ahora con dos usuarios de verdad**, como en un servidor. Comprueba que quien ejecuta el programa no encuentra ni un archivo en el que pueda escribir en la carpeta del programa, en las órdenes del administrador, en lo que apunta el servidor ni en los ajustes; que los cuatro servicios corren con ese usuario; y que después de usar la tienda y el panel enteros con un navegador, ningún servicio se ha quejado de no poder escribir.
+- **Ensaya también tu caso**: deja la instalación como un servidor de antes (todo de un solo usuario, con sus paquetes) y actualiza desde el panel. Termina bien, cada cosa queda con su dueño, los paquetes se aprovechan y el panel pasa a mirar las versiones de la manera nueva.
+- 1 prueba nueva de la API (411 en total): con la versión apuntada por el servidor no toca la carpeta del programa; y lo que el servidor apunta, si no tiene la forma esperada (una dirección rara, una rama con órdenes escondidas), no se usa.
+
+**Lo que encontré al ensayarlo**
+
+- El ensayo dejaba a veces un Caddy vivo de una pasada anterior, que seguía contestando con la configuración vieja. No afecta a un servidor (ahí lo lleva systemd), pero el ensayo ahora espera a que cada servicio se haya ido de verdad antes de arrancar el siguiente.
+
+**Lo que no se ha podido probar:** el cambio de dueño en tu servidor de verdad, con systemd. Lo que se ha ensayado es lo mismo con usuarios de verdad pero arrancando los servicios a mano.
+
+**Lo que queda** (está en SEGURIDAD.md): las migraciones de la base de datos se aplican como administrador de PostgreSQL con la herramienta que está en la carpeta del programa. El programa en marcha ya no la puede tocar; lo que sí podría es un paquete malicioso al compilar, que es la misma confianza que se le da al repositorio y a su lista cerrada de paquetes.
+
 ## Entrega 8.1b · 7 de diciembre de 2026 · Actualizar ZOCO desde el panel
 
 Preguntaste si se podía subir un zip de actualización desde Configuración. Te propuse dos caminos y elegiste el botón: ZOCO mira en tu GitHub si hay versión nueva y se actualiza con un toque.

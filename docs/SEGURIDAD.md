@@ -145,7 +145,23 @@ Probado sobre PostgreSQL. Falta la parte de la API, que llega con las entregas d
 - **El detalle técnico** de una actualización fallida (las últimas 40 líneas de la compilación) solo lo ve quien administra la instalación.
 - **Antes de tocar nada se hace una copia**, con ZOCO ya parado. Si la versión nueva falla, se vuelve a la anterior y, si hacía falta, a los datos de esa copia.
 
-**Límite conocido, anterior a este botón:** la copia de cada noche, el vigilante de Caddy y el de las actualizaciones lanzan como administrador órdenes que están en la carpeta del programa (`/opt/zoco/infrastructure/servidor`), y esa carpeta es del usuario `zoco`. Quien llegara a controlar el programa podría cambiarlas y, con ellas, hacerse administrador del servidor. Para cerrarlo hay que dejar esas órdenes en una carpeta que solo escriba el administrador y refrescarla en cada actualización. Está pendiente (ver DECISIONES.md, «Pendiente de decidir»).
+## Quién puede tocar qué en el servidor (construido y ensayado con usuarios de verdad)
+
+En el servidor hay dos usuarios de ZOCO, y ninguno es administrador:
+
+- **`zoco` ejecuta el programa** (la API, el trabajador, el panel y las tiendas). Solo puede escribir en sus datos (`/var/lib/zoco`: los archivos subidos, el aviso de actualización y su copia de novedades).
+- **`zoco-obra` es el dueño de la carpeta del programa** (`/opt/zoco`). Baja las versiones y las compila, y no ejecuta nada más.
+
+Con eso, aunque alguien llegara a controlar el programa en marcha:
+
+- **No puede cambiar el programa**: ni el código, ni lo compilado, ni los paquetes. La carpeta no es suya.
+- **No puede cambiar lo que el servidor hace como administrador.** La copia de cada noche, volver a unir ZOCO a Caddy y actualizar se lanzan desde una copia de las órdenes en `/usr/local/lib/zoco`, que solo escribe el administrador. Esa copia se renueva en cada actualización, y solo si las órdenes de la versión nueva son las guardadas en git, tal cual.
+- **No puede cambiar lo que el servidor apunta**: la versión instalada y cómo va cada actualización están en `/var/lib/zoco-sistema`, que el programa lee y no escribe. Ni sus ajustes, que están en `/etc/zoco`.
+- **Para mirar si hay versión nueva no toca la carpeta del programa**: baja las novedades a una copia aparte del repositorio, en sus datos. Nadie más usa esa copia; quien actualiza es el servidor, que baja la versión por su cuenta.
+
+Lo comprueba el ensayo de la instalación con dos usuarios de verdad: quien ejecuta no encuentra ni un solo archivo en el que pueda escribir en la carpeta del programa, en las órdenes del administrador, en lo que apunta el servidor ni en los ajustes; y después de usar la tienda y el panel enteros, ningún servicio se ha quejado de no poder escribir.
+
+**Lo que queda, y por qué:** las migraciones de la base de datos se aplican como administrador de PostgreSQL (crean usuarios internos, y eso solo lo puede hacer él) con la herramienta que está en la carpeta del programa. Esa carpeta ya no la puede tocar el programa en marcha, pero sí lo que se ejecuta al compilar: los paquetes de los que depende ZOCO. Es la misma confianza que se le da al repositorio y a su lista cerrada de paquetes (`pnpm-lock.yaml`, con la huella de cada uno).
 
 ## Lo que entra en cada fase
 
