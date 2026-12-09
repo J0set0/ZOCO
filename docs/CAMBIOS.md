@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.10.5 · 10 dic 2026
+
+- **El constructor visual, cómodo en el teléfono.** La tienda se ve entera pero más pequeña y centrada, en vez de un recorte ampliado; el panel de cambios ocupa la mitad de la pantalla y no más; y dentro de cada sección hay dos botones, «Anterior» y «Siguiente», para pasar de una a otra sin volver a la lista (lo cómodo para ir poniendo las fotos una tras otra). En el ordenador no cambia nada.
+- No trae cambios en la base de datos.
+
 ## 0.10.4 · 10 dic 2026
 
 - **Cifras que cuentan**: una sección nueva para la portada, con dos a cuatro números grandes y su rótulo. Al llegar a ella, cada número sube desde cero y su barra se llena. Llega con una plantilla importada (como el comparador, el visor y el test). Lo que diga cada cifra tiene que ser verdad: son datos de la tienda.

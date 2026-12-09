@@ -19,6 +19,8 @@ import { Estilo, FormularioDeSeccion, type Categoria } from "./Formularios";
 type Abierta = { tipo: "anadir" } | { tipo: "quitar"; id: string } | { tipo: "publicar" } | { tipo: "descartar" } | null;
 interface Vista { url: string; origin: string }
 /** El ancho con el que se pinta la tienda «de ordenador»: si el hueco es más estrecho, se encoge entera para que quepa. */
+/** A qué tamaño se enseña la tienda dentro del constructor en un teléfono (1 sería su tamaño real). */
+const ESCALA_EN_TELEFONO = 0.68;
 const ANCHO_DE_ORDENADOR = 1280;
 const ESPERA = 700;
 const textoDeGuardar = (e: Estado) => JSON.stringify(aGuardar(e).cuerpo);
@@ -250,7 +252,10 @@ export function Constructor({ tienda: t, plantilla, tema, categorias, destinos, 
   const detalle = estrecho && pestana === "secciones" && elegida !== null; // en el móvil, al elegir una sección se ve solo ella
   const enMovil = estrecho || aparato === "movil";
   const escala = enMovil || !hueco.ancho ? 1 : Math.min(1, hueco.ancho / ANCHO_DE_ORDENADOR);
-  const medidas = estrecho ? { width: "100%", height: "100%" }
+  // En un teléfono la tienda se ve entera pero más pequeña, centrada: así cabe mucho más trozo de página en el hueco que deja el
+  // panel y se ve qué sección se está cambiando, en vez de un recorte ampliado.
+  const anchoDeTelefono = Math.min(430, Math.max(360, hueco.ancho || 390));
+  const medidas = estrecho ? { width: anchoDeTelefono, height: Math.round((hueco.alto || 300) / ESCALA_EN_TELEFONO), transform: `scale(${ESCALA_EN_TELEFONO})`, marginLeft: Math.max(0, Math.round(((hueco.ancho || anchoDeTelefono) - anchoDeTelefono * ESCALA_EN_TELEFONO) / 2)) }
     : enMovil ? { width: 390, height: Math.min(hueco.alto, 844) }
     : { width: Math.round(hueco.ancho / escala), height: Math.round(hueco.alto / escala), transform: `scale(${escala})` };
 
@@ -272,6 +277,14 @@ export function Constructor({ tienda: t, plantilla, tema, categorias, destinos, 
           <button type="button" className="cv-icono borde" aria-label="Subir la sección" disabled={i === 0} onClick={() => mover(s.id, -1)}><Icono n="arriba" /></button>
           <button type="button" className="cv-icono borde" aria-label="Bajar la sección" disabled={i === estado.secciones.length - 1} onClick={() => mover(s.id, 1)}><Icono n="abajo" /></button>
           {ojo(s)}
+        </div>
+      ) : null}
+      {/* En el teléfono, de una sección a la siguiente sin volver a la lista: lo cómodo para ir poniendo las fotos una tras otra. */}
+      {detalle ? (
+        <div className="cv-pasos">
+          <button type="button" className="btn mini" disabled={i === 0} onClick={() => setElegida(estado.secciones[i - 1]!.id)}><Icono n="izq" />Anterior</button>
+          <span className="apagado mini">{i + 1} de {estado.secciones.length}</span>
+          <button type="button" className="btn mini" disabled={i === estado.secciones.length - 1} onClick={() => setElegida(estado.secciones[i + 1]!.id)}>Siguiente<Icono n="der" /></button>
         </div>
       ) : null}
       <FormularioDeSeccion tiendaId={t.id} s={s} cambiar={(c) => cambiarProps(s.id, c)} errores={errores} vacia={vacias.includes(s.id)} categorias={categorias} destinos={destinos} puedeSubir={puedeSubir} />
