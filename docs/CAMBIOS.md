@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.10.1 · 9 dic 2026
+
+- **«Ver cómo queda» y los enlaces de vista previa ya no llevan a «localhost»** en un servidor de verdad. Al abrir el enlace, la tienda mandaba al navegador a la dirección interna del servidor en vez de dejarlo en la dirección de las tiendas. Venía de antes de la 0.10.0 y las pruebas no lo cazaban porque se hacen en un solo ordenador, donde «localhost» sí existe.
+- No trae cambios en la base de datos.
+
 ## 0.10.0 · 9 dic 2026
 
 - **Negrita en los textos de la portada**: lo que escribas entre dos asteriscos dobles (`**así**`) sale en negrita en la presentación, en «Texto con foto», en las preguntas frecuentes y en el visor. Sigue siendo solo texto: no admite código.

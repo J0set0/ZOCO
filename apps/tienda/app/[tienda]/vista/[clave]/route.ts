@@ -11,8 +11,9 @@ export async function GET(peticion: Request, { params }: { params: Promise<{ tie
   const caduca = parseInt(clave.split(".")[2]!, 36) * 1000;
   const segundos = Math.floor((caduca - Date.now()) / 1000);
   if (!(segundos > 0)) return new NextResponse("Este enlace ha caducado", { status: 404 });
-  const destino = new URL(`/${tienda}`, peticion.url);
-  const r = NextResponse.redirect(destino, 303);
+  // La vuelta va sin servidor («/<tienda>»), para que el navegador siga en la dirección por la que entró. Detrás del servidor web,
+  // la dirección que ve esta aplicación es la de dentro (localhost): con ella, el enlace acababa llevando a «localhost».
+  const r = new NextResponse(null, { status: 303, headers: { Location: `/${tienda}` } });
   const segura = peticion.headers.get("x-forwarded-proto") === "https" || process.env.ZOCO_URL_TIENDA?.startsWith("https://") === true;
   r.cookies.set(`${COOKIE_DE_VISTA}_${tienda.replaceAll("-", "")}`, clave, { httpOnly: true, sameSite: "lax", secure: segura, path: "/", maxAge: Math.min(segundos, 7 * 86_400) });
   const tema = new URL(peticion.url).searchParams.get("tema"), cookieDeTema = `${COOKIE_DE_TEMA}_${tienda.replaceAll("-", "")}`;

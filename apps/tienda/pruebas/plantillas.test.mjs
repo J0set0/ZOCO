@@ -117,6 +117,9 @@ test("con el enlace de vista previa se puede ver un tema guardado; sin el enlace
   // El enlace guarda el tema pedido solo si tiene forma de identificador, y lo borra cuando se abre sin él.
   assert.match(ruta, /if \(tema && ES_UUID\.test\(tema\)\) r\.cookies\.set\(cookieDeTema, tema\.toLowerCase\(\), \{ httpOnly: true/);
   assert.match(ruta, /else r\.cookies\.set\(cookieDeTema, "", \{[^}]*maxAge: 0 \}\)/);
+  // La vuelta a la portada no lleva servidor: detrás de Caddy, la dirección de la petición es la de dentro (localhost).
+  assert.match(ruta, /headers: \{ Location: `\/\$\{tienda\}` \}/);
+  assert.doesNotMatch(ruta, /NextResponse\.redirect|new URL\(`\/\$\{tienda\}`/, "el enlace de vista previa no puede redirigir a una dirección completa");
   // A la API solo se le pide otro tema cuando hay clave de vista previa: el público no puede pedirlo.
   assert.match(api, /const tema = vista && tienda \? await temaDeVista\(tienda\) : null;\s*if \(tema\) cabeceras\["x-zoco-tema"\] = tema;/);
   // Y la tienda avisa arriba de qué tema se está viendo.
