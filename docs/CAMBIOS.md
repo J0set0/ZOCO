@@ -1,5 +1,19 @@
 # Cambios
 
+## 0.10.0 · 9 dic 2026
+
+- **Negrita en los textos de la portada**: lo que escribas entre dos asteriscos dobles (`**así**`) sale en negrita en la presentación, en «Texto con foto», en las preguntas frecuentes y en el visor. Sigue siendo solo texto: no admite código.
+- **Espaciado amplio**: en el constructor visual, pestaña «Estilo», eliges «Normal» o «Amplio». Con «Amplio» hay más aire entre secciones y entre el texto y los bordes de la pantalla.
+- **Tres productos en fila en el móvil**: una rejilla que enseña tres productos justos los pone en una fila también en el móvil (antes, dos y uno). Vale para todas las tiendas.
+- **Recomendar un producto**: en cada sección «Productos» puedes marcar cuál recomiendas (el primero, el segundo…). Sale destacado y con una etiqueta, «Recomendado» o la palabra que escribas.
+- **Tres secciones que se tocan**, para la portada:
+  - **Comparador**: una tabla que compara de dos a cuatro opciones, con una destacada. En el móvil se ve una opción cada vez y se cambia tocando su nombre.
+  - **Visor por pestañas**: al tocar una pestaña cambian la foto y su texto.
+  - **Test**: unas preguntas con respuestas tocables que acaban recomendando una opción, con su botón.
+- Las tres llegan, de momento, **con una plantilla importada**: en el constructor se mueven, se esconden y se quitan, pero su contenido todavía no se cambia desde ahí, y las fotos de las pestañas del visor tampoco se suben aún desde el constructor.
+- Quien tiene pedido «menos movimiento» en su aparato ve las secciones nuevas sin animaciones.
+- No trae cambios en la base de datos.
+
 ## 0.9.1 · 7 dic 2026
 
 - En Configuración › IA, las notas de la memoria se leen enteras: en el móvil salían cortadas con puntos suspensivos.

@@ -128,6 +128,49 @@ test("las animaciones se eligen zona por zona; solo se guarda lo que se sale de 
   assert.deepEqual(tema.draftTokens.animaciones, { botones: "elevar", secciones: "subir" });
 });
 
+test("el espaciado amplio, el producto recomendado y las secciones que se tocan (comparador, visor y test) se guardan y se comprueban", async () => {
+  const B = `${d.T}/themes/${d.tema.id}/draft`;
+  // El espaciado: solo «normal» o «amplio», y solo se guarda el que se sale de lo de costumbre.
+  let r = await a.nav.put(B, { espaciado: "enorme" });
+  assert.equal(r.status, 422, r.texto);
+  assert.equal(r.datos.errors.find((x) => x.field === "espaciado").message, "Elige el espaciado normal o el amplio");
+  assert.equal((await ok(a.nav.put(B, { espaciado: "normal" }))).draftTokens.espaciado, undefined);
+  assert.equal((await ok(a.nav.put(B, { espaciado: "amplio" }))).draftTokens.espaciado, "amplio");
+
+  const comparador = { id: "comparar", tipo: "comparador", visible: true, props: { titulo: "Compara", columnas: ["Básica", "Completa", "Total"], destacada: 2, etiqueta: "Recomendada",
+    filas: [{ nombre: "Camisa", valores: [true, true, true] }, { nombre: "Arreglos", valores: [false, true, true] }], boton: "Elegir", enlace: "/coleccion" } };
+  const visor = (foto) => ({ id: "por-dentro", tipo: "visor", visible: true, props: { titulo: "Por dentro", pestanas: [{ nombre: "Tela", texto: "Lino **lavado**.", foto }, { nombre: "Costura", titulo: "Cosida a mano", texto: "Sin prisas." }] } });
+  const prueba = { id: "cual", tipo: "test", visible: true, props: { titulo: "¿Cuál te va?", preguntas: [{ pregunta: "¿Para diario?", respuestas: [{ texto: "Sí", resultado: 1 }, { texto: "No", resultado: 2 }] }],
+    resultados: [{ nombre: "Básica", texto: "La de todos los días." }, { nombre: "Completa", texto: "Para ocasiones.", boton: "Verla", enlace: "/coleccion" }] } };
+  const rejilla = { id: "tres", tipo: "rejilla-productos", visible: true, props: { titulo: "Tres", cantidad: 3, recomendado: 2, etiqueta: "Recomendada" } };
+
+  // Lo que no vale, con su campo.
+  const mal = async (seccion, campo) => { const x = await a.nav.put(B, { inicio: [seccion] }); assert.equal(x.status, 422, JSON.stringify(seccion.props).slice(0, 80)); assert.ok(x.datos.errors.some((y) => y.field.startsWith(campo)), `${campo}: ${x.texto}`); };
+  await mal({ ...comparador, props: { ...comparador.props, columnas: ["Sola"] } }, "inicio.0.props");
+  await mal({ ...comparador, props: { ...comparador.props, filas: [{ nombre: "Camisa", valores: [true, false] }] } }, "inicio.0.props.filas");
+  await mal({ ...comparador, props: { ...comparador.props, destacada: 4 } }, "inicio.0.props.destacada");
+  await mal({ ...comparador, props: { ...comparador.props, enlace: null } }, "inicio.0.props.enlace");
+  await mal({ ...visor(null), props: { pestanas: [{ nombre: "Sola", texto: "Una." }] } }, "inicio.0.props.pestanas");
+  await mal({ ...prueba, props: { ...prueba.props, preguntas: [{ pregunta: "¿Cuál?", respuestas: [{ texto: "Esta", resultado: 1 }, { texto: "La otra", resultado: 3 }] }] } }, "inicio.0.props.preguntas");
+  await mal({ ...rejilla, props: { ...rejilla.props, recomendado: 13 } }, "inicio.0.props.recomendado");
+  // La foto de una pestaña tiene que ser de esta tienda, como cualquier otra.
+  r = await a.nav.put(B, { inicio: [visor("11111111-1111-4111-8111-111111111111")] });
+  assert.equal(r.status, 422, r.texto);
+  assert.equal(r.datos.errors[0].field, "inicio.0.props.pestanas.0.foto");
+
+  // Lo que vale se guarda tal cual, y la vista previa lo enseña con la foto de la pestaña.
+  const tema = await ok(a.nav.put(B, { espaciado: "amplio", inicio: [rejilla, comparador, visor(d.taller), prueba] }));
+  assert.deepEqual(tema.draftTokens.inicio.map((x) => x.tipo), ["rejilla-productos", "comparador", "visor", "test"]);
+  assert.deepEqual(tema.draftTokens.inicio[0].props, { titulo: "Tres", cantidad: 3, recomendado: 2, etiqueta: "Recomendada" });
+  assert.deepEqual(tema.draftTokens.inicio[1].props.filas[1], { nombre: "Arreglos", valores: [false, true, true] });
+  assert.equal(tema.draftTokens.inicio[2].props.pestanas[0].foto, d.taller);
+  assert.equal(tema.draftTokens.inicio[3].props.resultados[1].enlace, "/coleccion");
+  const enlace = await crear(a.nav, d.T + "/preview-links", {});
+  const vista = (await new Navegador(e.base).get(`/storefront/${d.tienda}`, { cabeceras: { "x-zoco-vista": enlace.url.split("/vista/")[1] } })).datos.theme;
+  assert.equal(vista.tokens.espaciado, "amplio");
+  assert.ok(vista.images.all[d.taller], "la foto de la pestaña del visor viaja con el tema");
+});
+
 test("guardar un borrador no cambia lo que ve el público; la vista previa sí lo enseña, con sus fotos", async () => {
   const antes = await publico();
   // Con un fondo oscuro, ningún color de acento se lee a la vez sobre el fondo y con letra blanca encima: se avisa.

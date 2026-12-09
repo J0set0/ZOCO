@@ -35,6 +35,7 @@ export function paraLaBiblioteca(a: AjustesDeTema): { diseno: AjustesDeTema; fue
     for (const x of d.inicio) {
       const p = x.props as { foto?: string | null; categoria?: string | null };
       if (p.foto) { delete p.foto; fuera.photos++; }
+      if (x.tipo === "visor") for (const pestana of x.props.pestanas ?? []) if (pestana.foto) { delete pestana.foto; fuera.photos++; }
       if (x.tipo === "rejilla-productos" && p.categoria) { delete p.categoria; fuera.categories++; }
     }
   }
@@ -57,6 +58,8 @@ export function conLoDeLaTienda(diseno: AjustesDeTema, actual: AjustesDeTema | n
     const p = x.props as { foto?: string | null; categoria?: string | null }, q = suya.props as { foto?: string | null; categoria?: string | null };
     if (q.foto && (x.tipo === "heroe" || x.tipo === "texto-y-foto")) p.foto = q.foto;
     if (x.tipo === "rejilla-productos" && q.categoria) p.categoria = q.categoria;
+    // Las fotos de las pestañas del visor se quedan, pestaña a pestaña, mientras siga habiendo la misma cantidad.
+    if (x.tipo === "visor" && suya.tipo === "visor" && x.props.pestanas.length === suya.props.pestanas.length) x.props.pestanas.forEach((pestana, i) => { const f = suya.props.pestanas[i]?.foto; if (f) pestana.foto = f; });
   }
   return d;
 }
@@ -70,7 +73,7 @@ function estilo(base: ClaveDePlantilla, d: AjustesDeTema) {
 }
 
 const NOMBRE_DE_SECCION: Record<SeccionDeInicio["tipo"], string> = { heroe: "Portada con foto", intro: "Presentación", categorias: "Categorías", "rejilla-productos": "Productos", promesa: "Garantías",
-  "texto-y-foto": "Texto con foto", banner: "Banner", preguntas: "Preguntas frecuentes" };
+  "texto-y-foto": "Texto con foto", banner: "Banner", preguntas: "Preguntas frecuentes", comparador: "Comparador", visor: "Visor por pestañas", test: "Test" };
 
 const PLANTILLA = { id: true, name: true, description: true, baseKey: true, origin: true, source: true, license: true, importReport: true, currentVersion: true, createdAt: true, updatedAt: true } as const;
 type Fila = { id: string; name: string; description: string | null; baseKey: string; origin: string; source: string | null; license: string | null; importReport: unknown; currentVersion: number; createdAt: Date; updatedAt: Date };

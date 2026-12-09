@@ -3,7 +3,7 @@ import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { ConSesion, Llama, Permiso, type Quien } from "../nucleo/acceso.js";
 import { Identificador } from "../nucleo/comun.js";
 import { leer, textoCorto, z } from "../nucleo/validar.js";
-import { ANIMACIONES, ESTILOS_DE_BOTON, FORMAS_DE_BOTON } from "./ajustes.js";
+import { ANIMACIONES, ESPACIADOS, ESTILOS_DE_BOTON, FORMAS_DE_BOTON } from "./ajustes.js";
 import { LETRAS, TemasServicio, type AjustesDeTema } from "./temas.servicio.js";
 
 const id = (valor: string) => leer(Identificador, valor);
@@ -23,12 +23,33 @@ const Seccion = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("heroe"), props: z.object({ titular: texto(80), boton: texto(30), foto, lado }).strict() }),
   z.object({ tipo: z.literal("intro"), props: z.object({ texto: texto(300) }).strict() }),
   z.object({ tipo: z.literal("categorias"), props: z.object({ cantidad: cantidad(2, 6) }).strict() }),
-  z.object({ tipo: z.literal("rejilla-productos"), props: z.object({ titulo: texto(60), cantidad: cantidad(2, 12), categoria: z.string().trim().regex(/^[a-z0-9-]{1,120}$/, "Esa categoría no existe").nullable().optional() }).strict() }),
+  z.object({ tipo: z.literal("rejilla-productos"), props: z.object({ titulo: texto(60), cantidad: cantidad(2, 12), categoria: z.string().trim().regex(/^[a-z0-9-]{1,120}$/, "Esa categoría no existe").nullable().optional(),
+    // Cuál se marca como recomendado (el primero, el segundo…) y con qué palabra.
+    recomendado: z.number({ error: "Escribe un número" }).int("Escribe un número entero").min(1, "Como poco 1").max(12, "Como mucho 12").nullable().optional(), etiqueta: texto(24) }).strict() }),
   z.object({ tipo: z.literal("promesa"), props: z.object({}).strict() }),
   z.object({ tipo: z.literal("texto-y-foto"), props: z.object({ titulo: obligatorio("el título", 80), texto: obligatorio("el texto", 1500), foto, lado, boton: texto(30), enlace }).strict().refine(conBoton, errorDeBoton) }),
   z.object({ tipo: z.literal("banner"), props: z.object({ titulo: obligatorio("el título", 80), texto: texto(200), foto: z.uuid({ error: "Elige la foto" }), boton: texto(30), enlace }).strict().refine(conBoton, errorDeBoton) }),
   z.object({ tipo: z.literal("preguntas"), props: z.object({ titulo: texto(80),
     lista: z.array(z.object({ pregunta: obligatorio("la pregunta", 160), respuesta: obligatorio("la respuesta", 1000) }).strict(), { error: "Escribe al menos una pregunta" }).min(1, "Escribe al menos una pregunta").max(20, "Como mucho 20 preguntas") }).strict() }),
+  // Comparar de dos a cuatro opciones fila a fila: cada fila dice, con un sí o un no, qué opciones la tienen.
+  z.object({ tipo: z.literal("comparador"), props: z.object({ titulo: texto(80),
+    columnas: z.array(obligatorio("el nombre de la opción", 24), { error: "Escribe las opciones que se comparan" }).min(2, "Como poco dos opciones").max(4, "Como mucho cuatro opciones"),
+    destacada: z.number({ error: "Escribe un número" }).int("Escribe un número entero").min(1, "Como poco 1").max(4, "Como mucho 4").nullable().optional(), etiqueta: texto(24),
+    filas: z.array(z.object({ nombre: obligatorio("qué se compara", 80), valores: z.array(z.boolean({ error: "Di sí o no" })).min(2).max(4) }).strict(), { error: "Escribe al menos una fila" }).min(1, "Escribe al menos una fila").max(16, "Como mucho 16 filas"),
+    boton: texto(30), enlace }).strict().refine(conBoton, errorDeBoton)
+    .refine((p) => p.filas.every((f) => f.valores.length === p.columnas.length), { message: "Cada fila tiene que decir sí o no para todas las opciones", path: ["filas"] })
+    .refine((p) => !p.destacada || p.destacada <= p.columnas.length, { message: "Esa opción no existe", path: ["destacada"] }) }),
+  // Ver el producto por pestañas: al tocar una, cambian la foto y su texto.
+  z.object({ tipo: z.literal("visor"), props: z.object({ titulo: texto(80),
+    pestanas: z.array(z.object({ nombre: obligatorio("el nombre de la pestaña", 24), titulo: texto(80), texto: obligatorio("el texto", 600), foto }).strict(), { error: "Escribe al menos dos pestañas" }).min(2, "Como poco dos pestañas").max(8, "Como mucho ocho pestañas") }).strict() }),
+  // Un test: cada respuesta apunta a un resultado y gana el más alto de los elegidos (el que cubre la necesidad mayor).
+  z.object({ tipo: z.literal("test"), props: z.object({ titulo: texto(80),
+    preguntas: z.array(z.object({ pregunta: obligatorio("la pregunta", 160),
+      respuestas: z.array(z.object({ texto: obligatorio("la respuesta", 80), resultado: z.number({ error: "Di a qué resultado lleva" }).int().min(1, "Ese resultado no existe").max(4, "Ese resultado no existe") }).strict()).min(2, "Como poco dos respuestas").max(4, "Como mucho cuatro respuestas") }).strict(),
+      { error: "Escribe al menos una pregunta" }).min(1, "Escribe al menos una pregunta").max(5, "Como mucho cinco preguntas"),
+    resultados: z.array(z.object({ nombre: obligatorio("el nombre del resultado", 40), texto: obligatorio("el texto del resultado", 300), boton: texto(30), enlace }).strict().refine(conBoton, errorDeBoton),
+      { error: "Escribe al menos dos resultados" }).min(2, "Como poco dos resultados").max(4, "Como mucho cuatro resultados") }).strict()
+    .refine((p) => p.preguntas.every((q) => q.respuestas.every((r) => r.resultado <= p.resultados.length)), { message: "Una respuesta lleva a un resultado que no existe", path: ["preguntas"] }) }),
 ], { error: "Ese tipo de sección no existe" }).and(z.object({ id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Identificador de sección no válido").max(64), visible: z.boolean().default(true) }));
 export const Ajustes = z.object({
   acento: color.nullable().optional(), logo: foto, intro: texto(300), anuncio: z.boolean({ error: "Di si se enseña el aviso de envíos" }).optional(),
@@ -45,6 +66,7 @@ export const Ajustes = z.object({
     botones: z.enum(ANIMACIONES.botones, { error: "Esa animación de los botones no existe" }).nullable().optional(), fotos: z.enum(ANIMACIONES.fotos, { error: "Esa animación de las fotos no existe" }).nullable().optional(),
     secciones: z.enum(ANIMACIONES.secciones, { error: "Esa animación de las secciones no existe" }).nullable().optional(), cesta: z.enum(ANIMACIONES.cesta, { error: "Esa animación de la cesta no existe" }).nullable().optional(),
   }).strict().optional(),
+  espaciado: z.enum(ESPACIADOS, { error: "Elige el espaciado normal o el amplio" }).nullable().optional(),
 }).strict();
 const Cambiar = z.object({ name: textoCorto("el nombre del tema", 80).optional(), designTokens: Ajustes.optional() }).refine((d) => d.name !== undefined || d.designTokens !== undefined, "No hay nada que cambiar");
 const T = "stores/:storeId/themes";

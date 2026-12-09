@@ -96,6 +96,7 @@
   "Por nombre",
   "Precio, de más a menos",
   "Precio, de menos a más",
+  "Pregunta {n} de {total}",
   "Privacidad",
   "Provincia",
   "Puede que el enlace esté mal escrito o que lo que buscas ya no esté a la venta.",
@@ -115,6 +116,7 @@
   "Te hemos mandado un código de 6 cifras a:",
   "Te llevamos a la página de pago de tu banco…",
   "Te mandamos ahí la confirmación y el enlace para seguir tu pedido.",
+  "Te recomendamos",
   "Teléfono",
   "Total",
   "Tu cesta",
@@ -127,5 +129,7 @@
   "Usamos tus datos para preparar, enviar y cobrar tu pedido.",
   "Usar",
   "Ver la cesta",
-  "Ver la colección"
+  "Ver la colección",
+  "Volver a empezar",
+  "Volver a la pregunta anterior"
 ]

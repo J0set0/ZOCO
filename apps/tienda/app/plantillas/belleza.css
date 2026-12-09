@@ -29,3 +29,7 @@
 @media (min-width:1100px){
   .p-belleza .heroe h1{font-size:72px}
 }
+/* Tres productos en fila en el móvil: menos margen dentro de cada tarjeta, para que quepan. */
+@media (max-width:759px){
+.p-belleza .rejilla.tres .tarjeta{padding:7px 7px 12px}
+}

@@ -64,7 +64,7 @@ export default async function LayoutDeTienda({ children, params }: Props & { chi
   return (
     <Textos idioma={t.language} dicc={paraElNavegador}>
     <div className={`raiz p-${p.metadata.id}${panel ? " en-constructor" : ""}`} style={v as CSSProperties} lang={t.language} data-botones={botonesConBorde(t.theme?.tokens?.botones) ? "borde" : undefined}
-      data-anim-botones={anima.botones} data-anim-fotos={anima.fotos} data-anim-secciones={anima.secciones}>
+      data-anim-botones={anima.botones} data-anim-fotos={anima.fotos} data-anim-secciones={anima.secciones} data-espaciado={t.theme?.tokens?.espaciado === "amplio" ? "amplio" : undefined}>
       {/* El fondo de la página entera, también lo que asoma al estirar la pantalla del móvil. */}
       <style>{`html,body{background:${v["--fondo"]}}`}</style>
       {panel ? <PuenteDelConstructor panel={panel} /> : null}

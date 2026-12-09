@@ -54,6 +54,10 @@ La aplicación de las tiendas (`apps/tienda`) pinta una plantilla así:
 - Los colores de la plantilla se convierten en variables de CSS. El color de la marca de la tienda sustituye al acento solo si se lee bien con letra blanca encima.
 - Tipos de sección que entiende: `heroe`, `intro`, `categorias`, `rejilla-productos`, `promesa`, `coleccion`, `ficha-producto` (con `galeria`, `precio`, `opciones`, `boton-compra`, `garantias` y `detalles`), `relacionados`, `cesta`, `pago`, `pedido`, `texto-legal` y `no-encontrada`.
 
+- En la portada que monta cada tienda con el constructor visual hay además, desde la versión 0.10.0, tres secciones que se tocan: `comparador` (tabla de dos a cuatro opciones; en el móvil, una cada vez), `visor` (pestañas con foto y texto) y `test` (preguntas que recomiendan una opción: gana el resultado más alto de los elegidos). El comparador y el visor no llevan código en el navegador: van con botones de radio y CSS.
+- En los textos que escribe la tienda, lo que va entre dos asteriscos dobles (`**así**`) sale en negrita. Es lo único que se entiende; el resto se pinta como texto.
+- El tema puede pedir `espaciado: "amplio"` (más aire entre secciones y a los lados), y una rejilla de productos puede recomendar uno (`recomendado`, por su posición, y `etiqueta`). Una rejilla de tres productos justos va en una fila también en el móvil.
+
 Las ocho plantillas de la maqueta tienen motor desde la entrega 2.4 (`apps/tienda/plantillas/*.json`): Lujo sereno, Vende rápido, Gran catálogo, Moda editorial, Imagen y movimiento, Belleza, Tecnología y Alegre y de barrio. Todas comparten las piezas de `app/base.css`; cada una cambia su carácter con:
 
 - sus colores y sus letras (`designTokens`), que el motor convierte en variables de CSS;

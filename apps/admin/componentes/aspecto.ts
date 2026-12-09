@@ -14,7 +14,10 @@ export type EstiloDeBoton = "relleno" | "borde";
 /** Los botones tal como los guarda la API: lo que falta es «como en la plantilla». */
 export interface BotonesGuardados { forma?: FormaDeBoton | null; estilo?: EstiloDeBoton | null; grosor?: 1 | 2 | 3 | null; fondo?: string | null; texto?: string | null; borde?: string | null; mayusculas?: boolean | null }
 export type Lado = "izquierda" | "derecha";
-export type Tipo = "heroe" | "intro" | "categorias" | "rejilla-productos" | "promesa" | "texto-y-foto" | "banner" | "preguntas";
+export type Tipo = "heroe" | "intro" | "categorias" | "rejilla-productos" | "promesa" | "texto-y-foto" | "banner" | "preguntas" | "comparador" | "visor" | "test";
+/** Las secciones que se tocan llegan con una plantilla importada: aquí se ordenan, se esconden y se quitan, pero su contenido no se cambia todavía. */
+export const SOLO_DE_PLANTILLA: Tipo[] = ["comparador", "visor", "test"];
+export type Espaciado = "normal" | "amplio";
 /** Una sección tal como la guarda la API. */
 export interface SeccionGuardada { id: string; visible?: boolean; tipo: Tipo; props?: Record<string, unknown> }
 export interface Ajustes {
@@ -23,6 +26,7 @@ export interface Ajustes {
   inicio?: SeccionGuardada[]; colores?: { fondo?: string | null; texto?: string | null }; letras?: { titulos?: string | null; texto?: string | null };
   botones?: BotonesGuardados;
   animaciones?: { botones?: string | null; fotos?: string | null; secciones?: string | null; cesta?: string | null };
+  espaciado?: Espaciado | null;
 }
 /** «libraryTemplateId» y «libraryVersion»: si el tema salió de una plantilla de la biblioteca, cuál y qué versión lleva puesta. */
 export interface Tema { id: string; name: string; templateKey: string; templateName: string; isActive: boolean; designTokens: Ajustes; draftTokens: Ajustes | null; draftUpdatedAt: string | null; libraryTemplateId?: string | null; libraryVersion?: number | null }
@@ -34,8 +38,15 @@ export const LETRAS = ["Cormorant Garamond", "Jost", "Archivo", "Manrope", "Inst
 // ───────────── Lo que se está cambiando en pantalla ─────────────
 export interface Pregunta { pregunta: string; respuesta: string }
 /** Lo que se puede cambiar de una sección. Los textos vacíos son «lo que diga la plantilla» (o nada). */
-export interface Props { titular: string; boton: string; foto: string | null; lado: Lado; texto: string; cantidad: number; titulo: string; categoria: string; enlace: string; lista: Pregunta[] }
+export interface Props { titular: string; boton: string; foto: string | null; lado: Lado; texto: string; cantidad: number; titulo: string; categoria: string; enlace: string; lista: Pregunta[];
+  /** En una rejilla de productos: cuál se recomienda (0 es ninguno) y con qué palabra. */
+  recomendado: number; etiqueta: string;
+  /** Lo guardado de una sección que llega con una plantilla (comparador, visor o test), para devolverlo igual al guardar. Del visor se cambian aquí las fotos de sus pestañas. */
+  talCual: Record<string, unknown> }
 export interface Seccion { id: string; tipo: Tipo; visible: boolean; props: Props }
+export interface Pestana { nombre: string; titulo?: string | null; texto: string; foto?: string | null }
+/** Las pestañas de un visor, tal como están guardadas. */
+export const pestanasDe = (p: Props): Pestana[] => (Array.isArray(p.talCual.pestanas) ? (p.talCual.pestanas as Pestana[]) : []);
 /** Los botones en pantalla. Vacío (o 0 en el grosor) es «como en la plantilla». */
 export interface Botones { forma: FormaDeBoton | ""; estilo: EstiloDeBoton | ""; grosor: 0 | 1 | 2 | 3; fondo: string; texto: string; borde: string; mayusculas: "si" | "no" | "" }
 export const BOTONES_DE_PLANTILLA: Botones = { forma: "", estilo: "", grosor: 0, fondo: "", texto: "", borde: "", mayusculas: "" };
@@ -52,7 +63,8 @@ export const ANIMACIONES = {
 export type Zona = keyof typeof ANIMACIONES;
 export type Animaciones = Record<Zona, string>;
 export const ANIMACIONES_DE_COSTUMBRE: Animaciones = { botones: ANIMACIONES.botones[0].valor, fotos: ANIMACIONES.fotos[0].valor, secciones: ANIMACIONES.secciones[0].valor, cesta: ANIMACIONES.cesta[0].valor };
-export interface Estado { anuncio: boolean; logo: string | null; acento: string; fondo: string; texto: string; titulos: string; letra: string; botones: Botones; animaciones: Animaciones; secciones: Seccion[] }
+export interface Estado { anuncio: boolean; logo: string | null; acento: string; fondo: string; texto: string; titulos: string; letra: string; botones: Botones; animaciones: Animaciones; espaciado: Espaciado; secciones: Seccion[] }
+export const ESPACIADOS: { valor: Espaciado; nombre: string }[] = [{ valor: "normal", nombre: "Normal" }, { valor: "amplio", nombre: "Amplio" }];
 
 /** Las esquinas que trae una plantilla, dichas como las tres formas que se pueden elegir. */
 export const formaDe = (p: Plantilla): FormaDeBoton => (p.style.boton.radio === 0 ? "rectas" : p.style.boton.radio >= 40 ? "pildora" : "redondeadas");
@@ -75,11 +87,14 @@ export const TIPOS: Record<Tipo, { nombre: string; detalle: string; icono: strin
   "texto-y-foto": { nombre: "Texto con foto", detalle: "Un apartado con título, texto y una foto al lado.", icono: "editar", unica: false },
   banner: { nombre: "Anuncio con foto", detalle: "Una foto a lo ancho con un título, para anunciar algo.", icono: "estrella", unica: false },
   preguntas: { nombre: "Preguntas frecuentes", detalle: "Las dudas de siempre, con su respuesta.", icono: "ayuda", unica: false },
+  comparador: { nombre: "Comparador", detalle: "Una tabla que compara varias opciones; en el móvil se cambia de opción tocando.", icono: "capas", unica: false },
+  visor: { nombre: "Visor por pestañas", detalle: "Al tocar una pestaña cambian la foto y su texto.", icono: "foto", unica: false },
+  test: { nombre: "Test", detalle: "Unas preguntas tocables que recomiendan una opción.", icono: "ayuda", unica: false },
 };
 export const ORDEN_DE_TIPOS: Tipo[] = ["texto-y-foto", "banner", "rejilla-productos", "preguntas", "heroe", "intro", "categorias", "promesa"];
 export const TOPE_DE_SECCIONES = 20, TOPE_DE_PREGUNTAS = 20;
 
-const VACIAS: Props = { titular: "", boton: "", foto: null, lado: "derecha", texto: "", cantidad: 0, titulo: "", categoria: "", enlace: "", lista: [] };
+const VACIAS: Props = { titular: "", boton: "", foto: null, lado: "derecha", texto: "", cantidad: 0, titulo: "", categoria: "", enlace: "", lista: [], recomendado: 0, etiqueta: "", talCual: {} };
 const cadena = (v: unknown): string => (typeof v === "string" ? v : "");
 const cantidadPorDefecto = (tipo: Tipo, p: Plantilla) => (tipo === "categorias" ? p.home.categorias : tipo === "rejilla-productos" ? p.home.cantidad : 0);
 
@@ -90,6 +105,8 @@ function aProps(tipo: Tipo, guardadas: Record<string, unknown> | undefined, p: P
     titular: cadena(g.titular), boton: cadena(g.boton), foto: typeof g.foto === "string" ? g.foto : null, lado: g.lado === "izquierda" ? "izquierda" : "derecha",
     texto: cadena(g.texto), cantidad: typeof g.cantidad === "number" ? g.cantidad : cantidadPorDefecto(tipo, p), titulo: cadena(g.titulo), categoria: cadena(g.categoria), enlace: cadena(g.enlace),
     lista: Array.isArray(g.lista) ? g.lista.map((x) => ({ pregunta: cadena((x as Pregunta | null)?.pregunta), respuesta: cadena((x as Pregunta | null)?.respuesta) })) : [],
+    recomendado: tipo === "rejilla-productos" && typeof g.recomendado === "number" ? g.recomendado : 0, etiqueta: tipo === "rejilla-productos" ? cadena(g.etiqueta) : "",
+    talCual: SOLO_DE_PLANTILLA.includes(tipo) ? g : {},
   };
 }
 
@@ -116,7 +133,7 @@ export function aEstado(a: Ajustes, p: Plantilla): Estado {
   const animaciones = Object.fromEntries(zonas.map((z) => [z, ANIMACIONES[z].some((x) => x.valor === a.animaciones?.[z]) ? a.animaciones![z]! : ANIMACIONES_DE_COSTUMBRE[z]])) as Animaciones;
   const b = a.botones ?? {};
   const botones: Botones = { forma: b.forma ?? "", estilo: b.estilo ?? "", grosor: b.grosor ?? 0, fondo: b.fondo ?? "", texto: b.texto ?? "", borde: b.borde ?? "", mayusculas: b.mayusculas === true ? "si" : b.mayusculas === false ? "no" : "" };
-  return { anuncio: a.anuncio !== false, logo: a.logo ?? null, acento: a.acento ?? "", fondo: a.colores?.fondo ?? "", texto: a.colores?.texto ?? "", titulos: a.letras?.titulos ?? "", letra: a.letras?.texto ?? "", botones, animaciones, secciones };
+  return { anuncio: a.anuncio !== false, logo: a.logo ?? null, acento: a.acento ?? "", fondo: a.colores?.fondo ?? "", texto: a.colores?.texto ?? "", titulos: a.letras?.titulos ?? "", letra: a.letras?.texto ?? "", botones, animaciones, espaciado: a.espaciado === "amplio" ? "amplio" : "normal", secciones };
 }
 
 const o = (v: string): string | null => v.trim() || null;
@@ -139,11 +156,13 @@ function propsParaGuardar(s: Seccion): Record<string, unknown> {
     case "heroe": return { titular: o(p.titular), boton: o(p.boton), foto: p.foto, ...lado(p) };
     case "intro": return { texto: o(p.texto) };
     case "categorias": return { cantidad: p.cantidad };
-    case "rejilla-productos": return { titulo: o(p.titulo), cantidad: p.cantidad, categoria: o(p.categoria) };
+    case "rejilla-productos": return { titulo: o(p.titulo), cantidad: p.cantidad, categoria: o(p.categoria), recomendado: p.recomendado >= 1 && p.recomendado <= p.cantidad ? p.recomendado : null, etiqueta: p.recomendado ? o(p.etiqueta) : null };
     case "promesa": return {};
     case "texto-y-foto": return { titulo: p.titulo.trim(), texto: p.texto.trim(), foto: p.foto, ...lado(p), ...boton(p) };
     case "banner": return { titulo: p.titulo.trim(), texto: o(p.texto), foto: p.foto, ...boton(p) };
     case "preguntas": return { titulo: o(p.titulo), lista: preguntasCompletas(p) };
+    // Las que llegan con una plantilla vuelven como vinieron.
+    case "comparador": case "visor": case "test": return p.talCual;
   }
 }
 
@@ -161,6 +180,7 @@ export function aGuardar(e: Estado): { cuerpo: Ajustes; enviadas: string[] } {
     botones: { forma: e.botones.forma || null, estilo: e.botones.estilo || null, grosor: e.botones.grosor || null, fondo: o(e.botones.fondo), texto: o(e.botones.texto), borde: o(e.botones.borde),
       mayusculas: e.botones.mayusculas === "si" ? true : e.botones.mayusculas === "no" ? false : null },
     animaciones: Object.fromEntries((Object.keys(ANIMACIONES) as Zona[]).map((z) => [z, e.animaciones[z] === ANIMACIONES_DE_COSTUMBRE[z] ? null : e.animaciones[z]])),
+    espaciado: e.espaciado === "amplio" ? "amplio" : null,
   };
   return { cuerpo, enviadas: completas.map((s) => s.id) };
 }

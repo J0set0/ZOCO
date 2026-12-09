@@ -39,6 +39,8 @@ function limpiar(a: AjustesDeTema): AjustesDeTema {
   const botones = { forma: b.forma ?? undefined, estilo: b.estilo ?? undefined, grosor: b.grosor ?? undefined, fondo: b.fondo?.toUpperCase() ?? undefined, texto: b.texto?.toUpperCase() ?? undefined,
     borde: b.borde?.toUpperCase() ?? undefined, mayusculas: b.mayusculas ?? undefined };
   const r: AjustesDeTema = { acento: a.acento ? a.acento.toUpperCase() : undefined, logo: a.logo ?? undefined, intro: vacio(a.intro), anuncio: a.anuncio,
+    // Del espaciado solo se guarda el que se sale de lo de costumbre.
+    espaciado: a.espaciado === "amplio" ? "amplio" : undefined,
     botones: Object.values(botones).some((x) => x !== undefined) ? botones : undefined,
     // De las animaciones solo se guarda lo que se sale de lo de costumbre (la primera de cada lista).
     animaciones: (() => { const m = Object.fromEntries(Object.entries(a.animaciones ?? {}).filter(([zona, v]) => v && v !== ANIMACIONES[zona as keyof typeof ANIMACIONES]?.[0])); return Object.keys(m).length ? m : undefined; })(),

@@ -14,6 +14,35 @@ Trabajo hecho mientras dormías, entrega por entrega y revisando cada una antes 
 
 *Después de este resumen, ya por la mañana, quedó hecha también la entrega 1.8b (gastos de envío y devoluciones), que va justo debajo.*
 
+## Entrega 5.3 · 9 de diciembre de 2026 · Portadas que venden: negrita, espaciado, recomendado y secciones que se tocan
+
+Versión 0.10.0. Pedida para la tienda de ORDEN y hecha para todas.
+
+**Qué hay**
+
+- **Negrita** en los textos de la portada, escribiendo `**así**`.
+- **Espaciado amplio**, que se elige en el constructor visual (pestaña «Estilo») y viaja con la plantilla.
+- **Tres productos en fila en el móvil** cuando la rejilla enseña tres justos.
+- **Recomendar un producto** de una rejilla, con su etiqueta.
+- **Comparador, visor por pestañas y test**: tres secciones nuevas para la portada. El comparador y el visor funcionan sin código en el navegador; el test lleva una pieza pequeña.
+
+**Lo que conviene saber**
+
+- Las tres secciones nuevas **llegan con una plantilla importada**. En el constructor se mueven, se esconden y se quitan, y en el visor se pone la foto de cada pestaña; sus textos todavía no se cambian desde el constructor.
+- El recomendado se marca **por posición dentro de la rejilla** (el segundo, por ejemplo), no en la ficha del producto: si cambia el orden de los productos, hay que revisarlo.
+- La etiqueta es la recomendación de la tienda. No debe decir «recomendado por los clientes» si no hay datos que lo respalden.
+- No trae cambios en la base de datos.
+
+**Probado**
+
+- La batería completa (`pnpm probar`) pasa entera, con una prueba nueva de la API para el espaciado, el recomendado y las tres secciones (lo que vale, lo que no vale y la foto de una pestaña del visor).
+- **Con un navegador de verdad**, en móvil (390) y ordenador (1280), sobre una tienda sembrada en local a la que se le importó la plantilla de ORDEN por el mismo camino que usa el panel: 25 comprobaciones, 24 superadas (contestar el test dos veces, cambiar de pestaña en el visor, cambiar de opción en el comparador, negritas sin asteriscos sueltos, espaciado, etiqueta, tres en fila y sin desbordes laterales). La que no pasa es un aviso de la consola en la primera carga: la tienda de prueba no tiene icono de pestaña (favicon) y el navegador lo pide; no es de esta entrega.
+
+**Lo que no se ha probado**
+
+- El constructor visual del panel con estas secciones, en un navegador: compila y conserva lo guardado, pero no lo he recorrido a mano.
+- Un móvil real.
+
 ## Entrega 5.2 · 7 de diciembre de 2026 · Memoria, agente de diseño y aspecto por IA
 
 Versión 0.9.0.

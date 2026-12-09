@@ -33,3 +33,7 @@
   .p-tecnologia .cab .marca{order:-1;padding-right:36px}
   .p-tecnologia .heroe h1{font-size:68px}
 }
+/* Tres productos en fila en el móvil: menos margen dentro de cada tarjeta, para que quepan. */
+@media (max-width:759px){
+.p-tecnologia .rejilla.tres .tarjeta{padding:7px 7px 12px}
+}

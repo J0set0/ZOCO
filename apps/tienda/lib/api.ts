@@ -45,6 +45,8 @@ export interface AjustesDeTema {
   botones?: { forma?: "rectas" | "redondeadas" | "pildora"; estilo?: "relleno" | "borde"; grosor?: number; fondo?: string; texto?: string; borde?: string; mayusculas?: boolean };
   /** Lo que se mueve, zona por zona. Lo que falta va como de costumbre (lib/plantilla.ts, animacionesDe). */
   animaciones?: { botones?: string; fotos?: string; secciones?: string; cesta?: string };
+  /** El aire entre secciones y a los lados del texto: «amplio» o el de costumbre. */
+  espaciado?: string | null;
 }
 export interface Categoria { id: string; parentId: string | null; name: string; slug: string; description: string | null; productCount: number }
 export interface Resumen { id: string; slug: string; title: string; vendor: string | null; delivery: string; giftCard?: boolean; price: string; priceMax: string | null; compareAtPrice: string | null; currency: string; available: boolean; image: Foto | null; secondImage: Foto | null; variantCount: number }

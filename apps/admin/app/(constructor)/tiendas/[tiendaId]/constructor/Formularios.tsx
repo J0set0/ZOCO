@@ -1,7 +1,7 @@
 "use client";
 
 // Lo que se puede cambiar de cada sección de la portada, y la pestaña de colores y letras.
-import { ANIMACIONES, ANIMACIONES_DE_COSTUMBRE, BOTONES_DE_PLANTILLA, falta, formaDe, type Zona, LETRAS, letraSobre, TOPE_DE_PREGUNTAS, type Botones, type Estado, type EstiloDeBoton, type FormaDeBoton, type Plantilla, type Props, type Seccion } from "../../../../../componentes/aspecto";
+import { ANIMACIONES, ANIMACIONES_DE_COSTUMBRE, BOTONES_DE_PLANTILLA, ESPACIADOS, falta, pestanasDe, formaDe, type Zona, LETRAS, letraSobre, TOPE_DE_PREGUNTAS, type Botones, type Estado, type EstiloDeBoton, type FormaDeBoton, type Plantilla, type Props, type Seccion } from "../../../../../componentes/aspecto";
 import { Icono } from "../../../../../componentes/Icono";
 import { Alerta, Area, Campo, Seleccion } from "../../../../../componentes/piezas";
 import { BotonCampos, ColorCampo, FotoCampo, Segmento, type Destino } from "./Campos";
@@ -55,9 +55,18 @@ export function FormularioDeSeccion({ tiendaId, s, cambiar, errores, vacia, cate
             opciones={[{ valor: "", nombre: "Los destacados de la tienda" }, ...categorias.map((c) => ({ valor: c.slug, nombre: `Los de «${c.name}»` })),
               ...(p.categoria && !categorias.some((c) => c.slug === p.categoria) ? [{ valor: p.categoria, nombre: "Una categoría que ya no existe" }] : [])]} />
           <Seleccion id={`${id}-cantidad`} etiqueta="Cuántos" value={String(p.cantidad)} onChange={(x) => cambiar({ cantidad: Number(x.target.value) })} error={e("cantidad")}
-            opciones={de(2, 12).map((n) => ({ valor: String(n), nombre: `${n} productos` }))} ayuda="Los agotados no salen." />
+            opciones={de(2, 12).map((n) => ({ valor: String(n), nombre: `${n} productos` }))} ayuda="Los agotados no salen. Con tres justos, van los tres en fila también en el móvil." />
+          <Seleccion id={`${id}-recomendado`} etiqueta="Recomendar uno" value={String(p.recomendado > p.cantidad ? 0 : p.recomendado)} onChange={(x) => cambiar({ recomendado: Number(x.target.value) })} error={e("recomendado")}
+            opciones={[{ valor: "0", nombre: "Ninguno" }, ...de(1, p.cantidad).map((n) => ({ valor: String(n), nombre: `El ${n}.º de la rejilla` }))]} ayuda="Sale destacado y con una etiqueta. Es tu recomendación: no digas que lo es de los clientes si no lo es." />
+          {p.recomendado ? <Campo id={`${id}-etiqueta`} etiqueta="Etiqueta" value={p.etiqueta} onChange={(x) => cambiar({ etiqueta: x.target.value })} maxLength={24} autoComplete="off" placeholder="Recomendado" error={e("etiqueta")} /> : null}
         </>
       ) : null}
+
+      {s.tipo === "comparador" || s.tipo === "visor" || s.tipo === "test" ? <p className="apagado cv-sola">Esta sección llega con una plantilla importada. Aquí puedes moverla, esconderla o quitarla; sus textos se cambian, de momento, importando la plantilla de nuevo.{s.tipo === "visor" ? " Las fotos de sus pestañas sí se ponen aquí." : ""}</p> : null}
+      {s.tipo === "visor" ? pestanasDe(p).map((x, i) => (
+        <FotoCampo key={i} tiendaId={tiendaId} etiqueta={`Foto de «${x.nombre}»`} valor={x.foto ?? null} sinFoto="Sin foto: en esta pestaña sale solo el texto." clase="portada" puedeSubir={puedeSubir} error={e("pestanas")}
+          alCambiar={(foto) => cambiar({ talCual: { ...p.talCual, pestanas: pestanasDe(p).map((y, j) => (j === i ? { ...y, foto } : y)) } })} />
+      )) : null}
 
       {s.tipo === "promesa" ? <p className="apagado cv-sola">Se rellena sola con lo que tiene puesto la tienda: cuándo llega el pedido y desde cuánto es gratis el envío, cómo se paga y el correo de contacto.</p> : null}
 
@@ -122,6 +131,7 @@ export function Estilo({ tiendaId, estado: e, cambiar, plantilla: p, errores, pu
       {e.fondo || e.texto ? <p className="cv-volver"><button type="button" className="discreto" onClick={() => cambiar({ fondo: "", texto: "" })}>Volver al fondo y al texto de la plantilla</button></p> : null}
       <Seleccion id="cv-titulos" etiqueta="Letra de los títulos" value={e.titulos} onChange={(x) => cambiar({ titulos: x.target.value })} opciones={letras(p.style.titulos)} error={errores["letras.titulos"]} />
       <Seleccion id="cv-letra" etiqueta="Letra del texto" value={e.letra} onChange={(x) => cambiar({ letra: x.target.value })} opciones={letras(p.style.letra)} error={errores["letras.texto"]} />
+      <Segmento etiqueta="Espaciado" valor={e.espaciado} opciones={ESPACIADOS} alCambiar={(espaciado) => cambiar({ espaciado })} ayuda="«Amplio» deja más aire entre secciones y entre el texto y los bordes." />
       <BotonesDeLaTienda estado={e} cambiar={cambiar} plantilla={p} errores={errores} alTocar={alTocarBotones} />
       <AnimacionesDeLaTienda estado={e} cambiar={cambiar} alProbar={alProbar} />
     </div>

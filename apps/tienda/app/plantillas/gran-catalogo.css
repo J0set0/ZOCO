@@ -39,3 +39,7 @@
   .p-gran-catalogo .heroe h1{font-size:54px}
   .p-gran-catalogo .rejilla.c3{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+/* Tres productos en fila en el móvil: menos margen dentro de cada tarjeta, para que quepan. */
+@media (max-width:759px){
+.p-gran-catalogo .rejilla.tres .tarjeta{padding:7px 7px 12px}
+}

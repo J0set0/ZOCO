@@ -6,6 +6,7 @@ import { Foto } from "../Foto";
 import { Icono } from "../Iconos";
 import { Tarjeta } from "../Tarjeta";
 import { euros, plazo, u } from "../../lib/textos";
+import { Test, type PreguntaDeTest, type ResultadoDeTest } from "../cliente/Test";
 
 export interface Contexto { t: Tienda; base: string; p: Plantilla }
 /** «Transferencia bancaria o contra reembolso»: una lista de nombres dentro de una frase, en minúscula salvo el primero. */
@@ -44,7 +45,7 @@ export async function Heroe({ s, c }: { s: Seccion; c: Contexto }) {
 export function Intro({ s, c }: { s: Seccion; c: Contexto }) {
   const presentacion = texto(s.props, "texto") || c.t.theme?.tokens?.intro || c.t.seo.description;
   if (!presentacion) return null;
-  return <section className="intro"><p className="serif">{presentacion}</p></section>;
+  return <section className="intro"><p className="serif"><Negrita texto={presentacion} /></p></section>;
 }
 
 export async function Categorias({ s, c }: { s: Seccion; c: Contexto }) {
@@ -77,10 +78,12 @@ export async function Rejilla({ s, c }: { s: Seccion; c: Contexto }) {
   if (!quedan.length) return null;
   const titulo = texto(s.props, "titulo") || u("Lo más querido");
   const columnas = numero(s.props, "columnas", cantidad % 3 === 0 && cantidad < 8 ? 3 : 4);
+  // Cuál se recomienda (el primero, el segundo…) y con qué palabra. Con tres justos, van los tres en fila también en el móvil.
+  const recomendado = numero(s.props, "recomendado", 0), etiqueta = texto(s.props, "etiqueta") || u("Recomendado");
   return (
     <section className="contenedor seccion" aria-labelledby={`t-${s.id}`}>
       <div className="titulo-sec"><h2 className="serif" id={`t-${s.id}`}>{titulo}</h2><a className="subrayado" href={`${c.base}/coleccion${categoria ? `/${categoria}` : ""}`}>{texto(s.props, "enlace") || deLaPlantilla(c, "rejilla-productos", "enlace") || u("Ver todo")}</a></div>
-      <div className={`rejilla c${columnas}`}>{quedan.map((p) => <Tarjeta key={p.id} p={p} base={c.base} />)}</div>
+      <div className={`rejilla c${columnas}${quedan.length === 3 ? " tres" : ""}`}>{quedan.map((p, i) => <Tarjeta key={p.id} p={p} base={c.base} etiqueta={i + 1 === recomendado ? etiqueta : null} />)}</div>
     </section>
   );
 }
@@ -103,7 +106,12 @@ export function Promesa({ s, c }: { s: Seccion; c: Contexto }) {
 
 /** Un texto escrito por la tienda: párrafos separados por una línea en blanco. Siempre como texto, nunca como código. */
 function Parrafos({ texto: t }: { texto: string }) {
-  return <>{t.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}</>;
+  return <>{t.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p, i) => <p key={i}><Negrita texto={p} /></p>)}</>;
+}
+/** Lo escrito entre dos asteriscos dobles (**así**) sale en negrita. Es lo único que se entiende: sigue siendo texto, nunca código. */
+export function Negrita({ texto: t }: { texto: string }) {
+  const trozos = t.split(/\*\*([^*\n]+?)\*\*/);
+  return <>{trozos.map((x, i) => (i % 2 ? <strong key={i}>{x}</strong> : x))}</>;
 }
 /** Un botón de una sección: lleva a una página de la tienda o a una dirección de fuera (que se abre aparte). */
 function BotonDeSeccion({ s, c }: { s: Seccion; c: Contexto }) {
@@ -146,6 +154,87 @@ export function Preguntas({ s }: { s: Seccion; c: Contexto }) {
     <section className="contenedor seccion preguntas" aria-labelledby={`t-${s.id}`}>
       <h2 className="serif" id={`t-${s.id}`}>{texto(s.props, "titulo") || u("Preguntas frecuentes")}</h2>
       {lista.map((x, i) => <details key={i}><summary>{x.pregunta}<Icono n="mas" tam={18} /></summary><Parrafos texto={x.respuesta} /></details>)}
+    </section>
+  );
+}
+
+// ───────────── Las secciones que se tocan ─────────────
+const esTexto = (x: unknown): x is string => typeof x === "string" && x.trim() !== "";
+const objetos = (x: unknown): Record<string, unknown>[] => (Array.isArray(x) ? x.filter((y): y is Record<string, unknown> => Boolean(y) && typeof y === "object") : []);
+
+/**
+ * Comparar de dos a cuatro opciones fila a fila. En pantalla ancha es una tabla con todas; en el móvil se ve una opción cada vez y
+ * se cambia tocando su nombre. No lleva código en el navegador: lo hacen unos botones de radio y el CSS.
+ */
+export function Comparador({ s, c }: { s: Seccion; c: Contexto }) {
+  const columnas = (Array.isArray(s.props.columnas) ? s.props.columnas : []).filter(esTexto).slice(0, 4);
+  const filas = objetos(s.props.filas).filter((f) => esTexto(f.nombre) && Array.isArray(f.valores) && f.valores.length === columnas.length).slice(0, 16);
+  if (columnas.length < 2 || !filas.length) return null;
+  const destacada = Math.min(numero(s.props, "destacada", 0), columnas.length), etiqueta = texto(s.props, "etiqueta") || u("Recomendado");
+  const grupo = `comp-${s.id}`;
+  return (
+    <section className="contenedor seccion comparador" aria-labelledby={`t-${s.id}`}>
+      <h2 className="serif" id={`t-${s.id}`}>{texto(s.props, "titulo") || u("Compara las opciones")}</h2>
+      <div className={`comp n${columnas.length}`}>
+        {columnas.map((nombre, i) => <input key={i} className="comp-radio" type="radio" name={grupo} id={`${grupo}-${i}`} defaultChecked={i === (destacada ? destacada - 1 : 0)} aria-label={nombre} />)}
+        <div className="comp-pestanas">{columnas.map((nombre, i) => <label key={i} htmlFor={`${grupo}-${i}`}>{nombre}</label>)}</div>
+        <table>
+          <thead><tr><th scope="col"><span className="oculto">{u("Qué incluye")}</span></th>
+            {columnas.map((nombre, i) => <th key={i} scope="col" className={`k${i + 1}${i + 1 === destacada ? " destacada" : ""}`}>{i + 1 === destacada ? <span className="recomendado">{etiqueta}</span> : null}{nombre}</th>)}</tr></thead>
+          <tbody>
+            {filas.map((f, n) => (
+              <tr key={n}><th scope="row">{f.nombre as string}</th>
+                {(f.valores as unknown[]).map((v, i) => <td key={i} className={`k${i + 1}${i + 1 === destacada ? " destacada" : ""}${v === true ? " si" : " no"}`}>{v === true ? <><Icono n="ok" tam={20} /><span className="oculto">{u("Sí")}</span></> : <><span aria-hidden="true">—</span><span className="oculto">{u("No")}</span></>}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <BotonDeSeccion s={s} c={c} />
+    </section>
+  );
+}
+
+/** El producto por pestañas: al tocar una, cambian la foto y su texto. Tampoco lleva código en el navegador. */
+export function Visor({ s, c }: { s: Seccion; c: Contexto }) {
+  const pestanas = objetos(s.props.pestanas).filter((p) => esTexto(p.nombre) && esTexto(p.texto)).slice(0, 8);
+  if (pestanas.length < 2) return null;
+  const grupo = `visor-${s.id}`;
+  return (
+    <section className="contenedor seccion visor" aria-labelledby={`t-${s.id}`}>
+      <h2 className="serif" id={`t-${s.id}`}>{texto(s.props, "titulo") || u("Míralo por dentro")}</h2>
+      <div className="visor-caja">
+        {pestanas.map((p, i) => <input key={i} className="visor-radio" type="radio" name={grupo} id={`${grupo}-${i}`} defaultChecked={i === 0} aria-label={p.nombre as string} />)}
+        <div className="visor-pestanas">{pestanas.map((p, i) => <label key={i} htmlFor={`${grupo}-${i}`}>{p.nombre as string}</label>)}</div>
+        <div className="visor-paneles">
+          {pestanas.map((p, i) => {
+            const foto = fotoDelTema(c, p.foto), titulo = esTexto(p.titulo) ? p.titulo : (p.nombre as string);
+            return (
+              <div key={i} className={foto ? "visor-panel con-foto" : "visor-panel"}>
+                {foto ? <Foto foto={foto} nombre={titulo} proporcion="4 / 3" tamanos="(min-width: 760px) 55vw, 100vw" /> : null}
+                <div className="texto"><h3 className="serif">{titulo}</h3><Parrafos texto={p.texto as string} /></div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Un test corto que recomienda una opción. Lo que se pregunta y lo que se recomienda lo escribe la tienda; aquí solo se comprueba su forma. */
+export function TestDeSeccion({ s, c }: { s: Seccion; c: Contexto }) {
+  const resultados: ResultadoDeTest[] = objetos(s.props.resultados).filter((r) => esTexto(r.nombre) && esTexto(r.texto)).slice(0, 4).map((r) => {
+    const destino = esTexto(r.enlace) ? r.enlace : "", fuera = destino.startsWith("https://");
+    return { nombre: r.nombre as string, texto: r.texto as string, boton: esTexto(r.boton) && destino ? r.boton : null, enlace: destino ? (fuera ? destino : enlace(c.base, destino)) : null, fuera };
+  });
+  const preguntas: PreguntaDeTest[] = objetos(s.props.preguntas).filter((q) => esTexto(q.pregunta)).slice(0, 5).map((q) => ({ pregunta: q.pregunta as string,
+    respuestas: objetos(q.respuestas).filter((r) => esTexto(r.texto) && typeof r.resultado === "number" && r.resultado >= 1 && r.resultado <= resultados.length).slice(0, 4).map((r) => ({ texto: r.texto as string, resultado: r.resultado as number })) }))
+    .filter((q) => q.respuestas.length >= 2);
+  if (resultados.length < 2 || !preguntas.length) return null;
+  return (
+    <section className="contenedor seccion test" aria-labelledby={`t-${s.id}`}>
+      <h2 className="serif" id={`t-${s.id}`}>{texto(s.props, "titulo") || u("¿Cuál te conviene?")}</h2>
+      <Test preguntas={preguntas} resultados={resultados} />
     </section>
   );
 }

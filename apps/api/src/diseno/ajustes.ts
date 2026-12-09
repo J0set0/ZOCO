@@ -8,12 +8,18 @@ export type SeccionDeInicio = { id: string; visible: boolean } & (
   | { tipo: "heroe"; props: { titular?: string | null; boton?: string | null; foto?: string | null; lado?: "izquierda" | "derecha" } }
   | { tipo: "intro"; props: { texto?: string | null } }
   | { tipo: "categorias"; props: { cantidad?: number } }
-  | { tipo: "rejilla-productos"; props: { titulo?: string | null; cantidad?: number; categoria?: string | null } }
+  | { tipo: "rejilla-productos"; props: { titulo?: string | null; cantidad?: number; categoria?: string | null; recomendado?: number | null; etiqueta?: string | null } }
   | { tipo: "promesa"; props: Record<string, never> }
   | { tipo: "texto-y-foto"; props: { titulo: string; texto: string; foto?: string | null; lado?: "izquierda" | "derecha"; boton?: string | null; enlace?: string | null } }
   | { tipo: "banner"; props: { titulo: string; texto?: string | null; foto: string; boton?: string | null; enlace?: string | null } }
   | { tipo: "preguntas"; props: { titulo?: string | null; lista: { pregunta: string; respuesta: string }[] } }
+  // Las tres secciones que se tocan: comparar opciones, ver el producto por pestañas y un test que recomienda una opción.
+  | { tipo: "comparador"; props: { titulo?: string | null; columnas: string[]; destacada?: number | null; etiqueta?: string | null; filas: { nombre: string; valores: boolean[] }[]; boton?: string | null; enlace?: string | null } }
+  | { tipo: "visor"; props: { titulo?: string | null; pestanas: { nombre: string; titulo?: string | null; texto: string; foto?: string | null }[] } }
+  | { tipo: "test"; props: { titulo?: string | null; preguntas: { pregunta: string; respuestas: { texto: string; resultado: number }[] }[]; resultados: { nombre: string; texto: string; boton?: string | null; enlace?: string | null }[] } }
 );
+/** Cuánto aire hay entre secciones y entre el texto y los bordes. El de costumbre es «normal». */
+export const ESPACIADOS = ["normal", "amplio"] as const;
 /** Lo que una tienda puede ajustar de su plantilla sin tocar su diseño. */
 export interface AjustesDeTema {
   acento?: string | null; logo?: string | null; intro?: string | null; anuncio?: boolean;
@@ -27,6 +33,8 @@ export interface AjustesDeTema {
   botones?: AjustesDeBotones;
   /** Lo que se mueve en la tienda, zona por zona. Lo que no se dice va como de costumbre (ver ANIMACIONES). */
   animaciones?: AjustesDeAnimaciones;
+  /** El aire entre secciones y a los lados del texto, si no se quiere el de costumbre. */
+  espaciado?: (typeof ESPACIADOS)[number] | null;
 }
 /**
  * Las animaciones que se pueden elegir en cada zona. La primera de cada lista es la de costumbre (la que hay si no se elige otra):
@@ -52,6 +60,11 @@ export function fotosDe(a: AjustesDeTema): { campo: string; id: string }[] {
   const fotos: { campo: string; id: string }[] = [];
   if (a.logo) fotos.push({ campo: "logo", id: a.logo });
   if (a.portada?.foto) fotos.push({ campo: "portada.foto", id: a.portada.foto });
-  a.inicio?.forEach((x, n) => { const f = (x.props as { foto?: string | null }).foto; if (f) fotos.push({ campo: `inicio.${n}.props.foto`, id: f }); });
+  a.inicio?.forEach((x, n) => {
+    const f = (x.props as { foto?: string | null }).foto;
+    if (f) fotos.push({ campo: `inicio.${n}.props.foto`, id: f });
+    // El visor lleva una foto por pestaña.
+    if (x.tipo === "visor") x.props.pestanas?.forEach((p, i) => { if (p?.foto) fotos.push({ campo: `inicio.${n}.props.pestanas.${i}.foto`, id: p.foto }); });
+  });
   return fotos;
 }
