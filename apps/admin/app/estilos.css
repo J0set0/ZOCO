@@ -801,3 +801,6 @@ fieldset.sin-marco{border:0;padding:0;margin:0;min-width:0}
 .nota-ia{display:grid;gap:var(--e3);margin-top:var(--e4);padding-top:var(--e4);border-top:1px solid var(--linea);justify-items:start}
 .nota-ia .campo{width:100%;margin:0}
 @media(min-width:700px){.nota-ia .campo:has(select){max-width:320px}}
+
+/* La barra de la ficha de un producto: volver a la lista y guardar, fijos arriba mientras se baja por la página. */
+.barra-ficha{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:var(--e3);margin:0 0 var(--e4);padding:var(--e2) 0;background:color-mix(in srgb,var(--fondo) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--linea)}

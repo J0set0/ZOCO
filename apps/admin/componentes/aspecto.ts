@@ -14,9 +14,9 @@ export type EstiloDeBoton = "relleno" | "borde";
 /** Los botones tal como los guarda la API: lo que falta es «como en la plantilla». */
 export interface BotonesGuardados { forma?: FormaDeBoton | null; estilo?: EstiloDeBoton | null; grosor?: 1 | 2 | 3 | null; fondo?: string | null; texto?: string | null; borde?: string | null; mayusculas?: boolean | null }
 export type Lado = "izquierda" | "derecha";
-export type Tipo = "heroe" | "intro" | "categorias" | "rejilla-productos" | "promesa" | "texto-y-foto" | "banner" | "preguntas" | "comparador" | "visor" | "test";
+export type Tipo = "heroe" | "intro" | "categorias" | "rejilla-productos" | "promesa" | "texto-y-foto" | "banner" | "preguntas" | "comparador" | "visor" | "test" | "cifras";
 /** Las secciones que se tocan llegan con una plantilla importada: aquí se ordenan, se esconden y se quitan, pero su contenido no se cambia todavía. */
-export const SOLO_DE_PLANTILLA: Tipo[] = ["comparador", "visor", "test"];
+export const SOLO_DE_PLANTILLA: Tipo[] = ["comparador", "visor", "test", "cifras"];
 export type Espaciado = "normal" | "amplio";
 /** Una sección tal como la guarda la API. */
 export interface SeccionGuardada { id: string; visible?: boolean; tipo: Tipo; props?: Record<string, unknown> }
@@ -90,6 +90,7 @@ export const TIPOS: Record<Tipo, { nombre: string; detalle: string; icono: strin
   comparador: { nombre: "Comparador", detalle: "Una tabla que compara varias opciones; en el móvil se cambia de opción tocando.", icono: "capas", unica: false },
   visor: { nombre: "Visor por pestañas", detalle: "Al tocar una pestaña cambian la foto y su texto.", icono: "foto", unica: false },
   test: { nombre: "Test", detalle: "Unas preguntas tocables que recomiendan una opción.", icono: "ayuda", unica: false },
+  cifras: { nombre: "Cifras", detalle: "Unos números grandes que cuentan desde cero al llegar a ellos.", icono: "estrella", unica: false },
 };
 export const ORDEN_DE_TIPOS: Tipo[] = ["texto-y-foto", "banner", "rejilla-productos", "preguntas", "heroe", "intro", "categorias", "promesa"];
 export const TOPE_DE_SECCIONES = 20, TOPE_DE_PREGUNTAS = 20;
@@ -162,7 +163,7 @@ function propsParaGuardar(s: Seccion): Record<string, unknown> {
     case "banner": return { titulo: p.titulo.trim(), texto: o(p.texto), foto: p.foto, ...boton(p) };
     case "preguntas": return { titulo: o(p.titulo), lista: preguntasCompletas(p) };
     // Las que llegan con una plantilla vuelven como vinieron.
-    case "comparador": case "visor": case "test": return p.talCual;
+    case "comparador": case "visor": case "test": case "cifras": return p.talCual;
   }
 }
 

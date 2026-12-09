@@ -17,6 +17,8 @@ export type SeccionDeInicio = { id: string; visible: boolean } & (
   | { tipo: "comparador"; props: { titulo?: string | null; columnas: string[]; destacada?: number | null; etiqueta?: string | null; filas: { nombre: string; valores: boolean[] }[]; boton?: string | null; enlace?: string | null } }
   | { tipo: "visor"; props: { titulo?: string | null; pestanas: { nombre: string; titulo?: string | null; texto: string; foto?: string | null }[] } }
   | { tipo: "test"; props: { titulo?: string | null; preguntas: { pregunta: string; respuestas: { texto: string; resultado: number }[] }[]; resultados: { nombre: string; texto: string; boton?: string | null; enlace?: string | null }[] } }
+  // Unas pocas cifras grandes del producto o de la tienda, que cuentan desde cero al llegar a ellas.
+  | { tipo: "cifras"; props: { titulo?: string | null; lista: { numero: number; texto: string }[] } }
 );
 /** Cuánto aire hay entre secciones y entre el texto y los bordes. El de costumbre es «normal». */
 export const ESPACIADOS = ["normal", "amplio"] as const;

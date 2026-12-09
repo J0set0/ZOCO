@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ESTADOS_DE_PRODUCTO, type Caracteristica, type Categoria, type Producto } from "../../../../../componentes/catalogo";
 import { Cabecera, Pildora, SinPermiso } from "../../../../../componentes/piezas";
@@ -40,7 +39,6 @@ export default async function PaginaDeProducto({ params }: Props) {
     <>
       <Cabecera titulo={d.producto.title} sub={`Producto de «${d.tienda.name}»`}>
         <Pildora tono={ESTADOS_DE_PRODUCTO[d.producto.status].tono} punto>{ESTADOS_DE_PRODUCTO[d.producto.status].nombre}</Pildora>
-        <Link className="btn solo-ordenador" href={`/productos?tienda=${tiendaId}`}>Volver a productos</Link>
       </Cabecera>
       <Ficha tienda={d.tienda} producto={d.producto} impuestos={impuestos?.data ?? []} categorias={categorias?.data ?? []} caracteristicas={caracteristicas?.data ?? []} puedo={d.puedo} />
     </>

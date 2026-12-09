@@ -47,7 +47,7 @@ for (const [clave, p] of plantillas) {
 test("todas las secciones que deja poner el constructor visual las sabe pintar la tienda, y las letras que deja elegir las sirve", () => {
   const ajustes = leer("../../api/src/diseno/ajustes.ts");
   const tipos = [...ajustes.matchAll(/\{ tipo: "([a-z-]+)"/g)].map((m) => m[1]);
-  assert.equal(tipos.length, 11);
+  assert.equal(tipos.length, 12);
   assert.deepEqual(tipos.filter((t) => !conocidos.includes(t)), []);
   const deLaApi = JSON.parse(ajustes.match(/export const LETRAS = (\[[^\]]+\])/)[1]).sort();
   const bloque = leer("../lib/plantilla.ts").match(/const LETRAS: Record<string, string> = \{([\s\S]*?)\n\};/)[1];

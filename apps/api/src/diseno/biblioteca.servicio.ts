@@ -73,7 +73,7 @@ function estilo(base: ClaveDePlantilla, d: AjustesDeTema) {
 }
 
 const NOMBRE_DE_SECCION: Record<SeccionDeInicio["tipo"], string> = { heroe: "Portada con foto", intro: "Presentación", categorias: "Categorías", "rejilla-productos": "Productos", promesa: "Garantías",
-  "texto-y-foto": "Texto con foto", banner: "Banner", preguntas: "Preguntas frecuentes", comparador: "Comparador", visor: "Visor por pestañas", test: "Test" };
+  "texto-y-foto": "Texto con foto", banner: "Banner", preguntas: "Preguntas frecuentes", comparador: "Comparador", visor: "Visor por pestañas", test: "Test", cifras: "Cifras" };
 
 const PLANTILLA = { id: true, name: true, description: true, baseKey: true, origin: true, source: true, license: true, importReport: true, currentVersion: true, createdAt: true, updatedAt: true } as const;
 type Fila = { id: string; name: string; description: string | null; baseKey: string; origin: string; source: string | null; license: string | null; importReport: unknown; currentVersion: number; createdAt: Date; updatedAt: Date };

@@ -4,7 +4,7 @@ import { pagina, type Seccion } from "../../lib/plantilla";
 import { Cesta } from "./Cesta";
 import { Coleccion, type Filtros } from "./Coleccion";
 import { Pago, Pedido, type AvisoDePago } from "./Compra";
-import { Banner, Categorias, Comparador, Heroe, Intro, Preguntas, Promesa, Rejilla, TestDeSeccion, TextoYFoto, Visor, type Contexto } from "./Inicio";
+import { Banner, Categorias, Cifras, Comparador, Heroe, Intro, Preguntas, Promesa, Rejilla, TestDeSeccion, TextoYFoto, Visor, type Contexto } from "./Inicio";
 import { NoEncontrada, TextoLegal } from "./Legal";
 import { Propia } from "./Pagina";
 import { Ficha, Relacionados } from "./Producto";
@@ -24,6 +24,7 @@ const CATALOGO: Record<string, (s: Seccion, c: Contexto, d: Datos) => ReactNode>
   comparador: (s, c) => <Comparador s={s} c={c} />,
   visor: (s, c) => <Visor s={s} c={c} />,
   test: (s, c) => <TestDeSeccion s={s} c={c} />,
+  cifras: (s, c) => <Cifras s={s} c={c} />,
   coleccion: (s, c, d) => <Coleccion s={s} c={c} f={d.filtros ?? {}} />,
   "ficha-producto": (s, c, d) => <Ficha s={s} c={c} slug={d.slug ?? ""} />,
   relacionados: (s, c, d) => <Relacionados s={s} c={c} slug={d.slug ?? ""} />,

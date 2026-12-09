@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.10.4 · 10 dic 2026
+
+- **Cifras que cuentan**: una sección nueva para la portada, con dos a cuatro números grandes y su rótulo. Al llegar a ella, cada número sube desde cero y su barra se llena. Llega con una plantilla importada (como el comparador, el visor y el test). Lo que diga cada cifra tiene que ser verdad: son datos de la tienda.
+- **Las tarjetas de producto entran una tras otra** al llegar a su rejilla, y la recomendada se destaca al final con un pequeño salto. Solo en las tiendas que tienen animadas las secciones.
+- **En la ficha de un producto, dos botones siempre a la vista arriba**: «Productos» a la izquierda, para volver a la lista, y «Guardar cambios» a la derecha, para guardar el nombre, la descripción y el resto de datos sin tener que bajar hasta el final de la tarjeta. En el móvil antes no había botón de volver.
+- Nada de esto se mueve para quien ha pedido menos movimiento en su aparato, y sin código en el navegador todo se ve ya puesto.
+- No trae cambios en la base de datos.
+
 ## 0.10.3 · 9 dic 2026
 
 - **La cesta se abre al lado, sin salir de la página.** Al tocar el icono de la cesta se desliza desde la derecha con lo que se lleva, y dentro se cambian las cantidades, se quita un producto y se pasa a pagar. Vale para todas las tiendas; la página de la cesta sigue existiendo (ahí se pone el cupón) y es adonde lleva el icono si el navegador no tiene el código activado.

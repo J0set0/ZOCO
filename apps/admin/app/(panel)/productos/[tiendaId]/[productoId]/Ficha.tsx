@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { enArbol, ESTADOS_DE_PRODUCTO, rutaDe, type Caracteristica, type Categoria, type Precio, type Producto, type Variante } from "../../../../../componentes/catalogo";
@@ -117,9 +118,14 @@ export function Ficha({ tienda, producto: p, impuestos, categorias, caracteristi
 
   return (
     <>
+      {/* Siempre a mano, también al bajar por la ficha: volver a la lista a la izquierda y guardar los datos a la derecha. */}
+      <div className="barra-ficha">
+        <Link className="btn mini" href={`/productos?tienda=${tienda.id}`}><Icono n="izq" />Productos</Link>
+        {puedo ? <button type="submit" form="datos-del-producto" className="btn principal mini" disabled={datos.ocupado}><Icono n="ok" />{datos.ocupado ? "Guardando…" : "Guardar cambios"}</button> : null}
+      </div>
       <div className="pila doble">
         <Tarjeta titulo="Datos del producto">
-          <form onSubmit={guardarDatos} noValidate key={p.updatedAt}>
+          <form id="datos-del-producto" onSubmit={guardarDatos} noValidate key={p.updatedAt}>
             <fieldset className="sin-marco" disabled={!puedo}>
               {general(datos.problema) ? <Alerta>{general(datos.problema)}</Alerta> : null}
               <Campo id="title" etiqueta="Nombre" defaultValue={p.title} error={errorDe(datos.problema, "title")} maxLength={200} autoComplete="off" required />

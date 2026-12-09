@@ -1,7 +1,7 @@
 "use client";
 
 // Lo que se puede cambiar de cada sección de la portada, y la pestaña de colores y letras.
-import { ANIMACIONES, ANIMACIONES_DE_COSTUMBRE, BOTONES_DE_PLANTILLA, ESPACIADOS, falta, pestanasDe, formaDe, type Zona, LETRAS, letraSobre, TOPE_DE_PREGUNTAS, type Botones, type Estado, type EstiloDeBoton, type FormaDeBoton, type Plantilla, type Props, type Seccion } from "../../../../../componentes/aspecto";
+import { SOLO_DE_PLANTILLA, ANIMACIONES, ANIMACIONES_DE_COSTUMBRE, BOTONES_DE_PLANTILLA, ESPACIADOS, falta, pestanasDe, formaDe, type Zona, LETRAS, letraSobre, TOPE_DE_PREGUNTAS, type Botones, type Estado, type EstiloDeBoton, type FormaDeBoton, type Plantilla, type Props, type Seccion } from "../../../../../componentes/aspecto";
 import { Icono } from "../../../../../componentes/Icono";
 import { Alerta, Area, Campo, Seleccion } from "../../../../../componentes/piezas";
 import { BotonCampos, ColorCampo, FotoCampo, Segmento, type Destino } from "./Campos";
@@ -62,7 +62,7 @@ export function FormularioDeSeccion({ tiendaId, s, cambiar, errores, vacia, cate
         </>
       ) : null}
 
-      {s.tipo === "comparador" || s.tipo === "visor" || s.tipo === "test" ? <p className="apagado cv-sola">Esta sección llega con una plantilla importada. Aquí puedes moverla, esconderla o quitarla; sus textos se cambian, de momento, importando la plantilla de nuevo.{s.tipo === "visor" ? " Las fotos de sus pestañas sí se ponen aquí." : ""}</p> : null}
+      {SOLO_DE_PLANTILLA.includes(s.tipo) ? <p className="apagado cv-sola">Esta sección llega con una plantilla importada. Aquí puedes moverla, esconderla o quitarla; sus textos se cambian, de momento, importando la plantilla de nuevo.{s.tipo === "visor" ? " Las fotos de sus pestañas sí se ponen aquí." : ""}</p> : null}
       {s.tipo === "visor" ? pestanasDe(p).map((x, i) => (
         <FotoCampo key={i} tiendaId={tiendaId} etiqueta={`Foto de «${x.nombre}»`} valor={x.foto ?? null} sinFoto="Sin foto: en esta pestaña sale solo el texto." clase="portada" puedeSubir={puedeSubir} error={e("pestanas")}
           alCambiar={(foto) => cambiar({ talCual: { ...p.talCual, pestanas: pestanasDe(p).map((y, j) => (j === i ? { ...y, foto } : y)) } })} />

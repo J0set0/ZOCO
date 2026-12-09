@@ -7,6 +7,8 @@ import { Icono } from "../Iconos";
 import { Tarjeta } from "../Tarjeta";
 import { euros, plazo, u } from "../../lib/textos";
 import { Test, type PreguntaDeTest, type ResultadoDeTest } from "../cliente/Test";
+import { Cuenta } from "../cliente/Cuenta";
+import { miles } from "../../lib/miles";
 
 export interface Contexto { t: Tienda; base: string; p: Plantilla }
 /** «Transferencia bancaria o contra reembolso»: una lista de nombres dentro de una frase, en minúscula salvo el primero. */
@@ -161,6 +163,31 @@ export function Preguntas({ s }: { s: Seccion; c: Contexto }) {
 // ───────────── Las secciones que se tocan ─────────────
 const esTexto = (x: unknown): x is string => typeof x === "string" && x.trim() !== "";
 const objetos = (x: unknown): Record<string, unknown>[] => (Array.isArray(x) ? x.filter((y): y is Record<string, unknown> => Boolean(y) && typeof y === "object") : []);
+
+/**
+ * Unas pocas cifras grandes, cada una con su rótulo y una barra debajo. Al llegar a ellas cuentan desde cero y la barra se llena;
+ * sin código en el navegador se ven ya puestas.
+ */
+export function Cifras({ s }: { s: Seccion; c: Contexto }) {
+  const lista = objetos(s.props.lista).filter((x) => typeof x.numero === "number" && Number.isFinite(x.numero) && x.numero >= 0 && esTexto(x.texto)).slice(0, 4);
+  if (lista.length < 2) return null;
+  const titulo = texto(s.props, "titulo");
+  return (
+    <section className={`contenedor seccion cifras n${lista.length}`} aria-labelledby={titulo ? `t-${s.id}` : undefined}>
+      {titulo ? <h2 className="serif" id={`t-${s.id}`}>{titulo}</h2> : null}
+      <ul>
+        {lista.map((x, i) => (
+          <li key={i}>
+            <span className="cifra serif num" data-cuenta={Math.trunc(x.numero as number)}>{miles(x.numero as number)}</span>
+            <span className="cifra-barra" aria-hidden="true"><i /></span>
+            <span className="cifra-texto"><Negrita texto={x.texto as string} /></span>
+          </li>
+        ))}
+      </ul>
+      <Cuenta />
+    </section>
+  );
+}
 
 /**
  * Comparar de dos a cuatro opciones fila a fila. En pantalla ancha es una tabla con todas; en el móvil se ve una opción cada vez y

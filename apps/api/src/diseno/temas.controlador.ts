@@ -50,6 +50,9 @@ const Seccion = z.discriminatedUnion("tipo", [
     resultados: z.array(z.object({ nombre: obligatorio("el nombre del resultado", 40), texto: obligatorio("el texto del resultado", 300), boton: texto(30), enlace }).strict().refine(conBoton, errorDeBoton),
       { error: "Escribe al menos dos resultados" }).min(2, "Como poco dos resultados").max(4, "Como mucho cuatro resultados") }).strict()
     .refine((p) => p.preguntas.every((q) => q.respuestas.every((r) => r.resultado <= p.resultados.length)), { message: "Una respuesta lleva a un resultado que no existe", path: ["preguntas"] }) }),
+  // Cifras: de dos a cuatro números enteros con su rótulo. Son datos de la tienda: lo que diga cada una tiene que ser verdad.
+  z.object({ tipo: z.literal("cifras"), props: z.object({ titulo: texto(80),
+    lista: z.array(z.object({ numero: z.number({ error: "Escribe un número" }).int("Escribe un número entero").min(0, "Como poco 0").max(9999999, "Como mucho 9.999.999"), texto: obligatorio("qué cuenta la cifra", 60) }).strict(), { error: "Escribe al menos dos cifras" }).min(2, "Como poco dos cifras").max(4, "Como mucho cuatro cifras") }).strict() }),
 ], { error: "Ese tipo de sección no existe" }).and(z.object({ id: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Identificador de sección no válido").max(64), visible: z.boolean().default(true) }));
 export const Ajustes = z.object({
   acento: color.nullable().optional(), logo: foto, intro: texto(300), anuncio: z.boolean({ error: "Di si se enseña el aviso de envíos" }).optional(),

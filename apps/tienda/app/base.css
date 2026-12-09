@@ -546,3 +546,35 @@ html:has(dialog.cesta-lado[open]){overflow:hidden}
   .banner .sobre{position:absolute;left:max(40px,calc((100% - 1240px) / 2 + 40px));bottom:40px;max-width:520px;padding:32px 36px;background:var(--superficie);color:var(--texto);border-radius:var(--radio-tarjeta,0)}
   .banner h2{font-size:48px}
 }
+
+/* ───── Cifras que cuentan (0.10.4): números grandes con su barra. Sin código se ven ya puestos y con la barra llena. */
+.cifras h2{font-size:34px;line-height:1.1;margin:0 0 28px}
+.cifras ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 20px}
+.cifras li{display:grid;gap:10px;align-content:start}
+.cifra{font-size:52px;line-height:1;font-weight:800;letter-spacing:-.03em;color:var(--acento)}
+.cifra-barra{display:block;height:4px;border-radius:999px;background:color-mix(in srgb,var(--texto) 12%,transparent);overflow:hidden}
+.cifra-barra i{display:block;height:100%;width:100%;border-radius:999px;background:var(--acento);transform-origin:left center}
+.cifra-texto{font-size:15px;line-height:1.45;color:var(--apagado)}
+.cifras.a-cero .cifra-barra i{transform:scaleX(0)}
+.cifras.contando .cifra-barra i{transition:transform 1.5s cubic-bezier(.22,1,.36,1)}
+@media (min-width:760px){
+  .cifras ul{grid-template-columns:repeat(4,minmax(0,1fr));gap:32px}
+  .cifras.n2 ul{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cifras.n3 ul{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .cifra{font-size:68px}
+  .cifra-texto{font-size:16px}
+}
+/* ───── Las tarjetas de una rejilla entran una tras otra (0.10.4), y la recomendada se destaca al final. Solo cuando la tienda ha
+   elegido que las secciones se animen, y nunca para quien ha pedido menos movimiento. */
+@media (prefers-reduced-motion:no-preference){
+  [data-aparicion=lista]:is([data-anim-secciones=aparecer],[data-anim-secciones=subir]) #contenido > [data-id] .rejilla > *{transition:opacity .6s ease,transform .6s cubic-bezier(.22,1,.36,1)}
+  [data-aparicion=lista]:is([data-anim-secciones=aparecer],[data-anim-secciones=subir]) #contenido > [data-id]:not(.visto) .rejilla > *{opacity:0;transform:translateY(26px)}
+  [data-aparicion=lista]:is([data-anim-secciones=aparecer],[data-anim-secciones=subir]) #contenido > [data-id] .rejilla > :nth-child(2){transition-delay:.16s}
+  [data-aparicion=lista]:is([data-anim-secciones=aparecer],[data-anim-secciones=subir]) #contenido > [data-id] .rejilla > :nth-child(3){transition-delay:.32s}
+  [data-aparicion=lista]:is([data-anim-secciones=aparecer],[data-anim-secciones=subir]) #contenido > [data-id] .rejilla > :nth-child(4){transition-delay:.48s}
+  [data-aparicion=lista]:is([data-anim-secciones=aparecer],[data-anim-secciones=subir]) #contenido > [data-id] .rejilla > :nth-child(n+5){transition-delay:.6s}
+  [data-aparicion=lista]:is([data-anim-secciones=aparecer],[data-anim-secciones=subir]) #contenido > [data-id].visto .rejilla > :has(.recomendado){animation:destacar 1s ease 1.05s both}
+  [data-aparicion=lista]:is([data-anim-secciones=aparecer],[data-anim-secciones=subir]) #contenido > [data-id].visto .rejilla .recomendado{animation:etiqueta .7s ease 1.2s both}
+}
+@keyframes destacar{0%{transform:none;box-shadow:0 0 0 0 color-mix(in srgb,var(--acento) 0%,transparent)}45%{transform:translateY(-6px) scale(1.035);box-shadow:0 0 0 6px color-mix(in srgb,var(--acento) 28%,transparent)}100%{transform:none;box-shadow:0 0 0 0 color-mix(in srgb,var(--acento) 0%,transparent)}}
+@keyframes etiqueta{0%,100%{transform:none}40%{transform:scale(1.14)}}

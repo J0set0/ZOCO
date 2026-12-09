@@ -159,8 +159,13 @@ test("el espaciado amplio, el producto recomendado y las secciones que se tocan 
   assert.equal(r.datos.errors[0].field, "inicio.0.props.pestanas.0.foto");
 
   // Lo que vale se guarda tal cual, y la vista previa lo enseña con la foto de la pestaña.
-  const tema = await ok(a.nav.put(B, { espaciado: "amplio", inicio: [rejilla, comparador, visor(d.taller), prueba] }));
-  assert.deepEqual(tema.draftTokens.inicio.map((x) => x.tipo), ["rejilla-productos", "comparador", "visor", "test"]);
+  // Las cifras: de dos a cuatro números enteros, cada uno con su rótulo.
+  const cifras = { id: "cifras", tipo: "cifras", visible: true, props: { titulo: "En cifras", lista: [{ numero: 8, texto: "módulos" }, { numero: 1000, texto: "movimientos" }] } };
+  await mal({ ...cifras, props: { lista: [{ numero: 8, texto: "módulos" }] } }, "inicio.0.props.lista");
+  await mal({ ...cifras, props: { lista: [{ numero: 8.5, texto: "módulos" }, { numero: 2, texto: "ediciones" }] } }, "inicio.0.props.lista.0.numero");
+  await mal({ ...cifras, props: { lista: [{ numero: 8, texto: "" }, { numero: 2, texto: "ediciones" }] } }, "inicio.0.props.lista.0.texto");
+  const tema = await ok(a.nav.put(B, { espaciado: "amplio", inicio: [rejilla, comparador, visor(d.taller), prueba, cifras] }));
+  assert.deepEqual(tema.draftTokens.inicio.map((x) => x.tipo), ["rejilla-productos", "comparador", "visor", "test", "cifras"]);
   assert.deepEqual(tema.draftTokens.inicio[0].props, { titulo: "Tres", cantidad: 3, recomendado: 2, etiqueta: "Recomendada" });
   assert.deepEqual(tema.draftTokens.inicio[1].props.filas[1], { nombre: "Arreglos", valores: [false, true, true] });
   assert.equal(tema.draftTokens.inicio[2].props.pestanas[0].foto, d.taller);
