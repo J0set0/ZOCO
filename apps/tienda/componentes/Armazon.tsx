@@ -4,6 +4,7 @@ import { ajuste, enlace, type Plantilla } from "../lib/plantilla";
 import { Icono } from "./Iconos";
 import { euros, piezas, plazo, u } from "../lib/textos";
 import { Idiomas } from "./cliente/Idiomas";
+import { MenuMovil } from "./cliente/MenuMovil";
 
 /** La frase del aviso: lo que la tienda puede prometer de verdad sobre sus envíos. Sin datos, no hay aviso. */
 export function frasesDeEnvio(t: Tienda): string[] {
@@ -42,6 +43,7 @@ export function Cabecera({ t, p, base, categorias, unidades }: { t: Tienda; p: P
               <a href={`${base}/coleccion#buscar`}>{u("Buscar")}</a>
             </nav>
           </details>
+          <MenuMovil />
           <nav className="principal" aria-label={u("Principal")}>{menu.map((m, i) => <Enlace key={i} m={m} />)}</nav>
         </div>
         {t.theme?.images?.logo ? (

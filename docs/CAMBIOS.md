@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.10.2 · 9 dic 2026
+
+- **El menú de la tienda en el móvil se cierra al volver a tocar su botón.** En el iPhone se abría pero no se cerraba. Ahora, además, se cierra al tocar fuera de él o al elegir una opción.
+- No trae cambios en la base de datos.
+
 ## 0.10.1 · 9 dic 2026
 
 - **«Ver cómo queda» y los enlaces de vista previa ya no llevan a «localhost»** en un servidor de verdad. Al abrir el enlace, la tienda mandaba al navegador a la dirección interna del servidor en vez de dejarlo en la dirección de las tiendas. Venía de antes de la 0.10.0 y las pruebas no lo cazaban porque se hacen en un solo ordenador, donde «localhost» sí existe.
