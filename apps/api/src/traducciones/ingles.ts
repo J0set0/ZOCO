@@ -19,6 +19,7 @@ export const INGLES: Record<string, string> = {
   "A pagar": "To pay",
   "Abriendo la página de pago…": "Opening the payment page…",
   "Abrir el menú": "Open the menu",
+  "Cerrar el menú": "Close the menu",
   "Adónde lo enviamos": "Where should we send it",
   "Agotado": "Sold out",
   "Ahora mismo no se puede añadir nada. Inténtalo dentro de un momento.": "Nothing can be added right now. Please try again in a moment.",

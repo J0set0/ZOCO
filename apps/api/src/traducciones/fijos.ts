@@ -56,6 +56,7 @@ export const TEXTOS_DE_LA_TIENDA: readonly string[] = [
   "Cancelado",
   "Categoría",
   "Categorías",
+  "Cerrar el menú",
   "Cerrar la cesta",
   "Ciudad",
   "Código",

@@ -35,15 +35,7 @@ export function Cabecera({ t, p, base, categorias, unidades }: { t: Tienda; p: P
       {aviso.length ? <div className="aviso versalitas">{aviso.map((f) => <span key={f}>{f}</span>)}</div> : null}
       <header className="contenedor cab">
         <div className="izq">
-          <details className="menu-movil solo-movil">
-            <summary aria-label={u("Abrir el menú")}><Icono n="menu" /></summary>
-            <nav aria-label={u("Menú")}>
-              <a href={base || "/"}>{u("Inicio")}</a>
-              {menu.map((m, i) => <Enlace key={i} m={m} />)}
-              <a href={`${base}/coleccion#buscar`}>{u("Buscar")}</a>
-            </nav>
-          </details>
-          <MenuMovil />
+          <MenuMovil enlaces={[{ label: u("Inicio"), href: base || "/", fuera: false }, ...menu, { label: u("Buscar"), href: `${base}/coleccion#buscar`, fuera: false }]} />
           <nav className="principal" aria-label={u("Principal")}>{menu.map((m, i) => <Enlace key={i} m={m} />)}</nav>
         </div>
         {t.theme?.images?.logo ? (

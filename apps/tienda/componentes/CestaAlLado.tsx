@@ -1,12 +1,14 @@
-// Lo que enseña la cesta que se abre desde un lado: cada cosa con su foto, sus opciones, cuántas y lo que suman; el total de los
-// productos y los botones para pagar o ver la cesta entera (donde se cambian las cantidades y se pone el cupón).
+// Lo que enseña la cesta que se abre desde un lado: cada cosa con su foto, sus opciones, cuántas (se cambian y se quitan aquí mismo)
+// y lo que suman; el total de los productos y los botones para pagar o ver la cesta entera (donde se pone el cupón).
+import { cambiarCantidad, quitarDeLaCesta } from "../app/[tienda]/acciones";
+import { Icono } from "./Iconos";
 import type { Cesta } from "../lib/api";
 import { CestaDeslizante } from "./cliente/CestaDeslizante";
 import { Foto } from "./Foto";
 import { euros, u } from "../lib/textos";
 
-export function CestaAlLado({ cesta, base, alAnadir, deMuestra }: { cesta: Cesta | null; base: string; alAnadir: boolean; deMuestra: boolean }) {
-  const lineas = cesta?.items ?? [];
+export function CestaAlLado({ tiendaId, cesta, base, alAnadir, deMuestra }: { tiendaId: string; cesta: Cesta | null; base: string; alAnadir: boolean; deMuestra: boolean }) {
+  const lineas = cesta?.items ?? [], cambiar = cambiarCantidad.bind(null, tiendaId), quitar = quitarDeLaCesta.bind(null, tiendaId);
   return (
     <CestaDeslizante alAnadir={alAnadir} deMuestra={deMuestra}>
       {cesta && lineas.length ? (
@@ -18,7 +20,17 @@ export function CestaAlLado({ cesta, base, alAnadir, deMuestra }: { cesta: Cesta
                 <div className="que">
                   <a className="nombre" href={`${base}/producto/${l.productSlug}`}>{l.title}</a>
                   {l.variantTitle ? <span className="det">{Object.entries(l.options).map(([k, v]) => `${k}: ${v}`).join(" · ") || l.variantTitle}</span> : null}
-                  <span className="det num">{l.quantity} × {euros(l.unitPrice, cesta.currency)}</span>
+                  {l.quantity > 1 ? <span className="det num">{u("{precio} cada una", { precio: euros(l.unitPrice, cesta.currency) })}</span> : null}
+                  <div className="abajo">
+                    <div className="cantidad" role="group" aria-label={u("Unidades de {producto}", { producto: l.title })}>
+                      <form action={cambiar}><input type="hidden" name="linea" value={l.id} /><input type="hidden" name="cantidad" value={l.quantity - 1} />
+                        <button type="submit" aria-label={u("Una menos")}><Icono n="menos" tam={16} /></button></form>
+                      <span className="num" aria-live="polite">{l.quantity}</span>
+                      <form action={cambiar}><input type="hidden" name="linea" value={l.id} /><input type="hidden" name="cantidad" value={l.quantity + 1} />
+                        <button type="submit" aria-label={u("Una más")} disabled={l.quantity >= l.maxQuantity}><Icono n="mas" tam={16} /></button></form>
+                    </div>
+                    <form action={quitar}><input type="hidden" name="linea" value={l.id} /><button type="submit" className="quitar">{u("Quitar")}</button></form>
+                  </div>
                 </div>
                 <span className="num total">{euros(l.total, cesta.currency)}</span>
               </li>
@@ -33,7 +45,9 @@ export function CestaAlLado({ cesta, base, alAnadir, deMuestra }: { cesta: Cesta
         </>
       ) : (
         <div className="cesta-lado-vacia">
+          <Icono n="cesta" tam={34} />
           <p>{deMuestra ? u("Aquí sale lo que va añadiendo quien compra, con el botón de pagar.") : u("Todavía no has añadido nada.")}</p>
+          {deMuestra ? null : <a className="boton" href={`${base}/coleccion`}>{u("Ver la colección")}</a>}
         </div>
       )}
     </CestaDeslizante>

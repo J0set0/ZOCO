@@ -35,13 +35,12 @@ img{display:block;max-width:100%;height:auto}
 .iconos{display:flex;justify-content:flex-end;gap:2px}
 .icono-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;background:none;border:0;cursor:pointer}
 .cuenta-cesta{position:absolute;top:4px;right:2px;min-width:18px;height:18px;border-radius:9px;background:var(--acento);color:#fff;font-size:11px;line-height:18px;text-align:center;padding:0 4px}
-.menu-movil summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;cursor:pointer;margin-left:-10px}
-.menu-movil summary::-webkit-details-marker{display:none}
-/* El toque va siempre al botón, no al dibujo de dentro, y sin la espera del doble toque. */
-.menu-movil summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.menu-movil summary .ico{pointer-events:none}
-.menu-movil:not([open]) nav{display:none}
-.menu-movil nav{position:absolute;left:0;right:0;top:100%;z-index:5;background:var(--superficie);border-bottom:1px solid var(--linea);padding:8px 16px 16px;display:grid;box-shadow:0 18px 30px rgba(34,30,26,.08)}
+.menu-boton{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin-left:-10px;padding:0;background:none;border:0;color:inherit;cursor:pointer;position:relative;z-index:7;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.menu-boton .ico{pointer-events:none}
+.menu-movil nav[hidden]{display:none}
+.menu-movil nav{position:absolute;left:0;right:0;top:100%;z-index:6;background:var(--superficie);border-bottom:1px solid var(--linea);padding:8px 16px 16px;display:grid;box-shadow:0 18px 30px rgba(34,30,26,.08)}
+/* Lo de detrás del menú abierto: toda la pantalla, por debajo del menú y de su botón; tocarlo lo cierra. */
+.menu-fondo{position:fixed;inset:0;z-index:5;margin:0;padding:0;border:0;background:rgba(0,0,0,.18);cursor:default;-webkit-tap-highlight-color:transparent}
 .menu-movil nav a{display:flex;align-items:center;min-height:48px;border-bottom:1px solid var(--linea);font-family:var(--titulos);font-size:21px}
 .menu-movil nav a:last-child{border-bottom:0}
 
@@ -368,7 +367,13 @@ img{display:block;max-width:100%;height:auto}
 .cesta-lado-pie{display:grid;gap:10px;padding:16px 22px 6px;border-top:1px solid var(--linea)}
 .cesta-lado-pie .suma{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0;font-size:17px}
 .cesta-lado-pie .det{margin:-4px 0 4px}
-.cesta-lado-vacia{flex:1 1 auto;display:grid;place-content:center;padding:32px 22px;text-align:center;color:var(--apagado)}
+.cesta-lado-vacia{flex:1 1 auto;display:grid;place-content:center;justify-items:center;gap:16px;padding:32px 22px;text-align:center;color:var(--apagado)}
+.cesta-lado-vacia p{margin:0;font-size:17px}
+.cesta-lado-vacia .boton{margin-top:8px}
+.cesta-lado-lineas .abajo{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.cesta-lado-lineas .cantidad button{width:40px;height:40px}
+/* Con la cesta abierta, lo de detrás no se mueve al deslizar el dedo. */
+html:has(dialog.cesta-lado[open]){overflow:hidden}
 .cesta-lado .seguir{align-self:center;min-height:44px;margin:4px 0 calc(8px + env(safe-area-inset-bottom,0px));padding:0 12px;background:none;border:0;cursor:pointer;font-size:14.5px}
 
 /* Vista previa de una tienda sin publicar: aviso propio de ZOCO, igual en todas las plantillas */
@@ -518,7 +523,7 @@ img{display:block;max-width:100%;height:auto}
 .test-resultado p{margin:0 0 18px;color:var(--apagado);font-size:17px;line-height:1.6}
 .test-atras{display:block;margin-top:16px;padding:8px 0;background:none;border:0;font:inherit;font-size:14px;color:var(--apagado);text-decoration:underline;cursor:pointer}
 /* El espaciado amplio: más aire entre secciones y entre el texto y los bordes. Lo elige cada tienda (data-espaciado en la raíz). */
-[data-espaciado=amplio] .contenedor{padding:0 26px}
+[data-espaciado=amplio] .contenedor{padding-left:26px;padding-right:26px}
 [data-espaciado=amplio] .seccion,[data-espaciado=amplio] .banner{margin-bottom:128px}
 [data-espaciado=amplio] .intro{margin:96px auto;padding:0 28px}
 [data-espaciado=amplio] .texto-y-foto{gap:36px}
@@ -527,7 +532,7 @@ img{display:block;max-width:100%;height:auto}
   .visor-pestanas{display:inline-flex;max-width:100%}
   .visor-panel.con-foto{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:56px}
   .test-caja{padding:36px 40px}
-  [data-espaciado=amplio] .contenedor{padding:0 56px}
+  [data-espaciado=amplio] .contenedor{padding-left:56px;padding-right:56px}
   [data-espaciado=amplio] .seccion,[data-espaciado=amplio] .banner{margin-bottom:168px}
   [data-espaciado=amplio] .intro{margin:128px auto}
   [data-espaciado=amplio] .texto-y-foto.con-foto,[data-espaciado=amplio] .visor-panel.con-foto{gap:88px}

@@ -1,6 +1,7 @@
 "use client";
 
-// La cesta que se abre desde un lado al añadir algo: lo que se lleva y los botones para pagar o ver la cesta entera. Lo de dentro
+// La cesta que se abre desde un lado, al tocar el icono de la cesta y (si la tienda lo quiere) al añadir algo: lo que se lleva, con
+// sus cantidades, y los botones para pagar o ver la cesta entera. Así no hay que salir de la página en la que se está. Lo de dentro
 // lo pinta el servidor (CestaAlLado); aquí solo se abre y se cierra. Se cierra con su botón, con «Seguir comprando», tocando fuera
 // o con la tecla Escape, y mientras está abierta el resto de la página no se puede tocar.
 import { useEffect, useRef, type ReactNode } from "react";
@@ -22,8 +23,16 @@ export function CestaDeslizante({ children, alAnadir, deMuestra }: { children: R
       window.clearTimeout(cierre);
       if (p.valor === "deslizante" || p.valor === "las-dos") { abrir(); cierre = window.setTimeout(() => caja.current?.close(), 3200); } else caja.current?.close();
     };
-    window.addEventListener(ANADIDO, anadido); window.addEventListener(PROBAR, probar);
-    return () => { window.removeEventListener(ANADIDO, anadido); window.removeEventListener(PROBAR, probar); window.clearTimeout(cierre); };
+    // El icono de la cesta es un enlace a la página de la cesta: aquí se abre al lado en su lugar. En la propia página de la cesta y
+    // en la de pago el enlace sigue como siempre, y también si se abre en otra pestaña o el navegador no sabe abrir la caja.
+    const alIcono = (e: MouseEvent) => {
+      const icono = e.target instanceof Element ? e.target.closest("a.cesta-icono") : null, d = caja.current;
+      if (!icono || !d || deMuestra || typeof d.showModal !== "function" || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (/\/(cesta|pago)(\/|$)/.test(window.location.pathname)) return;
+      e.preventDefault(); abrir();
+    };
+    window.addEventListener(ANADIDO, anadido); window.addEventListener(PROBAR, probar); document.addEventListener("click", alIcono);
+    return () => { window.removeEventListener(ANADIDO, anadido); window.removeEventListener(PROBAR, probar); document.removeEventListener("click", alIcono); window.clearTimeout(cierre); };
   }, [alAnadir, deMuestra]);
   const cerrar = () => caja.current?.close();
   return (

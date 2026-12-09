@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.10.3 · 9 dic 2026
+
+- **La cesta se abre al lado, sin salir de la página.** Al tocar el icono de la cesta se desliza desde la derecha con lo que se lleva, y dentro se cambian las cantidades, se quita un producto y se pasa a pagar. Vale para todas las tiendas; la página de la cesta sigue existiendo (ahí se pone el cupón) y es adonde lleva el icono si el navegador no tiene el código activado.
+- **La cesta vacía vuelve a tener aire arriba y abajo.** Con el espaciado «amplio» de la 0.10.0 el título quedaba pegado a la cabecera y el botón al pie: ese espaciado quitaba, por error, los márgenes de arriba y abajo de varias piezas.
+- **El menú del móvil es ahora un botón de verdad**, con su propio estado: tres rayas cuando está cerrado y una equis cuando está abierto. El arreglo de la 0.10.2 no bastó en el iPhone. Se cierra al tocar el botón, al tocar fuera, al elegir una opción o con Escape.
+- No trae cambios en la base de datos.
+
 ## 0.10.2 · 9 dic 2026
 
 - **El menú de la tienda en el móvil se cierra al volver a tocar su botón.** En el iPhone se abría pero no se cerraba. Ahora, además, se cierra al tocar fuera de él o al elegir una opción.

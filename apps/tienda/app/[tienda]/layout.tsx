@@ -56,8 +56,8 @@ export default async function LayoutDeTienda({ children, params }: Props & { chi
   // Dentro del constructor visual del panel: sin el aviso de vista previa (el panel ya lo dice) y con el puente para hablar con él.
   const panel = enConstructor ? origenDelPanel() : null;
   const base = await baseDe(t.id), p = plantillaDeLaTienda(t), v = variables(p, t.theme?.tokens?.acento ?? t.branding.accentColor ?? t.branding.primaryColor, { colores: t.theme?.tokens?.colores, letras: t.theme?.tokens?.letras, botones: t.theme?.tokens?.botones });
-  // Lo que se mueve: lo dice la raíz, y el CSS y dos piezas pequeñas hacen el resto. La cesta de al lado va también dentro del
-  // constructor aunque la tienda no la use, para poder enseñarla de muestra al elegirla.
+  // Lo que se mueve: lo dice la raíz, y el CSS y dos piezas pequeñas hacen el resto. La cesta de al lado está siempre: se abre al tocar
+  // el icono de la cesta, y además al añadir algo si la tienda lo ha elegido así.
   const anima = animacionesDe(t.theme?.tokens?.animaciones), conCesta = anima.cesta === "las-dos" || anima.cesta === "deslizante";
   // Las traducciones de los textos fijos que usan las piezas que se pintan en el navegador (solo esas, para no cargar la página).
   const todas = diccionario(), paraElNavegador = Object.fromEntries((DE_CLIENTE as string[]).filter((k) => todas[k]).map((k) => [k, todas[k]!]));
@@ -77,7 +77,7 @@ export default async function LayoutDeTienda({ children, params }: Props & { chi
       <main id="contenido">{children}</main>
       <Pie t={t} p={p} base={base} categorias={categorias} />
       <Movimiento salto={anima.cesta === "las-dos" || anima.cesta === "salto"} secciones={anima.secciones !== "ninguna"} />
-      {conCesta || panel ? <CestaAlLado cesta={cesta} base={base} alAnadir={conCesta} deMuestra={Boolean(panel)} /> : null}
+      <CestaAlLado tiendaId={t.id} cesta={cesta} base={base} alAnadir={conCesta} deMuestra={Boolean(panel)} />
     </div>
     </Textos>
   );
